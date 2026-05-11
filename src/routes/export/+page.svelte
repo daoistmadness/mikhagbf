@@ -1,0 +1,168 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { apiFetch } from '$lib/api';
+
+	let lastExport: string | null = null;
+	let downloading = false;
+	let downloadError: string | null = null;
+
+	let showPreview = false;
+	let previewData: string | null = null;
+	let loadingPreview = false;
+	let previewError: string | null = null;
+
+	let copied = false;
+	let copyTimeout: ReturnType<typeof setTimeout>;
+
+	onMount(() => {
+		lastExport = localStorage.getItem('gbf_last_export');
+	});
+
+	async function downloadRoster() {
+		downloading = true;
+		downloadError = null;
+		
+		try {
+			const res = await fetch('/api/export/roster');
+			if (!res.ok) {
+				const data = await res.json().catch(() => ({}));
+				throw new Error(data.error || `HTTP Error ${res.status}`);
+			}
+			
+			const blob = await res.blob();
+			const url = window.URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = 'gbf_roster.json';
+			document.body.appendChild(a);
+			a.click();
+			window.URL.revokeObjectURL(url);
+			document.body.removeChild(a);
+
+			const timestamp = new Date().toLocaleString();
+			localStorage.setItem('gbf_last_export', timestamp);
+			lastExport = timestamp;
+		} catch (err: any) {
+			downloadError = err.message || 'Failed to download roster JSON';
+		} finally {
+			downloading = false;
+		}
+	}
+
+	async function togglePreview() {
+		showPreview = !showPreview;
+		
+		if (showPreview && !previewData) {
+			loadingPreview = true;
+			previewError = null;
+			try {
+				const data = await apiFetch<any>('/api/export/roster');
+				previewData = JSON.stringify(data, null, 2);
+			} catch (err: any) {
+				previewError = err.message || 'Failed to fetch preview data';
+				showPreview = false;
+			} finally {
+				loadingPreview = false;
+			}
+		}
+	}
+
+	async function copyToClipboard() {
+		if (!previewData) return;
+		try {
+			await navigator.clipboard.writeText(previewData);
+			copied = true;
+			if (copyTimeout) clearTimeout(copyTimeout);
+			copyTimeout = setTimeout(() => { copied = false; }, 2000);
+		} catch (err) {
+			console.error('Clipboard copy failed', err);
+		}
+	}
+</script>
+
+<div class="max-w-4xl space-y-6">
+	<h1 class="text-2xl font-bold mb-6 text-slate-900">Export</h1>
+	
+	<div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
+		<h2 class="text-lg font-bold mb-2">Export Data</h2>
+		<p class="text-slate-600 mb-6 text-sm">
+			Download your complete roster, including owned characters, weapons, summons, and grid configurations as a JSON file.
+		</p>
+		
+		<div class="flex flex-col items-start gap-2">
+			<button 
+				on:click={downloadRoster} 
+				disabled={downloading}
+				class="bg-blue-600 text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors flex items-center gap-2"
+			>
+				{#if downloading}
+					<svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+					Downloading...
+				{:else}
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+					Download roster JSON
+				{/if}
+			</button>
+			
+			{#if downloadError}
+				<p class="text-red-600 text-sm font-medium mt-1">{downloadError}</p>
+			{/if}
+			
+			{#if lastExport}
+				<p class="text-sm text-slate-500 font-medium mt-1">Last exported: {lastExport}</p>
+			{/if}
+		</div>
+	</div>
+
+	<div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
+		<div class="flex items-center justify-between">
+			<div>
+				<h2 class="text-lg font-bold">JSON Preview</h2>
+				<p class="text-sm text-slate-600">View the raw output before downloading.</p>
+			</div>
+			<div class="flex items-center gap-3">
+				{#if showPreview && previewData}
+					<button 
+						on:click={copyToClipboard}
+						class="text-sm font-medium px-4 py-2 rounded-lg border {copied ? 'bg-green-50 text-green-700 border-green-200' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'} transition-colors flex items-center gap-2"
+					>
+						{#if copied}
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+							Copied!
+						{:else}
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+							Copy to clipboard
+						{/if}
+					</button>
+				{/if}
+				<button 
+					on:click={togglePreview}
+					class="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg text-sm font-bold hover:bg-slate-200 transition-colors"
+				>
+					{showPreview ? 'Hide Preview' : 'Preview JSON'}
+				</button>
+			</div>
+		</div>
+
+		{#if previewError}
+			<p class="text-red-600 text-sm font-medium mt-4">{previewError}</p>
+		{/if}
+
+		{#if showPreview}
+			<div class="mt-6">
+				{#if loadingPreview}
+					<div class="flex items-center gap-2 text-slate-500 text-sm italic py-4">
+						<svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+						Loading preview data...
+					</div>
+				{:else if previewData}
+					<textarea 
+						readonly
+						class="w-full h-[400px] bg-slate-900 text-slate-200 font-mono text-xs sm:text-sm p-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none border-none shadow-inner"
+						value={previewData}
+					></textarea>
+				{/if}
+			</div>
+		{/if}
+	</div>
+</div>

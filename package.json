@@ -1,0 +1,36 @@
+{
+	"name": "gbf-account-manager",
+	"version": "0.0.1",
+	"private": true,
+	"scripts": {
+		"dev": "wrangler pages dev --port 3000",
+		"dev:ui": "vite dev",
+		"build": "vite build",
+		"preview": "wrangler pages dev --local",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate:local": "yes | wrangler d1 migrations apply gbf-account-db --local",
+		"db:migrate:prod": "yes | wrangler d1 migrations apply gbf-account-db --remote",
+		"start": "bash start-dev.sh",
+		"test:ui": "node tests/ui-check.js",
+		"test:ui:headed": "node tests/ui-check.js --headed"
+	},
+	"type": "module",
+	"devDependencies": {
+		"@sveltejs/adapter-cloudflare": "^5.0.0",
+		"@sveltejs/kit": "^2.0.0",
+		"@sveltejs/vite-plugin-svelte": "^3.0.0",
+		"@tailwindcss/postcss": "^4.3.0",
+		"@tailwindcss/vite": "^4.3.0",
+		"autoprefixer": "^10.5.0",
+		"drizzle-kit": "^0.31.10",
+		"playwright": "^1.59.1",
+		"postcss": "^8.5.14",
+		"svelte": "^4.0.0",
+		"tailwindcss": "^4.3.0",
+		"vite": "^5.0.0",
+		"wrangler": "^4.90.0"
+	},
+	"dependencies": {
+		"drizzle-orm": "^0.45.2"
+	}
+}

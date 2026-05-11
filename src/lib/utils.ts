@@ -1,0 +1,186 @@
+import { elements, characterVersions, weaponSeries, summonSeries, weaponTypes } from '../../schema';
+
+/**
+ * Split an array into smaller chunks
+ */
+export function chunkArray<T>(arr: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(arr.length / size) }, (_, i) =>
+    arr.slice(i * size, i * size + size)
+  );
+}
+
+/**
+ * Maps a string element to the valid Element type
+ */
+export function mapElement(value: string | null | undefined): (typeof elements)[number] {
+  if (!value) return 'Any';
+  const normalized = value.trim().toLowerCase();
+  return elements.find((element) => element.toLowerCase() === normalized) ?? 'Any';
+}
+
+/**
+ * Maps a weapon type to the valid WeaponType type
+ */
+export function mapWeaponType(value: string | null | undefined): (typeof weaponTypes)[number] | null {
+  switch (value?.trim().toLowerCase()) {
+    case 'sabre':
+    case 'sword':
+    case 'Sword':
+      return 'Sword';
+    case 'dagger':
+    case 'Dagger':
+      return 'Dagger';
+    case 'spear':
+    case 'Spear':
+      return 'Spear';
+    case 'axe':
+    case 'Axe':
+      return 'Axe';
+    case 'staff':
+    case 'Staff':
+      return 'Staff';
+    case 'bow':
+    case 'Bow':
+      return 'Bow';
+    case 'harp':
+    case 'Harp':
+      return 'Harp';
+    case 'katana':
+    case 'Katana':
+      return 'Katana';
+    case 'gun':
+    case 'Gun':
+      return 'Gun';
+    case 'melee':
+    case 'Melee':
+      return 'Melee';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Maps a character series/version to the valid CharacterVersion type
+ */
+export function mapCharacterVersion(series: string | null | undefined): (typeof characterVersions)[number] {
+  switch (series?.trim().toLowerCase()) {
+    case 'grand':
+    case 'Grand':
+      return 'Grand';
+    case 'eternal':
+    case 'Eternal':
+      return 'Eternal';
+    case 'evoker':
+    case 'Evoker':
+      return 'Evoker';
+    case 'summer':
+    case 'Summer':
+      return 'Summer';
+    case 'yukata':
+    case 'Yukata':
+      return 'Yukata';
+    case '4 saints':
+    case '4 Saints':
+      return '4 Saints';
+    case '12 generals':
+    case '12 Generals':
+      return '12 Generals';
+    case 'fantasy':
+    case 'Fantasy':
+      return 'Fantasy';
+    case 'collab':
+    case 'Collab':
+      return 'Collab';
+    default:
+      return 'Standard';
+  }
+}
+
+/**
+ * Maps a weapon series to the valid WeaponSeries type
+ */
+export function mapWeaponSeries(value: string | null | undefined): (typeof weaponSeries)[number] {
+  switch (value?.trim().toLowerCase()) {
+    case 'omega':
+    case 'Omega':
+      return 'Omega';
+    case 'primal':
+    case 'Primal':
+      return 'Primal';
+    case 'dark opus':
+    case 'Dark Opus':
+      return 'Dark Opus';
+    case 'ultima':
+    case 'Ultima':
+      return 'Ultima';
+    case 'bahamut':
+    case 'Bahamut':
+      return 'Bahamut';
+    case 'revans':
+    case 'Revans':
+      return 'Revans';
+    case 'exo':
+    case 'Exo':
+      return 'Exo';
+    case 'class champion':
+    case 'Class Champion':
+      return 'CCW';
+    default:
+      return 'Other';
+  }
+}
+
+/**
+ * Maps a summon series to the valid SummonSeries type
+ */
+export function mapSummonSeries(value: string | null | undefined): (typeof summonSeries)[number] {
+  switch (value?.trim().toLowerCase()) {
+    case 'omega':
+    case 'Omega':
+      return 'Omega';
+    case 'primal':
+    case 'Primal':
+      return 'Primal';
+    case 'providence':
+    case 'Providence':
+      return 'Providence';
+    case 'genesis':
+    case 'Genesis':
+      return 'Genesis';
+    case 'archangel':
+    case 'Archangel':
+      return 'Archangel';
+    case 'six dragon':
+    case 'six dragons':
+    case 'Six Dragon':
+      return 'Six Dragons';
+    case 'draconic':
+    case 'Draconic':
+      return 'Six Dragons';
+    case 'dynamis':
+    case 'Dynamis':
+      return 'Dynamis';
+    default:
+      return 'Other';
+  }
+}
+
+/**
+ * Normalizes a character name with its style name
+ */
+export function normalizeCharacterName(name: string | null | undefined, styleName: string | null | undefined): string {
+  const base = name?.trim() ?? '';
+  if (!base) return '';
+
+  const style = styleName?.trim() ?? '';
+  if (!style) return base;
+
+  return `${base} (${style})`;
+}
+
+/**
+ * Normalizes a generic resource name
+ */
+export function normalizeName(name: string | null | undefined): string {
+  return name?.trim() ?? '';
+}

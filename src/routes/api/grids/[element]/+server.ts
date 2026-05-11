@@ -1,0 +1,393 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { json, type RequestHandler } from '@sveltejs/kit';
+import { getDb } from '$lib/db';
+import {
+  elements,
+  grids,
+  gridSummonSlotTypes,
+  gridSummons,
+  gridWeaponSlotTypes,
+  gridWeapons,
+  summons,
+  teams,
+  weapons
+} from '../../../../../schema';
+
+type Element = (typeof elements)[number];
+type WeaponSlotType = (typeof gridWeaponSlotTypes)[number];
+type SummonSlotType = (typeof gridSummonSlotTypes)[number];
+
+type GridSlotUpsertBody = {
+  gridId?: number;
+  gridName?: string;
+  category?: string;
+  slotType?: WeaponSlotType | SummonSlotType;
+  slotIndex?: number;
+  weaponId?: number | null;
+  summonId?: number | null;
+  stars?: number;
+};
+
+function badRequest(message: string) {
+  return json({ error: message }, { status: 400 });
+}
+
+function isValidElement(value: string): value is Element {
+  return elements.includes(value as Element);
+}
+
+function isWeaponSlotType(value: unknown): value is WeaponSlotType {
+  return typeof value === 'string' && gridWeaponSlotTypes.includes(value as WeaponSlotType);
+}
+
+function isSummonSlotType(value: unknown): value is SummonSlotType {
+  return typeof value === 'string' && gridSummonSlotTypes.includes(value as SummonSlotType);
+}
+
+function isValidWeaponSlotIndex(slotType: WeaponSlotType, slotIndex: number): boolean {
+  if (slotType === 'mainhand') return slotIndex === 0;
+  if (slotType === 'basic') return slotIndex >= 0 && slotIndex <= 8;
+  return slotIndex >= 0 && slotIndex <= 2;
+}
+
+function isValidSummonSlotIndex(slotType: SummonSlotType, slotIndex: number): boolean {
+  if (slotType === 'main' || slotType === 'friend') return slotIndex === 0;
+  if (slotType === 'sub') return slotIndex >= 0 && slotIndex <= 3;
+  return slotIndex >= 0 && slotIndex <= 1;
+}
+
+async function readJson<T>(request: Request): Promise<T | null> {
+  try {
+    return (await request.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function getGridByElement(db: ReturnType<typeof getDb>, element: Element) {
+  const rows = await db
+    .select()
+    .from(grids)
+    .where(eq(grids.element, element))
+    .orderBy(desc(grids.id))
+    .limit(1);
+
+  return rows[0] ?? null;
+}
+
+async function getGridById(db: ReturnType<typeof getDb>, gridId: number, element: Element) {
+  const rows = await db
+    .select()
+    .from(grids)
+    .where(and(eq(grids.id, gridId), eq(grids.element, element)))
+    .limit(1);
+
+  return rows[0] ?? null;
+}
+
+export const GET: RequestHandler = async ({ params, url, platform }) => {
+  const env = platform?.env;
+  if (!env?.DB) {
+    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  }
+
+  const element = params.element;
+  if (!element || !isValidElement(element)) {
+    return badRequest('Invalid element parameter.');
+  }
+
+  const db = getDb(env);
+  const gridIdParam = url.searchParams.get('grid_id') ?? url.searchParams.get('gridId');
+  const gridId = gridIdParam ? Number(gridIdParam) : null;
+  if (gridId !== null && (!Number.isInteger(gridId) || gridId <= 0)) {
+    return badRequest('"grid_id" must be a positive integer.');
+  }
+
+  const grid = gridId ? await getGridById(db, gridId, element) : await getGridByElement(db, element);
+
+  if (!grid) {
+    return json({ data: null });
+  }
+
+  const weaponRows = await db
+    .select({
+      slotType: gridWeapons.slotType,
+      slotIndex: gridWeapons.slotIndex,
+      stars: gridWeapons.stars,
+      weapon: weapons
+    })
+    .from(gridWeapons)
+    .innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id))
+    .where(eq(gridWeapons.gridId, grid.id))
+    .orderBy(gridWeapons.slotIndex);
+
+  const summonRows = await db
+    .select({
+      slotType: gridSummons.slotType,
+      slotIndex: gridSummons.slotIndex,
+      stars: gridSummons.stars,
+      summon: summons
+    })
+    .from(gridSummons)
+    .innerJoin(summons, eq(gridSummons.summonId, summons.id))
+    .where(eq(gridSummons.gridId, grid.id))
+    .orderBy(gridSummons.slotIndex);
+
+  const groupedWeapons = {
+    mainhand: weaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, weapon: row.weapon })),
+    basic: weaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, weapon: row.weapon })),
+    extra: weaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, weapon: row.weapon }))
+  };
+
+  const groupedSummons = {
+    main: summonRows.filter((row) => row.slotType === 'main').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon })),
+    friend: summonRows.filter((row) => row.slotType === 'friend').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon })),
+    sub: summonRows.filter((row) => row.slotType === 'sub').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon })),
+    sub_aura: summonRows
+      .filter((row) => row.slotType === 'sub_aura')
+      .map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon }))
+  };
+
+  return json({
+    data: {
+      grid: {
+        id: grid.id,
+        name: grid.name,
+        element: grid.element,
+        category: grid.category,
+        createdAt: grid.createdAt,
+        updatedAt: grid.updatedAt
+      },
+      weapons: groupedWeapons,
+      summons: groupedSummons
+    }
+  });
+};
+
+export const POST: RequestHandler = async ({ params, request, platform }) => {
+  const env = platform?.env;
+  if (!env?.DB) {
+    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  }
+
+  const element = params.element;
+  if (!element || !isValidElement(element)) {
+    return badRequest('Invalid element parameter.');
+  }
+
+  const payload = await readJson<GridSlotUpsertBody>(request);
+  if (!payload) {
+    return badRequest('Invalid JSON body.');
+  }
+
+  if (!payload.slotType || typeof payload.slotIndex !== 'number' || !Number.isInteger(payload.slotIndex)) {
+    return badRequest('"slotType" and integer "slotIndex" are required.');
+  }
+
+  const hasWeaponField = Object.prototype.hasOwnProperty.call(payload, 'weaponId');
+  const hasSummonField = Object.prototype.hasOwnProperty.call(payload, 'summonId');
+  if (hasWeaponField === hasSummonField) {
+    return badRequest('Provide exactly one of "weaponId" or "summonId".');
+  }
+
+  const db = getDb(env);
+  let grid = payload.gridId ? await getGridById(db, payload.gridId, element) : await getGridByElement(db, element);
+
+  if (payload.gridId && !grid) {
+    return json({ error: 'Grid not found.' }, { status: 404 });
+  }
+
+  if (!grid) {
+    const created = await db
+      .insert(grids)
+      .values({
+        name: payload.gridName?.trim() || `${element} Grid`,
+        element,
+        category: payload.category?.trim() ?? ''
+      })
+      .returning();
+    grid = created[0] ?? null;
+  }
+
+  if (!grid) {
+    return json({ error: 'Failed to create grid.' }, { status: 500 });
+  }
+
+  if (isWeaponSlotType(payload.slotType)) {
+    if (!isValidWeaponSlotIndex(payload.slotType, payload.slotIndex)) {
+      return badRequest('Invalid slotIndex for weapon slotType.');
+    }
+
+    const weaponId = payload.weaponId;
+    const existing = await db
+      .select({ id: gridWeapons.id })
+      .from(gridWeapons)
+      .where(
+        and(
+          eq(gridWeapons.gridId, grid.id),
+          eq(gridWeapons.slotType, payload.slotType),
+          eq(gridWeapons.slotIndex, payload.slotIndex)
+        )
+      )
+      .limit(1);
+
+    if (weaponId === null) {
+      if (existing[0]) {
+        await db.delete(gridWeapons).where(eq(gridWeapons.id, existing[0].id));
+      }
+      return json({ data: { cleared: true } });
+    }
+
+    if (typeof weaponId !== 'number' || !Number.isInteger(weaponId) || weaponId <= 0) {
+      return badRequest('"weaponId" must be a positive integer or null.');
+    }
+
+    const weaponExists = await db.select({ id: weapons.id }).from(weapons).where(eq(weapons.id, weaponId)).limit(1);
+    if (!weaponExists[0]) {
+      return json({ error: 'Weapon not found.' }, { status: 404 });
+    }
+
+    if (existing[0]) {
+      await db.update(gridWeapons).set({ weaponId, stars: payload.stars ?? 0 }).where(eq(gridWeapons.id, existing[0].id));
+    } else {
+      await db.insert(gridWeapons).values({
+        gridId: grid.id,
+        slotType: payload.slotType,
+        slotIndex: payload.slotIndex,
+        weaponId,
+        stars: payload.stars ?? 0
+      });
+    }
+
+    await db.update(grids).set({ updatedAt: Date.now() }).where(eq(grids.id, grid.id));
+    return json({ data: { upserted: true } });
+  }
+
+  if (isSummonSlotType(payload.slotType)) {
+    if (!isValidSummonSlotIndex(payload.slotType, payload.slotIndex)) {
+      return badRequest('Invalid slotIndex for summon slotType.');
+    }
+
+    const summonId = payload.summonId;
+    const existing = await db
+      .select({ id: gridSummons.id })
+      .from(gridSummons)
+      .where(
+        and(
+          eq(gridSummons.gridId, grid.id),
+          eq(gridSummons.slotType, payload.slotType),
+          eq(gridSummons.slotIndex, payload.slotIndex)
+        )
+      )
+      .limit(1);
+
+    if (summonId === null) {
+      if (existing[0]) {
+        await db.delete(gridSummons).where(eq(gridSummons.id, existing[0].id));
+      }
+      return json({ data: { cleared: true } });
+    }
+
+    if (typeof summonId !== 'number' || !Number.isInteger(summonId) || summonId <= 0) {
+      return badRequest('"summonId" must be a positive integer or null.');
+    }
+
+    const summonExists = await db.select({ id: summons.id }).from(summons).where(eq(summons.id, summonId)).limit(1);
+    if (!summonExists[0]) {
+      return json({ error: 'Summon not found.' }, { status: 404 });
+    }
+
+    if (existing[0]) {
+      await db.update(gridSummons).set({ summonId, stars: payload.stars ?? 0 }).where(eq(gridSummons.id, existing[0].id));
+    } else {
+      await db.insert(gridSummons).values({
+        gridId: grid.id,
+        slotType: payload.slotType,
+        slotIndex: payload.slotIndex,
+        summonId,
+        stars: payload.stars ?? 0
+      });
+    }
+
+    await db.update(grids).set({ updatedAt: Date.now() }).where(eq(grids.id, grid.id));
+    return json({ data: { upserted: true } });
+  }
+
+  return badRequest('Invalid slotType.');
+};
+
+export const PUT: RequestHandler = async ({ params, request, platform }) => {
+  const env = platform?.env;
+  if (!env?.DB) {
+    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  }
+
+  const element = params.element;
+  if (!element || !isValidElement(element)) {
+    return badRequest('Invalid element parameter.');
+  }
+
+  const payload = await readJson<{ id?: number; name?: string; category?: string }>(request);
+  if (!payload || typeof payload.id !== 'number' || !Number.isInteger(payload.id) || payload.id <= 0) {
+    return badRequest('"id" is required and must be a positive integer.');
+  }
+
+  const name = payload.name?.trim();
+  if (payload.name !== undefined && !name) return badRequest('"name" must not be empty.');
+
+  const db = getDb(env);
+  const grid = await getGridById(db, payload.id, element);
+  if (!grid) return json({ error: 'Grid not found.' }, { status: 404 });
+
+  const updates: Partial<typeof grids.$inferInsert> = { updatedAt: Date.now() };
+  if (payload.name !== undefined) updates.name = name;
+  if (payload.category !== undefined) updates.category = payload.category.trim();
+
+  await db.update(grids).set(updates).where(eq(grids.id, payload.id));
+
+  return json({
+    data: {
+      id: payload.id,
+      name: updates.name ?? grid.name,
+      element: grid.element,
+      category: updates.category ?? grid.category
+    }
+  });
+};
+
+export const DELETE: RequestHandler = async ({ params, url, request, platform }) => {
+  const env = platform?.env;
+  if (!env?.DB) {
+    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  }
+
+  const element = params.element;
+  if (!element || !isValidElement(element)) {
+    return badRequest('Invalid element parameter.');
+  }
+
+  const db = getDb(env);
+  let payload: { id?: number } | null = null;
+  if (request.headers.get('content-type')?.includes('application/json')) {
+    payload = await readJson<{ id?: number }>(request);
+  }
+  const gridIdParam = url.searchParams.get('grid_id') ?? url.searchParams.get('gridId');
+  const gridId = payload?.id ?? (gridIdParam ? Number(gridIdParam) : null);
+  if (typeof gridId !== 'number' || !Number.isInteger(gridId) || gridId <= 0) {
+    return badRequest('"id" or "grid_id" is required and must be a positive integer.');
+  }
+
+  const grid = await getGridById(db, gridId, element);
+  if (!grid) return json({ error: 'Grid not found.' }, { status: 404 });
+
+  if (grid) {
+    const linkedTeams = await db.select({ id: teams.id }).from(teams).where(eq(teams.gridId, grid.id)).limit(1);
+    if (linkedTeams[0]) {
+      return json({ error: 'Cannot delete a grid while it is linked to an active team.' }, { status: 409 });
+    }
+  }
+
+  const deleted = await db.delete(grids).where(eq(grids.id, grid.id)).returning({ id: grids.id });
+
+  return json({ data: { deleted: deleted.length } });
+};

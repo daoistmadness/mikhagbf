@@ -1,0 +1,10 @@
+name = "gbf-account-manager"
+pages_build_output_dir = ".svelte-kit/cloudflare"
+compatibility_date = "2025-07-19"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gbf-account-db"
+database_id = "4208d1ff-4b33-43b3-a8e5-900b43ee37cf"
+preview_database_id = "011b1763-9e22-4555-a574-e4bc02314719"
