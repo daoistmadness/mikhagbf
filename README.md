@@ -57,9 +57,9 @@ bun run test:e2e
 ## Documentation
 
 - [Architecture Overview](file:///home/mikhailryu/projects/mikhagbf/docs/ARCHITECTURE.md)
-- [API Reference](file:///home/mikhailryu/projects/mikhagbf/docs/API.md)
+- [API Reference](file:///home/mikhailryu/projects/mikhagbf/docs/API.md) - Includes documentation for new **Scoped Export** modes.
 - [Setup Guide](file:///home/mikhailryu/projects/mikhagbf/docs/SETUP.md)
-- [AI Agent Instructions](file:///home/mikhailryu/projects/mikhagbf/AGENTS.md)
+- [AI Agent Instructions](file:///home/mikhailryu/projects/mikhagbf/AGENTS.md) - Guidelines for choosing the right export scope.
 
 ---
 *Version 0.1.0 - Clean Release*

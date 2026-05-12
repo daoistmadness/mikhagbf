@@ -33,7 +33,17 @@ All endpoints return JSON and expect `application/json`.
 ### Export (`/api/export/roster`)
 
 **GET** `/api/export/roster`
-Returns the complete JSON representation of the player's account. Optimized for external AI advisor usage.
+Returns a JSON representation of the player's account. Scoped exports are recommended for AI chats to reduce payload size and latency.
+
+#### Query Parameters
+
+- **`scope`**: (Optional) The granularity of the export. Defaults to `full`.
+  - `full`: Complete account representation.
+  - `owned-characters`: Only owned characters, grouped by element.
+  - `characters`: Characters for a specific element (requires `element`).
+  - `team`: Saved team for a specific element (requires `element`).
+  - `element`: Compact package for one element, including roster, team, grid, and referenced items (requires `element`).
+- **`element`**: (Required for `characters`, `team`, and `element` scopes) One of: `Fire`, `Water`, `Earth`, `Wind`, `Light`, `Dark`.
 
 **Schema Version:** `1.0.0`
 

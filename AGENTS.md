@@ -13,10 +13,13 @@ This document provides specialized instructions for AI models (Claude 3.5 Sonnet
 4.  Paste the JSON into your AI session alongside the **System Prompt** provided below.
 
 ### Export selection guide
-- Use **Full Account Export** for whole-account analysis.
+> [!IMPORTANT]
+> Scoped exports are highly recommended for specific tactical questions to reduce context window usage and prevent AI response lag.
+
+- Use **Full Account Export** for whole-account analysis, progression tracking, or general advice.
 - Use **Owned Characters Only** for roster overview and collection checks.
-- Use **Characters by Element** or **Team by Element** for specific team-building questions.
-- Use **Element Package** when the AI needs the related roster, team, and grid together for one element.
+- Use **Characters by Element** or **Team by Element** for specific team-building questions where only one element is relevant.
+- Use **Element Package** for deep-dives into a single element. This provides the roster, current team, and full grid details (including referenced weapons/summons) in one compact payload.
 
 ## 2. Agent System Prompt
 

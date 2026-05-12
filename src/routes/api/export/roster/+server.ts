@@ -39,7 +39,10 @@ export const GET: RequestHandler = async ({ platform, url }) => {
   const db = getDb(env);
   if (scope === 'full') return json(await buildRosterExport(db));
   if (scope === 'owned-characters') return json(await buildOwnedCharactersExport(db));
-  if (scope === 'characters') return json(await buildElementCharactersExport(db, element));
-  if (scope === 'team') return json(await buildElementTeamExport(db, element));
-  return json(await buildElementPackageExport(db, element));
+  
+  // Scopes below require element, which has been validated above
+  const el = element as Element;
+  if (scope === 'characters') return json(await buildElementCharactersExport(db, el));
+  if (scope === 'team') return json(await buildElementTeamExport(db, el));
+  return json(await buildElementPackageExport(db, el));
 };
