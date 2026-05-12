@@ -1,12 +1,45 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
-import { buildRosterExport } from '$lib/server/services/export-service';
+import {
+  buildElementCharactersExport,
+  buildElementPackageExport,
+  buildElementTeamExport,
+  buildOwnedCharactersExport,
+  buildRosterExport
+} from '$lib/server/services/export-service';
 
-export const GET: RequestHandler = async ({ platform }) => {
+const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
+type Element = (typeof elements)[number];
+const scopes = ['full', 'owned-characters', 'characters', 'team', 'element'] as const;
+type Scope = (typeof scopes)[number];
+
+function isScope(value: string | null): value is Scope {
+  return !!value && scopes.includes(value as Scope);
+}
+
+function isElement(value: string | null): value is Element {
+  return !!value && elements.includes(value as Element);
+}
+
+export const GET: RequestHandler = async ({ platform, url }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
   }
 
-  return json(await buildRosterExport(getDb(env)));
+  const scope = url.searchParams.get('scope') ?? 'full';
+  const element = url.searchParams.get('element');
+  if (!isScope(scope)) return json({ error: 'Invalid export scope.' }, { status: 400 });
+
+  const elementRequired = ['characters', 'team', 'element'].includes(scope);
+  if (elementRequired && !isElement(element)) {
+    return json({ error: 'Valid element is required for this export scope.' }, { status: 400 });
+  }
+
+  const db = getDb(env);
+  if (scope === 'full') return json(await buildRosterExport(db));
+  if (scope === 'owned-characters') return json(await buildOwnedCharactersExport(db));
+  if (scope === 'characters') return json(await buildElementCharactersExport(db, element));
+  if (scope === 'team') return json(await buildElementTeamExport(db, element));
+  return json(await buildElementPackageExport(db, element));
 };

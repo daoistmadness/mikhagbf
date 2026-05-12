@@ -236,6 +236,11 @@ async function runTests() {
         return response.json();
       });
       log('Export: recurring summary included', Boolean(recurringExport.recurring_tasks?.summary));
+
+      const exportPage = await page.goto('/export');
+      await page.selectOption('select', 'owned-characters');
+      const exportTypeSelected = await page.locator('select').first().inputValue();
+      log('Export page: scoped export type selectable', exportTypeSelected === 'owned-characters');
     } catch (err) {
       log('Recurring Tasks: stage failed', false, err.message);
     }

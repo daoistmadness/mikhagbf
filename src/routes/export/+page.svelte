@@ -2,9 +2,22 @@
 	import { onMount } from 'svelte';
 	import { apiFetch } from '$lib/api';
 
+	const exportScopes = [
+		{ value: 'full', label: 'Full Account Export', needsElement: false },
+		{ value: 'owned-characters', label: 'Owned Characters Only', needsElement: false },
+		{ value: 'characters', label: 'Characters by Element', needsElement: true },
+		{ value: 'team', label: 'Team by Element', needsElement: true },
+		{ value: 'element', label: 'Element Package', needsElement: true }
+	] as const;
+	const exportElements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
+	type ExportScope = typeof exportScopes[number]['value'];
+	type ExportElement = typeof exportElements[number];
+
 	let lastExport: string | null = null;
 	let downloading = false;
 	let downloadError: string | null = null;
+	let exportScope: ExportScope = 'full';
+	let exportElement: ExportElement = 'Fire';
 
 	let showPreview = false;
 	let previewData: string | null = null;
@@ -23,7 +36,9 @@
 		downloadError = null;
 		
 		try {
-			const res = await fetch('/api/export/roster');
+			const params = new URLSearchParams({ scope: exportScope });
+			if (exportScope !== 'full' && exportScopes.find((scope) => scope.value === exportScope)?.needsElement) params.set('element', exportElement);
+			const res = await fetch(`/api/export/roster?${params.toString()}`);
 			if (!res.ok) {
 				const data = await res.json().catch(() => ({})) as { error?: unknown };
 				throw new Error(typeof data.error === 'string' ? data.error : `HTTP Error ${res.status}`);
@@ -56,7 +71,9 @@
 			loadingPreview = true;
 			previewError = null;
 			try {
-				const data = await apiFetch<any>('/api/export/roster');
+				const params = new URLSearchParams({ scope: exportScope });
+				if (exportScope !== 'full' && exportScopes.find((scope) => scope.value === exportScope)?.needsElement) params.set('element', exportElement);
+				const data = await apiFetch<any>(`/api/export/roster?${params.toString()}`);
 				previewData = JSON.stringify(data, null, 2);
 			} catch (err: any) {
 				previewError = err.message || 'Failed to fetch preview data';
@@ -86,8 +103,28 @@
 	<div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
 		<h2 class="text-lg font-bold mb-2">Export Data</h2>
 		<p class="text-slate-600 mb-6 text-sm">
-			Download your complete roster, including owned characters, weapons, summons, and grid configurations as a JSON file.
+			Full export may be large. Scoped exports are recommended for AI chats when asking about one element or one team.
 		</p>
+		<div class="grid gap-4 md:grid-cols-2 mb-6">
+			<label class="block text-sm font-medium text-slate-700">
+				Export type
+				<select bind:value={exportScope} class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+					{#each exportScopes as scope}
+						<option value={scope.value}>{scope.label}</option>
+					{/each}
+				</select>
+			</label>
+			{#if exportScopes.find((scope) => scope.value === exportScope)?.needsElement}
+				<label class="block text-sm font-medium text-slate-700">
+					Element
+					<select bind:value={exportElement} class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+						{#each exportElements as element}
+							<option value={element}>{element}</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
+		</div>
 		
 		<div class="flex flex-col items-start gap-2">
 			<button 
@@ -100,7 +137,7 @@
 					Downloading...
 				{:else}
 					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-					Download roster JSON
+				Generate Export JSON
 				{/if}
 			</button>
 			

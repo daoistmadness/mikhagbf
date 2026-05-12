@@ -12,6 +12,12 @@ This document provides specialized instructions for AI models (Claude 3.5 Sonnet
 3.  Copy the entire JSON block.
 4.  Paste the JSON into your AI session alongside the **System Prompt** provided below.
 
+### Export selection guide
+- Use **Full Account Export** for whole-account analysis.
+- Use **Owned Characters Only** for roster overview and collection checks.
+- Use **Characters by Element** or **Team by Element** for specific team-building questions.
+- Use **Element Package** when the AI needs the related roster, team, and grid together for one element.
+
 ## 2. Agent System Prompt
 
 > [!TIP]
