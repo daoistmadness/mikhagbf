@@ -1,6 +1,6 @@
 import { expect, test, describe } from 'bun:test';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
+const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
 
 describe('Roster export scopes', () => {
   test('full export still works', async () => {

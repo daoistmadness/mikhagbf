@@ -3,11 +3,11 @@
 	import { apiFetch } from '$lib/api';
 
 	const exportScopes = [
-		{ value: 'full', label: 'Full Account Export', needsElement: false },
-		{ value: 'owned-characters', label: 'Owned Characters Only', needsElement: false },
-		{ value: 'characters', label: 'Characters by Element', needsElement: true },
-		{ value: 'team', label: 'Team by Element', needsElement: true },
-		{ value: 'element', label: 'Element Package', needsElement: true }
+		{ value: 'full', label: 'Full Account Export', needsElement: false, description: 'Best for whole-account planning. Largest payload.' },
+		{ value: 'owned-characters', label: 'Owned Characters Only', needsElement: false, description: 'Best for roster checks and collection gaps.' },
+		{ value: 'characters', label: 'Characters by Element', needsElement: true, description: 'Best for building a team from one element.' },
+		{ value: 'team', label: 'Team by Element', needsElement: true, description: 'Best for reviewing an existing saved team.' },
+		{ value: 'element', label: 'Element Package', needsElement: true, description: 'Best for tactical AI advice on one element. Includes roster, team, grid, weapons, and summons for that element.' }
 	] as const;
 	const exportElements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
 	type ExportScope = typeof exportScopes[number]['value'];
@@ -18,6 +18,7 @@
 	let downloadError: string | null = null;
 	let exportScope: ExportScope = 'full';
 	let exportElement: ExportElement = 'Fire';
+	$: selectedScope = exportScopes.find((scope) => scope.value === exportScope) ?? exportScopes[0];
 
 	let showPreview = false;
 	let previewData: string | null = null;
@@ -37,7 +38,7 @@
 		
 		try {
 			const params = new URLSearchParams({ scope: exportScope });
-			if (exportScope !== 'full' && exportScopes.find((scope) => scope.value === exportScope)?.needsElement) params.set('element', exportElement);
+			if (exportScope !== 'full' && selectedScope.needsElement) params.set('element', exportElement);
 			const res = await fetch(`/api/export/roster?${params.toString()}`);
 			if (!res.ok) {
 				const data = await res.json().catch(() => ({})) as { error?: unknown };
@@ -72,7 +73,7 @@
 			previewError = null;
 			try {
 				const params = new URLSearchParams({ scope: exportScope });
-				if (exportScope !== 'full' && exportScopes.find((scope) => scope.value === exportScope)?.needsElement) params.set('element', exportElement);
+				if (exportScope !== 'full' && selectedScope.needsElement) params.set('element', exportElement);
 				const data = await apiFetch<any>(`/api/export/roster?${params.toString()}`);
 				previewData = JSON.stringify(data, null, 2);
 			} catch (err: any) {
@@ -103,7 +104,7 @@
 	<div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
 		<h2 class="text-lg font-bold mb-2">Export Data</h2>
 		<p class="text-slate-600 mb-6 text-sm">
-			Full export may be large. Scoped exports are recommended for AI chats when asking about one element or one team.
+			Full export can be large. For raid or team-building questions, Element Package is usually better.
 		</p>
 		<div class="grid gap-4 md:grid-cols-2 mb-6">
 			<label class="block text-sm font-medium text-slate-700">
@@ -114,7 +115,7 @@
 					{/each}
 				</select>
 			</label>
-			{#if exportScopes.find((scope) => scope.value === exportScope)?.needsElement}
+			{#if selectedScope.needsElement}
 				<label class="block text-sm font-medium text-slate-700">
 					Element
 					<select bind:value={exportElement} class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
@@ -124,6 +125,20 @@
 					</select>
 				</label>
 			{/if}
+		</div>
+
+		<div class="mb-6 rounded-lg border border-blue-100 bg-blue-50 p-4">
+			<p class="text-sm font-bold text-blue-950">{selectedScope.label}</p>
+			<p class="mt-1 text-sm text-blue-900">{selectedScope.description}</p>
+		</div>
+
+		<div class="mb-6 grid gap-3 sm:grid-cols-2">
+			{#each exportScopes as scope}
+				<div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+					<p class="text-sm font-bold text-slate-900">{scope.label}</p>
+					<p class="mt-1 text-sm leading-5 text-slate-600">{scope.description}</p>
+				</div>
+			{/each}
 		</div>
 		
 		<div class="flex flex-col items-start gap-2">

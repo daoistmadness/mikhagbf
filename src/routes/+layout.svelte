@@ -4,16 +4,41 @@
 
 	let navOpen = false;
 
-	const links = [
-		{ href: '/readiness', label: 'Readiness' },
-		{ href: '/sync-tool', label: 'Sync Tool' },
-		{ href: '/roster/characters', label: 'Characters' },
-		{ href: '/roster/weapons', label: 'Weapons' },
-		{ href: '/roster/summons', label: 'Summons' },
-		{ href: '/grids', label: 'Grids' },
-		{ href: '/teams', label: 'Teams' },
-		{ href: '/recurring-tasks', label: 'Recurring Tasks' },
-		{ href: '/export', label: 'Export' }
+	const navGroups = [
+		{
+			label: 'Dashboard',
+			links: [
+				{ href: '/', label: 'Home' },
+				{ href: '/readiness', label: 'Readiness' }
+			]
+		},
+		{
+			label: 'Roster',
+			links: [
+				{ href: '/roster/characters', label: 'Characters' },
+				{ href: '/roster/weapons', label: 'Weapons' },
+				{ href: '/roster/summons', label: 'Summons' }
+			]
+		},
+		{
+			label: 'Builds',
+			links: [
+				{ href: '/grids', label: 'Grids' },
+				{ href: '/teams', label: 'Teams' }
+			]
+		},
+		{
+			label: 'Routine',
+			links: [{ href: '/recurring-tasks', label: 'Tasks' }]
+		},
+		{
+			label: 'Data',
+			links: [{ href: '/sync-tool', label: 'Sync Wiki Data' }]
+		},
+		{
+			label: 'AI',
+			links: [{ href: '/export', label: 'AI Export' }]
+		}
 	];
 
 	function toggleNav() {
@@ -45,19 +70,26 @@
 
 	<!-- Sidebar -->
 	<aside class="{navOpen ? 'block' : 'hidden'} md:block fixed md:relative z-10 w-64 h-full bg-white border-r border-slate-200 pt-16 md:pt-6 overflow-y-auto">
-		<nav class="px-4 space-y-2">
-			{#each links as link}
-				<a 
-					href={link.href}
-					on:click={closeNav}
-					class="block px-4 py-2 rounded-md text-sm font-medium transition-colors {
-						$page.url.pathname === link.href || $page.url.pathname.startsWith(link.href + '/') 
-						? 'bg-blue-100 text-blue-900' 
-						: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-					}"
-				>
-					{link.label}
-				</a>
+		<nav class="px-4 space-y-5">
+			{#each navGroups as group}
+				<div>
+					<p class="px-4 text-[11px] font-bold uppercase tracking-wide text-slate-400">{group.label}</p>
+					<div class="mt-1 space-y-1">
+						{#each group.links as link}
+							<a 
+								href={link.href}
+								on:click={closeNav}
+								class="block px-4 py-2 rounded-md text-sm font-medium transition-colors {
+									$page.url.pathname === link.href || (link.href !== '/' && $page.url.pathname.startsWith(link.href + '/')) 
+									? 'bg-blue-100 text-blue-900' 
+									: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+								}"
+							>
+								{link.label}
+							</a>
+						{/each}
+					</div>
+				</div>
 			{/each}
 		</nav>
 	</aside>

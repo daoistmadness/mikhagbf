@@ -5,7 +5,10 @@ const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 const IS_HEADED = process.argv.includes('--headed');
 
 async function runTests() {
-  const browser = await chromium.launch({ headless: !IS_HEADED });
+  const browser = await chromium.launch({
+    headless: !IS_HEADED,
+    args: ['--disable-setuid-sandbox', '--disable-seccomp-filter-sandbox']
+  });
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -16,6 +19,29 @@ async function runTests() {
   };
 
   try {
+    // 0. Dashboard
+    try {
+      await page.goto(`${BASE_URL}/`);
+      await page.waitForSelector('h1:has-text("GBF roster manager")', { timeout: 5000 });
+      log('Dashboard: page loaded', true);
+
+      const dashboardLinks = [
+        ['Sync Wiki Data', '/sync-tool'],
+        ['Mark Owned Characters', '/roster/characters'],
+        ['Build Grids', '/grids'],
+        ['Build Teams', '/teams'],
+        ['Check Readiness', '/readiness'],
+        ['AI Export', '/export']
+      ];
+
+      for (const [label, href] of dashboardLinks) {
+        const link = page.locator(`a[href="${href}"]:has-text("${label}")`).first();
+        log(`Dashboard: ${label} link exists`, await link.isVisible());
+      }
+    } catch (err) {
+      log('Dashboard: stage failed', false, err.message);
+    }
+
     // 1. Characters Page
     try {
       await page.goto(`${BASE_URL}/roster/characters`);
@@ -128,8 +154,21 @@ async function runTests() {
     // 5. Export Page
     try {
       await page.goto(`${BASE_URL}/export`);
-      const downloadBtn = await page.locator('button:has-text("Download roster JSON")');
+      const downloadBtn = await page.locator('button:has-text("Generate Export JSON")');
       log('Export: page loaded', await downloadBtn.isVisible());
+
+      const helperTexts = [
+        'Full export can be large. For raid or team-building questions, Element Package is usually better.',
+        'Best for whole-account planning. Largest payload.',
+        'Best for roster checks and collection gaps.',
+        'Best for building a team from one element.',
+        'Best for reviewing an existing saved team.',
+        'Best for tactical AI advice on one element. Includes roster, team, grid, weapons, and summons for that element.'
+      ];
+
+      for (const text of helperTexts) {
+        log(`Export: helper text visible - ${text.slice(0, 32)}`, await page.getByText(text).first().isVisible());
+      }
 
       await downloadBtn.click();
       // Check for error message
@@ -237,7 +276,7 @@ async function runTests() {
       });
       log('Export: recurring summary included', Boolean(recurringExport.recurring_tasks?.summary));
 
-      const exportPage = await page.goto('/export');
+      const exportPage = await page.goto(`${BASE_URL}/export`);
       await page.selectOption('select', 'owned-characters');
       const exportTypeSelected = await page.locator('select').first().inputValue();
       log('Export page: scoped export type selectable', exportTypeSelected === 'owned-characters');
