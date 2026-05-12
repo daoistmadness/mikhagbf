@@ -96,19 +96,30 @@ export async function getRecurringTasks(db: AppDb, options?: {
   await seedRecurringTaskTemplates(db);
   const templates = await db.select().from(recurringTaskTemplates).orderBy(asc(recurringTaskTemplates.sortOrder), asc(recurringTaskTemplates.title));
   const templateIds = templates.map((template) => template.id);
-  const [customizations, allStatuses] = templateIds.length === 0 ? [[], []] : await Promise.all([
+  const now = options?.now ?? new Date();
+  const relevantPeriodKeys = options?.periodKey
+    ? [options.periodKey]
+    : Array.from(new Set(templates.map((template) => getPeriodKey(template.frequency, now))));
+  const [customizations, relevantStatuses] = templateIds.length === 0 ? [[], []] : await Promise.all([
     db.select().from(recurringTaskCustomizations).where(inArray(recurringTaskCustomizations.templateId, templateIds)),
-    db.select().from(recurringTaskStatuses).where(inArray(recurringTaskStatuses.templateId, templateIds))
+    relevantPeriodKeys.length === 0
+      ? Promise.resolve([])
+      : db.select().from(recurringTaskStatuses).where(and(
+          inArray(recurringTaskStatuses.templateId, templateIds),
+          inArray(recurringTaskStatuses.periodKey, relevantPeriodKeys)
+        ))
   ]);
   const customizationByTemplate = new Map(customizations.map((row) => [row.templateId, row]));
-  const now = options?.now ?? new Date();
+  const statusByTemplateAndPeriod = new Map(
+    relevantStatuses.map((row) => [`${row.templateId}:${row.periodKey}`, row])
+  );
 
   return templates
     .filter((template) => !options?.frequency || options.frequency === 'all' || template.frequency === options.frequency)
     .map((template) => {
       const customization = customizationByTemplate.get(template.id);
       const periodKey = options?.periodKey ?? getPeriodKey(template.frequency, now);
-      const status = allStatuses.find((row) => row.templateId === template.id && row.periodKey === periodKey) ?? null;
+      const status = statusByTemplateAndPeriod.get(`${template.id}:${periodKey}`) ?? null;
       const isEnabled = customization?.isEnabled ?? true;
       return {
         ...template,
