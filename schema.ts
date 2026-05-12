@@ -66,9 +66,6 @@ export const gridWeaponSlotTypes = ['mainhand', 'basic', 'extra'] as const;
 export const gridSummonSlotTypes = ['main', 'friend', 'sub', 'sub_aura'] as const;
 export const teamTypes = ['FA', 'Manual', 'Burst', 'OTK'] as const;
 
-export const routineFrequencies = ['daily', 'weekly', 'monthly'] as const;
-export const routinePriorities = ['high', 'medium', 'low'] as const;
-export const routineCategories = ['raid', 'event', 'shop', 'resource', 'progression', 'other'] as const;
 export const recurringTaskFrequencies = ['daily', 'weekly', 'monthly'] as const;
 export const recurringTaskPriorities = ['high', 'medium', 'low', 'optional'] as const;
 export const recurringTaskCategories = [
@@ -229,26 +226,6 @@ export const teamCharacters = sqliteTable('team_characters', {
   characterUnique: uniqueIndex('team_characters_team_id_character_id_unique').on(table.teamId, table.characterId),
   slotIndexRange: check('team_characters_slot_index_range', sql`${table.slotIndex} BETWEEN 0 AND 4`)
 }));
-
-export const routineTasks = sqliteTable('routine_tasks', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  name: text('name').notNull(),
-  description: text('description').notNull().default(''),
-  frequency: text('frequency', { enum: routineFrequencies }).notNull(),
-  priority: text('priority', { enum: routinePriorities }).notNull(),
-  category: text('category', { enum: routineCategories }).notNull(),
-  rankRequirement: integer('rank_requirement'),
-  relatedElement: text('related_element', { enum: elements }),
-  relatedGoal: text('related_goal'),
-  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
-  completedAt: integer('completed_at'),
-  resetRule: text('reset_rule').notNull().default(''),
-  notes: text('notes').notNull().default(''),
-  source: text('source').notNull().default('custom'),
-  sortOrder: integer('sort_order').notNull().default(0),
-  createdAt: integer('created_at').notNull().default(nowMs),
-  updatedAt: integer('updated_at').notNull().default(nowMs)
-});
 
 export const recurringTaskTemplates = sqliteTable('recurring_task_templates', {
   id: integer('id').primaryKey({ autoIncrement: true }),
