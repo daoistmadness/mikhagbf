@@ -62,6 +62,26 @@
 	$: activeGrids = gridsByElement[form.element] ?? [];
 	$: activeGrid = activeGrids.find((grid) => grid.id === form.gridId) ?? null;
 
+	function teamStatus(team: Team) {
+		if (!team.grid) {
+			return { label: 'Missing grid', className: 'bg-rose-50 text-rose-700 border-rose-200' };
+		}
+
+		if (!team.mcClass.trim()) {
+			return { label: 'Missing MC class', className: 'bg-amber-50 text-amber-800 border-amber-200' };
+		}
+
+		if ((team.mcSkills ?? []).filter(Boolean).length === 0) {
+			return { label: 'Missing MC skill', className: 'bg-orange-50 text-orange-800 border-orange-200' };
+		}
+
+		if ((team.characters ?? []).length === 0) {
+			return { label: 'Missing characters', className: 'bg-slate-100 text-slate-700 border-slate-200' };
+		}
+
+		return { label: 'Complete', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+	}
+
 	onMount(loadData);
 
 	async function loadOwnedCharacters() {
@@ -367,6 +387,9 @@
 								</div>
 							</div>
 							<div class="flex items-center gap-2">
+								<span class="px-2 py-1 rounded text-xs font-bold border {teamStatus(team).className}">
+									{teamStatus(team).label}
+								</span>
 								<span class="px-2 py-1 rounded bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100">{team.type}</span>
 								<span class="px-2 py-1 rounded text-xs font-bold border {team.grid?.highlanderReady ? 'bg-green-50 text-green-700 border-green-100' : 'bg-slate-50 text-slate-500 border-slate-200'}">
 									{team.grid?.highlanderReady ? 'Highlander Ready' : 'Not Highlander'}

@@ -130,6 +130,51 @@ async function runTests() {
       log('Summons: stage failed', false, err.message);
     }
 
+    // 3b. Teams Page
+    try {
+      const teamElement = 'Earth';
+      const teamRoute = async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        await route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              {
+                id: 9999,
+                name: 'UI Test Team',
+                element: teamElement,
+                type: 'FA',
+                mcClass: '',
+                mcSkills: [],
+                mcNotes: '',
+                mainhandNote: '',
+                gridId: null,
+                notes: '',
+                grid: null,
+                characters: []
+              }
+            ]
+          })
+        });
+      };
+      const context = page.context();
+      await context.route('**/api/teams*', teamRoute);
+
+      await page.goto(`${BASE_URL}/teams?element=${teamElement}`);
+      await page.waitForSelector('h1:has-text("Teams")', { timeout: 5000 });
+      await page.waitForSelector('text=UI Test Team', { timeout: 5000 });
+      log('Teams: page loaded', true);
+
+      const teamNameVisible = await page.getByText('UI Test Team').first().isVisible();
+      const badgeVisible = await page.getByText('Missing grid').first().isVisible();
+
+      log('Teams: card visible', teamNameVisible);
+      log('Teams: completeness badge visible', badgeVisible);
+      await context.unroute('**/api/teams*', teamRoute);
+    } catch (err) {
+      log('Teams: stage failed', false, err.message);
+    }
+
     // 4. Grid Builder
     try {
       await page.goto(`${BASE_URL}/grids/Earth`);
@@ -138,6 +183,10 @@ async function runTests() {
       
       const title = await page.innerText('h1');
       log('Grid Builder: Earth page loaded', title.includes('Earth'));
+      log('Grid Builder: weapon counter visible', await page.getByText(/Weapons \d+\/13/).first().isVisible());
+      log('Grid Builder: summon counter visible', await page.getByText(/Summons \d+\/8/).first().isVisible());
+      log('Grid Builder: basic slot counter visible', await page.getByText(/Basic Slots \d+\/9/).first().isVisible());
+      log('Grid Builder: sub aura counter visible', await page.getByText(/Sub Aura \d+\/2/).first().isVisible());
 
       const mainhandDropdown = await page.locator('label:has-text("Mainhand") + select').isVisible();
       log('Grid Builder: mainhand dropdown exists', mainhandDropdown);
@@ -183,6 +232,7 @@ async function runTests() {
       await page.goto(`${BASE_URL}/recurring-tasks`);
       await page.waitForSelector('h1:has-text("Recurring Tasks")', { timeout: 5000 });
       log('Recurring Tasks: page loaded', true);
+      log('Recurring Tasks: remaining high priority section visible', await page.getByRole('heading', { name: 'Remaining High Priority' }).isVisible());
 
       const dailyTask = page.locator('[data-task-title="Check Home Page / login rewards / news"]');
       await dailyTask.waitFor({ timeout: 5000 });
@@ -204,6 +254,7 @@ async function runTests() {
       log('Recurring Tasks: weekly defaults visible', await page.locator('[data-task-title="Clear Weekly Skyscope Missions"]').isVisible());
       await page.getByRole('button', { name: 'monthly', exact: true }).click();
       log('Recurring Tasks: monthly defaults visible', await page.locator('[data-task-title="Clear Monthly Skyscope Missions"]').isVisible());
+      log('Recurring Tasks: customize button visible', await page.getByRole('button', { name: 'Customize', exact: true }).first().isVisible());
 
       await page.getByRole('button', { name: 'daily', exact: true }).click();
       await dailyTask.getByRole('button', { name: 'Disable', exact: true }).click();

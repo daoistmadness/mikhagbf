@@ -59,6 +59,26 @@
 
 	$: if (element) loadData(element, Number($page.url.searchParams.get('grid_id')) || null);
 
+	function countFilled(slots: GridSlot[]) {
+		return slots.filter(Boolean).length;
+	}
+
+	$: weaponCounts = {
+		mainhand: countFilled(gridState.weapons.mainhand),
+		basic: countFilled(gridState.weapons.basic),
+		extra: countFilled(gridState.weapons.extra)
+	};
+
+	$: summonCounts = {
+		main: countFilled(gridState.summons.main),
+		friend: countFilled(gridState.summons.friend),
+		sub: countFilled(gridState.summons.sub),
+		subAura: countFilled(gridState.summons.sub_aura)
+	};
+
+	$: totalWeaponCount = weaponCounts.mainhand + weaponCounts.basic + weaponCounts.extra;
+	$: totalSummonCount = summonCounts.main + summonCounts.friend + summonCounts.sub + summonCounts.subAura;
+
 	async function loadData(el: string, requestedGridId: number | null = null) {
 		loading = true;
 		error = null;
@@ -322,6 +342,10 @@
 					<span class="text-slate-500 text-sm font-medium px-3 py-1 bg-slate-100 rounded border border-slate-200">Empty Grid</span>
 				{/if}
 			</h1>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<span class="rounded border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700">Weapons {totalWeaponCount}/13</span>
+				<span class="rounded border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700">Summons {totalSummonCount}/8</span>
+			</div>
 			<p class="text-sm text-slate-500 mt-1">{currentGrid?.name ?? `No ${element} grid selected`}</p>
 		</div>
 		<button on:click={exportRoster} class="bg-slate-800 text-white px-4 py-2 rounded text-sm font-medium hover:bg-slate-900 transition-colors">
@@ -379,10 +403,16 @@
 		<div class="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
 			<!-- Weapons Section -->
 			<div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
-				<h2 class="text-lg font-bold mb-4 border-b pb-2">Weapons</h2>
+				<h2 class="text-lg font-bold mb-4 border-b pb-2 flex items-center justify-between gap-3">
+					<span>Weapons</span>
+					<span class="text-sm font-semibold text-slate-500">Weapons {totalWeaponCount}/13</span>
+				</h2>
 				<div class="space-y-6">
 					<div>
-						<label for="weapon-mainhand" class="block text-sm font-bold text-slate-700 mb-1">Mainhand</label>
+						<label for="weapon-mainhand" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+							<span>Mainhand</span>
+							<span class="text-xs font-semibold text-slate-500">{weaponCounts.mainhand}/1</span>
+						</label>
 						<select 
 							id="weapon-mainhand"
 							value={gridState.weapons.mainhand[0] ? `${gridState.weapons.mainhand[0].id}-${gridState.weapons.mainhand[0].stars}` : ''}
@@ -394,7 +424,10 @@
 						</select>
 					</div>
 					<div>
-						<p class="block text-sm font-bold text-slate-700 mb-2">Basic Slots</p>
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+							<span>Basic Slots</span>
+							<span class="text-xs font-semibold text-slate-500">{weaponCounts.basic}/9</span>
+						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 							{#each Array(9) as _, i (i)}
 								<div>
@@ -413,7 +446,10 @@
 						</div>
 					</div>
 					<div class="pt-4 border-t border-slate-100">
-						<p class="block text-sm font-bold text-purple-700 mb-2">Extra Slots</p>
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-purple-700">
+							<span>Extra Slots</span>
+							<span class="text-xs font-semibold text-purple-500">{weaponCounts.extra}/3</span>
+						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 							{#each Array(3) as _, i (i)}
 								<div>
@@ -436,11 +472,17 @@
 
 			<!-- Summons Section -->
 			<div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
-				<h2 class="text-lg font-bold mb-4 border-b pb-2">Summons</h2>
+				<h2 class="text-lg font-bold mb-4 border-b pb-2 flex items-center justify-between gap-3">
+					<span>Summons</span>
+					<span class="text-sm font-semibold text-slate-500">Summons {totalSummonCount}/8</span>
+				</h2>
 				<div class="space-y-6">
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div>
-							<label for="summon-main" class="block text-sm font-bold text-slate-700 mb-1">Main</label>
+							<label for="summon-main" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+								<span>Main</span>
+								<span class="text-xs font-semibold text-slate-500">{summonCounts.main}/1</span>
+							</label>
 							<select 
 								id="summon-main"
 								value={gridState.summons.main[0] ? `${gridState.summons.main[0].id}-${gridState.summons.main[0].stars}` : ''}
@@ -452,7 +494,10 @@
 							</select>
 						</div>
 						<div>
-							<label for="summon-friend" class="block text-sm font-bold text-slate-700 mb-1">Friend</label>
+							<label for="summon-friend" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+								<span>Friend</span>
+								<span class="text-xs font-semibold text-slate-500">{summonCounts.friend}/1</span>
+							</label>
 							<select 
 								id="summon-friend"
 								value={gridState.summons.friend[0] ? `${gridState.summons.friend[0].id}-${gridState.summons.friend[0].stars}` : ''}
@@ -465,7 +510,10 @@
 						</div>
 					</div>
 					<div>
-						<p class="block text-sm font-bold text-slate-700 mb-2">Sub Slots</p>
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+							<span>Sub Slots</span>
+							<span class="text-xs font-semibold text-slate-500">{summonCounts.sub}/4</span>
+						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							{#each Array(4) as _, i (i)}
 								<div>
@@ -484,7 +532,10 @@
 						</div>
 					</div>
 					<div class="pt-4 border-t border-slate-100">
-						<p class="block text-sm font-bold text-blue-700 mb-2">Sub Aura</p>
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-blue-700">
+							<span>Sub Aura</span>
+							<span class="text-xs font-semibold text-blue-500">{summonCounts.subAura}/2</span>
+						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							{#each Array(2) as _, i (i)}
 								<div>

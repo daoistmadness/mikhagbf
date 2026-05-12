@@ -29,6 +29,7 @@
   let draftPriority: Priority = 'medium';
 
   $: visibleTasks = tasks.filter((task) => task.frequency === activeFrequency && (!hideDisabled || task.is_enabled));
+  $: remainingHighPriorityTasks = tasks.filter((task) => task.frequency === activeFrequency && task.is_enabled && !task.status.is_completed && task.effective_priority === 'high');
   $: counts = frequencies.reduce((acc, frequency) => {
     const relevant = tasks.filter((task) => task.frequency === frequency && task.is_enabled);
     acc[frequency] = { complete: relevant.filter((task) => task.status.is_completed).length, total: relevant.length };
@@ -126,6 +127,34 @@
     </label>
   </section>
 
+  <section class="rounded-md border border-slate-200 bg-white p-4">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">Remaining High Priority</h2>
+        <p class="text-sm text-slate-600">Current period: {activeFrequency}</p>
+      </div>
+      <span class="rounded bg-slate-100 px-2 py-1 text-xs font-semibold uppercase text-slate-600">{remainingHighPriorityTasks.length} remaining</span>
+    </div>
+
+    {#if remainingHighPriorityTasks.length > 0}
+      <ul class="mt-4 space-y-2">
+        {#each remainingHighPriorityTasks as task (task.id)}
+          <li class="rounded border border-slate-200 bg-slate-50 px-3 py-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-medium text-slate-900">{task.title}</span>
+              <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{task.category}</span>
+              {#if task.minRank}
+                <span class="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Rank {task.minRank}+</span>
+              {/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="mt-4 text-sm text-slate-600">No high-priority tasks remaining.</p>
+    {/if}
+  </section>
+
   <section class="space-y-3">
     {#each visibleTasks as task}
       <article data-task-title={task.title} class="rounded-md border border-slate-200 bg-white p-4">
@@ -158,7 +187,7 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button class="rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => skip(task)}>Skip</button>
-            <button class="rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => openCustomize(task)}>Notes</button>
+            <button class="rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => openCustomize(task)}>Customize</button>
             <button class="rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => toggleEnabled(task)}>{task.is_enabled ? 'Disable' : 'Enable'}</button>
           </div>
         </div>
