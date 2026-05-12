@@ -85,6 +85,13 @@
       "when": 1778556033108,
       "tag": "0011_recurring_task_statuses_period_key_template_id_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1778559331391,
+      "tag": "0012_worried_lord_hawal",
+      "breakpoints": true
     }
   ]
 }
