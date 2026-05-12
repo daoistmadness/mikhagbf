@@ -3,6 +3,10 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { summonCopies } from '../../../../../../schema';
 
+function badRequest(message: string) {
+  return json({ error: message }, { status: 400 });
+}
+
 export const GET: RequestHandler = async ({ params, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
@@ -11,7 +15,7 @@ export const GET: RequestHandler = async ({ params, platform }) => {
 
   const id = parseInt(params.id ?? '');
   if (isNaN(id)) {
-    return json({ error: 'Invalid summon ID.' }, { status: 400 });
+    return badRequest('Invalid summon ID.');
   }
 
   const db = getDb(env);
@@ -32,20 +36,20 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
 
   const summonId = parseInt(params.id ?? '');
   if (isNaN(summonId)) {
-    return json({ error: 'Invalid summon ID.' }, { status: 400 });
+    return badRequest('Invalid summon ID.');
   }
 
   let body: any;
   try {
     body = await request.json();
   } catch {
-    return json({ error: 'Invalid JSON body.' }, { status: 400 });
+    return badRequest('Invalid JSON body.');
   }
 
   const { stars, quantity, notes } = body;
 
-  if (typeof stars !== 'number' || stars < 0 || stars > 5) {
-    return json({ error: 'Invalid stars value (0-5).' }, { status: 400 });
+  if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0 || stars > 5) {
+    return badRequest('Invalid stars value (0-5).');
   }
 
   const db = getDb(env);
@@ -58,26 +62,35 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     return json({ message: 'Copy removed', data: null });
   }
 
-  if (typeof quantity !== 'number' || quantity < 1) {
-    return json({ error: 'Quantity must be at least 1.' }, { status: 400 });
+  if (quantity !== undefined && (!Number.isInteger(quantity) || quantity < 1)) {
+    return badRequest('Quantity must be a positive integer, or 0 to remove the copy state.');
   }
 
-  // Upsert Logic
+  const existingRows = await db
+    .select()
+    .from(summonCopies)
+    .where(and(eq(summonCopies.summonId, summonId), eq(summonCopies.stars, stars)))
+    .limit(1);
+  const existing = existingRows[0];
+  const nextQuantity = quantity ?? existing?.quantity ?? 1;
+  const nextNotes = notes !== undefined ? String(notes) : existing?.notes ?? '';
+  const now = Date.now();
+
   const result = await db
     .insert(summonCopies)
     .values({
       summonId,
       stars,
-      quantity,
-      notes: notes ?? '',
-      updatedAt: Date.now()
+      quantity: nextQuantity,
+      notes: nextNotes,
+      updatedAt: now
     })
     .onConflictDoUpdate({
       target: [summonCopies.summonId, summonCopies.stars],
       set: {
-        quantity,
-        notes: notes ?? '',
-        updatedAt: Date.now()
+        quantity: nextQuantity,
+        notes: nextNotes,
+        updatedAt: now
       }
     })
     .returning();

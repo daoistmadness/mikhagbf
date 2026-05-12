@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, like, sql } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { elements, weaponCopies, weaponSeries, weapons, weaponTypes } from '../../../../schema';
@@ -52,6 +52,7 @@ export const GET: RequestHandler = async ({ url, platform }) => {
   const seriesParam = url.searchParams.get('series');
   const typeParam = url.searchParams.get('type');
   const ownedOnly = url.searchParams.get('owned') === 'true';
+  const nameParam = url.searchParams.get('name')?.trim();
 
   const filters = [];
 
@@ -67,32 +68,31 @@ export const GET: RequestHandler = async ({ url, platform }) => {
     if (!isValidType(typeParam)) return badRequest('Invalid type filter.');
     filters.push(eq(weapons.type, typeParam));
   }
-
-  // 1. Get total count (applying filters)
-  let countQuery = db.select({ count: sql<number>`count(*)` }).from(weapons);
-  
+  if (nameParam) {
+    filters.push(like(weapons.name, `%${nameParam}%`));
+  }
   if (ownedOnly) {
-    // To count only owned weapons, we must join weaponCopies
-    countQuery = countQuery
-      .innerJoin(weaponCopies, eq(weapons.id, weaponCopies.weaponId))
-      .where(filters.length > 0 ? and(...filters) : undefined) as any;
-  } else {
-    countQuery = countQuery.where(filters.length > 0 ? and(...filters) : undefined) as any;
+    filters.push(
+      exists(
+        db
+          .select()
+          .from(weaponCopies)
+          .where(eq(weaponCopies.weaponId, weapons.id))
+      )
+    );
   }
 
-  const [{ count }] = await countQuery;
+  // 1. Get total count (applying filters)
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(weapons)
+    .where(filters.length > 0 ? and(...filters) : undefined);
 
   // 2. Fetch paginated weapon IDs first
   let weaponQuery = db
     .select({ id: weapons.id })
     .from(weapons)
     .where(filters.length > 0 ? and(...filters) : undefined);
-
-  if (ownedOnly) {
-    weaponQuery = weaponQuery
-      .innerJoin(weaponCopies, eq(weapons.id, weaponCopies.weaponId))
-      .groupBy(weapons.id) as any;
-  }
 
   const paginatedWeaponIds = await weaponQuery
     .orderBy(desc(weapons.updatedAt), desc(weapons.id))
@@ -121,15 +121,23 @@ export const GET: RequestHandler = async ({ url, platform }) => {
   for (const row of allRows) {
     const { weapon, copy } = row;
     if (!weaponsMap.has(weapon.id)) {
-      weaponsMap.set(weapon.id, { ...weapon, copies: [] });
+      weaponsMap.set(weapon.id, { ...weapon, isOwned: false, totalCopies: 0, copies: [] });
     }
     if (copy) {
-      weaponsMap.get(weapon.id).copies.push(copy);
+      const item = weaponsMap.get(weapon.id);
+      item.copies.push(copy);
+      item.totalCopies += copy.quantity;
+      item.isOwned = item.totalCopies > 0;
     }
   }
 
   // Sort the map results by the same order as IDs to maintain pagination sequence
-  const result = ids.map(id => weaponsMap.get(id)).filter(Boolean);
+  const result = ids.map(id => {
+    const weapon = weaponsMap.get(id);
+    if (!weapon) return null;
+    weapon.copies = weapon.copies.sort((a: any, b: any) => b.stars - a.stars);
+    return weapon;
+  }).filter(Boolean);
 
   return json({
     data: result,

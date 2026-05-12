@@ -2,9 +2,9 @@
 	import { page } from '$app/stores';
 	import { apiFetch } from '$lib/api';
 
-	$: element = $page.params.element;
+	$: element = $page.params.element ?? '';
 
-	type WeaponCopy = { stars: number; quantity: number };
+	type WeaponCopy = { stars: number; quantity: number; awakeningType?: string; awakeningLevel?: number };
 	type Weapon = { id: number; name: string; element: string; copies: WeaponCopy[] };
 	
 	type SummonCopy = { stars: number; quantity: number };
@@ -232,28 +232,54 @@
 		}
 	}
 
-	function handleSelection(e: Event, type: 'weapon' | 'summon', slotType: any, slotIndex: number) {
+	function handleSelection(
+		e: Event,
+		type: 'weapon',
+		slotType: 'mainhand' | 'basic' | 'extra',
+		slotIndex: number
+	): void;
+	function handleSelection(
+		e: Event,
+		type: 'summon',
+		slotType: 'main' | 'friend' | 'sub' | 'sub_aura',
+		slotIndex: number
+	): void;
+	function handleSelection(
+		e: Event,
+		type: 'weapon' | 'summon',
+		slotType: 'mainhand' | 'basic' | 'extra' | 'main' | 'friend' | 'sub' | 'sub_aura',
+		slotIndex: number
+	) {
 		const val = (e.target as HTMLSelectElement).value;
-		const original = type === 'weapon' ? gridState.weapons[slotType][slotIndex] : gridState.summons[slotType][slotIndex];
 		
 		if (!val) {
-			if (type === 'weapon') updateWeaponSlot(slotType, slotIndex, null, original);
-			else updateSummonSlot(slotType, slotIndex, null, original);
+			if (type === 'weapon') {
+				const weaponSlotType = slotType as 'mainhand' | 'basic' | 'extra';
+				updateWeaponSlot(weaponSlotType, slotIndex, null, gridState.weapons[weaponSlotType][slotIndex]);
+			} else {
+				const summonSlotType = slotType as 'main' | 'friend' | 'sub' | 'sub_aura';
+				updateSummonSlot(summonSlotType, slotIndex, null, gridState.summons[summonSlotType][slotIndex]);
+			}
 			return;
 		}
 
 		const [id, stars] = val.split('-').map(Number);
 		const selection = { id, stars };
 
-		if (type === 'weapon') updateWeaponSlot(slotType, slotIndex, selection, original);
-		else updateSummonSlot(slotType, slotIndex, selection, original);
+		if (type === 'weapon') {
+			const weaponSlotType = slotType as 'mainhand' | 'basic' | 'extra';
+			updateWeaponSlot(weaponSlotType, slotIndex, selection, gridState.weapons[weaponSlotType][slotIndex]);
+		} else {
+			const summonSlotType = slotType as 'main' | 'friend' | 'sub' | 'sub_aura';
+			updateSummonSlot(summonSlotType, slotIndex, selection, gridState.summons[summonSlotType][slotIndex]);
+		}
 	}
 
 	// Flatten pools for dropdowns
 	$: flatWeaponOptions = weaponPool.flatMap(w => 
 		w.copies.map(c => ({
 			key: `${w.id}-${c.stars}`,
-			label: `${w.name} (${c.stars}★ ×${c.quantity})`,
+			label: `${w.name} (${c.stars}★ ×${c.quantity}${c.awakeningType && c.awakeningType !== 'None' ? `, ${c.awakeningType} Awakening ${c.awakeningLevel ?? 0}` : ''})`,
 			element: w.element
 		}))
 	).sort((a, b) => a.label.localeCompare(b.label));

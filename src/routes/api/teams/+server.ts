@@ -19,6 +19,8 @@ type TeamPayload = {
   type?: TeamType;
   mc_class?: string;
   mc_skills?: string[];
+  mc_notes?: string;
+  mainhand_note?: string;
   grid_id?: number | null;
   notes?: string;
   characters?: TeamCharacterPayload[];
@@ -57,7 +59,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
 
 function normalizeSkills(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, 3).map((skill) => String(skill ?? '').trim()).filter(Boolean);
+  return value.slice(0, 4).map((skill) => String(skill ?? '').trim());
 }
 
 async function assertMatchingGrid(db: ReturnType<typeof getDb>, gridId: number | null | undefined, element: Element) {
@@ -197,6 +199,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
         type: payload.type,
         mcClass: payload.mc_class?.trim() ?? '',
         mcSkills: normalizeSkills(payload.mc_skills),
+        mcNotes: payload.mc_notes?.trim() ?? '',
+        mainhandNote: payload.mainhand_note?.trim() ?? '',
         gridId: payload.grid_id ?? null,
         notes: payload.notes?.trim() ?? '',
         updatedAt: Date.now()
@@ -242,6 +246,8 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
     if (payload.type !== undefined) updates.type = payload.type;
     if (payload.mc_class !== undefined) updates.mcClass = payload.mc_class.trim();
     if (payload.mc_skills !== undefined) updates.mcSkills = normalizeSkills(payload.mc_skills);
+    if (payload.mc_notes !== undefined) updates.mcNotes = payload.mc_notes.trim();
+    if (payload.mainhand_note !== undefined) updates.mainhandNote = payload.mainhand_note.trim();
     if (payload.grid_id !== undefined) updates.gridId = payload.grid_id;
     if (payload.notes !== undefined) updates.notes = payload.notes.trim();
 

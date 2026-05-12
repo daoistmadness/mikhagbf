@@ -15,6 +15,8 @@
 		type: string;
 		mcClass: string;
 		mcSkills: string[];
+		mcNotes: string;
+		mainhandNote: string;
 		gridId: number | null;
 		notes: string;
 		grid: { id: number; name: string; element: string; category: string; highlanderReady: boolean } | null;
@@ -40,7 +42,9 @@
 			element,
 			type: 'FA',
 			mcClass: '',
-			mcSkills: ['', '', ''],
+			mcSkills: ['', '', '', ''],
+			mcNotes: '',
+			mainhandNote: '',
 			gridId: null as number | null,
 			notes: '',
 			slots: Array.from({ length: 5 }, (_, slotIndex) => ({ slotIndex, characterId: null as number | null, isEssential: false }))
@@ -85,10 +89,30 @@
 			teams = teamRes.data ?? [];
 			characters = charRes ?? [];
 			grids = gridRes.data ?? [];
+			applyRouteParams();
 		} catch (err: any) {
 			actionError = err.message || 'Failed to load teams';
 		} finally {
 			loading = false;
+		}
+	}
+
+	function applyRouteParams() {
+		const params = new URLSearchParams(window.location.search);
+		const element = params.get('element');
+		const teamId = Number(params.get('team_id'));
+
+		if (element && elements.includes(element)) {
+			activeElement = element;
+			if (!showCreate) form = emptyForm(element);
+		}
+
+		if (Number.isInteger(teamId) && teamId > 0) {
+			const team = teams.find((item) => item.id === teamId);
+			if (team) {
+				activeElement = team.element;
+				editTeam(team);
+			}
 		}
 	}
 
@@ -117,7 +141,9 @@
 		form.name = team.name;
 		form.type = team.type;
 		form.mcClass = team.mcClass;
-		form.mcSkills = [...(team.mcSkills ?? []), '', '', ''].slice(0, 3);
+		form.mcSkills = [...(team.mcSkills ?? []), '', '', '', ''].slice(0, 4);
+		form.mcNotes = team.mcNotes ?? '';
+		form.mainhandNote = team.mainhandNote ?? '';
 		form.gridId = team.gridId;
 		form.notes = team.notes;
 		for (const slot of team.characters) {
@@ -150,6 +176,8 @@
 				type: form.type,
 				mc_class: form.mcClass,
 				mc_skills: form.mcSkills,
+				mc_notes: form.mcNotes,
+				mainhand_note: form.mainhandNote,
 				grid_id: form.gridId,
 				notes: form.notes,
 				characters: form.slots
@@ -247,17 +275,28 @@
 				</div>
 			</div>
 
-			<div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mt-4">
+			<div class="grid grid-cols-1 lg:grid-cols-5 gap-4 mt-4">
 				<div>
 					<label for="team-mc-class" class="block text-xs text-slate-500 mb-1">MC Class</label>
 					<input id="team-mc-class" bind:value={form.mcClass} placeholder="Manadiver" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
 				</div>
-				{#each [0, 1, 2] as index (index)}
+				{#each [0, 1, 2, 3] as index (index)}
 					<div>
-						<label for="team-skill-{index}" class="block text-xs text-slate-500 mb-1">Skill {index + 1}</label>
+						<label for="team-skill-{index}" class="block text-xs text-slate-500 mb-1">Skill {index + 1}{index === 3 ? ' (Optional)' : ''}</label>
 						<input id="team-skill-{index}" bind:value={form.mcSkills[index]} class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
 					</div>
 				{/each}
+			</div>
+
+			<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+				<div>
+					<label for="team-mc-notes" class="block text-xs text-slate-500 mb-1">MC Notes / Manatura</label>
+					<input id="team-mc-notes" bind:value={form.mcNotes} placeholder="e.g. Leviathan Minimo" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+				</div>
+				<div>
+					<label for="team-mainhand" class="block text-xs text-slate-500 mb-1">Mainhand Note</label>
+					<input id="team-mainhand" bind:value={form.mainhandNote} placeholder="e.g. Hraesvelgr" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+				</div>
 			</div>
 
 			<div class="mt-5 grid grid-cols-1 xl:grid-cols-5 gap-3">

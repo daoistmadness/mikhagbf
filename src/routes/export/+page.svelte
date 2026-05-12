@@ -25,8 +25,8 @@
 		try {
 			const res = await fetch('/api/export/roster');
 			if (!res.ok) {
-				const data = await res.json().catch(() => ({}));
-				throw new Error(data.error || `HTTP Error ${res.status}`);
+				const data = await res.json().catch(() => ({})) as { error?: unknown };
+				throw new Error(typeof data.error === 'string' ? data.error : `HTTP Error ${res.status}`);
 			}
 			
 			const blob = await res.blob();

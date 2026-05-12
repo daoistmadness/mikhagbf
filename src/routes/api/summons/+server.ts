@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, like, sql } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { elements, summonCopies, summonSeries, summons } from '../../../../schema';
@@ -44,6 +44,7 @@ export const GET: RequestHandler = async ({ url, platform }) => {
   const elementParam = url.searchParams.get('element');
   const seriesParam = url.searchParams.get('series');
   const ownedOnly = url.searchParams.get('owned') === 'true';
+  const nameParam = url.searchParams.get('name')?.trim();
 
   const filters = [];
 
@@ -54,6 +55,9 @@ export const GET: RequestHandler = async ({ url, platform }) => {
   if (seriesParam) {
     if (!isValidSeries(seriesParam)) return badRequest('Invalid series filter.');
     filters.push(eq(summons.series, seriesParam));
+  }
+  if (nameParam) {
+    filters.push(like(summons.name, `%${nameParam}%`));
   }
   if (ownedOnly) {
     filters.push(
@@ -102,14 +106,22 @@ export const GET: RequestHandler = async ({ url, platform }) => {
   for (const row of allRows) {
     const { summon, copy } = row;
     if (!summonsMap.has(summon.id)) {
-      summonsMap.set(summon.id, { ...summon, copies: [] });
+      summonsMap.set(summon.id, { ...summon, isOwned: false, totalCopies: 0, copies: [] });
     }
     if (copy) {
-      summonsMap.get(summon.id).copies.push(copy);
+      const item = summonsMap.get(summon.id);
+      item.copies.push(copy);
+      item.totalCopies += copy.quantity;
+      item.isOwned = item.totalCopies > 0;
     }
   }
 
-  const result = ids.map(id => summonsMap.get(id)).filter(Boolean);
+  const result = ids.map(id => {
+    const summon = summonsMap.get(id);
+    if (!summon) return null;
+    summon.copies = summon.copies.sort((a: any, b: any) => b.stars - a.stars);
+    return summon;
+  }).filter(Boolean);
 
   return json({
     data: result,

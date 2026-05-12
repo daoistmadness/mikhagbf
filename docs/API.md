@@ -1,84 +1,81 @@
-# API Reference (API.md)
+# [API.md]
+# [API endpoint documentation and data standards]
+# [Tech Stack: SvelteKit / Bun / Cloudflare D1]
 
-All endpoints return JSON and expect `Content-Type: application/json` for requests with bodies.
+# API Reference
 
-## 1. Resource CRUD Endpoints
+All endpoints return JSON and expect `application/json`.
 
-Endpoints for managing individual roster items.
+## 1. Resource CRUD
 
-### **Characters**
+### Characters, Weapons, & Summons
+- `GET /api/[type]` - List all items.
+- `POST /api/[type]` - Create registry item.
+- `PUT /api/[type]` - Update metadata/notes.
+- `DELETE /api/[type]` - Remove item.
 
-- **`GET /api/characters`**: Returns all characters.
-- **`POST /api/characters`**: Create a new character (registry).
-- **`PUT /api/characters`**: Update character notes/ownership (requires `id`).
-- **`DELETE /api/characters`**: Delete a character.
+### Inventory Copies
+- `GET /api/[weapons|summons]/[id]/copies` - List owned copies.
+- `POST /api/[weapons|summons]/[id]/copies` - Upsert a copy (stars, quantity).
 
-### **Weapons**
+### Grids & Teams
+- `GET /api/grids/[element]` - Get active grid.
+- `POST /api/grids/[element]` - Save grid config.
+- `GET /api/teams` - List teams.
+- `POST /api/teams` - Save/Update team (binds characters to grid).
 
-- **`GET /api/weapons`**: Returns all weapons, including an array of `copies` per weapon.
-- **`POST /api/weapons`**: Create a new weapon (registry).
-- **`PUT /api/weapons`**: Update weapon registry metadata (Name, Element, Type, Series).
-- **`DELETE /api/weapons`**: Delete a weapon registry item (and all its copies).
+## 2. Services
 
-#### **Weapon Copies**
+### Sync
+- `POST /api/sync/import/[type]` - Batch import from browser sync.
 
-- **`GET /api/weapons/[id]/copies`**: Returns all inventory copies for a specific weapon.
-- **`POST /api/weapons/[id]/copies`**: Upsert an inventory copy.
-  - Payload: `{ "stars": 0-5, "quantity": number, "awakening_type": string, "awakening_level": 0-9, "notes": string }`
-  - Note: Setting `quantity: 0` deletes the copy for that star level.
+### Export (`/api/export/roster`)
 
-### **Summons**
+**GET** `/api/export/roster`
+Returns the complete JSON representation of the player's account. Optimized for external AI advisor usage.
 
-- **`GET /api/summons`**: Returns all summons, including an array of `copies`.
-- **`POST /api/summons`**: Create a new summon (registry).
+**Schema Version:** `1.0.0`
 
-#### **Summon Copies**
+#### Key Object Structures
 
-- **`GET /api/summons/[id]/copies`**: Returns all inventory copies for a specific summon.
-- **`POST /api/summons/[id]/copies`**: Upsert an inventory copy.
-  - Payload: `{ "stars": 0-5, "quantity": number, "notes": string }`
+- **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, and important `notes` regarding interpreting the payload.
+- **`readiness_summary`**: High-level status of the account, detailing the count of incomplete teams and empty grids.
+- **`characters`**: Flat array of characters with an `is_owned` boolean.
+- **`weapons` / `summons`**: Output with exact copy states.
+  - `is_owned`: Boolean indicating possession.
+  - `total_copies`: Total quantity.
+  - `copies`: Array containing `stars`, `quantity`, `awakening_type` (weapons only), `awakening_level`, and `notes`.
+- **`grids`**: Object keyed by element (e.g., `grids.Fire`, `grids.Water`). Lists all weapons/summons grouped by slot, along with highlander metrics and linked team counts.
+- **`teams`**: Object keyed by element.
+  - `is_complete`: Boolean determining if the team is viable (has a matching linked grid, assigned characters, MC class, and at least 1 MC skill).
+  - `missing_setup`: Array of strings explaining why `is_complete` is false.
+  - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
+  - `characters`: Array of characters explicitly defined with `slot_index`, `position` (frontline/backline), `character_id`, `character_name`, `element`, and `is_essential`.
+- **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
 
-### **Grids**
-
-- **`GET /api/grids/[element]`**: Returns the latest grid for an element.
-- **`POST /api/grids/[element]`**: Update/Save the grid configuration.
-- **`DELETE /api/grids/[element]`**: Delete a grid (forbidden if linked to a Team).
-
-### **Teams**
-
-- **`GET /api/teams`**: Returns all teams grouped by element.
-- **`POST /api/teams`**: Create or update a team.
-  - Payload: `{ "id": number (optional), "name": string, "element": string, "type": string, "grid_id": number, "mc_class": string, "characters": Array<{ characterId: number, slotIndex: 0-4, isEssential: boolean }> }`
-- **`DELETE /api/teams`**: Delete a team (requires `id` in payload).
-
----
-
-## 2. Infrastructure & Data Endpoints
-
-### **Sync Service**
-- **`POST /api/sync/import/[characters|weapons|summons]`**: Batch import registry items from the wiki.
-  - **Request Body**: `{ rows: [...] }`
-  - **Logic**: Performs a batch upsert. Matches existing records by name.
-  - **Preservation**: Does NOT overwrite `is_owned`, `stars`, `notes`, or `quantity`.
-
-### **Export Service**
-- **`GET /api/export/roster`**: Aggregates all owned characters, weapons (with copies), summons (with copies), and teams into a structured JSON payload for AI agents.
+### Recurring Tasks
+- `GET /api/recurring-tasks`
+- `POST /api/recurring-tasks/[template_id]/complete`
+- `POST /api/recurring-tasks/[template_id]/uncomplete`
+- `POST /api/recurring-tasks/[template_id]/skip`
+- `PUT /api/recurring-tasks/[template_id]/customize`
 
 ## 3. Data Standards
 
-### **Timestamps**
-All `createdAt` and `updatedAt` fields are numeric integers (millisecond unix epoch).
-
-### **Highlander Validation**
-Grids are checked for duplicates across `basic` and `extra` slots, respecting the `isHighlanderEligible` flag.
+- **Timestamps**: Numeric integers (Unix ms).
+- **Highlander**: Validated across basic/extra slots, ignoring Mainhand.
 
 ---
 
-## 5. Deprecated Endpoints
+## 4. Deprecated
 
 > [!WARNING]
-> The following endpoints are server-side fetchers and are prone to **403 Forbidden** errors due to Cloudflare IP flagging. Use the `/api/sync/import/` endpoints instead via the `Sync Tool` UI.
+> Server-side fetchers below are prone to **403 Forbidden** errors. Use browser-side `/api/sync/import/` instead.
 
 - `POST /api/sync/characters`
 - `POST /api/sync/weapons`
 - `POST /api/sync/summons`
+
+The legacy routine endpoint is also retired:
+
+- `GET|PUT /api/routine` - Returns `410 Gone`; use `/api/recurring-tasks`.

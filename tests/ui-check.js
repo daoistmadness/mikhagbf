@@ -1,6 +1,7 @@
+// @ts-nocheck
 import { chromium } from 'playwright';
 
-const BASE_URL = 'http://localhost:3000';
+const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 const IS_HEADED = process.argv.includes('--headed');
 
 async function runTests() {
@@ -31,11 +32,15 @@ async function runTests() {
       const totalRows = parseInt(totalText.replace(/\D/g, ''), 10);
 
       if (totalRows > 50) {
-        // Scroll up a bit first to ensure the sentinel isn't already "stuck" in intersecting state
-        await page.evaluate(() => window.scrollTo(0, 0));
+        // Scroll the app's main pane, not window; the layout uses an internal overflow container.
+        await page.locator('main').evaluate((node) => {
+          node.scrollTo(0, 0);
+        });
         await page.waitForTimeout(500);
         
-        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.locator('main').evaluate((node) => {
+          node.scrollTo(0, node.scrollHeight);
+        });
         await page.waitForTimeout(1500); // headless scroll needs settle time
         
         const newRowCount = await page.locator('tbody tr.hover\\:bg-slate-50').count();
@@ -72,7 +77,7 @@ async function runTests() {
         const expandedVisible = await page.locator('tr.bg-slate-50\\/50').isVisible();
         log('Weapons: row expanded', expandedVisible);
 
-        const addCopyBtn = await page.locator('button:has-text("+ Add new uncap level")').isVisible();
+        const addCopyBtn = await page.locator('button:has-text("+ Add dropped 0★ copy")').isVisible();
         log('Weapons: add copy button exists', addCopyBtn);
       }
     } catch (err) {
@@ -132,6 +137,50 @@ async function runTests() {
       log('Export: click download (no errors)', !errorVisible);
     } catch (err) {
       log('Export: stage failed', false, err.message);
+    }
+
+    // 6. Recurring Tasks
+    try {
+      await page.goto(`${BASE_URL}/recurring-tasks`);
+      await page.waitForSelector('h1:has-text("Recurring Tasks")', { timeout: 5000 });
+      log('Recurring Tasks: page loaded', true);
+
+      const dailyTask = page.locator('[data-task-title="Check Home Page / login rewards / news"]');
+      await dailyTask.waitFor({ timeout: 5000 });
+      const toggle = dailyTask.locator('button[aria-label^="Toggle"]');
+      await toggle.click();
+      await page.waitForFunction(() => {
+        const button = document.querySelector('[data-task-title="Check Home Page / login rewards / news"] button[aria-label^="Toggle"]');
+        return button?.textContent?.includes('OK');
+      });
+      log('Recurring Tasks: daily task completed', true);
+      await toggle.click();
+      await page.waitForFunction(() => {
+        const button = document.querySelector('[data-task-title="Check Home Page / login rewards / news"] button[aria-label^="Toggle"]');
+        return !button?.textContent?.includes('OK');
+      });
+      log('Recurring Tasks: daily task uncompleted', true);
+
+      await page.getByRole('button', { name: 'weekly', exact: true }).click();
+      log('Recurring Tasks: weekly defaults visible', await page.locator('[data-task-title="Clear Weekly Skyscope Missions"]').isVisible());
+      await page.getByRole('button', { name: 'monthly', exact: true }).click();
+      log('Recurring Tasks: monthly defaults visible', await page.locator('[data-task-title="Clear Monthly Skyscope Missions"]').isVisible());
+
+      await page.getByRole('button', { name: 'daily', exact: true }).click();
+      await dailyTask.getByRole('button', { name: 'Disable', exact: true }).click();
+      await dailyTask.waitFor({ state: 'hidden', timeout: 5000 });
+      log('Recurring Tasks: disabled task hidden', true);
+      await page.getByLabel('Hide disabled tasks').uncheck();
+      log('Recurring Tasks: disabled task can be revealed', await dailyTask.isVisible());
+      await dailyTask.getByRole('button', { name: 'Enable', exact: true }).click();
+
+      const recurringExport = await page.evaluate(async () => {
+        const response = await fetch('/api/export/roster');
+        return response.json();
+      });
+      log('Export: recurring summary included', Boolean(recurringExport.recurring_tasks?.summary));
+    } catch (err) {
+      log('Recurring Tasks: stage failed', false, err.message);
     }
 
   } catch (err) {

@@ -12,7 +12,7 @@ export const DELETE: RequestHandler = async ({ params, platform }) => {
   const weaponId = parseInt(params.id ?? '');
   const stars = parseInt(params.stars ?? '');
 
-  if (isNaN(weaponId) || isNaN(stars)) {
+  if (isNaN(weaponId) || isNaN(stars) || stars < 0 || stars > 5) {
     return json({ error: 'Invalid weapon ID or stars.' }, { status: 400 });
   }
 

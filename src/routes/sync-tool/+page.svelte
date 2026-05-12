@@ -11,6 +11,16 @@
     result: { inserted: number; updated: number; failed: number } | null;
   };
 
+  type CargoQueryResponse = {
+    cargoquery?: any[];
+  };
+
+  type ImportResult = {
+    inserted: number;
+    updated: number;
+    failed: number;
+  };
+
   let characters: SyncState = createInitialState();
   let weapons: SyncState = createInitialState();
   let summons: SyncState = createInitialState();
@@ -85,7 +95,7 @@
           return;
         }
 
-        const data = await response.json();
+        const data = await response.json() as CargoQueryResponse;
         const pageRows = data.cargoquery || [];
 
         if (pageRows.length === 0) {
@@ -131,7 +141,7 @@
         throw new Error(`Server returned ${response.status}`);
       }
 
-      const result = await response.json();
+      const result = await response.json() as ImportResult;
       updateState({ state: 'done', result });
     } catch (err: any) {
       updateState({ state: 'error', error: `Import failed: ${err.message}` });

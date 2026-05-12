@@ -27,8 +27,8 @@ Thank you for contributing to the GBF Roster Manager! Please follow these guidel
 If you need to add a new field or table:
 
 1. **Modify `schema.ts`**: Define new columns using Drizzle's SQLite types (use `integer` for timestamps).
-2. **Generate Migration**: Run `bunx drizzle-kit generate`.
-3. **Apply Migration**: Run `wrangler d1 migrations apply DB --local`.
+2. **Generate Migration**: Run `bun run db:generate`.
+3. **Apply Migration**: Run `bun run db:migrate:local`.
 4. **Update API**: Update relevant `+server.ts` routes using `Date.now()` for writes.
 5. **Update Export**: Ensure the new field is included in the JSON payload in `src/routes/api/export/roster/+server.ts`.
 

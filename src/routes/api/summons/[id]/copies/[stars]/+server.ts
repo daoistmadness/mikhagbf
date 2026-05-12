@@ -12,7 +12,7 @@ export const DELETE: RequestHandler = async ({ params, platform }) => {
   const summonId = parseInt(params.id ?? '');
   const stars = parseInt(params.stars ?? '');
 
-  if (isNaN(summonId) || isNaN(stars)) {
+  if (isNaN(summonId) || isNaN(stars) || stars < 0 || stars > 5) {
     return json({ error: 'Invalid summon ID or stars.' }, { status: 400 });
   }
 

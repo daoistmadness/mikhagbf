@@ -37,7 +37,7 @@
 	let sentinel: HTMLElement;
 
 	// UI State
-	let expandedIds = new Set<number>();
+	let expandedIds: number[] = [];
 
 	// Filters
 	let filterElement = 'All';
@@ -54,6 +54,7 @@
 
 	const elements = ['All', 'Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'];
 	const seriesList = ['All', 'Omega', 'Primal', 'Providence', 'Genesis', 'Archangel', 'Six Dragons', 'Dynamis', 'Other'];
+	const starLevels = [0, 1, 2, 3, 4, 5];
 
 	async function loadSummons(reset = false) {
 		if (loading) return;
@@ -112,20 +113,27 @@
 	});
 
 	function toggleRow(id: number) {
-		if (expandedIds.has(id)) {
-			expandedIds.delete(id);
-		} else {
-			expandedIds.add(id);
-		}
-		expandedIds = expandedIds;
+		expandedIds = expandedIds.includes(id) ? expandedIds.filter((item) => item !== id) : [...expandedIds, id];
 	}
 
 	function getSummonSummary(copies: SummonCopy[]) {
-		if (copies.length === 0) return 'Not Owned';
-		return copies
-			.sort((a, b) => b.stars - a.stars)
-			.map(c => `${c.stars}★ x${c.quantity}`)
-			.join(', ');
+		const total = totalCopies(copies);
+		if (total === 0) return 'Not owned';
+		return sortedCopies(copies)
+			.map((copy) => `${copy.quantity} ${copy.stars}★ ${copy.quantity === 1 ? 'copy' : 'copies'}`)
+			.join(' · ');
+	}
+
+	function totalCopies(copies: SummonCopy[]) {
+		return copies.reduce((sum, copy) => sum + copy.quantity, 0);
+	}
+
+	function sortedCopies(copies: SummonCopy[]) {
+		return [...copies].sort((a, b) => b.stars - a.stars);
+	}
+
+	function findCopy(copies: SummonCopy[], stars: number) {
+		return copies.find((copy) => copy.stars === stars);
 	}
 
 	// Registry Actions
@@ -158,9 +166,9 @@
 	// Copy Actions
 	async function updateCopy(summonId: number, copyData: Partial<SummonCopy>) {
 		const summon = summons.find(s => s.id === summonId);
-		if (!summon) return;
+		if (!summon || copyData.stars === undefined) return;
 
-		const originalCopies = [...summon.copies];
+		const originalCopies = summon.copies.map((copy) => ({ ...copy }));
 		
 		try {
 			// Optimistic Update
@@ -171,8 +179,13 @@
 				if (existing) {
 					Object.assign(existing, copyData);
 				} else {
-					// @ts-ignore
-					summon.copies.push({ ...copyData, summonId });
+					summon.copies.push({
+						id: 0,
+						summonId,
+						stars: copyData.stars,
+						quantity: copyData.quantity ?? 1,
+						notes: copyData.notes ?? ''
+					});
 				}
 			}
 			summons = [...summons];
@@ -216,14 +229,25 @@
 	}
 
 	async function addEmptyCopy(summonId: number) {
-		const stars = 0;
 		const summon = summons.find(s => s.id === summonId);
 		if (!summon) return;
-		if (summon.copies.some(c => c.stars === stars)) {
-			actionError = "A 0★ copy entry already exists.";
-			return;
-		}
-		await updateCopy(summonId, { stars, quantity: 1, notes: '' });
+		await incrementCopy(summonId, 0);
+	}
+
+	async function incrementCopy(summonId: number, stars: number) {
+		const summon = summons.find(s => s.id === summonId);
+		if (!summon) return;
+		const existing = findCopy(summon.copies, stars);
+		await updateCopy(summonId, {
+			stars,
+			quantity: (existing?.quantity ?? 0) + 1,
+			notes: existing?.notes ?? ''
+		});
+	}
+
+	function handleQuantityInput(summonId: number, stars: number, event: Event) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (Number.isInteger(value)) updateCopy(summonId, { stars, quantity: value });
 	}
 </script>
 
@@ -253,13 +277,13 @@
 		<div class="flex flex-col">
 			<label for="element" class="text-xs text-slate-500 mb-1">Element</label>
 			<select id="element" bind:value={filterElement} class="border border-slate-300 rounded px-3 py-1.5 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
-				{#each elements as el}<option value={el}>{el}</option>{/each}
+				{#each elements as el (el)}<option value={el}>{el}</option>{/each}
 			</select>
 		</div>
 		<div class="flex flex-col">
 			<label for="series" class="text-xs text-slate-500 mb-1">Series</label>
 			<select id="series" bind:value={filterSeries} class="border border-slate-300 rounded px-3 py-1.5 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
-				{#each seriesList as s}<option value={s}>{s}</option>{/each}
+				{#each seriesList as s (s)}<option value={s}>{s}</option>{/each}
 			</select>
 		</div>
 		<div class="flex items-center h-[34px] ml-2">
@@ -295,12 +319,12 @@
 						</td>
 						<td class="px-4 py-3">
 							<select bind:value={newSumElement} class="border border-slate-300 rounded px-2 py-1.5 text-sm w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
-								{#each elements.filter(e => e !== 'All') as el}<option value={el}>{el}</option>{/each}
+								{#each elements.filter(e => e !== 'All') as el (el)}<option value={el}>{el}</option>{/each}
 							</select>
 						</td>
 						<td class="px-4 py-3">
 							<select bind:value={newSumSeries} class="border border-slate-300 rounded px-2 py-1.5 text-sm w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
-								{#each seriesList.filter(s => s !== 'All') as s}<option value={s}>{s}</option>{/each}
+								{#each seriesList.filter(s => s !== 'All') as s (s)}<option value={s}>{s}</option>{/each}
 							</select>
 						</td>
 						<td class="px-4 py-3">
@@ -315,39 +339,51 @@
 					<tr class="hover:bg-slate-50 transition-colors cursor-pointer" on:click={() => toggleRow(sum.id)}>
 						<td class="px-4 py-3 font-medium text-slate-900">
 							<div class="flex items-center gap-2">
-								<span class="transform transition-transform {expandedIds.has(sum.id) ? 'rotate-90' : ''}">▶</span>
+								<span class="transform transition-transform {expandedIds.includes(sum.id) ? 'rotate-90' : ''}">▶</span>
 								{sum.name}
 							</div>
 						</td>
 						<td class="px-4 py-3 text-slate-700">{sum.element}</td>
 						<td class="px-4 py-3 text-slate-700">{sum.series}</td>
-						<td class="px-4 py-3 text-slate-500 text-xs italic">
-							{getSummonSummary(sum.copies)}
+						<td class="px-4 py-3 text-slate-600 text-xs">
+							<span class="{totalCopies(sum.copies) > 0 ? 'font-medium text-slate-700' : 'italic text-slate-500'}">{getSummonSummary(sum.copies)}</span>
 						</td>
 					</tr>
 
-					{#if expandedIds.has(sum.id)}
+					{#if expandedIds.includes(sum.id)}
 						<tr class="bg-slate-50/50">
 							<td colspan="4" class="px-4 py-4">
-								<div class="max-w-2xl bg-white border border-slate-200 rounded-lg shadow-inner overflow-hidden">
+								<div class="max-w-3xl bg-white border border-slate-200 rounded-lg shadow-inner overflow-hidden">
+									<div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+										<p class="text-sm font-bold text-slate-900">{totalCopies(sum.copies)} total owned {totalCopies(sum.copies) === 1 ? 'copy' : 'copies'}</p>
+										<div class="flex flex-wrap gap-1">
+											{#each starLevels as stars (stars)}
+												<button on:click|stopPropagation={() => incrementCopy(sum.id, stars)} class="px-2 py-1 border border-slate-300 rounded bg-white text-xs font-semibold hover:bg-blue-50 hover:border-blue-200">
+													+{stars}★
+												</button>
+											{/each}
+										</div>
+									</div>
 									<table class="w-full text-xs">
 										<thead class="bg-slate-100 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
 											<tr>
-												<th class="px-4 py-2 w-24">Stars</th>
-												<th class="px-4 py-2 w-32">Quantity</th>
+												<th class="px-4 py-2 w-32">Uncap State</th>
+												<th class="px-4 py-2 w-40">Copies Owned</th>
 												<th class="px-4 py-2">Notes</th>
 												<th class="px-4 py-2 w-20">Actions</th>
 											</tr>
 										</thead>
 										<tbody class="divide-y divide-slate-100">
-											{#each sum.copies.sort((a, b) => b.stars - a.stars) as copy (copy.stars)}
+											{#each sortedCopies(sum.copies) as copy (copy.stars)}
 												<tr>
-													<td class="px-4 py-3 font-bold text-blue-600">{copy.stars}★</td>
+													<td class="px-4 py-3">
+														<span class="inline-flex items-center justify-center min-w-12 px-2 py-1 rounded bg-blue-50 text-blue-700 font-bold border border-blue-100">{copy.stars}★</span>
+													</td>
 													<td class="px-4 py-3">
 														<div class="flex items-center gap-2">
-															<button on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity - 1 })} class="w-6 h-6 border rounded bg-white hover:bg-slate-50">-</button>
-															<span class="w-4 text-center">{copy.quantity}</span>
-															<button on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity + 1 })} class="w-6 h-6 border rounded bg-white hover:bg-slate-50">+</button>
+															<button aria-label="Decrease {copy.stars} star summon copies" on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity - 1 })} class="w-7 h-7 border rounded bg-white hover:bg-slate-50">-</button>
+															<input aria-label="{copy.stars} star summon copy quantity" type="number" min="0" max="99" value={copy.quantity} on:change|stopPropagation={(e) => handleQuantityInput(sum.id, copy.stars, e)} class="w-16 border border-slate-300 rounded px-2 py-1 text-center font-semibold" />
+															<button aria-label="Increase {copy.stars} star summon copies" on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity + 1 })} class="w-7 h-7 border rounded bg-white hover:bg-slate-50">+</button>
 														</div>
 													</td>
 													<td class="px-4 py-3">
@@ -363,11 +399,18 @@
 													</td>
 												</tr>
 											{/each}
+											{#if sum.copies.length === 0}
+												<tr class="bg-slate-50/30">
+													<td colspan="4" class="px-4 py-4 text-center text-slate-500">
+														No owned copies recorded.
+													</td>
+												</tr>
+											{/if}
 											<tr class="bg-slate-50/30">
 												<td colspan="4" class="px-4 py-2">
 													<div class="flex gap-2 items-center">
 														<button on:click|stopPropagation={() => addEmptyCopy(sum.id)} class="text-blue-600 hover:text-blue-800 text-xs font-semibold">
-															+ Add new uncap level
+															+ Add dropped 0★ copy
 														</button>
 													</div>
 												</td>

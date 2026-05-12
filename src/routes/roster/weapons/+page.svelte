@@ -41,7 +41,7 @@
 	let sentinel: HTMLElement;
 
 	// UI State
-	let expandedIds = new Set<number>();
+	let expandedIds: number[] = [];
 
 	// Filters
 	let filterElement = 'All';
@@ -63,6 +63,7 @@
 	const types = ['All', 'Sword', 'Dagger', 'Spear', 'Axe', 'Staff', 'Gun', 'Melee', 'Bow', 'Harp', 'Katana'];
 	const seriesList = ['All', 'Omega', 'Primal', 'Dark Opus', 'Ultima', 'Bahamut', 'Revans', 'Exo', 'CCW', 'Other'];
 	const awakeningTypes = ['None', 'Attack', 'Defense', 'Special'];
+	const starLevels = [0, 1, 2, 3, 4, 5];
 
 	async function loadWeapons(reset = false) {
 		if (loading) return;
@@ -122,20 +123,27 @@
 	});
 
 	function toggleRow(id: number) {
-		if (expandedIds.has(id)) {
-			expandedIds.delete(id);
-		} else {
-			expandedIds.add(id);
-		}
-		expandedIds = expandedIds;
+		expandedIds = expandedIds.includes(id) ? expandedIds.filter((item) => item !== id) : [...expandedIds, id];
 	}
 
 	function getOwnershipSummary(copies: WeaponCopy[]) {
-		if (copies.length === 0) return 'Not Owned';
-		return copies
-			.sort((a, b) => b.stars - a.stars)
-			.map(c => `${c.stars}★ x${c.quantity}`)
-			.join(', ');
+		const total = totalCopies(copies);
+		if (total === 0) return 'Not owned';
+		return sortedCopies(copies)
+			.map((copy) => `${copy.quantity} ${copy.stars}★ ${copy.quantity === 1 ? 'copy' : 'copies'}`)
+			.join(' · ');
+	}
+
+	function totalCopies(copies: WeaponCopy[]) {
+		return copies.reduce((sum, copy) => sum + copy.quantity, 0);
+	}
+
+	function sortedCopies(copies: WeaponCopy[]) {
+		return [...copies].sort((a, b) => b.stars - a.stars);
+	}
+
+	function findCopy(copies: WeaponCopy[], stars: number) {
+		return copies.find((copy) => copy.stars === stars);
 	}
 
 	// Registry Actions
@@ -169,9 +177,9 @@
 	// Copy Actions
 	async function updateCopy(wepId: number, copyData: Partial<WeaponCopy>) {
 		const weapon = weapons.find(w => w.id === wepId);
-		if (!weapon) return;
+		if (!weapon || copyData.stars === undefined) return;
 
-		const originalCopies = [...weapon.copies];
+		const originalCopies = weapon.copies.map((copy) => ({ ...copy }));
 		
 		try {
 			// Optimistic Update
@@ -180,10 +188,20 @@
 			} else {
 				const existing = weapon.copies.find(c => c.stars === copyData.stars);
 				if (existing) {
-					Object.assign(existing, copyData);
+					Object.assign(existing, {
+						...copyData,
+						awakeningLevel: copyData.awakeningType === 'None' ? 0 : copyData.awakeningLevel ?? existing.awakeningLevel
+					});
 				} else {
-					// @ts-ignore
-					weapon.copies.push({ ...copyData, weaponId: wepId });
+					weapon.copies.push({
+						id: 0,
+						weaponId: wepId,
+						stars: copyData.stars,
+						quantity: copyData.quantity ?? 1,
+						awakeningType: copyData.awakeningType ?? 'None',
+						awakeningLevel: copyData.awakeningType === 'None' ? 0 : copyData.awakeningLevel ?? 0,
+						notes: copyData.notes ?? ''
+					});
 				}
 			}
 			weapons = [...weapons];
@@ -230,14 +248,27 @@
 	}
 
 	async function addEmptyCopy(wepId: number) {
-		const stars = 0;
 		const weapon = weapons.find(w => w.id === wepId);
 		if (!weapon) return;
-		if (weapon.copies.some(c => c.stars === stars)) {
-			actionError = "A 0★ copy entry already exists. Please update its quantity instead.";
-			return;
-		}
-		await updateCopy(wepId, { stars, quantity: 1, awakeningType: 'None', awakeningLevel: 0, notes: '' });
+		await incrementCopy(wepId, 0);
+	}
+
+	async function incrementCopy(wepId: number, stars: number) {
+		const weapon = weapons.find(w => w.id === wepId);
+		if (!weapon) return;
+		const existing = findCopy(weapon.copies, stars);
+		await updateCopy(wepId, {
+			stars,
+			quantity: (existing?.quantity ?? 0) + 1,
+			awakeningType: existing?.awakeningType ?? 'None',
+			awakeningLevel: existing?.awakeningLevel ?? 0,
+			notes: existing?.notes ?? ''
+		});
+	}
+
+	function handleQuantityInput(wepId: number, stars: number, event: Event) {
+		const value = Number((event.currentTarget as HTMLInputElement).value);
+		if (Number.isInteger(value)) updateCopy(wepId, { stars, quantity: value });
 	}
 </script>
 
@@ -267,19 +298,19 @@
 		<div class="flex flex-col">
 			<label for="element" class="text-xs text-slate-500 mb-1">Element</label>
 			<select id="element" bind:value={filterElement} class="border border-slate-300 rounded px-3 py-1.5 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
-				{#each elements as el}<option value={el}>{el}</option>{/each}
+				{#each elements as el (el)}<option value={el}>{el}</option>{/each}
 			</select>
 		</div>
 		<div class="flex flex-col">
 			<label for="type" class="text-xs text-slate-500 mb-1">Type</label>
 			<select id="type" bind:value={filterType} class="border border-slate-300 rounded px-3 py-1.5 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
-				{#each types as t}<option value={t}>{t}</option>{/each}
+				{#each types as t (t)}<option value={t}>{t}</option>{/each}
 			</select>
 		</div>
 		<div class="flex flex-col">
 			<label for="series" class="text-xs text-slate-500 mb-1">Series</label>
 			<select id="series" bind:value={filterSeries} class="border border-slate-300 rounded px-3 py-1.5 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
-				{#each seriesList as s}<option value={s}>{s}</option>{/each}
+				{#each seriesList as s (s)}<option value={s}>{s}</option>{/each}
 			</select>
 		</div>
 		<div class="flex items-center h-[34px] ml-2">
@@ -316,17 +347,17 @@
 						</td>
 						<td class="px-4 py-3">
 							<select bind:value={newWepElement} class="border border-slate-300 rounded px-2 py-1.5 text-sm w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
-								{#each elements.filter(e => e !== 'All') as el}<option value={el}>{el}</option>{/each}
+								{#each elements.filter(e => e !== 'All') as el (el)}<option value={el}>{el}</option>{/each}
 							</select>
 						</td>
 						<td class="px-4 py-3">
 							<select bind:value={newWepType} class="border border-slate-300 rounded px-2 py-1.5 text-sm w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
-								{#each types.filter(t => t !== 'All') as t}<option value={t}>{t}</option>{/each}
+								{#each types.filter(t => t !== 'All') as t (t)}<option value={t}>{t}</option>{/each}
 							</select>
 						</td>
 						<td class="px-4 py-3">
 							<select bind:value={newWepSeries} class="border border-slate-300 rounded px-2 py-1.5 text-sm w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
-								{#each seriesList.filter(s => s !== 'All') as s}<option value={s}>{s}</option>{/each}
+								{#each seriesList.filter(s => s !== 'All') as s (s)}<option value={s}>{s}</option>{/each}
 							</select>
 						</td>
 						<td class="px-4 py-3">
@@ -341,41 +372,55 @@
 					<tr class="hover:bg-slate-50 transition-colors cursor-pointer" on:click={() => toggleRow(wep.id)}>
 						<td class="px-4 py-3 font-medium text-slate-900">
 							<div class="flex items-center gap-2">
-								<span class="transform transition-transform {expandedIds.has(wep.id) ? 'rotate-90' : ''}">▶</span>
+								<span class="transform transition-transform {expandedIds.includes(wep.id) ? 'rotate-90' : ''}">▶</span>
 								{wep.name}
 							</div>
 						</td>
 						<td class="px-4 py-3 text-slate-700">{wep.element}</td>
 						<td class="px-4 py-3 text-slate-700">{wep.type}</td>
 						<td class="px-4 py-3 text-slate-700">{wep.series}</td>
-						<td class="px-4 py-3 text-slate-500 text-xs italic">
-							{getOwnershipSummary(wep.copies)}
+						<td class="px-4 py-3 text-slate-600 text-xs">
+							<span class="{totalCopies(wep.copies) > 0 ? 'font-medium text-slate-700' : 'italic text-slate-500'}">{getOwnershipSummary(wep.copies)}</span>
 						</td>
 					</tr>
 
-					{#if expandedIds.has(wep.id)}
+					{#if expandedIds.includes(wep.id)}
 						<tr class="bg-slate-50/50">
 							<td colspan="5" class="px-4 py-4">
-								<div class="max-w-4xl bg-white border border-slate-200 rounded-lg shadow-inner overflow-hidden">
+								<div class="max-w-5xl bg-white border border-slate-200 rounded-lg shadow-inner overflow-hidden">
+									<div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+										<div>
+											<p class="text-sm font-bold text-slate-900">{totalCopies(wep.copies)} total owned {totalCopies(wep.copies) === 1 ? 'copy' : 'copies'}</p>
+										</div>
+										<div class="flex flex-wrap gap-1">
+											{#each starLevels as stars (stars)}
+												<button on:click|stopPropagation={() => incrementCopy(wep.id, stars)} class="px-2 py-1 border border-slate-300 rounded bg-white text-xs font-semibold hover:bg-blue-50 hover:border-blue-200">
+													+{stars}★
+												</button>
+											{/each}
+										</div>
+									</div>
 									<table class="w-full text-xs">
 										<thead class="bg-slate-100 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
 											<tr>
-												<th class="px-4 py-2 w-24">Stars</th>
-												<th class="px-4 py-2 w-32">Quantity</th>
-												<th class="px-4 py-2 w-48">Awakening</th>
+												<th class="px-4 py-2 w-32">Uncap State</th>
+												<th class="px-4 py-2 w-40">Copies Owned</th>
+												<th class="px-4 py-2 w-56">Awakening</th>
 												<th class="px-4 py-2">Notes</th>
 												<th class="px-4 py-2 w-20">Actions</th>
 											</tr>
 										</thead>
 										<tbody class="divide-y divide-slate-100">
-											{#each wep.copies.sort((a, b) => b.stars - a.stars) as copy (copy.stars)}
+											{#each sortedCopies(wep.copies) as copy (copy.stars)}
 												<tr>
-													<td class="px-4 py-3 font-bold text-blue-600">{copy.stars}★</td>
+													<td class="px-4 py-3">
+														<span class="inline-flex items-center justify-center min-w-12 px-2 py-1 rounded bg-blue-50 text-blue-700 font-bold border border-blue-100">{copy.stars}★</span>
+													</td>
 													<td class="px-4 py-3">
 														<div class="flex items-center gap-2">
-															<button on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity - 1 })} class="w-6 h-6 border rounded bg-white hover:bg-slate-50">-</button>
-															<span class="w-4 text-center">{copy.quantity}</span>
-															<button on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity + 1 })} class="w-6 h-6 border rounded bg-white hover:bg-slate-50">+</button>
+															<button aria-label="Decrease {copy.stars} star weapon copies" on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity - 1 })} class="w-7 h-7 border rounded bg-white hover:bg-slate-50">-</button>
+															<input aria-label="{copy.stars} star weapon copy quantity" type="number" min="0" max="99" value={copy.quantity} on:change|stopPropagation={(e) => handleQuantityInput(wep.id, copy.stars, e)} class="w-16 border border-slate-300 rounded px-2 py-1 text-center font-semibold" />
+															<button aria-label="Increase {copy.stars} star weapon copies" on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity + 1 })} class="w-7 h-7 border rounded bg-white hover:bg-slate-50">+</button>
 														</div>
 													</td>
 													<td class="px-4 py-3">
@@ -383,15 +428,15 @@
 															<select 
 																value={copy.awakeningType}
 																on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningType: e.currentTarget.value })}
-																class="border border-slate-300 rounded px-1 py-1 w-24 bg-white"
+																class="border border-slate-300 rounded px-1 py-1 w-28 bg-white"
 															>
-																{#each awakeningTypes as type}<option value={type}>{type}</option>{/each}
+																{#each awakeningTypes as type (type)}<option value={type}>{type}</option>{/each}
 															</select>
 															<input 
 																type="number" min="0" max="9" value={copy.awakeningLevel}
 																disabled={copy.awakeningType === 'None'}
 																on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningLevel: Number(e.currentTarget.value) })}
-																class="border border-slate-300 rounded px-1 py-1 w-10 text-center disabled:bg-slate-50"
+																class="border border-slate-300 rounded px-1 py-1 w-12 text-center disabled:bg-slate-50"
 															/>
 														</div>
 													</td>
@@ -408,13 +453,20 @@
 													</td>
 												</tr>
 											{/each}
+											{#if wep.copies.length === 0}
+												<tr class="bg-slate-50/30">
+													<td colspan="5" class="px-4 py-4 text-center text-slate-500">
+														No owned copies recorded.
+													</td>
+												</tr>
+											{/if}
 											<tr class="bg-slate-50/30">
 												<td colspan="5" class="px-4 py-2">
 													<button 
 														on:click|stopPropagation={() => addEmptyCopy(wep.id)}
 														class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1"
 													>
-														<span>+ Add new uncap level</span>
+														<span>+ Add dropped 0★ copy</span>
 													</button>
 												</td>
 											</tr>

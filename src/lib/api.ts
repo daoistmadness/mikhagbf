@@ -4,8 +4,8 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
 	if (!response.ok) {
 		let errorMessage = `HTTP Error ${response.status}: ${response.statusText}`;
 		try {
-			const data = await response.json();
-			if (data && data.error) {
+			const data = await response.json() as { error?: unknown };
+			if (typeof data.error === 'string') {
 				errorMessage = data.error;
 			}
 		} catch (e) {

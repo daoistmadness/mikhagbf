@@ -5,12 +5,14 @@
 	let navOpen = false;
 
 	const links = [
+		{ href: '/readiness', label: 'Readiness' },
 		{ href: '/sync-tool', label: 'Sync Tool' },
 		{ href: '/roster/characters', label: 'Characters' },
 		{ href: '/roster/weapons', label: 'Weapons' },
 		{ href: '/roster/summons', label: 'Summons' },
 		{ href: '/grids', label: 'Grids' },
 		{ href: '/teams', label: 'Teams' },
+		{ href: '/recurring-tasks', label: 'Recurring Tasks' },
 		{ href: '/export', label: 'Export' }
 	];
 

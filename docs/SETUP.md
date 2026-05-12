@@ -1,78 +1,59 @@
-# Local Setup Guide (SETUP.md)
+# [SETUP.md]
+# [Local development environment setup instructions]
+# [Tech Stack: SvelteKit / Bun / Cloudflare D1]
 
-Follow these steps to get the GBF Roster Manager running on your local machine.
+# Local Setup Guide
 
 ## 1. Prerequisites
-- **Node.js**: v18 or higher.
-- **Bun**: Fast package manager and runner. [Install Bun](https://bun.sh/).
-- **Cloudflare Account**: Required for D1 database and deployment.
-- **Wrangler CLI**: `npm install -g wrangler`.
+- **WSL2 (Debian/Ubuntu)**: Recommended for optimal compatibility.
+- **Bun**: Fast runtime and package manager. [Install Bun](https://bun.sh/).
+- **Wrangler**: Cloudflare developer tool (installed via Bun).
 
-## 2. Clone and Install
+## 2. Installation
+
 ```bash
-git clone https://github.com/yourusername/mikhagbf.git
+# Clone the repository
+git clone https://github.com/daoistmadness/mikhagbf.git
 cd mikhagbf
+
+# Install dependencies
 bun install
 ```
 
-## 3. Database Configuration (Cloudflare D1)
+## 3. Cloudflare D1 Configuration
 
-### Create the Database
-Create a new D1 database on Cloudflare:
+1. **Create Database**: `bunx wrangler d1 create gbf-account-db`
+2. **Configure ID**: Update `database_id` in `wrangler.toml` with the generated ID.
+3. **Initialize Schema**: 
+   ```bash
+   bun run db:generate
+   bun run db:migrate:local
+   ```
+
+## 4. Development Workflow
+
+The project uses a unified launcher script for WSL-to-Windows connectivity and service management.
+
 ```bash
-wrangler d1 create gbf-account-db
-```
-Copy the `database_id` from the output.
+# Start everything (Full-Stack)
+./start-dev.sh up
 
-### Update `wrangler.toml`
-Open `wrangler.toml` and replace the `database_id` with yours:
-```toml
-[[d1_databases]]
-binding = "DB"
-database_name = "gbf-account-db"
-database_id = "YOUR_DATABASE_ID_HERE"
+# Check status
+./start-dev.sh status
+
+# Stop services
+./start-dev.sh down
 ```
 
-> [!NOTE]
-> Ensure `compatibility_flags = ["nodejs_compat"]` is present in your `wrangler.toml`. This is required for SvelteKit internals.
+## 5. Verification
 
-### Run Migrations (Local)
-Push the schema to your local development database:
+Before pushing changes, ensure the project builds correctly:
+
 ```bash
-wrangler d1 migrations apply DB --local
+bun run check
+bun run build
+bun run test:e2e
 ```
 
-## 4. Development Modes
-
-### The Main Dev Environment
-Use the provided script to start the full environment (Vite + Wrangler + Local D1):
-```bash
-./start-dev.sh
-```
-This runs `wrangler dev` which emulates the Cloudflare Pages environment, including the D1 binding.
-
-### Vite Dev vs. Wrangler Dev
-- **`bun run dev` (Vite)**: Faster HMR, but **D1 bindings will not work** unless you use a mock.
-- **`wrangler dev`**: Accurate production-like environment. **Recommended for most development.**
-
-## 5. First Sync Walkthrough
-1.  Start the app and navigate to `http://localhost:5173/sync-tool`.
-2.  Click **"Fetch from Wiki"** for Characters.
-3.  Wait for the progress bar to complete (collects ~700-1000 rows).
-4.  Click **"Import to DB"**.
-5.  Repeat for Weapons and Summons.
-
-## 6. Troubleshooting
-
-### Wrangler 4 Upgrade
-This project requires Wrangler v4.90.0 or higher. If you see EOL (End of Life) warnings for Wrangler 3, upgrade immediately:
-```bash
-npm install --save-dev wrangler@4
-```
-
-### Missing Drizzle Tables
-If you modify `schema.ts`, you must generate a new migration:
-```bash
-bunx drizzle-kit generate
-wrangler d1 migrations apply DB --local
-```
+---
+*Last Updated: 2026-05-11*
