@@ -3,14 +3,10 @@ import type { AppDb } from '$lib/db';
 import { elements, summonCopies, summonSeries, summons } from '../../../../schema';
 import { serviceError, serviceOk, type ServiceResult } from './service-response';
 
+import type { SummonCreateInput, SummonUpdateInput } from '../validation/registry';
+
 type SummonElement = (typeof elements)[number];
 type SummonSeries = (typeof summonSeries)[number];
-
-type SummonRegistryBody = {
-  name?: string;
-  element?: SummonElement;
-  series?: SummonSeries;
-};
 
 type ListSummonsParams = {
   limit?: number;
@@ -109,18 +105,11 @@ export async function listSummons(db: AppDb, params: ListSummonsParams): Promise
   return serviceOk({ data: result, total: count, limit, offset });
 }
 
-export async function createSummon(db: AppDb, body: SummonRegistryBody | null): Promise<ServiceResult<{ data: any }>> {
-  if (!body) return serviceError(400, 'Invalid JSON body.');
-
-  const name = body.name?.trim();
-  if (!name) return serviceError(400, '"name" is required.');
-  if (!isValidElement(body.element)) return serviceError(400, '"element" is required.');
-  if (!isValidSeries(body.series)) return serviceError(400, '"series" is required.');
-
+export async function createSummon(db: AppDb, body: SummonCreateInput): Promise<ServiceResult<{ data: any }>> {
   const inserted = await db
     .insert(summons)
     .values({
-      name,
+      name: body.name,
       element: body.element,
       series: body.series,
       updatedAt: Date.now()
@@ -130,18 +119,11 @@ export async function createSummon(db: AppDb, body: SummonRegistryBody | null): 
   return serviceOk({ data: { ...inserted[0], copies: [] } });
 }
 
-export async function updateSummon(db: AppDb, body: (SummonRegistryBody & { id?: number }) | null): Promise<ServiceResult<{ data: any }>> {
-  if (!body || !body.id) return serviceError(400, 'ID is required.');
-
-  const forbidden = ['stars', 'notes', 'is_owned'];
-  for (const key of forbidden) {
-    if (key in body) return serviceError(400, `Field "${key}" must be managed via the copy endpoint.`);
-  }
-
+export async function updateSummon(db: AppDb, body: SummonUpdateInput): Promise<ServiceResult<{ data: any }>> {
   const updates: Partial<typeof summons.$inferInsert> = {};
-  if (body.name) updates.name = body.name.trim();
-  if (body.element && isValidElement(body.element)) updates.element = body.element;
-  if (body.series && isValidSeries(body.series)) updates.series = body.series;
+  if (body.name !== undefined) updates.name = body.name;
+  if (body.element !== undefined) updates.element = body.element;
+  if (body.series !== undefined) updates.series = body.series;
 
   if (Object.keys(updates).length === 0) return serviceError(400, 'No registry fields to update.');
   updates.updatedAt = Date.now();
@@ -157,8 +139,7 @@ export async function updateSummon(db: AppDb, body: (SummonRegistryBody & { id?:
   return serviceOk({ data: updated[0] });
 }
 
-export async function deleteSummon(db: AppDb, body: { id?: number } | null): Promise<ServiceResult<{ data: { id: number } }>> {
-  if (!body || !body.id) return serviceError(400, 'ID is required.');
+export async function deleteSummon(db: AppDb, body: { id: number }): Promise<ServiceResult<{ data: { id: number } }>> {
 
   const deleted = await db
     .delete(summons)

@@ -3,17 +3,11 @@ import type { AppDb } from '$lib/db';
 import { elements, weaponCopies, weaponSeries, weapons, weaponTypes } from '../../../../schema';
 import { serviceError, serviceOk, type ServiceResult } from './service-response';
 
+import type { WeaponCreateInput, WeaponUpdateInput } from '../validation/registry';
+
 type WeaponElement = (typeof elements)[number];
 type WeaponType = (typeof weaponTypes)[number];
 type WeaponSeries = (typeof weaponSeries)[number];
-
-type WeaponRegistryBody = {
-  name?: string;
-  element?: WeaponElement;
-  type?: WeaponType;
-  series?: WeaponSeries;
-  is_highlander_eligible?: boolean;
-};
 
 type ListWeaponsParams = {
   limit?: number;
@@ -122,19 +116,11 @@ export async function listWeapons(db: AppDb, params: ListWeaponsParams): Promise
   return serviceOk({ data: result, total: count, limit, offset });
 }
 
-export async function createWeapon(db: AppDb, body: WeaponRegistryBody | null): Promise<ServiceResult<{ data: any }>> {
-  if (!body) return serviceError(400, 'Invalid JSON body.');
-
-  const name = body.name?.trim();
-  if (!name) return serviceError(400, '"name" is required.');
-  if (!isValidElement(body.element)) return serviceError(400, '"element" is required.');
-  if (!isValidType(body.type)) return serviceError(400, '"type" is required.');
-  if (!isValidSeries(body.series)) return serviceError(400, '"series" is required.');
-
+export async function createWeapon(db: AppDb, body: WeaponCreateInput): Promise<ServiceResult<{ data: any }>> {
   const inserted = await db
     .insert(weapons)
     .values([{
-      name,
+      name: body.name,
       element: body.element as any,
       type: body.type as any,
       series: body.series as any,
@@ -146,19 +132,12 @@ export async function createWeapon(db: AppDb, body: WeaponRegistryBody | null): 
   return serviceOk({ data: { ...inserted[0], copies: [] } });
 }
 
-export async function updateWeapon(db: AppDb, body: (WeaponRegistryBody & { id?: number }) | null): Promise<ServiceResult<{ data: any }>> {
-  if (!body || !body.id) return serviceError(400, 'ID is required.');
-
-  const forbidden = ['stars', 'quantity', 'awakening_type', 'awakening_level', 'notes'];
-  for (const key of forbidden) {
-    if (key in body) return serviceError(400, `Field "${key}" must be updated via the copy management endpoint.`);
-  }
-
+export async function updateWeapon(db: AppDb, body: WeaponUpdateInput): Promise<ServiceResult<{ data: any }>> {
   const updates: Partial<typeof weapons.$inferInsert> = {};
-  if (body.name) updates.name = body.name.trim();
-  if (body.element && isValidElement(body.element)) updates.element = body.element;
-  if (body.type && isValidType(body.type)) updates.type = body.type;
-  if (body.series && isValidSeries(body.series)) updates.series = body.series;
+  if (body.name !== undefined) updates.name = body.name;
+  if (body.element !== undefined) updates.element = body.element;
+  if (body.type !== undefined) updates.type = body.type;
+  if (body.series !== undefined) updates.series = body.series;
   if (body.is_highlander_eligible !== undefined) updates.isHighlanderEligible = body.is_highlander_eligible;
 
   if (Object.keys(updates).length === 0) return serviceError(400, 'No registry fields to update.');
@@ -175,8 +154,7 @@ export async function updateWeapon(db: AppDb, body: (WeaponRegistryBody & { id?:
   return serviceOk({ data: updated[0] });
 }
 
-export async function deleteWeapon(db: AppDb, body: { id?: number } | null): Promise<ServiceResult<{ data: { id: number } }>> {
-  if (!body || !body.id) return serviceError(400, 'ID is required.');
+export async function deleteWeapon(db: AppDb, body: { id: number }): Promise<ServiceResult<{ data: { id: number } }>> {
 
   const deleted = await db
     .delete(weapons)

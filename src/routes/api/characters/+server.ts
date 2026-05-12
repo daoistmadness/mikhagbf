@@ -1,5 +1,7 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import * as v from 'valibot';
+import { characterCreateSchema, characterDeleteSchema, characterUpdateSchema } from '$lib/server/validation/registry';
 import { createCharacter, deleteCharacter, listCharacters, updateCharacter } from '$lib/server/services/characters-service';
 import { respond } from '$lib/server/services/service-response';
 
@@ -29,27 +31,33 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 
 export const POST: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
-  }
+  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
 
-  return respond(await createCharacter(getDb(env), await readJson(request)));
+  const body = await readJson(request);
+  const result = v.safeParse(characterCreateSchema, body);
+  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+
+  return respond(await createCharacter(getDb(env), result.output));
 };
 
 export const PUT: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
-  }
+  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
 
-  return respond(await updateCharacter(getDb(env), await readJson(request)));
+  const body = await readJson(request);
+  const result = v.safeParse(characterUpdateSchema, body);
+  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+
+  return respond(await updateCharacter(getDb(env), result.output));
 };
 
 export const DELETE: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
-  }
+  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
 
-  return respond(await deleteCharacter(getDb(env), await readJson(request)));
+  const body = await readJson(request);
+  const result = v.safeParse(characterDeleteSchema, body);
+  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+
+  return respond(await deleteCharacter(getDb(env), result.output));
 };

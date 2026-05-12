@@ -3,18 +3,10 @@ import type { AppDb } from '$lib/db';
 import { characters, characterVersions, elements } from '../../../../schema';
 import { serviceError, serviceOk, type ServiceResult } from './service-response';
 
+import type { CharacterCreateInput, CharacterUpdateInput } from '../validation/registry';
+
 type CharacterElement = (typeof elements)[number];
 type CharacterVersion = (typeof characterVersions)[number];
-
-type CharacterCreateBody = {
-  name?: string;
-  element?: CharacterElement;
-  version?: CharacterVersion;
-  notes?: string;
-  is_owned?: boolean;
-};
-
-type CharacterUpdateBody = CharacterCreateBody & { id?: number };
 
 type ListCharactersParams = {
   limit?: number;
@@ -69,23 +61,14 @@ export async function listCharacters(db: AppDb, params: ListCharactersParams): P
   return serviceOk({ data: rows, total: count, limit, offset });
 }
 
-export async function createCharacter(db: AppDb, body: CharacterCreateBody | null): Promise<ServiceResult<{ data: typeof characters.$inferSelect }>> {
-  if (!body) {
-    return serviceError(400, 'Invalid JSON body.');
-  }
-
-  const name = body.name?.trim();
-  if (!name) return serviceError(400, '"name" is required.');
-  if (!isValidElement(body.element)) return serviceError(400, '"element" is required and must be valid.');
-  if (!isValidVersion(body.version)) return serviceError(400, '"version" is required and must be valid.');
-
+export async function createCharacter(db: AppDb, body: CharacterCreateInput): Promise<ServiceResult<{ data: typeof characters.$inferSelect }>> {
   const inserted = await db
     .insert(characters)
     .values({
-      name,
+      name: body.name,
       element: body.element,
       version: body.version,
-      notes: body.notes?.trim() ?? '',
+      notes: body.notes ?? '',
       isOwned: body.is_owned ?? false
     })
     .returning();
@@ -93,49 +76,14 @@ export async function createCharacter(db: AppDb, body: CharacterCreateBody | nul
   return serviceOk({ data: inserted[0] });
 }
 
-export async function updateCharacter(db: AppDb, body: CharacterUpdateBody | null): Promise<ServiceResult<{ data: typeof characters.$inferSelect }>> {
-  if (!body) {
-    return serviceError(400, 'Invalid JSON body.');
-  }
-
-  if (typeof body.id !== 'number' || !Number.isInteger(body.id) || body.id <= 0) {
-    return serviceError(400, '"id" is required and must be a positive integer.');
-  }
-
+export async function updateCharacter(db: AppDb, body: CharacterUpdateInput): Promise<ServiceResult<{ data: typeof characters.$inferSelect }>> {
   const updates: Partial<typeof characters.$inferInsert> = {};
 
-  if (body.name !== undefined) {
-    const name = body.name.trim();
-    if (!name) {
-      return serviceError(400, '"name" must not be empty.');
-    }
-    updates.name = name;
-  }
-
-  if (body.element !== undefined) {
-    if (!isValidElement(body.element)) {
-      return serviceError(400, '"element" must be valid.');
-    }
-    updates.element = body.element;
-  }
-
-  if (body.version !== undefined) {
-    if (!isValidVersion(body.version)) {
-      return serviceError(400, '"version" must be valid.');
-    }
-    updates.version = body.version;
-  }
-
-  if (body.notes !== undefined) {
-    updates.notes = body.notes.trim();
-  }
-
-  if (body.is_owned !== undefined) {
-    if (typeof body.is_owned !== 'boolean') {
-      return serviceError(400, '"is_owned" must be a boolean.');
-    }
-    updates.isOwned = body.is_owned;
-  }
+  if (body.name !== undefined) updates.name = body.name;
+  if (body.element !== undefined) updates.element = body.element;
+  if (body.version !== undefined) updates.version = body.version;
+  if (body.notes !== undefined) updates.notes = body.notes;
+  if (body.is_owned !== undefined) updates.isOwned = body.is_owned;
 
   if (Object.keys(updates).length === 0) {
     return serviceError(400, 'No updatable fields provided.');
@@ -156,10 +104,7 @@ export async function updateCharacter(db: AppDb, body: CharacterUpdateBody | nul
   return serviceOk({ data: updated[0] });
 }
 
-export async function deleteCharacter(db: AppDb, body: { id?: number } | null): Promise<ServiceResult<{ data: { id: number } }>> {
-  if (!body || typeof body.id !== 'number' || !Number.isInteger(body.id) || body.id <= 0) {
-    return serviceError(400, '"id" is required and must be a positive integer.');
-  }
+export async function deleteCharacter(db: AppDb, body: { id: number }): Promise<ServiceResult<{ data: { id: number } }>> {
 
   const deleted = await db
     .delete(characters)
