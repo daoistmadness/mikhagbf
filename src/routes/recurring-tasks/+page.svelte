@@ -115,8 +115,8 @@
     </div>
   </header>
 
-  <section class="flex items-center justify-between gap-4">
-    <div class="inline-flex rounded-md border border-slate-200 bg-white p-1">
+  <section class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="inline-flex w-full flex-wrap rounded-md border border-slate-200 bg-white p-1 sm:w-auto">
       {#each frequencies as frequency}
         <button class="rounded px-3 py-2 text-sm capitalize {activeFrequency === frequency ? 'bg-slate-900 text-white' : 'text-slate-600'}" on:click={() => changeFrequency(frequency)}>{frequency}</button>
       {/each}
@@ -186,21 +186,21 @@
             {/if}
           </div>
           <div class="flex flex-wrap gap-2">
-            <button class="rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => skip(task)}>Skip</button>
-            <button class="rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => openCustomize(task)}>Customize</button>
-            <button class="rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => toggleEnabled(task)}>{task.is_enabled ? 'Disable' : 'Enable'}</button>
+            <button class="inline-flex min-h-10 items-center justify-center rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => skip(task)}>Skip</button>
+            <button class="inline-flex min-h-10 items-center justify-center rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => openCustomize(task)}>Customize</button>
+            <button class="inline-flex min-h-10 items-center justify-center rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => toggleEnabled(task)}>{task.is_enabled ? 'Disable' : 'Enable'}</button>
           </div>
         </div>
         {#if editingTaskId === task.id}
           <div class="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-[180px_1fr_auto]">
-            <select bind:value={draftPriority} class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+            <select bind:value={draftPriority} class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
               <option value="high">high</option>
               <option value="medium">medium</option>
               <option value="low">low</option>
               <option value="optional">optional</option>
             </select>
-            <input bind:value={draftNotes} class="rounded-md border border-slate-300 px-3 py-2 text-sm" placeholder="Custom notes" />
-            <button class="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white" on:click={() => saveCustomization(task)}>Save</button>
+            <input bind:value={draftNotes} class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" placeholder="Custom notes" />
+            <button class="inline-flex min-h-11 items-center justify-center rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white" on:click={() => saveCustomization(task)}>Save</button>
           </div>
         {/if}
       </article>

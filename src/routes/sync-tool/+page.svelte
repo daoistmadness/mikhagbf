@@ -149,7 +149,7 @@
   }
 </script>
 
-<div class="max-w-6xl mx-auto py-8 px-4 space-y-8">
+<div class="mx-auto max-w-6xl space-y-8 py-6 px-4 sm:py-8">
   <header class="border-b border-slate-200 pb-6">
     <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Sync Tool</h1>
     <p class="mt-2 text-slate-500">Browser-side fetcher for GBF Wiki data to bypass server-side blocks.</p>
@@ -157,11 +157,11 @@
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <!-- Characters Section -->
-    <section class="flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <section class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h2 class="font-semibold text-slate-800">Characters</h2>
       </div>
-      <div class="p-6 flex-1 flex flex-col space-y-4">
+      <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
         <div class="flex-1">
           {#if characters.state === 'idle'}
             <p class="text-sm text-slate-500">Ready to collect character data.</p>
@@ -207,14 +207,14 @@
           <button 
             on:click={() => fetchFromWiki('characters')}
             disabled={['fetching', 'importing'].includes(characters.state)}
-            class="w-full py-2 px-4 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {characters.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
           </button>
           <button 
             on:click={() => importToDb('characters')}
             disabled={characters.state !== 'fetched'}
-            class="w-full py-2 px-4 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Import to DB
           </button>
@@ -223,11 +223,11 @@
     </section>
 
     <!-- Weapons Section -->
-    <section class="flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <section class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h2 class="font-semibold text-slate-800">Weapons</h2>
       </div>
-      <div class="p-6 flex-1 flex flex-col space-y-4">
+      <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
         <div class="flex-1">
           {#if weapons.state === 'idle'}
             <p class="text-sm text-slate-500">Ready to collect weapon data.</p>
@@ -273,14 +273,14 @@
           <button 
             on:click={() => fetchFromWiki('weapons')}
             disabled={['fetching', 'importing'].includes(weapons.state)}
-            class="w-full py-2 px-4 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {weapons.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
           </button>
           <button 
             on:click={() => importToDb('weapons')}
             disabled={weapons.state !== 'fetched'}
-            class="w-full py-2 px-4 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Import to DB
           </button>
@@ -289,11 +289,11 @@
     </section>
 
     <!-- Summons Section -->
-    <section class="flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <section class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
         <h2 class="font-semibold text-slate-800">Summons</h2>
       </div>
-      <div class="p-6 flex-1 flex flex-col space-y-4">
+      <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
         <div class="flex-1">
           {#if summons.state === 'idle'}
             <p class="text-sm text-slate-500">Ready to collect summon data.</p>
@@ -339,14 +339,14 @@
           <button 
             on:click={() => fetchFromWiki('summons')}
             disabled={['fetching', 'importing'].includes(summons.state)}
-            class="w-full py-2 px-4 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {summons.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
           </button>
           <button 
             on:click={() => importToDb('summons')}
             disabled={summons.state !== 'fetched'}
-            class="w-full py-2 px-4 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Import to DB
           </button>

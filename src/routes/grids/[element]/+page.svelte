@@ -330,9 +330,9 @@
 </script>
 
 <div class="space-y-6">
-	<div class="flex justify-between items-center flex-wrap gap-4">
-		<div>
-			<h1 class="text-2xl font-bold flex items-center gap-4">
+	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+		<div class="min-w-0">
+			<h1 class="flex flex-wrap items-center gap-2 text-2xl font-bold sm:gap-4">
 				{element} Grids
 				{#if hlState === 'valid'}
 					<span class="text-green-600 text-sm font-bold px-3 py-1 bg-green-50 rounded border border-green-200">Highlander ✓</span>
@@ -348,7 +348,7 @@
 			</div>
 			<p class="text-sm text-slate-500 mt-1">{currentGrid?.name ?? `No ${element} grid selected`}</p>
 		</div>
-		<button on:click={exportRoster} class="bg-slate-800 text-white px-4 py-2 rounded text-sm font-medium hover:bg-slate-900 transition-colors">
+		<button on:click={exportRoster} class="inline-flex min-h-11 items-center justify-center rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-900 sm:w-auto">
 			Export JSON
 		</button>
 	</div>
@@ -371,15 +371,15 @@
 				<label for="grid-category" class="block text-xs text-slate-500 mb-1">Category</label>
 				<input id="grid-category" bind:value={gridCategory} disabled={!currentGrid} placeholder="FA, M3, Burst" class="w-full border border-slate-300 rounded px-3 py-2 text-sm disabled:bg-slate-100" />
 			</div>
-			<div class="flex gap-2">
-				<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="flex-1 px-4 py-2 bg-blue-600 text-white rounded text-sm font-medium disabled:opacity-50">
+			<div class="flex flex-col gap-2 sm:flex-row">
+				<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="flex-1 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
 					{savingMeta ? 'Saving...' : 'Save'}
 				</button>
-				<button on:click={createGrid} class="flex-1 px-4 py-2 border border-slate-300 rounded text-sm font-medium">
+				<button on:click={createGrid} class="flex-1 rounded border border-slate-300 px-4 py-2 text-sm font-medium">
 					New
 				</button>
 			</div>
-			<button on:click={deleteGrid} disabled={!currentGrid || deleting} class="px-4 py-2 border border-red-200 text-red-600 rounded text-sm font-medium disabled:opacity-50">
+			<button on:click={deleteGrid} disabled={!currentGrid || deleting} class="rounded border border-red-200 px-4 py-2 text-sm font-medium text-red-600 disabled:opacity-50">
 				{deleting ? 'Deleting...' : 'Delete Grid'}
 			</button>
 		</div>
@@ -400,9 +400,9 @@
 	{:else if error}
 		<p class="text-red-600 font-medium">{error}</p>
 	{:else}
-		<div class="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
+		<div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-8 items-start">
 			<!-- Weapons Section -->
-			<div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+			<div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm sm:p-6">
 				<h2 class="text-lg font-bold mb-4 border-b pb-2 flex items-center justify-between gap-3">
 					<span>Weapons</span>
 					<span class="text-sm font-semibold text-slate-500">Weapons {totalWeaponCount}/13</span>
@@ -471,7 +471,7 @@
 			</div>
 
 			<!-- Summons Section -->
-			<div class="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
+			<div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm sm:p-6">
 				<h2 class="text-lg font-bold mb-4 border-b pb-2 flex items-center justify-between gap-3">
 					<span>Summons</span>
 					<span class="text-sm font-semibold text-slate-500">Summons {totalSummonCount}/8</span>

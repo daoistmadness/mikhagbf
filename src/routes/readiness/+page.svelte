@@ -146,7 +146,7 @@
 						<span class="text-xs font-bold text-slate-400 w-6">{index + 1}</span>
 						<span class="px-2 py-1 rounded border text-xs font-bold {severityClass(fix.severity)}">{fix.severity}</span>
 						<span class="font-semibold text-slate-700 w-16">{fix.element}</span>
-						<span class="text-sm text-slate-700 flex-1 min-w-64">{fix.message}</span>
+						<span class="text-sm text-slate-700 flex-1 min-w-0">{fix.message}</span>
 					</div>
 				{:else}
 					<div class="px-5 py-5 text-sm text-green-700 font-medium">No blocking setup gaps found.</div>

@@ -240,17 +240,17 @@
 </script>
 
 <div class="space-y-6">
-	<div class="flex justify-between items-end gap-4 flex-wrap">
-		<div>
+	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+		<div class="min-w-0">
 			<h1 class="text-2xl font-bold text-slate-900">Teams</h1>
 			<p class="text-sm text-slate-500 mt-1">Element-locked grid links with flexible tactical character slots.</p>
 		</div>
-		<button on:click={() => startCreate()} class="px-4 py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700">
+		<button on:click={() => startCreate()} class="inline-flex min-h-11 items-center justify-center rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 sm:w-auto">
 			New Team
 		</button>
 	</div>
 
-	<div class="bg-white border border-slate-200 rounded-lg p-2 flex flex-wrap gap-2">
+	<div class="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-white p-2">
 		{#each elements as element (element)}
 			<button
 				on:click={() => { activeElement = element; if (!showCreate) form = emptyForm(element); }}
@@ -266,8 +266,8 @@
 	{/if}
 
 	{#if showCreate}
-		<div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
-			<div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+		<div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm sm:p-5">
+			<div class="grid grid-cols-1 gap-4 lg:grid-cols-4">
 				<div>
 					<label for="team-name" class="block text-xs text-slate-500 mb-1">Name</label>
 					<input id="team-name" bind:value={form.name} class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
@@ -295,7 +295,7 @@
 				</div>
 			</div>
 
-			<div class="grid grid-cols-1 lg:grid-cols-5 gap-4 mt-4">
+			<div class="grid grid-cols-1 gap-4 lg:grid-cols-5 mt-4">
 				<div>
 					<label for="team-mc-class" class="block text-xs text-slate-500 mb-1">MC Class</label>
 					<input id="team-mc-class" bind:value={form.mcClass} placeholder="Manadiver" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
@@ -308,7 +308,7 @@
 				{/each}
 			</div>
 
-			<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+			<div class="grid grid-cols-1 gap-4 lg:grid-cols-2 mt-4">
 				<div>
 					<label for="team-mc-notes" class="block text-xs text-slate-500 mb-1">MC Notes / Manatura</label>
 					<input id="team-mc-notes" bind:value={form.mcNotes} placeholder="e.g. Leviathan Minimo" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
@@ -319,7 +319,7 @@
 				</div>
 			</div>
 
-			<div class="mt-5 grid grid-cols-1 xl:grid-cols-5 gap-3">
+			<div class="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-5">
 				{#each form.slots as slot, index (slot.slotIndex)}
 					<div class="border border-slate-200 rounded-lg p-3 bg-slate-50">
 						<div class="flex justify-between items-center mb-2">
@@ -351,15 +351,15 @@
 				<textarea id="team-notes" bind:value={form.notes} rows="3" class="w-full border border-slate-300 rounded px-3 py-2 text-sm"></textarea>
 			</div>
 
-			<div class="flex justify-between items-center mt-4">
+			<div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				{#if activeGrid}
 					<a href="/grids/{form.element}?grid_id={activeGrid.id}" class="text-sm text-blue-600 font-medium hover:text-blue-800">Edit {activeGrid.name}</a>
 				{:else}
 					<a href="/grids" class="text-sm text-blue-600 font-medium hover:text-blue-800">Create a {form.element} grid</a>
 				{/if}
-				<div class="flex gap-2">
-					<button on:click={() => showCreate = false} class="px-4 py-2 border border-slate-300 rounded text-sm font-medium">Cancel</button>
-					<button on:click={saveTeam} disabled={saving} class="px-4 py-2 bg-slate-900 text-white rounded text-sm font-medium disabled:opacity-50">
+				<div class="flex flex-col gap-2 sm:flex-row">
+					<button on:click={() => showCreate = false} class="inline-flex min-h-11 items-center justify-center rounded border border-slate-300 px-4 py-2 text-sm font-medium">Cancel</button>
+					<button on:click={saveTeam} disabled={saving} class="inline-flex min-h-11 items-center justify-center rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
 						{saving ? 'Saving...' : 'Save Team'}
 					</button>
 				</div>
@@ -378,15 +378,15 @@
 			{#each filteredTeams as team (team.id)}
 				<div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
 					<button class="w-full text-left p-4 hover:bg-slate-50" on:click={() => toggle(team.id)}>
-						<div class="flex flex-wrap items-center justify-between gap-3">
-							<div class="flex items-center gap-3">
+						<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+							<div class="flex min-w-0 items-start gap-3">
 								<span class="transition-transform {expandedIds.includes(team.id) ? 'rotate-90' : ''}">▶</span>
-								<div>
+								<div class="min-w-0">
 									<h2 class="font-bold text-slate-900">{team.name}</h2>
 									<p class="text-xs text-slate-500">{team.mcClass || 'No MC class'} {team.grid ? `• ${team.grid.name}${team.grid.category ? ` (${team.grid.category})` : ''}` : '• No linked grid'}</p>
 								</div>
 							</div>
-							<div class="flex items-center gap-2">
+							<div class="flex flex-wrap items-center gap-2">
 								<span class="px-2 py-1 rounded text-xs font-bold border {teamStatus(team).className}">
 									{teamStatus(team).label}
 								</span>
@@ -400,7 +400,7 @@
 
 					{#if expandedIds.includes(team.id)}
 						<div class="border-t border-slate-100 p-4 space-y-4">
-							<div class="grid grid-cols-1 lg:grid-cols-5 gap-3">
+							<div class="grid grid-cols-1 gap-3 lg:grid-cols-5">
 								{#each [0, 1, 2, 3, 4] as index (index)}
 									{@const assigned = slotCharacter(team, index)}
 									<div class="border rounded-lg p-3 {index <= 2 ? 'bg-blue-50/40 border-blue-100' : 'bg-emerald-50/40 border-emerald-100'}">
@@ -412,15 +412,15 @@
 									</div>
 								{/each}
 							</div>
-							<div class="flex justify-between items-center gap-2 flex-wrap">
+							<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 								{#if team.grid}
 									<a href="/grids/{team.element}?grid_id={team.grid.id}" class="text-sm text-blue-600 font-medium hover:text-blue-800">Edit {team.grid.name}</a>
 								{:else}
 									<span class="text-sm text-red-600 font-medium">No linked grid</span>
 								{/if}
-								<div class="flex gap-2">
-									<button on:click={() => editTeam(team)} class="px-3 py-1.5 border border-slate-300 rounded text-xs font-medium">Edit</button>
-									<button on:click={() => deleteTeam(team)} class="px-3 py-1.5 border border-red-200 text-red-600 rounded text-xs font-medium">Delete</button>
+								<div class="flex flex-col gap-2 sm:flex-row">
+									<button on:click={() => editTeam(team)} class="inline-flex min-h-10 items-center justify-center rounded border border-slate-300 px-3 py-1.5 text-xs font-medium">Edit</button>
+									<button on:click={() => deleteTeam(team)} class="inline-flex min-h-10 items-center justify-center rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600">Delete</button>
 								</div>
 							</div>
 						</div>
