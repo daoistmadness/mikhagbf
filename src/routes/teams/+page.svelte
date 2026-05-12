@@ -1,6 +1,9 @@
+<svelte:options runes={false} />
+
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { apiFetch } from '$lib/api';
+	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
 
 	const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
 	const teamTypes = ['FA', 'Manual', 'Burst', 'OTK'];
@@ -53,14 +56,22 @@
 
 	$: filteredTeams = teams.filter((team) => team.element === activeElement);
 	$: gridsByElement = Object.fromEntries(elements.map((element) => [element, grids.filter((grid) => grid.element === element)]));
-	$: characterOptions = characters
-		.filter((character) => character.isOwned && (character.element === form.element || character.element === 'Any'))
-		.sort((a, b) => (a.element === b.element ? a.name.localeCompare(b.name) : a.element.localeCompare(b.element)));
-	$: offElementOptions = characters
-		.filter((character) => character.isOwned && character.element !== form.element && character.element !== 'Any')
-		.sort((a, b) => a.name.localeCompare(b.name));
 	$: activeGrids = gridsByElement[form.element] ?? [];
 	$: activeGrid = activeGrids.find((grid) => grid.id === form.gridId) ?? null;
+	$: characterSelectOptions = characters
+		.filter((character) => character.isOwned)
+		.sort((a, b) => (a.element === b.element ? a.name.localeCompare(b.name) : a.element.localeCompare(b.element)))
+		.map((character) => ({
+			value: character.id,
+			label: character.name,
+			description: `${character.element} · ${character.version} · Owned`
+		})) as SearchableSelectOption[];
+	$: activeGridSelectOptions = activeGrids
+		.map((grid) => ({
+			value: grid.id,
+			label: grid.name,
+			description: `${grid.category || 'No category'} · ${grid.highlanderReady ? 'Highlander ready' : 'Standard'} · ${grid.teamCount} teams`
+		})) as SearchableSelectOption[];
 
 	function teamStatus(team: Team) {
 		if (!team.grid) {
@@ -286,12 +297,15 @@
 				</div>
 				<div>
 					<label for="team-grid" class="block text-xs text-slate-500 mb-1">Linked Grid</label>
-					<select id="team-grid" bind:value={form.gridId} class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white">
-						<option value={null}>No grid</option>
-						{#each activeGrids as grid (grid.id)}
-							<option value={grid.id}>{grid.name}{grid.category ? ` (${grid.category})` : ''}</option>
-						{/each}
-					</select>
+					<SearchableSelect
+						id="team-grid"
+						bind:value={form.gridId}
+						options={activeGridSelectOptions}
+						placeholder="No grid"
+						searchPlaceholder="Search grids..."
+						clearable
+						ariaLabel="Linked grid"
+					/>
 				</div>
 			</div>
 
@@ -329,19 +343,15 @@
 								Essential
 							</label>
 						</div>
-						<select bind:value={slot.characterId} class="w-full border border-slate-300 rounded px-2 py-2 text-sm bg-white">
-							<option value={null}>Empty</option>
-							<optgroup label={`${form.element} / Any`}>
-								{#each characterOptions as character (character.id)}
-									<option value={character.id}>{character.name}</option>
-								{/each}
-							</optgroup>
-							<optgroup label="Off-element">
-								{#each offElementOptions as character (character.id)}
-									<option value={character.id}>{character.name} ({character.element})</option>
-								{/each}
-							</optgroup>
-						</select>
+						<SearchableSelect
+							id={`team-slot-${index}`}
+							bind:value={slot.characterId}
+							options={characterSelectOptions}
+							placeholder="Empty"
+							searchPlaceholder="Search characters..."
+							clearable
+							ariaLabel={`Team slot ${slotLabel(index)}`}
+						/>
 					</div>
 				{/each}
 			</div>

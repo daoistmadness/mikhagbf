@@ -11,6 +11,7 @@ async function runTests() {
   });
   const context = await browser.newContext();
   const page = await context.newPage();
+  let earthGridId = null;
 
   const results = [];
   const log = (name, passed, detail = '') => {
@@ -27,6 +28,68 @@ async function runTests() {
       `${label}: no horizontal overflow`,
       metrics.scrollWidth <= metrics.clientWidth,
       `${metrics.scrollWidth} <= ${metrics.clientWidth}`
+    );
+  }
+
+  async function selectSearchableOption(testPage, triggerLabel, selectorId) {
+    const root = testPage.locator(`[data-searchable-select="${selectorId}"]`);
+    const trigger = root.locator('button').first();
+    await trigger.click();
+    const search = testPage.getByLabel(`${triggerLabel} search`);
+    const firstOption = root.locator('[role="option"]').first();
+    await firstOption.waitFor({ timeout: 5000 });
+    const optionLabel = (await firstOption.locator('span').first().textContent())?.trim() || '';
+    const searchTerm = optionLabel.slice(0, Math.max(2, Math.min(5, optionLabel.length)));
+    await search.fill(searchTerm);
+    const options = root.locator('[role="option"]');
+    await options.first().waitFor({ timeout: 5000 });
+    await options.first().click();
+    return { trigger, optionLabel, searchTerm };
+  }
+
+  async function ensureGrid(testPage, element) {
+    return testPage.evaluate(async (elementValue) => {
+      const existingRes = await fetch(`/api/grids?element=${elementValue}`);
+      const existingPayload = await existingRes.json();
+      if (existingPayload.data?.[0]) return existingPayload.data[0];
+
+      const createdRes = await fetch('/api/grids', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ element: elementValue, name: `${elementValue} Grid`, category: '' })
+      });
+      const createdPayload = await createdRes.json();
+      return createdPayload.data;
+    }, element);
+  }
+
+  async function ensureTeam(testPage, element, gridId) {
+    return testPage.evaluate(
+      async ({ elementValue, gridIdValue }) => {
+        const existingRes = await fetch(`/api/teams?element=${elementValue}`);
+        const existingPayload = await existingRes.json();
+        if (existingPayload.data?.[0]) return existingPayload.data[0];
+
+        const createdRes = await fetch('/api/teams', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Searchable Combobox Test',
+            element: elementValue,
+            type: 'FA',
+            grid_id: gridIdValue,
+            mc_class: '',
+            mc_skills: [],
+            mc_notes: '',
+            mainhand_note: '',
+            notes: '',
+            characters: []
+          })
+        });
+        const createdPayload = await createdRes.json();
+        return createdPayload.data;
+      },
+      { elementValue: element, gridIdValue: gridId }
     );
   }
 
@@ -89,21 +152,66 @@ async function runTests() {
 
     // 3b. Teams Page
     try {
-      await page.goto(`${BASE_URL}/teams?element=Earth`);
+      if (!earthGridId) {
+        earthGridId = await ensureGrid(page, 'Earth').then((grid) => grid?.id ?? null);
+      }
+      const seededTeam = earthGridId ? await ensureTeam(page, 'Earth', earthGridId) : null;
+      const teamUrl = seededTeam?.id ? `${BASE_URL}/teams?element=Earth&team_id=${seededTeam.id}` : `${BASE_URL}/teams?element=Earth`;
+
+      await page.goto(teamUrl);
       await page.waitForSelector('h1:has-text("Teams")', { timeout: 5000 });
       log('Teams: page loaded', true);
       log('Teams: new team button visible', await page.getByRole('button', { name: 'New Team' }).isVisible());
+      await page.waitForSelector('text=Loading teams...', { state: 'detached', timeout: 30000 }).catch(() => {});
+      if ((await page.locator('[data-searchable-select="team-slot-0"]').count()) === 0) {
+        await page.getByRole('button', { name: 'New Team' }).click();
+      }
+      await page.waitForSelector('#team-name', { state: 'attached', timeout: 15000 });
+      await page.waitForSelector('[data-searchable-select="team-slot-0"]', { state: 'attached', timeout: 15000 });
+
+      const teamCharacterSelection = await selectSearchableOption(page, 'Team slot Front 1', 'team-slot-0');
+      const teamCharacterText = (await teamCharacterSelection.trigger.textContent())?.trim() || '';
+      log(
+        'Teams: searchable character selector works',
+        teamCharacterSelection.searchTerm.length > 0 && teamCharacterText !== 'Empty'
+      );
     } catch (err) {
       log('Teams: stage failed', false, err.message);
     }
 
     // 4. Grid Builder
     try {
-      await page.goto(`${BASE_URL}/grids/Earth`);
+      const seededGrid = await ensureGrid(page, 'Earth');
+      earthGridId = seededGrid?.id ?? earthGridId;
+      const gridUrl = earthGridId ? `${BASE_URL}/grids/Earth?grid_id=${earthGridId}` : `${BASE_URL}/grids/Earth`;
+      await page.goto(gridUrl);
       const title = await page.innerText('h1');
       log('Grid Builder: Earth page loaded', title.includes('Earth'));
       log('Grid Builder: selector visible', await page.locator('#grid-selector').isVisible());
       log('Grid Builder: export button visible', await page.getByRole('button', { name: 'Export JSON' }).isVisible());
+
+      const weaponMainhandSelection = await selectSearchableOption(page, 'Mainhand weapon', 'weapon-mainhand');
+      const weaponMainhandText = (await weaponMainhandSelection.trigger.textContent())?.trim() || '';
+      log(
+        'Grid Builder: searchable weapon selector works',
+        weaponMainhandSelection.searchTerm.length > 0 && weaponMainhandText !== '— empty —'
+      );
+
+      const keyboardTrigger = page.locator('[data-searchable-select="weapon-basic-0"] button').first();
+      await keyboardTrigger.click();
+      const keyboardSearch = page.getByLabel('Basic weapon slot 1 search');
+      const keyboardFirstOption = page.locator('[data-searchable-select="weapon-basic-0"] [role="option"]').first();
+      await keyboardFirstOption.waitFor({ timeout: 5000 });
+      const keyboardLabel = (await keyboardFirstOption.locator('span').first().textContent())?.trim() || '';
+      const keyboardTerm = keyboardLabel.slice(0, Math.max(2, Math.min(5, keyboardLabel.length)));
+      await keyboardSearch.fill(keyboardTerm);
+      await keyboardSearch.press('ArrowDown');
+      await keyboardSearch.press('Enter');
+      const keyboardText = (await keyboardTrigger.textContent())?.trim() || '';
+      log(
+        'Grid Builder: searchable keyboard selection works',
+        keyboardLabel.length > 0 && keyboardTerm.length > 0 && keyboardText !== '— empty —'
+      );
     } catch (err) {
       log('Grid Builder: stage failed', false, err.message);
     }
@@ -258,6 +366,14 @@ async function runTests() {
       await mobilePage.goto(`${BASE_URL}/export`);
       await mobilePage.waitForSelector('h1:has-text("Export")', { timeout: 5000 });
       await assertNoHorizontalOverflow(mobilePage, 'Mobile export');
+
+      await mobilePage.goto(`${BASE_URL}/grids/Earth`);
+      await mobilePage.waitForSelector('#grid-selector', { timeout: 5000 });
+      await assertNoHorizontalOverflow(mobilePage, 'Mobile grid selector');
+
+      await mobilePage.goto(`${BASE_URL}/teams?element=Earth`);
+      await mobilePage.waitForSelector('h1:has-text("Teams")', { timeout: 5000 });
+      await assertNoHorizontalOverflow(mobilePage, 'Mobile teams selector');
 
       await mobilePage.goto(`${BASE_URL}/`);
       await mobilePage.getByLabel('Toggle navigation').click();

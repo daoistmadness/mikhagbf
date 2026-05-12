@@ -1,6 +1,9 @@
+<svelte:options runes={false} />
+
 <script lang="ts">
 	import { page } from '$app/stores';
 	import { apiFetch } from '$lib/api';
+	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
 
 	$: element = $page.params.element ?? '';
 
@@ -252,27 +255,13 @@
 		}
 	}
 
-	function handleSelection(
-		e: Event,
-		type: 'weapon',
-		slotType: 'mainhand' | 'basic' | 'extra',
-		slotIndex: number
-	): void;
-	function handleSelection(
-		e: Event,
-		type: 'summon',
-		slotType: 'main' | 'friend' | 'sub' | 'sub_aura',
-		slotIndex: number
-	): void;
-	function handleSelection(
-		e: Event,
+	function handleSelectionValue(
+		selectedValue: string | number | null,
 		type: 'weapon' | 'summon',
 		slotType: 'mainhand' | 'basic' | 'extra' | 'main' | 'friend' | 'sub' | 'sub_aura',
 		slotIndex: number
 	) {
-		const val = (e.target as HTMLSelectElement).value;
-		
-		if (!val) {
+		if (selectedValue === null || selectedValue === '') {
 			if (type === 'weapon') {
 				const weaponSlotType = slotType as 'mainhand' | 'basic' | 'extra';
 				updateWeaponSlot(weaponSlotType, slotIndex, null, gridState.weapons[weaponSlotType][slotIndex]);
@@ -283,7 +272,7 @@
 			return;
 		}
 
-		const [id, stars] = val.split('-').map(Number);
+		const [id, stars] = String(selectedValue).split('-').map(Number);
 		const selection = { id, stars };
 
 		if (type === 'weapon') {
@@ -299,18 +288,30 @@
 	$: flatWeaponOptions = weaponPool.flatMap(w => 
 		w.copies.map(c => ({
 			key: `${w.id}-${c.stars}`,
-			label: `${w.name} (${c.stars}★ ×${c.quantity}${c.awakeningType && c.awakeningType !== 'None' ? `, ${c.awakeningType} Awakening ${c.awakeningLevel ?? 0}` : ''})`,
-			element: w.element
+			label: w.name,
+			description: `${w.element}${c.quantity ? ` · ${c.stars}★ ×${c.quantity}` : ` · ${c.stars}★`}${c.awakeningType && c.awakeningType !== 'None' ? ` · ${c.awakeningType} Awakening ${c.awakeningLevel ?? 0}` : ''}`
 		}))
 	).sort((a, b) => a.label.localeCompare(b.label));
 
 	$: flatSummonOptions = summonPool.flatMap(s => 
 		s.copies.map(c => ({
 			key: `${s.id}-${c.stars}`,
-			label: `${s.name} (${c.stars}★ ×${c.quantity})`,
-			element: s.element
+			label: s.name,
+			description: `${s.element} · ${c.stars}★ ×${c.quantity}`
 		}))
 	).sort((a, b) => a.label.localeCompare(b.label));
+
+	$: weaponSelectOptions = flatWeaponOptions.map((option) => ({
+		value: option.key,
+		label: option.label,
+		description: option.description
+	})) as SearchableSelectOption[];
+
+	$: summonSelectOptions = flatSummonOptions.map((option) => ({
+		value: option.key,
+		label: option.label,
+		description: option.description
+	})) as SearchableSelectOption[];
 
 	async function exportRoster() {
 		try {
@@ -413,15 +414,16 @@
 							<span>Mainhand</span>
 							<span class="text-xs font-semibold text-slate-500">{weaponCounts.mainhand}/1</span>
 						</label>
-						<select 
+						<SearchableSelect
 							id="weapon-mainhand"
-							value={gridState.weapons.mainhand[0] ? `${gridState.weapons.mainhand[0].id}-${gridState.weapons.mainhand[0].stars}` : ''}
-							on:change={(e) => handleSelection(e, 'weapon', 'mainhand', 0)}
-							class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-slate-50 font-medium"
-						>
-							<option value="">— empty —</option>
-							{#each flatWeaponOptions as opt (opt.key)}<option value={opt.key}>{opt.label}</option>{/each}
-						</select>
+							value={gridState.weapons.mainhand[0] ? `${gridState.weapons.mainhand[0].id}-${gridState.weapons.mainhand[0].stars}` : null}
+							options={weaponSelectOptions}
+							placeholder="— empty —"
+							searchPlaceholder="Search weapons..."
+							clearable
+							ariaLabel="Mainhand weapon"
+							onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'mainhand', 0)}
+						/>
 					</div>
 					<div>
 						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
@@ -432,15 +434,16 @@
 							{#each Array(9) as _, i (i)}
 								<div>
 									<label for="weapon-basic-{i}" class="block text-xs font-medium text-slate-500 mb-1">Slot {i + 1}</label>
-									<select 
+									<SearchableSelect
 										id="weapon-basic-{i}"
-										value={gridState.weapons.basic[i] ? `${gridState.weapons.basic[i]?.id}-${gridState.weapons.basic[i]?.stars}` : ''}
-										on:change={(e) => handleSelection(e, 'weapon', 'basic', i)}
-										class="w-full border border-slate-300 rounded px-2 py-1.5 text-sm bg-white"
-									>
-										<option value="">— empty —</option>
-										{#each flatWeaponOptions as opt (opt.key)}<option value={opt.key}>{opt.label}</option>{/each}
-									</select>
+										value={gridState.weapons.basic[i] ? `${gridState.weapons.basic[i]?.id}-${gridState.weapons.basic[i]?.stars}` : null}
+										options={weaponSelectOptions}
+										placeholder="— empty —"
+										searchPlaceholder="Search weapons..."
+										clearable
+										ariaLabel={`Basic weapon slot ${i + 1}`}
+										onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'basic', i)}
+									/>
 								</div>
 							{/each}
 						</div>
@@ -454,15 +457,17 @@
 							{#each Array(3) as _, i (i)}
 								<div>
 									<label for="weapon-extra-{i}" class="block text-xs font-medium text-purple-500 mb-1">EX{i + 1}</label>
-									<select 
+									<SearchableSelect
 										id="weapon-extra-{i}"
-										value={gridState.weapons.extra[i] ? `${gridState.weapons.extra[i]?.id}-${gridState.weapons.extra[i]?.stars}` : ''}
-										on:change={(e) => handleSelection(e, 'weapon', 'extra', i)}
-										class="w-full border border-purple-200 rounded px-2 py-1.5 text-sm bg-purple-50"
-									>
-										<option value="">— empty —</option>
-										{#each flatWeaponOptions as opt (opt.key)}<option value={opt.key}>{opt.label}</option>{/each}
-									</select>
+										value={gridState.weapons.extra[i] ? `${gridState.weapons.extra[i]?.id}-${gridState.weapons.extra[i]?.stars}` : null}
+										options={weaponSelectOptions}
+										placeholder="— empty —"
+										searchPlaceholder="Search weapons..."
+										clearable
+										ariaLabel={`Extra weapon slot ${i + 1}`}
+										class="border-purple-200 bg-purple-50"
+										onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'extra', i)}
+									/>
 								</div>
 							{/each}
 						</div>
@@ -483,30 +488,32 @@
 								<span>Main</span>
 								<span class="text-xs font-semibold text-slate-500">{summonCounts.main}/1</span>
 							</label>
-							<select 
+							<SearchableSelect
 								id="summon-main"
-								value={gridState.summons.main[0] ? `${gridState.summons.main[0].id}-${gridState.summons.main[0].stars}` : ''}
-								on:change={(e) => handleSelection(e, 'summon', 'main', 0)}
-								class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-slate-50 font-medium"
-							>
-								<option value="">— empty —</option>
-								{#each flatSummonOptions as opt (opt.key)}<option value={opt.key}>{opt.label}</option>{/each}
-							</select>
+								value={gridState.summons.main[0] ? `${gridState.summons.main[0].id}-${gridState.summons.main[0].stars}` : null}
+								options={summonSelectOptions}
+								placeholder="— empty —"
+								searchPlaceholder="Search summons..."
+								clearable
+								ariaLabel="Main summon"
+								onSelect={(selected) => handleSelectionValue(selected, 'summon', 'main', 0)}
+							/>
 						</div>
 						<div>
 							<label for="summon-friend" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
 								<span>Friend</span>
 								<span class="text-xs font-semibold text-slate-500">{summonCounts.friend}/1</span>
 							</label>
-							<select 
+							<SearchableSelect
 								id="summon-friend"
-								value={gridState.summons.friend[0] ? `${gridState.summons.friend[0].id}-${gridState.summons.friend[0].stars}` : ''}
-								on:change={(e) => handleSelection(e, 'summon', 'friend', 0)}
-								class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-slate-50 font-medium"
-							>
-								<option value="">— empty —</option>
-								{#each flatSummonOptions as opt (opt.key)}<option value={opt.key}>{opt.label}</option>{/each}
-							</select>
+								value={gridState.summons.friend[0] ? `${gridState.summons.friend[0].id}-${gridState.summons.friend[0].stars}` : null}
+								options={summonSelectOptions}
+								placeholder="— empty —"
+								searchPlaceholder="Search summons..."
+								clearable
+								ariaLabel="Friend summon"
+								onSelect={(selected) => handleSelectionValue(selected, 'summon', 'friend', 0)}
+							/>
 						</div>
 					</div>
 					<div>
@@ -518,15 +525,16 @@
 							{#each Array(4) as _, i (i)}
 								<div>
 									<label for="summon-sub-{i}" class="block text-xs font-medium text-slate-500 mb-1">Sub {i + 1}</label>
-									<select 
+									<SearchableSelect
 										id="summon-sub-{i}"
-										value={gridState.summons.sub[i] ? `${gridState.summons.sub[i]?.id}-${gridState.summons.sub[i]?.stars}` : ''}
-										on:change={(e) => handleSelection(e, 'summon', 'sub', i)}
-										class="w-full border border-slate-300 rounded px-2 py-1.5 text-sm bg-white"
-									>
-										<option value="">— empty —</option>
-										{#each flatSummonOptions as opt (opt.key)}<option value={opt.key}>{opt.label}</option>{/each}
-									</select>
+										value={gridState.summons.sub[i] ? `${gridState.summons.sub[i]?.id}-${gridState.summons.sub[i]?.stars}` : null}
+										options={summonSelectOptions}
+										placeholder="— empty —"
+										searchPlaceholder="Search summons..."
+										clearable
+										ariaLabel={`Sub summon slot ${i + 1}`}
+										onSelect={(selected) => handleSelectionValue(selected, 'summon', 'sub', i)}
+									/>
 								</div>
 							{/each}
 						</div>
@@ -540,15 +548,17 @@
 							{#each Array(2) as _, i (i)}
 								<div>
 									<label for="summon-aura-{i}" class="block text-xs font-medium text-blue-500 mb-1">Aura {i + 1}</label>
-									<select 
+									<SearchableSelect
 										id="summon-aura-{i}"
-										value={gridState.summons.sub_aura[i] ? `${gridState.summons.sub_aura[i]?.id}-${gridState.summons.sub_aura[i]?.stars}` : ''}
-										on:change={(e) => handleSelection(e, 'summon', 'sub_aura', i)}
-										class="w-full border border-blue-200 rounded px-2 py-1.5 text-sm bg-blue-50"
-									>
-										<option value="">— empty —</option>
-										{#each flatSummonOptions as opt (opt.key)}<option value={opt.key}>{opt.label}</option>{/each}
-									</select>
+										value={gridState.summons.sub_aura[i] ? `${gridState.summons.sub_aura[i]?.id}-${gridState.summons.sub_aura[i]?.stars}` : null}
+										options={summonSelectOptions}
+										placeholder="— empty —"
+										searchPlaceholder="Search summons..."
+										clearable
+										ariaLabel={`Sub aura slot ${i + 1}`}
+										class="border-blue-200 bg-blue-50"
+										onSelect={(selected) => handleSelectionValue(selected, 'summon', 'sub_aura', i)}
+									/>
 								</div>
 							{/each}
 						</div>
