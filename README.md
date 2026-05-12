@@ -31,7 +31,7 @@ The fastest way to get started is using the unified development script:
 - **Database**: [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite)
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
 - **Styling**: Tailwind CSS 4
-- **Testing**: [Playwright](https://playwright.dev/)
+- **Testing**: [Playwright](https://playwright.dev/) for E2E
 - **Deployment**: [Cloudflare Pages](https://pages.cloudflare.com/)
 
 ## Local Development
@@ -48,7 +48,8 @@ bun run check
 # Production build
 bun run build
 
-# Run E2E tests after starting the local app on port 3000
+# Run E2E tests (Requires the local app server to be running)
+# Note: Restart the dev server after dependency or build changes to avoid stale chunk URLs.
 ./start-dev.sh up
 bun run test:e2e
 ```

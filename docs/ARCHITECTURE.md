@@ -35,6 +35,7 @@ This document outlines the architectural design, technical stack, and key engine
 ## 2. Technology Stack
 
 - **Frontend/Backend**: SvelteKit (Cloudflare Pages adapter).
+- **Core Library**: Svelte 5 (Runes-based state management).
 - **Runtime**: Bun (Package manager and script runner).
 - **Database**: Cloudflare D1 (SQLite).
 - **ORM**: Drizzle ORM.
@@ -59,9 +60,13 @@ Upserts match on the `name` field. User-provided data (ownership, stars, notes) 
 
 Timestamps are stored as raw `integer` (milliseconds) to ensure compatibility with serverless environments and Drizzle's performance requirements in D1.
 
-### 3.5 AI-Ready Export
+### 3.5 Consolidated Task Tracking
 
-The application focuses on being a **Perfect Source of Truth**. Instead of building complex AI features into the UI, it provides a high-density JSON export optimized for external agents (like Claude 3.5 or Gemini 1.5 Pro).
+To reduce architectural complexity, the legacy `routine` system has been retired in favor of the **Recurring Tasks** system. This system is period-aware (Daily/Weekly/Monthly) and optimized for both UI tracking and AI agent consumption.
+
+### 3.6 AI-Ready Export
+
+The application focuses on being a **Perfect Source of Truth**. Instead of building complex AI features into the UI, it provides a high-density JSON export (`/api/export/roster`) optimized for external agents (like Claude 3.5 or Gemini 1.5 Pro).
 
 ---
 *Last Updated: 2026-05-11*

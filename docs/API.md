@@ -9,9 +9,10 @@ All endpoints return JSON and expect `application/json`.
 ## 1. Resource CRUD
 
 ### Characters, Weapons, & Summons
+
 - `GET /api/[type]` - List all items.
-- `POST /api/[type]` - Create registry item.
-- `PUT /api/[type]` - Update metadata/notes.
+- `POST /api/[type]` - Create registry item (validated via Valibot).
+- `PUT /api/[type]` - Update metadata/notes (validated via Valibot).
 - `DELETE /api/[type]` - Remove item.
 
 ### Inventory Copies
@@ -51,7 +52,7 @@ Returns the complete JSON representation of the player's account. Optimized for 
   - `missing_setup`: Array of strings explaining why `is_complete` is false.
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
   - `characters`: Array of characters explicitly defined with `slot_index`, `position` (frontline/backline), `character_id`, `character_name`, `element`, and `is_essential`.
-- **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
+- **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors. (Replaces the legacy `routine` object).
 
 ### Recurring Tasks
 - `GET /api/recurring-tasks`
@@ -76,6 +77,9 @@ Returns the complete JSON representation of the player's account. Optimized for 
 - `POST /api/sync/weapons`
 - `POST /api/sync/summons`
 
-The legacy routine endpoint is also retired:
+### Legacy Routine API
 
-- `GET|PUT /api/routine` - Returns `410 Gone`; use `/api/recurring-tasks`.
+The legacy routine endpoint is retired and replaced by the canonical Recurring Tasks system.
+
+- `GET|PUT /api/routine` - Returns `410 Gone`.
+- `/routine` (UI) - Redirects to `/recurring-tasks`.
