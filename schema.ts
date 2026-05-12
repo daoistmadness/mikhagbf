@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { check, integer, index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const elements = [
   'Fire',
@@ -280,7 +280,8 @@ export const recurringTaskStatuses = sqliteTable('recurring_task_statuses', {
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
-  templatePeriodUnique: uniqueIndex('recurring_task_statuses_template_id_period_key_unique').on(table.templateId, table.periodKey)
+  templatePeriodUnique: uniqueIndex('recurring_task_statuses_template_id_period_key_unique').on(table.templateId, table.periodKey),
+  periodTemplateIndex: index('recurring_task_statuses_period_key_template_id_idx').on(table.periodKey, table.templateId)
 }));
 
 export const recurringTaskCustomizations = sqliteTable('recurring_task_customizations', {
