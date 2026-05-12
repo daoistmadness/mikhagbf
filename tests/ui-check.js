@@ -174,6 +174,63 @@ async function runTests() {
       log('Recurring Tasks: disabled task can be revealed', await dailyTask.isVisible());
       await dailyTask.getByRole('button', { name: 'Enable', exact: true }).click();
 
+      const validationResults = await page.evaluate(async () => {
+        const taskResponse = await fetch('/api/recurring-tasks?frequency=daily');
+        const taskPayload = await taskResponse.json();
+        const task = taskPayload.data[0];
+
+        const completeResponse = await fetch(`/api/recurring-tasks/${task.id}/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+
+        const skipResponse = await fetch(`/api/recurring-tasks/${task.id}/skip`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ period_key: task.period_key, skip_reason: 'Validation test skip' })
+        });
+        const skipPayload = await skipResponse.json();
+
+        const invalidCustomizeResponse = await fetch(`/api/recurring-tasks/${task.id}/customize`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ custom_priority: 'urgent' })
+        });
+
+        const validCustomizeResponse = await fetch(`/api/recurring-tasks/${task.id}/customize`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            is_enabled: task.is_enabled,
+            custom_priority: task.effective_priority,
+            custom_notes: task.custom_notes
+          })
+        });
+
+        await fetch(`/api/recurring-tasks/${task.id}/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ period_key: task.period_key })
+        });
+        await fetch(`/api/recurring-tasks/${task.id}/uncomplete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ period_key: task.period_key })
+        });
+
+        return {
+          completeOk: completeResponse.ok,
+          skipOk: skipResponse.ok && skipPayload.data?.skipReason === 'Validation test skip',
+          invalidCustomizeRejected: invalidCustomizeResponse.status === 400,
+          validCustomizeOk: validCustomizeResponse.ok
+        };
+      });
+      log('Recurring Tasks API: complete accepts empty JSON body', validationResults.completeOk);
+      log('Recurring Tasks API: skip accepts skip reason', validationResults.skipOk);
+      log('Recurring Tasks API: invalid customize priority rejected', validationResults.invalidCustomizeRejected);
+      log('Recurring Tasks API: valid customize priority accepted', validationResults.validCustomizeOk);
+
       const recurringExport = await page.evaluate(async () => {
         const response = await fetch('/api/export/roster');
         return response.json();

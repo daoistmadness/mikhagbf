@@ -1,8 +1,10 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { getDb } from '$lib/db';
+import { parseJsonBody } from '$lib/server/http/json';
 import { seedRecurringTaskTemplates } from '$lib/server/recurring-tasks';
-import { recurringTaskCustomizations, recurringTaskPriorities, recurringTaskTemplates } from '../../../../../../schema';
+import { recurringTaskCustomizeSchema } from '$lib/server/validation/recurring-tasks';
+import { recurringTaskCustomizations, recurringTaskTemplates } from '../../../../../../schema';
 
 export const PUT: RequestHandler = async ({ platform, params, request }) => {
   const env = platform?.env;
@@ -13,10 +15,9 @@ export const PUT: RequestHandler = async ({ platform, params, request }) => {
   const [template] = await db.select().from(recurringTaskTemplates).where(eq(recurringTaskTemplates.id, templateId)).limit(1);
   if (!template) return json({ error: 'Task template not found.' }, { status: 404 });
 
-  const body = await request.json() as { is_enabled?: boolean; custom_priority?: string | null; custom_notes?: string | null };
-  if (body.custom_priority && !recurringTaskPriorities.includes(body.custom_priority as never)) {
-    return json({ error: 'Invalid custom priority.' }, { status: 400 });
-  }
+  const parsedBody = await parseJsonBody(request, recurringTaskCustomizeSchema);
+  if (!parsedBody.ok) return parsedBody.response;
+  const body = parsedBody.data;
 
   const now = Date.now();
   const [data] = await db.insert(recurringTaskCustomizations).values({
