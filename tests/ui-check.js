@@ -7,7 +7,12 @@ const IS_HEADED = process.argv.includes('--headed');
 async function runTests() {
   const browser = await chromium.launch({
     headless: !IS_HEADED,
-    args: ['--disable-setuid-sandbox', '--disable-seccomp-filter-sandbox']
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--disable-seccomp-filter-sandbox'
+    ]
   });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 }
