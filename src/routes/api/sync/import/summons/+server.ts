@@ -1,8 +1,18 @@
-import { eq } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { summons } from '../../../../../../schema';
-import { chunkArray, mapElement, mapSummonSeries, normalizeName } from '$lib/utils';
+import { mapElement, mapSummonSeries, normalizeName } from '$lib/utils';
+import {
+  chunkArray,
+  createImportFailureResponse,
+  createImportSuccessResponse,
+  createImportTimer,
+  extractSampleNames
+} from '$lib/server/sync/import-utils';
+
+const IMPORT_TYPE = 'summons';
+const CHUNK_SIZE = 10;
 
 type CargoSummonTitle = {
   id?: string | null;
@@ -21,6 +31,7 @@ type ImportBody = {
 };
 
 export const POST: RequestHandler = async ({ request, platform }) => {
+  const timer = createImportTimer();
   const env = platform?.env;
   if (!env?.DB) {
     return json({ success: false, error: 'D1 binding "DB" is not configured.' }, { status: 500 });
@@ -38,19 +49,21 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   }
 
   if (body.rows.length === 0) {
-    return json({ success: true, inserted: 0, updated: 0, failed: 0, total: 0 });
+    return json(createImportSuccessResponse({
+      type: IMPORT_TYPE,
+      received: 0,
+      processed: 0,
+      chunks: 0,
+      chunkSize: CHUNK_SIZE,
+      durationMs: timer.durationMs()
+    }));
   }
 
   const db = getDb(env);
-  const stats = { inserted: 0, updated: 0, failed: 0, total: 0 };
-
-  // Fetch all existing summons for lookup by name
-  const existingRecords = await db.select({ id: summons.id, name: summons.name }).from(summons);
-  const existingMap = new Map(existingRecords.map((r) => [r.name, r.id]));
   const seenNames = new Set<string>();
+  const now = Date.now();
 
-  const toInsert: (typeof summons.$inferInsert)[] = [];
-  const toUpdate: { id: number; data: Partial<typeof summons.$inferInsert> }[] = [];
+  const toUpsert: (typeof summons.$inferInsert)[] = [];
 
   for (const row of body.rows) {
     const title = row.title;
@@ -65,56 +78,56 @@ export const POST: RequestHandler = async ({ request, platform }) => {
     const mappedElement = mapElement(title?.element);
     const mappedSeries = mapSummonSeries(title?.series);
 
-    const existingId = existingMap.get(mappedName);
-
-    if (existingId) {
-      // Update Registry Metadata ONLY
-      toUpdate.push({
-        id: existingId,
-        data: {
-          element: mappedElement,
-          series: mappedSeries,
-          updatedAt: Date.now() as any
-        }
-      });
-    } else {
-      // Create new Registry Entry
-      toInsert.push({
-        name: mappedName,
-        element: mappedElement,
-        series: mappedSeries,
-        updatedAt: Date.now() as any
-      });
-    }
+    toUpsert.push({
+      name: mappedName,
+      element: mappedElement,
+      series: mappedSeries,
+      createdAt: now,
+      updatedAt: now
+    });
   }
 
-  // Batch Insert in chunks sized for D1 variable limits
-  const insertChunks = chunkArray(toInsert, 10);
-  for (const chunk of insertChunks) {
+  const upsertChunks = chunkArray(toUpsert, CHUNK_SIZE);
+  for (const [index, chunk] of upsertChunks.entries()) {
     try {
-      await db.insert(summons).values(chunk);
-      stats.inserted += chunk.length;
+      await db
+        .insert(summons)
+        .values(chunk)
+        .onConflictDoUpdate({
+          target: summons.name,
+          set: {
+            element: sql`excluded.element`,
+            series: sql`excluded.series`,
+            updatedAt: now
+          }
+        });
     } catch (error) {
-      stats.failed += chunk.length;
-      console.error('[import/summons] batch insert failed', error);
+      const sampleNames = extractSampleNames(chunk);
+      const failure = createImportFailureResponse({
+        type: IMPORT_TYPE,
+        error,
+        failedChunk: index + 1,
+        chunkSize: chunk.length,
+        sampleNames
+      });
+
+      console.error('[import/summons] batch upsert failed', {
+        chunkIndex: failure.failedChunk,
+        chunkSize: failure.chunkSize,
+        sampleNames: failure.sampleNames,
+        error: failure.details
+      });
+
+      return json(failure, { status: 500 });
     }
   }
 
-  // Individual metadata updates (Inventory/Copies are preserved in separate tables)
-  for (const update of toUpdate) {
-    try {
-      await db.update(summons).set(update.data).where(eq(summons.id, update.id));
-      stats.updated += 1;
-    } catch (error) {
-      stats.failed += 1;
-      console.error('[import/summons] update failed', { id: update.id, error });
-    }
-  }
-
-  stats.total = stats.inserted + stats.updated;
-
-  return json({
-    success: true,
-    ...stats
-  });
+  return json(createImportSuccessResponse({
+    type: IMPORT_TYPE,
+    received: body.rows.length,
+    processed: toUpsert.length,
+    chunks: upsertChunks.length,
+    chunkSize: CHUNK_SIZE,
+    durationMs: timer.durationMs()
+  }));
 };

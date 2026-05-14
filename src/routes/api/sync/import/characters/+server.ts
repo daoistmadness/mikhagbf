@@ -2,7 +2,17 @@ import { sql } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { characters } from '../../../../../../schema';
-import { buildCharacterDisplayName, chunkArray, mapCharacterVersion, mapElement } from '$lib/utils';
+import { buildCharacterDisplayName, mapCharacterVersion, mapElement } from '$lib/utils';
+import {
+  chunkArray,
+  createImportFailureResponse,
+  createImportSuccessResponse,
+  createImportTimer,
+  extractSampleNames
+} from '$lib/server/sync/import-utils';
+
+const IMPORT_TYPE = 'characters';
+const CHUNK_SIZE = 10;
 
 type CargoCharacterTitle = {
   id?: string | null;
@@ -25,6 +35,7 @@ type ImportBody = {
 
 export const POST: RequestHandler = async ({ request, platform }) => {
   try {
+    const timer = createImportTimer();
     const env = platform?.env;
     if (!env?.DB) {
       console.error('[import/characters] D1 binding missing');
@@ -44,11 +55,17 @@ export const POST: RequestHandler = async ({ request, platform }) => {
     }
 
     if (body.rows.length === 0) {
-      return json({ success: true, inserted: 0, updated: 0, failed: 0, total: 0 });
+      return json(createImportSuccessResponse({
+        type: IMPORT_TYPE,
+        received: 0,
+        processed: 0,
+        chunks: 0,
+        chunkSize: CHUNK_SIZE,
+        durationMs: timer.durationMs()
+      }));
     }
 
     const db = getDb(env);
-    const stats = { inserted: 0, updated: 0, failed: 0, total: 0 };
     const seenNames = new Set<string>();
     const now = Date.now();
 
@@ -80,8 +97,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
       });
     }
 
-    const upsertChunks = chunkArray(toUpsert, 10);
-    for (const chunk of upsertChunks) {
+    const upsertChunks = chunkArray(toUpsert, CHUNK_SIZE);
+    for (const [index, chunk] of upsertChunks.entries()) {
       try {
         await db
           .insert(characters)
@@ -94,19 +111,35 @@ export const POST: RequestHandler = async ({ request, platform }) => {
               updatedAt: now
             }
           });
-        stats.updated += chunk.length;
       } catch (error: any) {
-        stats.failed += chunk.length;
-        console.error('[import/characters] batch upsert failed', error.message || error);
+        const sampleNames = extractSampleNames(chunk);
+        const failure = createImportFailureResponse({
+          type: IMPORT_TYPE,
+          error,
+          failedChunk: index + 1,
+          chunkSize: chunk.length,
+          sampleNames
+        });
+
+        console.error('[import/characters] batch upsert failed', {
+          chunkIndex: failure.failedChunk,
+          chunkSize: failure.chunkSize,
+          sampleNames: failure.sampleNames,
+          error: failure.details
+        });
+
+        return json(failure, { status: 500 });
       }
     }
 
-    stats.total = stats.inserted + stats.updated;
-
-    return json({
-      success: true,
-      ...stats
-    });
+    return json(createImportSuccessResponse({
+      type: IMPORT_TYPE,
+      received: body.rows.length,
+      processed: toUpsert.length,
+      chunks: upsertChunks.length,
+      chunkSize: CHUNK_SIZE,
+      durationMs: timer.durationMs()
+    }));
   } catch (err: any) {
     console.error('[import/characters] CRITICAL ERROR', err.message || err);
     return json({ success: false, error: err.message || 'Internal Error' }, { status: 500 });
