@@ -43,7 +43,7 @@ Returns a JSON representation of the player's account. Scoped exports are recomm
   - `characters`: Characters for a specific element (requires `element`).
   - `team`: Saved team for a specific element (requires `element`).
   - `element`: Compact package for one element, including roster, team, grid, and referenced items (requires `element`).
-- **`element`**: (Required for `characters`, `team`, and `element` scopes) One of: `Fire`, `Water`, `Earth`, `Wind`, `Light`, `Dark`.
+- **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
 
 **Schema Version:** `1.0.0`
 
@@ -51,17 +51,20 @@ Returns a JSON representation of the player's account. Scoped exports are recomm
 
 - **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, and important `notes` regarding interpreting the payload.
 - **`readiness_summary`**: High-level status of the account, detailing the count of incomplete teams and empty grids.
-- **`characters`**: Flat array of characters with an `is_owned` boolean.
-- **`weapons` / `summons`**: Output with exact copy states.
+- **`characters`**: Flat array of characters. Does not contain internal timestamps. Includes an `is_owned` boolean.
+- **`weapons` / `summons`**: Output with exact copy states. By default, only owned items (`is_owned: true`) are exported to save payload size.
   - `is_owned`: Boolean indicating possession.
   - `total_copies`: Total quantity.
   - `copies`: Array containing `stars`, `quantity`, `awakening_type` (weapons only), `awakening_level`, and `notes`.
 - **`grids`**: Object keyed by element (e.g., `grids.Fire`, `grids.Water`). Lists all weapons/summons grouped by slot, along with highlander metrics and linked team counts.
 - **`teams`**: Object keyed by element.
-  - `is_complete`: Boolean determining if the team is viable (has a matching linked grid, assigned characters, MC class, and at least 1 MC skill).
+  - `id`: Numeric team ID.
+  - `name`: Name of the team.
+  - `is_complete`: Boolean determining if the team is viable (has a matching linked grid, MC class, and at least 1 MC skill).
   - `missing_setup`: Array of strings explaining why `is_complete` is false.
+  - `linked_grid_id`: ID of the linked grid, if any.
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
-  - `characters`: Array of characters explicitly defined with `slot_index`, `position` (frontline/backline), `character_id`, `character_name`, `element`, and `is_essential`.
+  - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline` or `backline` or `sub`), `character_id`, `character_name`, `element`, and `is_essential`.
 - **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors. (Replaces the legacy `routine` object).
 
 ### Recurring Tasks
