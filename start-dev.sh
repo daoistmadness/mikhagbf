@@ -16,6 +16,7 @@ PORT=3000
 DB_NAME="gbf-account-db"
 WRANGLER_CMD="bunx wrangler"
 BUILD_DIR=".svelte-kit/cloudflare"
+D1_PERSIST_PATH="./wrangler-state"
 STARTUP_START=$(date +%s%3N)
 
 # Colors
@@ -113,7 +114,7 @@ check_db() {
   cd "$PROJECT_ROOT"
 
   local table_check
-  table_check=$($WRANGLER_CMD d1 execute "$DB_NAME" --local --persist-to ./wrangler-state \
+  table_check=$($WRANGLER_CMD d1 execute "$DB_NAME" --local --persist-to "$D1_PERSIST_PATH" \
     --command "SELECT name FROM sqlite_master WHERE type='table' AND name='characters'" 2>/dev/null | grep -c "characters" || true)
 
   if [ "$table_check" -eq 0 ]; then
@@ -201,6 +202,7 @@ cmd_up() {
   # 5. Launch wrangler
   echo ""
   log_step "Launching Wrangler Pages Dev on :${PORT}..."
+  log_info "D1 persist path: ${D1_PERSIST_PATH}"
 
   # Key flags for WSL2:
   # --ip 0.0.0.0        — bind to all interfaces so Windows browser can reach it
@@ -209,9 +211,8 @@ cmd_up() {
   $WRANGLER_CMD pages dev "$BUILD_DIR" \
     --port "$PORT" \
     --ip 0.0.0.0 \
-    --persist-to ./wrangler-state \
+    --persist-to "$D1_PERSIST_PATH" \
     --log-level warn \
-    --d1 DB="$DB_NAME" \
     2>&1 &
 
   local dev_pid=$!
@@ -282,15 +283,17 @@ cmd_status() {
   fi
 
   # Database
-  local db_dir="./wrangler-state/v3/d1"
+  local db_dir="${D1_PERSIST_PATH}/v3/d1"
   if [ -d "$db_dir" ]; then
     local char_count
-    char_count=$($WRANGLER_CMD d1 execute "$DB_NAME" --local --persist-to ./wrangler-state \
+    char_count=$($WRANGLER_CMD d1 execute "$DB_NAME" --local --persist-to "$D1_PERSIST_PATH" \
       --command "SELECT COUNT(*) FROM characters" 2>/dev/null \
       | grep -oP '\d+' | tail -1 || echo "?")
     echo -e "  Local DB   : ${GREEN}INITIALIZED${NC} (~${char_count} characters)"
+    echo -e "  D1 Persist : ${GREEN}${D1_PERSIST_PATH}${NC}"
   else
     echo -e "  Local DB   : ${YELLOW}NOT FOUND${NC}"
+    echo -e "  D1 Persist : ${YELLOW}${D1_PERSIST_PATH}${NC}"
   fi
 
   echo -e "${BLUE}---------------------------------${NC}"
@@ -313,7 +316,7 @@ cmd_clean() {
 cmd_reset() {
   log_warn "Full reset: stopping services, clearing caches, rebuilding..."
   cmd_down
-  rm -rf .svelte-kit node_modules/.vite .wrangler/tmp wrangler-state
+  rm -rf .svelte-kit node_modules/.vite .wrangler/tmp "$D1_PERSIST_PATH"
   cmd_up
 }
 

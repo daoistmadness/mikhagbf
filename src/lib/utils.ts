@@ -168,14 +168,61 @@ export function mapSummonSeries(value: string | null | undefined): (typeof summo
 /**
  * Normalizes a character name with its style name
  */
-export function normalizeCharacterName(name: string | null | undefined, styleName: string | null | undefined): string {
+export function normalizeCharacterName(name: string | null | undefined, styleName?: string | null | undefined): string {
   const base = name?.trim() ?? '';
   if (!base) return '';
 
   const style = styleName?.trim() ?? '';
-  if (!style) return base;
+  if (!style || style.toLowerCase() === 'default') return base;
 
   return `${base} (${style})`;
+}
+
+/**
+ * Builds the canonical DB display name for a GBF Wiki character row.
+ */
+const VARIANT_SERIES_DISPLAY: Record<string, string> = {
+  grand: 'Grand',
+  summer: 'Summer',
+  yukata: 'Yukata',
+  valentine: 'Valentine',
+  halloween: 'Halloween',
+  holiday: 'Holiday',
+  formal: 'Formal',
+  fantasy: 'Fantasy',
+  collab: 'Collab',
+  event: 'Event',
+  promo: 'Promo',
+  '12 generals': '12 Generals',
+  eternal: 'Eternal',
+  eternals: 'Eternals',
+  evoker: 'Evoker',
+  evokers: 'Evokers',
+  '4 saints': '4 Saints'
+};
+
+export function buildCharacterDisplayName(row: {
+  name: string | null | undefined;
+  link?: string | null;
+  pageName?: string | null;
+  series?: string | null;
+}): string {
+  const baseName = normalizeCharacterName(row.name);
+  const pageName = row.link?.trim() || row.pageName?.trim();
+
+  if (pageName && pageName.includes('(') && pageName.includes(')')) {
+    return normalizeCharacterName(pageName);
+  }
+
+  const rawSeries = row.series?.trim();
+  const seriesKey = rawSeries?.toLowerCase();
+  const displaySeries = seriesKey ? VARIANT_SERIES_DISPLAY[seriesKey] : undefined;
+
+  if (displaySeries && !baseName.includes(`(${displaySeries})`)) {
+    return `${baseName} (${displaySeries})`;
+  }
+
+  return baseName;
 }
 
 /**

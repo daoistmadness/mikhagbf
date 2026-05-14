@@ -2,12 +2,12 @@
   import { onMount } from 'svelte';
   import { apiFetch } from '$lib/api';
   import {
+    buildCharacterDisplayName,
     mapCharacterVersion,
     mapElement,
     mapSummonSeries,
     mapWeaponSeries,
     mapWeaponType,
-    normalizeCharacterName,
     normalizeName
   } from '$lib/utils';
 
@@ -72,11 +72,11 @@
   type WikiCharacter = {
     id?: string;
     name?: string;
+    link?: string;
+    _pageName?: string;
     element?: string;
     rarity?: string;
-    series?: string;
-    'style name'?: string;
-    style_name?: string;
+    series?: string | null;
   };
 
   type WikiWeapon = {
@@ -209,10 +209,17 @@
     };
   }
 
+  const TEST_FIELD_LISTS = [
+    'id,name,element,rarity,series',
+    '_pageName,id,name,element,rarity,series',
+    'id,_pageName=link,name,element,rarity,series'
+  ];
+  let activeTestFieldIndex = 2; // Default to current best guess
+
   const CONFIG = {
     characters: {
       tables: 'characters',
-      fields: 'id,name,element,rarity,series,style name',
+      fields: 'id,_pageName=link,name,element,rarity,series',
       where: "rarity='SSR'"
     },
     weapons: {
@@ -249,8 +256,11 @@
         url.searchParams.set('offset', (type === 'characters' ? characters.offset : type === 'weapons' ? weapons.offset : summons.offset).toString());
         url.searchParams.set('tables', tables);
         url.searchParams.set('fields', fields);
+        const fieldOverride = type === 'characters' ? TEST_FIELD_LISTS[activeTestFieldIndex] : fields;
+        url.searchParams.set('fields', fieldOverride);
         url.searchParams.set('where', where);
 
+        console.log(`[sync-tool] Fetching ${type} (Offset: ${url.searchParams.get('offset')}):`, url.toString());
         const response = await fetch(url.toString());
 
         if (response.status === 403) {
@@ -269,11 +279,28 @@
           return;
         }
 
-        const data = await response.json() as CargoQueryResponse;
+        const data = await response.json() as any;
+        console.log(`[sync-tool] Raw ${type} response:`, data);
+
+        if (data.error) {
+          updateState({ 
+            state: 'error', 
+            error: `Wiki API Error: ${data.error.info || JSON.stringify(data.error)}` 
+          });
+          return;
+        }
+
         const pageRows = data.cargoquery || [];
 
         if (pageRows.length === 0) {
+          if (!data.cargoquery) {
+            console.error(`[sync-tool] cargoquery field MISSING from response!`, data);
+          }
           break;
+        }
+
+        if (pageRows.length > 0) {
+          console.log(`[sync-tool] First ${type} row keys:`, Object.keys(pageRows[0].title || {}));
         }
 
         const currentRows = type === 'characters' ? characters.rows : type === 'weapons' ? weapons.rows : summons.rows;
@@ -343,15 +370,23 @@
       url.searchParams.set('limit', '500');
       url.searchParams.set('offset', offset.toString());
       url.searchParams.set('tables', tables);
-      url.searchParams.set('fields', fields);
+      const fieldOverride = type === 'characters' ? TEST_FIELD_LISTS[activeTestFieldIndex] : fields;
+      url.searchParams.set('fields', fieldOverride);
       url.searchParams.set('where', where);
 
+      console.log(`[registry-audit] Fetching wiki ${type} (Offset: ${offset}):`, url.toString());
       const response = await fetch(url.toString());
       if (response.status === 403) throw new Error('Wiki blocked the request (403). Try again in a few minutes.');
       if (!response.ok) throw new Error(`Wiki API returned error ${response.status}.`);
 
-      const data = await response.json() as CargoQueryResponse;
-      const pageRows = (data.cargoquery || []).map((row) => getCargoTitle<T>(row));
+      const data = await response.json() as any;
+      console.log(`[registry-audit] Raw wiki ${type} response:`, data);
+
+      if (data.error) {
+        throw new Error(`Wiki API Error: ${data.error.info || JSON.stringify(data.error)}`);
+      }
+
+      const pageRows = (data.cargoquery || []).map((row: any) => getCargoTitle<T>(row));
       if (pageRows.length === 0) break;
 
       rows.push(...pageRows);
@@ -632,9 +667,12 @@
     }
 
     for (const wiki of wikiRows) {
-      const rawStyle = wiki['style name'] ?? wiki.style_name ?? '';
-      const styleName = rawStyle === 'Default' ? '' : rawStyle;
-      const expectedName = normalizeCharacterName(wiki.name, styleName);
+      const expectedName = buildCharacterDisplayName({
+        name: wiki.name,
+        link: wiki.link,
+        pageName: wiki._pageName,
+        series: wiki.series
+      });
       if (!expectedName) continue;
 
       const dbMatches = dbByName.get(expectedName.toLowerCase()) || [];
@@ -898,7 +936,21 @@
           {/if}
         </div>
 
-        <div class="space-y-2 pt-4">
+        <div class="mt-auto space-y-2 pt-4">
+          <div class="mb-4 space-y-2 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Debug: Field Selection</span>
+            <div class="flex flex-col gap-1.5">
+              {#each TEST_FIELD_LISTS as fieldSet, i}
+                <button 
+                  onclick={() => activeTestFieldIndex = i}
+                  class="text-left px-2 py-1 text-[10px] rounded border font-mono break-all transition-all {activeTestFieldIndex === i ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'}"
+                >
+                  {fieldSet}
+                </button>
+              {/each}
+            </div>
+          </div>
+
           <button 
             onclick={() => fetchFromWiki('characters')}
             disabled={['fetching', 'importing'].includes(characters.state)}

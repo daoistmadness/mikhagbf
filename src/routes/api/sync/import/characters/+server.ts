@@ -1,20 +1,17 @@
-import { eq } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
-import { characters, characterVersions, elements } from '../../../../../../schema';
-import { chunkArray, mapCharacterVersion, mapElement, normalizeCharacterName } from '$lib/utils';
-
-type CharacterElement = (typeof elements)[number];
-type CharacterVersion = (typeof characterVersions)[number];
+import { characters } from '../../../../../../schema';
+import { buildCharacterDisplayName, chunkArray, mapCharacterVersion, mapElement } from '$lib/utils';
 
 type CargoCharacterTitle = {
   id?: string | null;
   name?: string | null;
+  link?: string | null;
+  _pageName?: string | null;
   element?: string | null;
   rarity?: string | null;
   series?: string | null;
-  style_name?: string | null;
-  'style name'?: string | null;
 };
 
 type CargoCharacterRow = {
@@ -52,18 +49,19 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 
     const db = getDb(env);
     const stats = { inserted: 0, updated: 0, failed: 0, total: 0 };
-    const existingRecords = await db.select().from(characters);
-    const existingMap = new Map(existingRecords.map((r) => [r.name, r.id]));
     const seenNames = new Set<string>();
+    const now = Date.now();
 
-    const toInsert: (typeof characters.$inferInsert)[] = [];
-    const toUpdate: { id: number; data: Partial<typeof characters.$inferInsert> }[] = [];
+    const toUpsert: (typeof characters.$inferInsert)[] = [];
 
     for (const row of body.rows) {
       const title = row.title;
-      const rawStyle = title?.['style name'] ?? title?.style_name ?? '';
-      const styleName = rawStyle === 'Default' ? '' : rawStyle;
-      const mappedName = normalizeCharacterName(title?.name, styleName);
+      const mappedName = buildCharacterDisplayName({
+        name: title?.name,
+        link: title?.link,
+        pageName: title?._pageName,
+        series: title?.series
+      });
       if (!mappedName) continue;
       if (seenNames.has(mappedName)) continue;
       seenNames.add(mappedName);
@@ -71,48 +69,35 @@ export const POST: RequestHandler = async ({ request, platform }) => {
       const mappedElement = mapElement(title?.element);
       const mappedVersion = mapCharacterVersion(title?.series);
 
-      const existingId = existingMap.get(mappedName);
-
-      if (existingId) {
-        toUpdate.push({
-          id: existingId,
-          data: {
-            name: mappedName,
-            element: mappedElement,
-            version: mappedVersion,
-            updatedAt: Date.now() as any
-          }
-        });
-      } else {
-        toInsert.push({
-          name: mappedName,
-          element: mappedElement,
-          version: mappedVersion,
-          isOwned: false
-        });
-      }
+      toUpsert.push({
+        name: mappedName,
+        element: mappedElement,
+        version: mappedVersion,
+        notes: '',
+        isOwned: false,
+        createdAt: now,
+        updatedAt: now
+      });
     }
 
-    // Batch Insert in chunks sized for D1's SQL variable limits
-    const insertChunks = chunkArray(toInsert, 10);
-    for (const chunk of insertChunks) {
+    const upsertChunks = chunkArray(toUpsert, 10);
+    for (const chunk of upsertChunks) {
       try {
-        await db.insert(characters).values(chunk);
-        stats.inserted += chunk.length;
+        await db
+          .insert(characters)
+          .values(chunk)
+          .onConflictDoUpdate({
+            target: characters.name,
+            set: {
+              element: sql`excluded.element`,
+              version: sql`excluded.version`,
+              updatedAt: now
+            }
+          });
+        stats.updated += chunk.length;
       } catch (error: any) {
         stats.failed += chunk.length;
-        console.error('[import/characters] batch insert failed', error.message || error);
-      }
-    }
-
-    // Individual updates
-    for (const update of toUpdate) {
-      try {
-        await db.update(characters).set(update.data).where(eq(characters.id, update.id));
-        stats.updated += 1;
-      } catch (error: any) {
-        stats.failed += 1;
-        console.error('[import/characters] update failed', { id: update.id, error: error.message || error });
+        console.error('[import/characters] batch upsert failed', error.message || error);
       }
     }
 
