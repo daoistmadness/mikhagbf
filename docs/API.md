@@ -28,12 +28,47 @@ All endpoints return JSON and expect `application/json`.
 ## 2. Services
 
 ### Sync
-- `POST /api/sync/import/[type]` - Batch import from browser sync.
+- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync.
+- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync.
+- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync.
+
+These endpoints use SQL-level Drizzle upserts keyed by canonical registry name. Registry metadata is updated, but user/copy data is preserved:
+
+- characters: `is_owned`, `notes`
+- weapons: `weapon_copies`
+- summons: `summon_copies`
+
+#### Import response shape
+
+Successful responses include backward-compatible fields for the sync tool:
+
+- `success`
+- `type`
+- `received`
+- `processed`
+- `upserted`
+- `inserted`
+- `updated`
+- `failed`
+- `total`
+- `chunks`
+- `chunkSize`
+- `durationMs`
+
+Chunk failures return:
+
+- `success: false`
+- `type`
+- `error`
+- `failedChunk`
+- `chunkSize`
+- `sampleNames`
+- `details`
 
 ### Export (`/api/export/roster`)
 
 **GET** `/api/export/roster`
-Returns a JSON representation of the player's account. Scoped exports are recommended for AI chats to reduce payload size and latency.
+Returns a JSON representation of the player's account. The default payload is optimized for AI consumption and keeps the registry compact.
 
 #### Query Parameters
 
@@ -50,22 +85,23 @@ Returns a JSON representation of the player's account. Scoped exports are recomm
 #### Key Object Structures
 
 - **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, and important `notes` regarding interpreting the payload.
-- **`readiness_summary`**: High-level status of the account, detailing the count of incomplete teams and empty grids.
-- **`characters`**: Flat array of characters. Does not contain internal timestamps. Includes an `is_owned` boolean.
-- **`weapons` / `summons`**: Output with exact copy states. By default, only owned items (`is_owned: true`) are exported to save payload size.
+- **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, and AI export checks.
+- **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and estimated JSON size.
+- **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case.
+- **`weapons` / `summons`**: Registry payload with exact copy state. By default, only owned items are exported.
   - `is_owned`: Boolean indicating possession.
   - `total_copies`: Total quantity.
   - `copies`: Array containing `stars`, `quantity`, `awakening_type` (weapons only), `awakening_level`, and `notes`.
-- **`grids`**: Object keyed by element (e.g., `grids.Fire`, `grids.Water`). Lists all weapons/summons grouped by slot, along with highlander metrics and linked team counts.
+- **`grids`**: Object keyed by element (for example `grids.Fire`, `grids.Water`). Lists weapons/summons grouped by slot, along with highlander metrics.
 - **`teams`**: Object keyed by element.
   - `id`: Numeric team ID.
-  - `name`: Name of the team.
-  - `is_complete`: Boolean determining if the team is viable (has a matching linked grid, MC class, and at least 1 MC skill).
+  - `name`: Team name.
+  - `is_complete`: Boolean determining if the team is viable.
   - `missing_setup`: Array of strings explaining why `is_complete` is false.
   - `linked_grid_id`: ID of the linked grid, if any.
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
-  - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline` or `backline` or `sub`), `character_id`, `character_name`, `element`, and `is_essential`.
-- **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors. (Replaces the legacy `routine` object).
+  - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, and `is_essential`.
+- **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
 
 ### Recurring Tasks
 - `GET /api/recurring-tasks`
@@ -78,6 +114,7 @@ Returns a JSON representation of the player's account. Scoped exports are recomm
 
 - **Timestamps**: Numeric integers (Unix ms).
 - **Highlander**: Validated across basic/extra slots, ignoring Mainhand.
+- **Registry timestamps**: Omitted from export payloads by design.
 
 ---
 
