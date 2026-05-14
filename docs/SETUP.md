@@ -29,6 +29,7 @@ bun install
    bun run db:generate
    bun run db:migrate:local
    ```
+4. **Deterministic local state**: local Wrangler/D1 commands use `./wrangler-state` so the Pages Dev server and migrations point at the same database snapshot.
 
 ## 4. Development Workflow
 
@@ -37,6 +38,9 @@ The project uses a unified launcher script for WSL-to-Windows connectivity and s
 ```bash
 # Start everything (Full-Stack)
 ./start-dev.sh up
+
+# Reset local state and rebuild
+./start-dev.sh reset
 
 # Check status
 ./start-dev.sh status
@@ -56,4 +60,4 @@ bun run test:e2e
 ```
 
 ---
-*Last Updated: 2026-05-11*
+*Last Updated: 2026-05-15*

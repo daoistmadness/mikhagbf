@@ -15,7 +15,7 @@ This document outlines the architectural design, technical stack, and key engine
           v
 [ Browser Sync Tool (SvelteKit Page) ]
           |
-          | (2) POST Raw JSON Chunks (100 rows)
+          | (2) POST Raw JSON Chunks
           v
 [ SvelteKit API Endpoints (+server.ts) ]
           |
@@ -41,32 +41,70 @@ This document outlines the architectural design, technical stack, and key engine
 - **ORM**: Drizzle ORM.
 - **Styling**: Tailwind CSS 4.x.
 - **Verification**: Playwright for E2E checks.
+- **Local persistence**: Deterministic Wrangler/D1 state at `./wrangler-state`.
 
 ## 3. Key Architectural Decisions
 
 ### 3.1 Browser-Side Synchronization (The "403 Fix")
 
-To bypass Cloudflare IP blocks on the GBF Wiki, all data fetching happens in the user's browser via the Sync Tool. This ensures requests originate from a reliable local IP.
+To bypass Cloudflare IP blocks on the GBF Wiki, all data fetching happens in the user's browser via the Sync Tool. This avoids server-side `403` failures and keeps the wiki fetch path close to the user session.
 
-### 3.2 Batch Insertion & D1 Constraints
+The browser posts raw Cargo rows to:
 
-We use a `chunkArray(100)` strategy to split large datasets during import, ensuring we stay within D1 parameter limits per statement.
+- `POST /api/sync/import/characters`
+- `POST /api/sync/import/weapons`
+- `POST /api/sync/import/summons`
 
-### 3.3 Name-Based Upsert Resolution
+### 3.2 Shared Import Utilities
 
-Upserts match on the `name` field. User-provided data (ownership, stars, notes) is **never overwritten** during re-syncs; only metadata is updated.
+All registry import endpoints use shared server helpers for chunking, timing, success payloads, failure payloads, and sample-name extraction. The helpers live under `src/lib/server/sync/import-utils.ts`.
 
-### 3.4 SQLite Timestamp Strategy
+### 3.3 Batch Insertion & D1 Constraints
 
-Timestamps are stored as raw `integer` (milliseconds) to ensure compatibility with serverless environments and Drizzle's performance requirements in D1.
+Imports are chunked conservatively and written through Drizzle SQL-level `onConflictDoUpdate` upserts. The unique conflict target is the canonical registry name for each table, which keeps re-syncs idempotent without fetching the whole registry first.
 
-### 3.5 Consolidated Task Tracking
+### 3.4 Canonical Registry Identity
 
-To reduce architectural complexity, the legacy `routine` system has been retired in favor of the **Recurring Tasks** system. This system is period-aware (Daily/Weekly/Monthly) and optimized for both UI tracking and AI agent consumption.
+`characters.name` is the canonical, variant-aware identity for character registry rows. The raw GBF Wiki name is no longer used on its own. Variant names such as `Alexiel (Grand)` and `Alexiel (Summer)` are preserved as separate rows.
+
+For re-syncs:
+
+- character `is_owned` and `notes` are preserved
+- weapon and summon copy tables are never touched by registry refreshes
+- only registry metadata such as name, element, and version/series are updated
+
+### 3.5 SQLite Timestamp Strategy
+
+Timestamps are stored as raw `integer` values in milliseconds to ensure compatibility with serverless environments and Drizzle's performance requirements in D1.
 
 ### 3.6 AI-Ready Export
 
-The application focuses on being a **Perfect Source of Truth**. Instead of building complex AI features into the UI, it provides a high-density JSON export (`/api/export/roster`) optimized for external agents (like Claude 3.5 or Gemini 1.5 Pro).
+The application focuses on being a compact source of truth for downstream agents. `/api/export/roster` is optimized for AI consumption:
+
+- default export keeps characters full registry with `is_owned`
+- default export keeps weapons and summons owned-only
+- `?include_unowned=true` returns the full weapon/summon registry
+- registry timestamps are intentionally omitted from exported objects
+- `summary.payload_stats` provides export size and count guidance
+- teams expose `is_complete`, `missing_setup`, structured `mc`, and explicit character positions
+
+### 3.7 Consolidated Task Tracking
+
+To reduce architectural complexity, the legacy `routine` system has been retired in favor of the **Recurring Tasks** system. This system is period-aware (Daily/Weekly/Monthly) and optimized for both UI tracking and AI agent consumption.
+
+## 4. Current Verified Baseline
+
+As of the latest sync/export optimization milestone:
+
+- Characters: 653 registry rows
+- Weapons: 1,663 unique registry rows
+- Summons: 302 unique registry rows
+- Default AI export size: about 77 KB
+- Full registry export size: about 370 KB
+- Default export filters unowned weapons and summons
+- `?include_unowned=true` includes the full weapon/summon registry
+- Registry imports use SQL-level upsert
+- User/copy data is preserved during re-sync
 
 ---
-*Last Updated: 2026-05-11*
+*Last Updated: 2026-05-15*

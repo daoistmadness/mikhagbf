@@ -37,8 +37,8 @@ If you need to add a new field or table:
 To add a new entity from the GBF Wiki (e.g., Arcarum items):
 
 1. **Create Import Endpoint**: Create `src/routes/api/sync/import/[entity]/+server.ts`.
-2. **Add Shared Logic**: Add required mapping functions to `src/lib/utils.ts`.
-3. **Implement Batching**: Follow the batch-import pattern (bulk lookup -> `chunkArray(100)` -> batch insert).
+2. **Add Shared Logic**: Add required mapping functions to `src/lib/utils.ts` or shared server sync helpers under `src/lib/server/sync/`.
+3. **Implement Batching**: Follow the current batch-import pattern: canonical normalize -> chunk -> SQL-level upsert.
 4. **Update Sync Tool**: Add a new section to `src/routes/sync-tool/+page.svelte`.
 
 ## 5. PR Checklist
