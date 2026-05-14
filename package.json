@@ -15,7 +15,7 @@
 		"test:e2e": "bun tests/ui-check.js",
 		"test:e2e:headed": "bun tests/ui-check.js --headed",
 		"db:generate": "drizzle-kit generate",
-		"db:migrate:local": "yes | wrangler d1 migrations apply gbf-account-db --local",
+		"db:migrate:local": "yes | wrangler d1 migrations apply gbf-account-db --local --persist-to ./wrangler-state",
 		"db:migrate:prod": "yes | wrangler d1 migrations apply gbf-account-db --remote",
 		"start": "bash start-dev.sh",
 		"test:ui": "bun run test:e2e",

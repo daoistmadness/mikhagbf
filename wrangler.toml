@@ -7,4 +7,4 @@ compatibility_flags = ["nodejs_compat"]
 binding = "DB"
 database_name = "gbf-account-db"
 database_id = "4208d1ff-4b33-43b3-a8e5-900b43ee37cf"
-preview_database_id = "011b1763-9e22-4555-a574-e4bc02314719"
+preview_database_id = "local-db-v1"

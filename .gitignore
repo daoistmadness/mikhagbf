@@ -42,3 +42,6 @@ files.txt
 .sisyphus/
 .playwright-mcp/
 .gemini/
+wrangler-state/
+scratch/
+test-failure.png

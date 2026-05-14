@@ -75,6 +75,7 @@
     element?: string;
     rarity?: string;
     series?: string;
+    'style name'?: string;
     style_name?: string;
   };
 
@@ -211,7 +212,7 @@
   const CONFIG = {
     characters: {
       tables: 'characters',
-      fields: 'id,name,element,rarity,series,style_name',
+      fields: 'id,name,element,rarity,series,style name',
       where: "rarity='SSR'"
     },
     weapons: {
@@ -631,7 +632,9 @@
     }
 
     for (const wiki of wikiRows) {
-      const expectedName = normalizeCharacterName(wiki.name, wiki.style_name);
+      const rawStyle = wiki['style name'] ?? wiki.style_name ?? '';
+      const styleName = rawStyle === 'Default' ? '' : rawStyle;
+      const expectedName = normalizeCharacterName(wiki.name, styleName);
       if (!expectedName) continue;
 
       const dbMatches = dbByName.get(expectedName.toLowerCase()) || [];
