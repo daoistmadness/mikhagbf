@@ -99,16 +99,16 @@
   }
 </script>
 
-<div class="mx-auto max-w-6xl space-y-6 text-slate-900">
+<div class="mx-auto max-w-6xl space-y-6 text-base-content">
   <header class="space-y-4">
     <div>
       <h1 class="text-3xl font-semibold tracking-normal">Recurring Tasks</h1>
-      <p class="mt-2 max-w-3xl text-sm text-slate-600">Track GBF chores by reset window, keep optional work optional, and expose the current state to roster exports.</p>
+      <p class="mt-2 max-w-3xl text-sm text-base-content/70">Track GBF chores by reset window, keep optional work optional, and expose the current state to roster exports.</p>
     </div>
     <div class="grid gap-3 sm:grid-cols-3">
       {#each frequencies as frequency}
-        <button class="rounded-md border px-4 py-3 text-left transition {activeFrequency === frequency ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'}" on:click={() => changeFrequency(frequency)}>
-          <span class="block text-xs font-medium uppercase text-slate-500">{frequency}</span>
+        <button class="card bg-base-100 border p-4 text-left transition hover:border-primary cursor-pointer {activeFrequency === frequency ? 'border-primary shadow-sm bg-base-200/30' : 'border-base-200 shadow-sm'}" on:click={() => changeFrequency(frequency)}>
+          <span class="block text-xs font-medium uppercase text-base-content/60">{frequency}</span>
           <span class="mt-1 block text-lg font-semibold">{counts[frequency].complete}/{counts[frequency].total} complete</span>
         </button>
       {/each}
@@ -116,96 +116,96 @@
   </header>
 
   <section class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div class="inline-flex w-full flex-wrap rounded-md border border-slate-200 bg-white p-1 sm:w-auto">
+    <div class="inline-flex w-full flex-wrap gap-1 sm:w-auto p-1 bg-base-200/50 rounded-lg">
       {#each frequencies as frequency}
-        <button class="rounded px-3 py-2 text-sm capitalize {activeFrequency === frequency ? 'bg-slate-900 text-white' : 'text-slate-600'}" on:click={() => changeFrequency(frequency)}>{frequency}</button>
+        <button class="btn btn-sm capitalize {activeFrequency === frequency ? 'btn-neutral' : 'btn-ghost'}" on:click={() => changeFrequency(frequency)}>{frequency}</button>
       {/each}
     </div>
-    <label class="flex items-center gap-2 text-sm text-slate-600">
-      <input type="checkbox" bind:checked={hideDisabled} class="h-4 w-4 rounded border-slate-300" />
+    <label class="flex items-center gap-2 text-sm text-base-content/70 cursor-pointer">
+      <input type="checkbox" bind:checked={hideDisabled} class="checkbox checkbox-sm" />
       Hide disabled tasks
     </label>
   </section>
 
-  <section class="rounded-md border border-slate-200 bg-white p-4">
+  <section class="card bg-base-100 border border-base-200 shadow-sm p-4">
     <div class="flex items-center justify-between gap-3">
       <div>
-        <h2 class="text-base font-semibold text-slate-900">Remaining High Priority</h2>
-        <p class="text-sm text-slate-600">Current period: {activeFrequency}</p>
+        <h2 class="text-base font-semibold text-base-content">Remaining High Priority</h2>
+        <p class="text-sm text-base-content/70">Current period: {activeFrequency}</p>
       </div>
-      <span class="rounded bg-slate-100 px-2 py-1 text-xs font-semibold uppercase text-slate-600">{remainingHighPriorityTasks.length} remaining</span>
+      <span class="badge badge-neutral text-xs font-semibold uppercase">{remainingHighPriorityTasks.length} remaining</span>
     </div>
 
     {#if remainingHighPriorityTasks.length > 0}
       <ul class="mt-4 space-y-2">
         {#each remainingHighPriorityTasks as task (task.id)}
-          <li class="rounded border border-slate-200 bg-slate-50 px-3 py-2">
+          <li class="rounded-lg border border-base-200 bg-base-200/20 px-3 py-2">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-medium text-slate-900">{task.title}</span>
-              <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{task.category}</span>
+              <span class="text-sm font-medium text-base-content">{task.title}</span>
+              <span class="badge badge-outline text-xs">{task.category}</span>
               {#if task.minRank}
-                <span class="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Rank {task.minRank}+</span>
+                <span class="badge badge-warning badge-outline text-xs">Rank {task.minRank}+</span>
               {/if}
             </div>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="mt-4 text-sm text-slate-600">No high-priority tasks remaining.</p>
+      <p class="mt-4 text-sm text-success font-medium">No high-priority tasks remaining.</p>
     {/if}
   </section>
 
   <section class="space-y-3">
     {#each visibleTasks as task}
-      <article data-task-title={task.title} class="rounded-md border border-slate-200 bg-white p-4">
+      <article data-task-title={task.title} class="card bg-base-100 border border-base-200 shadow-sm p-4">
         <div class="flex flex-col gap-4 md:flex-row md:items-start">
-          <button aria-label={`Toggle ${task.title}`} class="mt-1 h-6 w-6 rounded border text-sm {task.status.is_completed ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'}" on:click={() => toggleComplete(task)}>
+          <button aria-label={`Toggle ${task.title}`} class="btn btn-square btn-sm {task.status.is_completed ? 'btn-success' : 'btn-outline'}" on:click={() => toggleComplete(task)}>
             {task.status.is_completed ? 'OK' : ''}
           </button>
           <div class="min-w-0 flex-1 space-y-2">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-base font-semibold">{task.title}</h2>
-              <span class="rounded bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{task.effective_priority}</span>
-              <span class="rounded bg-cyan-50 px-2 py-1 text-xs font-medium text-cyan-800">{task.category}</span>
+              <h2 class="text-base font-semibold text-base-content">{task.title}</h2>
+              <span class="badge badge-neutral text-xs">{task.effective_priority}</span>
+              <span class="badge badge-info badge-outline text-xs">{task.category}</span>
               {#if task.minRank}
-                <span class="rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">Rank {task.minRank}+</span>
+                <span class="badge badge-warning badge-outline text-xs">Rank {task.minRank}+</span>
               {/if}
               {#if !task.is_enabled}
-                <span class="rounded bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700">Disabled</span>
+                <span class="badge badge-error badge-outline text-xs">Disabled</span>
               {/if}
               {#if task.status.skipped}
-                <span class="rounded bg-violet-50 px-2 py-1 text-xs font-medium text-violet-700">Skipped</span>
+                <span class="badge badge-outline text-xs opacity-70">Skipped</span>
               {/if}
             </div>
-            <p class="text-sm text-slate-600">{task.description}</p>
+            <p class="text-sm text-base-content/70">{task.description}</p>
             {#if task.custom_notes}
-              <p class="text-sm text-slate-700">Notes: {task.custom_notes}</p>
+              <p class="text-sm text-base-content/80">Notes: {task.custom_notes}</p>
             {/if}
             {#if task.status.skip_reason}
-              <p class="text-sm text-slate-500">Skip reason: {task.status.skip_reason}</p>
+              <p class="text-sm text-base-content/60">Skip reason: {task.status.skip_reason}</p>
             {/if}
           </div>
           <div class="flex flex-wrap gap-2">
-            <button class="inline-flex min-h-10 items-center justify-center rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => skip(task)}>Skip</button>
-            <button class="inline-flex min-h-10 items-center justify-center rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => openCustomize(task)}>Customize</button>
-            <button class="inline-flex min-h-10 items-center justify-center rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50" on:click={() => toggleEnabled(task)}>{task.is_enabled ? 'Disable' : 'Enable'}</button>
+            <button class="btn btn-outline btn-sm" on:click={() => skip(task)}>Skip</button>
+            <button class="btn btn-outline btn-sm" on:click={() => openCustomize(task)}>Customize</button>
+            <button class="btn btn-outline btn-sm" on:click={() => toggleEnabled(task)}>{task.is_enabled ? 'Disable' : 'Enable'}</button>
           </div>
         </div>
         {#if editingTaskId === task.id}
-          <div class="mt-4 grid gap-3 border-t border-slate-100 pt-4 md:grid-cols-[180px_1fr_auto]">
-            <select bind:value={draftPriority} class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm">
+          <div class="mt-4 grid gap-3 border-t border-base-200 pt-4 md:grid-cols-[180px_1fr_auto]">
+            <select bind:value={draftPriority} class="select select-bordered select-sm w-full">
               <option value="high">high</option>
               <option value="medium">medium</option>
               <option value="low">low</option>
               <option value="optional">optional</option>
             </select>
-            <input bind:value={draftNotes} class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" placeholder="Custom notes" />
-            <button class="inline-flex min-h-11 items-center justify-center rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white" on:click={() => saveCustomization(task)}>Save</button>
+            <input bind:value={draftNotes} class="input input-bordered input-sm w-full" placeholder="Custom notes" />
+            <button class="btn btn-primary btn-sm" on:click={() => saveCustomization(task)}>Save</button>
           </div>
         {/if}
       </article>
     {:else}
-      <div class="rounded-md border border-dashed border-slate-300 bg-white p-8 text-sm text-slate-600">No visible tasks for this section.</div>
+      <div class="border border-dashed border-base-300 bg-base-100 rounded-lg p-8 text-sm text-base-content/60">No visible tasks for this section.</div>
     {/each}
   </section>
 </div>

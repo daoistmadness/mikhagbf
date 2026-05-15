@@ -1,1 +1,1 @@
-<p class="text-sm text-slate-600">Redirecting to recurring tasks.</p>
+<p class="text-sm text-base-content/60">Redirecting to recurring tasks.</p>

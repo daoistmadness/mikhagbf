@@ -188,7 +188,7 @@
 	<button
 		type="button"
 		id={controlId}
-		class="flex min-h-11 w-full items-center justify-between gap-3 rounded border border-slate-300 bg-white px-3 py-2 text-left text-sm text-slate-900 transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+		class="input input-bordered flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm text-base-content transition-colors disabled:cursor-not-allowed disabled:bg-base-200 disabled:text-base-content/40"
 		aria-label={ariaLabel ?? placeholder}
 		aria-haspopup="listbox"
 		aria-expanded={open}
@@ -200,18 +200,18 @@
 		<span class="min-w-0 flex-1 break-words whitespace-normal">
 			{selectedOption?.label ?? placeholder}
 		</span>
-		<span class="shrink-0 text-slate-400" aria-hidden="true">▾</span>
+		<span class="shrink-0 text-base-content/40" aria-hidden="true">▾</span>
 	</button>
 
 	{#if open}
-		<div class="absolute left-0 top-full z-30 mt-2 w-full rounded-lg border border-slate-200 bg-white shadow-lg">
+		<div class="absolute left-0 top-full z-30 mt-2 w-full rounded-lg border border-base-200 bg-base-100 shadow-xl">
 			<div class="space-y-2 p-2">
 				<input
 					bind:this={searchInput}
 					bind:value={query}
 					id={searchInputId}
 					type="text"
-					class="min-h-11 w-full rounded border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500"
+					class="input input-bordered input-sm w-full"
 					placeholder={searchPlaceholder}
 					aria-label={ariaLabel ? `${ariaLabel} search` : searchPlaceholder}
 					oninput={handleSearchInput}
@@ -221,7 +221,7 @@
 				{#if clearable && value !== null}
 					<button
 						type="button"
-						class="inline-flex min-h-10 w-full items-center justify-start rounded border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+						class="btn btn-ghost btn-sm w-full justify-start font-medium text-base-content/70"
 						onclick={clearSelection}
 					>
 						Clear selection
@@ -236,20 +236,20 @@
 								role="option"
 								aria-selected={sameValue(option.value, value)}
 								class={`flex min-h-11 w-full flex-col items-start gap-0.5 rounded px-3 py-2 text-left transition-colors ${
-									index === highlightedIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
+									index === highlightedIndex ? 'bg-primary/10 text-primary' : 'hover:bg-base-200 text-base-content'
 								} ${option.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
 								disabled={option.disabled}
 								onmouseenter={() => (highlightedIndex = index)}
 								onclick={() => selectOption(option)}
 							>
-								<span class="w-full break-words whitespace-normal text-sm font-medium text-slate-900">{option.label}</span>
+								<span class="w-full break-words whitespace-normal text-sm font-medium">{option.label}</span>
 								{#if option.description}
-									<span class="w-full break-words whitespace-normal text-xs leading-5 text-slate-500">{option.description}</span>
+									<span class="w-full break-words whitespace-normal text-xs leading-5 opacity-70">{option.description}</span>
 								{/if}
 							</button>
 						{/each}
 					{:else}
-						<div class="rounded px-3 py-3 text-sm text-slate-500">No results</div>
+						<div class="rounded px-3 py-3 text-sm text-base-content/60">No results</div>
 					{/if}
 				</div>
 			</div>

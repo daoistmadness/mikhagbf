@@ -333,87 +333,90 @@
 <div class="space-y-6">
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 		<div class="min-w-0">
-			<h1 class="flex flex-wrap items-center gap-2 text-2xl font-bold sm:gap-4">
+			<h1 class="flex flex-wrap items-center gap-2 text-2xl font-bold sm:gap-4 text-base-content">
 				{element} Grids
 				{#if hlState === 'valid'}
-					<span class="text-green-600 text-sm font-bold px-3 py-1 bg-green-50 rounded border border-green-200">Highlander ✓</span>
+					<span class="badge badge-success badge-lg font-bold">Highlander ✓</span>
 				{:else if hlState === 'invalid'}
-					<span class="text-red-600 text-sm font-bold px-3 py-1 bg-red-50 rounded border border-red-200">Duplicates Detected</span>
+					<span class="badge badge-error badge-lg font-bold">Duplicates Detected</span>
 				{:else}
-					<span class="text-slate-500 text-sm font-medium px-3 py-1 bg-slate-100 rounded border border-slate-200">Empty Grid</span>
+					<span class="badge badge-neutral badge-lg bg-base-200 border-base-300 font-medium">Empty Grid</span>
 				{/if}
 			</h1>
 			<div class="mt-3 flex flex-wrap gap-2">
-				<span class="rounded border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700">Weapons {totalWeaponCount}/13</span>
-				<span class="rounded border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700">Summons {totalSummonCount}/8</span>
+				<span class="badge badge-outline badge-lg font-medium border-base-300 bg-base-100">Weapons {totalWeaponCount}/13</span>
+				<span class="badge badge-outline badge-lg font-medium border-base-300 bg-base-100">Summons {totalSummonCount}/8</span>
 			</div>
-			<p class="text-sm text-slate-500 mt-1">{currentGrid?.name ?? `No ${element} grid selected`}</p>
+			<p class="text-sm text-base-content/70 mt-1">{currentGrid?.name ?? `No ${element} grid selected`}</p>
 		</div>
-		<button on:click={exportRoster} class="inline-flex min-h-11 items-center justify-center rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-900 sm:w-auto">
+		<button on:click={exportRoster} class="btn btn-neutral sm:w-auto">
 			Export JSON
 		</button>
 	</div>
 
-	<div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-		<div class="grid grid-cols-1 lg:grid-cols-5 gap-3 items-end">
-			<div>
-				<label for="grid-selector" class="block text-xs text-slate-500 mb-1">Selected Grid</label>
-				<select id="grid-selector" value={selectedGridId ?? ''} on:change={handleGridChange} class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white">
-					{#each gridList as grid (grid.id)}
-						<option value={grid.id}>{grid.name}</option>
-					{/each}
-				</select>
-			</div>
-			<div>
-				<label for="grid-name" class="block text-xs text-slate-500 mb-1">Name</label>
-				<input id="grid-name" bind:value={gridName} disabled={!currentGrid} class="w-full border border-slate-300 rounded px-3 py-2 text-sm disabled:bg-slate-100" />
-			</div>
-			<div>
-				<label for="grid-category" class="block text-xs text-slate-500 mb-1">Category</label>
-				<input id="grid-category" bind:value={gridCategory} disabled={!currentGrid} placeholder="FA, M3, Burst" class="w-full border border-slate-300 rounded px-3 py-2 text-sm disabled:bg-slate-100" />
-			</div>
-			<div class="flex flex-col gap-2 sm:flex-row">
-				<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="flex-1 rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-					{savingMeta ? 'Saving...' : 'Save'}
+	<div class="card bg-base-100 border border-base-200 shadow-sm">
+		<div class="card-body p-4">
+			<div class="grid grid-cols-1 lg:grid-cols-5 gap-3 items-end">
+				<div>
+					<label for="grid-selector" class="block text-xs text-base-content/70 mb-1">Selected Grid</label>
+					<select id="grid-selector" value={selectedGridId ?? ''} on:change={handleGridChange} class="select select-bordered select-sm w-full">
+						{#each gridList as grid (grid.id)}
+							<option value={grid.id}>{grid.name}</option>
+						{/each}
+					</select>
+				</div>
+				<div>
+					<label for="grid-name" class="block text-xs text-base-content/70 mb-1">Name</label>
+					<input id="grid-name" bind:value={gridName} disabled={!currentGrid} class="input input-bordered input-sm w-full" />
+				</div>
+				<div>
+					<label for="grid-category" class="block text-xs text-base-content/70 mb-1">Category</label>
+					<input id="grid-category" bind:value={gridCategory} disabled={!currentGrid} placeholder="FA, M3, Burst" class="input input-bordered input-sm w-full" />
+				</div>
+				<div class="flex flex-col gap-2 sm:flex-row">
+					<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="btn btn-primary btn-sm flex-1">
+						{savingMeta ? 'Saving...' : 'Save'}
+					</button>
+					<button on:click={createGrid} class="btn btn-outline btn-sm flex-1">
+						New
+					</button>
+				</div>
+				<button on:click={deleteGrid} disabled={!currentGrid || deleting} class="btn btn-error btn-outline btn-sm">
+					{deleting ? 'Deleting...' : 'Delete Grid'}
 				</button>
-				<button on:click={createGrid} class="flex-1 rounded border border-slate-300 px-4 py-2 text-sm font-medium">
-					New
-				</button>
 			</div>
-			<button on:click={deleteGrid} disabled={!currentGrid || deleting} class="rounded border border-red-200 px-4 py-2 text-sm font-medium text-red-600 disabled:opacity-50">
-				{deleting ? 'Deleting...' : 'Delete Grid'}
-			</button>
+			{#if gridList.length === 0}
+				<p class="text-sm text-base-content/60 mt-3">Create a {element} grid before assigning weapon or summon slots.</p>
+			{/if}
 		</div>
-		{#if gridList.length === 0}
-			<p class="text-sm text-slate-500 mt-3">Create a {element} grid before assigning weapon or summon slots.</p>
-		{/if}
 	</div>
 
 	{#if actionError}
-		<div class="bg-red-50 text-red-600 p-3 rounded text-sm flex justify-between items-center border border-red-100">
+		<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center">
 			<span>{actionError}</span>
-			<button on:click={() => actionError = null}>&times;</button>
+			<button on:click={() => actionError = null} class="btn btn-ghost btn-xs btn-circle">&times;</button>
 		</div>
 	{/if}
 
 	{#if loading}
-		<p class="text-slate-600">Loading grid...</p>
+		<p class="text-base-content/70">Loading grid...</p>
 	{:else if error}
-		<p class="text-red-600 font-medium">{error}</p>
+		<p class="text-error font-medium">{error}</p>
 	{:else}
 		<div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-8 items-start">
 			<!-- Weapons Section -->
-			<div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm sm:p-6">
-				<h2 class="text-lg font-bold mb-4 border-b pb-2 flex items-center justify-between gap-3">
-					<span>Weapons</span>
-					<span class="text-sm font-semibold text-slate-500">Weapons {totalWeaponCount}/13</span>
-				</h2>
-				<div class="space-y-6">
-					<div>
-						<label for="weapon-mainhand" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
-							<span>Mainhand</span>
-							<span class="text-xs font-semibold text-slate-500">{weaponCounts.mainhand}/1</span>
-						</label>
+			<div class="card bg-base-100 border border-base-200 shadow-sm">
+				<div class="card-body p-4 sm:p-6">
+					<h2 class="text-lg font-bold mb-4 border-b border-base-200 pb-2 flex items-center justify-between gap-3 text-base-content">
+						<span>Weapons</span>
+						<span class="text-sm font-semibold text-base-content/60">Weapons {totalWeaponCount}/13</span>
+					</h2>
+					<div class="space-y-6">
+						<div>
+							<label for="weapon-mainhand" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
+								<span>Mainhand</span>
+								<span class="text-xs font-semibold text-base-content/60">{weaponCounts.mainhand}/1</span>
+							</label>
 						<SearchableSelect
 							id="weapon-mainhand"
 							value={gridState.weapons.mainhand[0] ? `${gridState.weapons.mainhand[0].id}-${gridState.weapons.mainhand[0].stars}` : null}
@@ -426,14 +429,14 @@
 						/>
 					</div>
 					<div>
-						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
 							<span>Basic Slots</span>
-							<span class="text-xs font-semibold text-slate-500">{weaponCounts.basic}/9</span>
+							<span class="text-xs font-semibold text-base-content/60">{weaponCounts.basic}/9</span>
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 							{#each Array(9) as _, i (i)}
 								<div>
-									<label for="weapon-basic-{i}" class="block text-xs font-medium text-slate-500 mb-1">Slot {i + 1}</label>
+									<label for="weapon-basic-{i}" class="block text-xs font-medium text-base-content/60 mb-1">Slot {i + 1}</label>
 									<SearchableSelect
 										id="weapon-basic-{i}"
 										value={gridState.weapons.basic[i] ? `${gridState.weapons.basic[i]?.id}-${gridState.weapons.basic[i]?.stars}` : null}
@@ -448,8 +451,8 @@
 							{/each}
 						</div>
 					</div>
-					<div class="pt-4 border-t border-slate-100">
-						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-purple-700">
+					<div class="pt-4 border-t border-base-200">
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-purple-700 dark:text-purple-400">
 							<span>Extra Slots</span>
 							<span class="text-xs font-semibold text-purple-500">{weaponCounts.extra}/3</span>
 						</p>
@@ -465,7 +468,7 @@
 										searchPlaceholder="Search weapons..."
 										clearable
 										ariaLabel={`Extra weapon slot ${i + 1}`}
-										class="border-purple-200 bg-purple-50"
+										class="border-purple-500/30 bg-purple-500/10"
 										onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'extra', i)}
 									/>
 								</div>
@@ -474,20 +477,22 @@
 					</div>
 				</div>
 			</div>
+		</div>
 
 			<!-- Summons Section -->
-			<div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm sm:p-6">
-				<h2 class="text-lg font-bold mb-4 border-b pb-2 flex items-center justify-between gap-3">
-					<span>Summons</span>
-					<span class="text-sm font-semibold text-slate-500">Summons {totalSummonCount}/8</span>
-				</h2>
-				<div class="space-y-6">
-					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-						<div>
-							<label for="summon-main" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
-								<span>Main</span>
-								<span class="text-xs font-semibold text-slate-500">{summonCounts.main}/1</span>
-							</label>
+			<div class="card bg-base-100 border border-base-200 shadow-sm">
+				<div class="card-body p-4 sm:p-6">
+					<h2 class="text-lg font-bold mb-4 border-b border-base-200 pb-2 flex items-center justify-between gap-3 text-base-content">
+						<span>Summons</span>
+						<span class="text-sm font-semibold text-base-content/60">Summons {totalSummonCount}/8</span>
+					</h2>
+					<div class="space-y-6">
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+							<div>
+								<label for="summon-main" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
+									<span>Main</span>
+									<span class="text-xs font-semibold text-base-content/60">{summonCounts.main}/1</span>
+								</label>
 							<SearchableSelect
 								id="summon-main"
 								value={gridState.summons.main[0] ? `${gridState.summons.main[0].id}-${gridState.summons.main[0].stars}` : null}
@@ -500,9 +505,9 @@
 							/>
 						</div>
 						<div>
-							<label for="summon-friend" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+							<label for="summon-friend" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
 								<span>Friend</span>
-								<span class="text-xs font-semibold text-slate-500">{summonCounts.friend}/1</span>
+								<span class="text-xs font-semibold text-base-content/60">{summonCounts.friend}/1</span>
 							</label>
 							<SearchableSelect
 								id="summon-friend"
@@ -517,14 +522,14 @@
 						</div>
 					</div>
 					<div>
-						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-slate-700">
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
 							<span>Sub Slots</span>
-							<span class="text-xs font-semibold text-slate-500">{summonCounts.sub}/4</span>
+							<span class="text-xs font-semibold text-base-content/60">{summonCounts.sub}/4</span>
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							{#each Array(4) as _, i (i)}
 								<div>
-									<label for="summon-sub-{i}" class="block text-xs font-medium text-slate-500 mb-1">Sub {i + 1}</label>
+									<label for="summon-sub-{i}" class="block text-xs font-medium text-base-content/60 mb-1">Sub {i + 1}</label>
 									<SearchableSelect
 										id="summon-sub-{i}"
 										value={gridState.summons.sub[i] ? `${gridState.summons.sub[i]?.id}-${gridState.summons.sub[i]?.stars}` : null}
@@ -539,8 +544,8 @@
 							{/each}
 						</div>
 					</div>
-					<div class="pt-4 border-t border-slate-100">
-						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-blue-700">
+					<div class="pt-4 border-t border-base-200">
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-blue-700 dark:text-blue-400">
 							<span>Sub Aura</span>
 							<span class="text-xs font-semibold text-blue-500">{summonCounts.subAura}/2</span>
 						</p>
@@ -556,7 +561,7 @@
 										searchPlaceholder="Search summons..."
 										clearable
 										ariaLabel={`Sub aura slot ${i + 1}`}
-										class="border-blue-200 bg-blue-50"
+										class="border-blue-500/30 bg-blue-500/10"
 										onSelect={(selected) => handleSelectionValue(selected, 'summon', 'sub_aura', i)}
 									/>
 								</div>
@@ -565,6 +570,7 @@
 					</div>
 				</div>
 			</div>
+		</div>
 		</div>
 	{/if}
 </div>

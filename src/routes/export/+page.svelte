@@ -288,27 +288,27 @@
 	}
 </script>
 
-<div class="mx-auto max-w-4xl space-y-6">
-	<h1 class="text-2xl font-bold text-slate-900">Export</h1>
+<div class="mx-auto max-w-4xl space-y-6 text-base-content">
+	<h1 class="text-2xl font-bold text-base-content">Export</h1>
 	
-	<div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+	<div class="card bg-base-100 border border-base-200 p-4 shadow-sm sm:p-6">
 		<h2 class="text-lg font-bold mb-2">Export Data</h2>
-		<p class="text-slate-600 mb-6 text-sm">
+		<p class="text-base-content/70 mb-6 text-sm">
 			Full export can be large. For raid or team-building questions, Element Package is usually better.
 		</p>
 		<div class="grid gap-4 md:grid-cols-2 mb-6">
-			<label class="block text-sm font-medium text-slate-700">
+			<label class="block text-sm font-medium text-base-content/80">
 				Export type
-				<select bind:value={exportScope} class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+				<select bind:value={exportScope} class="select select-bordered w-full mt-1">
 					{#each exportScopes as scope}
 						<option value={scope.value}>{scope.label}</option>
 					{/each}
 				</select>
 			</label>
 			{#if selectedScope.needsElement}
-				<label class="block text-sm font-medium text-slate-700">
+				<label class="block text-sm font-medium text-base-content/80">
 					Element
-					<select bind:value={exportElement} class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+					<select bind:value={exportElement} class="select select-bordered w-full mt-1">
 						{#each exportElements as element}
 							<option value={element}>{element}</option>
 						{/each}
@@ -317,19 +317,21 @@
 			{/if}
 		</div>
 
-		<div class="mb-6 rounded-lg border border-blue-100 bg-blue-50 p-4">
-			<p class="text-sm font-bold text-blue-950">{selectedScope.label}</p>
-			<p class="mt-1 text-sm text-blue-900">{selectedScope.description}</p>
-			{#if exportWarning}
-				<p class="mt-2 text-sm text-blue-800">{exportWarning}</p>
-			{/if}
+		<div class="mb-6 alert alert-info shadow-sm">
+			<div>
+				<p class="text-sm font-bold">{selectedScope.label}</p>
+				<p class="mt-1 text-sm">{selectedScope.description}</p>
+				{#if exportWarning}
+					<p class="mt-2 text-sm opacity-80">{exportWarning}</p>
+				{/if}
+			</div>
 		</div>
 
 		<div class="mb-6 grid gap-3 sm:grid-cols-2">
 			{#each exportScopes as scope}
-				<div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
-					<p class="text-sm font-bold text-slate-900">{scope.label}</p>
-					<p class="mt-1 text-sm leading-5 text-slate-600">{scope.description}</p>
+				<div class="card bg-base-200/50 border border-base-200 p-3">
+					<p class="text-sm font-bold text-base-content">{scope.label}</p>
+					<p class="mt-1 text-sm leading-5 text-base-content/70">{scope.description}</p>
 				</div>
 			{/each}
 		</div>
@@ -338,10 +340,10 @@
 			<button 
 				on:click={downloadRoster} 
 				disabled={downloading}
-				class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50 sm:w-auto"
+				class="btn btn-primary sm:w-auto"
 			>
 				{#if downloading}
-					<svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+					<span class="loading loading-spinner loading-sm"></span>
 					Downloading...
 				{:else}
 					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
@@ -350,26 +352,26 @@
 			</button>
 			
 			{#if downloadError}
-				<p class="text-red-600 text-sm font-medium mt-1">{downloadError}</p>
+				<p class="text-error text-sm font-medium mt-1">{downloadError}</p>
 			{/if}
 			
 			{#if lastExport}
-				<p class="text-sm text-slate-500 font-medium mt-1">Last exported: {lastExport}</p>
+				<p class="text-sm text-base-content/60 font-medium mt-1">Last exported: {lastExport}</p>
 			{/if}
 		</div>
 	</div>
 
-	<div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+	<div class="card bg-base-100 border border-base-200 p-4 shadow-sm sm:p-6">
 		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div>
 				<h2 class="text-lg font-bold">JSON Preview</h2>
-				<p class="text-sm text-slate-600">View the raw output before downloading.</p>
+				<p class="text-sm text-base-content/70">View the raw output before downloading.</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-3">
 				{#if showPreview && exportJson}
 					<button 
 						on:click={copyToClipboard}
-						class="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors {copied ? 'bg-green-50 text-green-700 border-green-200' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}"
+						class="btn {copied ? 'btn-success' : 'btn-outline'} btn-sm h-11"
 					>
 						{#if copied}
 							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
@@ -380,27 +382,27 @@
 						{/if}
 					</button>
 				{/if}
-				<button on:click={togglePreview} class="inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200">
+				<button on:click={togglePreview} class="btn btn-neutral btn-sm h-11">
 					{showPreview ? 'Hide Preview' : 'Preview JSON'}
 				</button>
 			</div>
 		</div>
 
 		{#if previewError}
-			<p class="text-red-600 text-sm font-medium mt-4">{previewError}</p>
+			<p class="text-error text-sm font-medium mt-4">{previewError}</p>
 		{/if}
 
 		{#if showPreview}
 			<div class="mt-6 overflow-x-auto">
 				{#if loadingPreview}
-					<div class="flex items-center gap-2 text-slate-500 text-sm italic py-4">
-						<svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+					<div class="flex items-center gap-2 text-base-content/60 text-sm italic py-4">
+						<span class="loading loading-spinner loading-sm"></span>
 						Loading preview data...
 					</div>
 				{:else if exportJson}
 					<textarea 
 						readonly
-						class="h-[400px] w-full rounded-lg border-none bg-slate-900 p-4 font-mono text-xs text-slate-200 shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500 sm:text-sm"
+						class="h-[400px] w-full rounded-lg border-none bg-base-300 p-4 font-mono text-xs text-base-content shadow-inner focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm"
 						value={exportJson}
 					></textarea>
 				{/if}
@@ -408,14 +410,14 @@
 		{/if}
 	</div>
 
-	<div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+	<div class="card bg-base-100 border border-base-200 p-4 shadow-sm sm:p-6">
 		<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 			<div class="min-w-0">
-				<h2 class="text-lg font-bold text-slate-900">Prompt Template Builder</h2>
+				<h2 class="text-lg font-bold text-base-content">Prompt Template Builder</h2>
 				{#if exportJson}
-					<p class="mt-1 text-sm text-slate-600">Assemble a copy-paste-ready prompt for external AI tools.</p>
+					<p class="mt-1 text-sm text-base-content/70">Assemble a copy-paste-ready prompt for external AI tools.</p>
 				{:else}
-					<p class="mt-1 text-sm text-slate-500">Generate an export first, then build your prompt template.</p>
+					<p class="mt-1 text-sm text-base-content/60">Generate an export first, then build your prompt template.</p>
 				{/if}
 			</div>
 			{#if exportJson}
@@ -423,7 +425,7 @@
 					<button
 						type="button"
 						on:click={copyPromptToClipboard}
-						class="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+						class="btn btn-outline btn-sm h-11"
 					>
 						{copiedPrompt ? 'Copied prompt' : 'Copy prompt'}
 					</button>
@@ -434,13 +436,13 @@
 		{#if exportJson}
 			<div class="mt-6 space-y-6">
 				<div class="space-y-2">
-					<p class="text-sm font-medium text-slate-700">Intent</p>
+					<p class="text-sm font-medium text-base-content/80">Intent</p>
 					<div class="flex flex-wrap gap-2">
 						{#each promptIntents as intent}
 							<button
 								type="button"
 								on:click={() => { promptIntent = intent.value; }}
-								class="rounded border px-3 py-2 text-sm font-medium transition-colors {promptIntent === intent.value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}"
+								class="btn btn-sm {promptIntent === intent.value ? 'btn-neutral' : 'btn-ghost border border-base-300'}"
 							>
 								{intent.label}
 							</button>
@@ -449,13 +451,13 @@
 				</div>
 
 				<div class="space-y-2">
-					<p class="text-sm font-medium text-slate-700">Optimized for</p>
-					<div class="inline-flex w-full flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
+					<p class="text-sm font-medium text-base-content/80">Optimized for</p>
+					<div class="inline-flex w-full flex-wrap gap-2 rounded-lg border border-base-200 bg-base-200/50 p-2">
 						{#each promptModels as model}
 							<button
 								type="button"
 								on:click={() => { promptModel = model.value; }}
-								class="rounded px-3 py-2 text-sm font-semibold transition-colors {promptModel === model.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/70'}"
+								class="btn btn-sm {promptModel === model.value ? 'btn-primary' : 'btn-ghost'}"
 							>
 								{model.label}
 							</button>
@@ -464,8 +466,8 @@
 				</div>
 
 				{#if promptWarnings.length > 0}
-					<div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-						<ul class="space-y-1">
+					<div class="alert alert-warning shadow-sm">
+						<ul class="space-y-1 list-disc list-inside">
 							{#each promptWarnings as warning}
 								<li>{warning}</li>
 							{/each}
@@ -474,24 +476,24 @@
 				{/if}
 
 				<div class="space-y-2">
-					<label class="block text-sm font-medium text-slate-700" for="prompt-question">Your question</label>
+					<label class="block text-sm font-medium text-base-content/80" for="prompt-question">Your question</label>
 					<textarea
 						id="prompt-question"
 						bind:value={promptQuestion}
 						rows="4"
-						class="w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500"
+						class="textarea textarea-bordered w-full text-sm"
 						placeholder={questionPlaceholder}
 					></textarea>
 				</div>
 
 				<div class="space-y-2">
 					<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-						<p class="text-sm font-medium text-slate-700">Prompt preview</p>
-						<p class="text-xs text-slate-500">{scopeLabel}</p>
+						<p class="text-sm font-medium text-base-content/80">Prompt preview</p>
+						<p class="text-xs text-base-content/60">{scopeLabel}</p>
 					</div>
 					<textarea
 						readonly
-						class="h-[420px] w-full rounded-lg border border-slate-200 bg-slate-950 p-4 font-mono text-xs text-slate-100 shadow-inner focus:outline-none sm:text-sm"
+						class="h-[420px] w-full rounded-lg border-none bg-base-300 p-4 font-mono text-xs text-base-content shadow-inner focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm"
 						value={builtPrompt}
 					></textarea>
 				</div>

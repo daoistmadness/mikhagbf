@@ -50,25 +50,25 @@
 	}
 </script>
 
-<div class="min-h-screen bg-slate-50 text-slate-900 md:flex md:overflow-hidden">
-	<div class="md:hidden sticky top-0 z-30 border-b border-slate-200 bg-white">
+<div class="min-h-screen bg-base-200 text-base-content md:flex md:overflow-hidden">
+	<div class="md:hidden sticky top-0 z-30 border-b border-base-200 bg-base-100">
 		<div class="px-4 py-3">
-			<p class="text-xs font-semibold uppercase tracking-wide text-slate-400">GBF roster manager</p>
-			<p class="text-sm font-semibold text-slate-900">Navigation</p>
+			<p class="text-xs font-semibold uppercase tracking-wide text-base-content/40">GBF roster manager</p>
+			<p class="text-sm font-semibold text-base-content">Navigation</p>
 		</div>
-		<nav class="border-t border-slate-100 bg-white px-4 py-4">
+		<nav class="border-t border-base-200 bg-base-100 px-4 py-4">
 			<div class="space-y-4">
 				{#each navGroups as group}
 					<div class="space-y-1">
-						<p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">{group.label}</p>
+						<p class="text-[11px] font-bold uppercase tracking-wide text-base-content/40">{group.label}</p>
 						<div class="grid gap-1">
 							{#each group.links as link}
 								<a
 									href={link.href}
 									class="rounded-md px-3 py-2 text-sm font-medium transition-colors {
 										$page.url.pathname === link.href || (link.href !== '/' && $page.url.pathname.startsWith(link.href + '/'))
-											? 'bg-blue-100 text-blue-900'
-											: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+											? 'bg-primary/10 text-primary'
+											: 'text-base-content/70 hover:bg-base-200 hover:text-base-content'
 									}"
 								>
 									{link.label}
@@ -81,20 +81,20 @@
 		</nav>
 	</div>
 
-	<aside class="hidden md:flex md:w-64 md:flex-col md:border-r md:border-slate-200 md:bg-white">
+	<aside class="hidden md:flex md:w-64 md:flex-col md:border-r md:border-base-200 md:bg-base-100">
 		<div class="sticky top-0 flex h-screen flex-col overflow-y-auto py-6">
 			<nav class="px-4 space-y-5">
 				{#each navGroups as group}
 					<div>
-						<p class="px-4 text-[11px] font-bold uppercase tracking-wide text-slate-400">{group.label}</p>
+						<p class="px-4 text-[11px] font-bold uppercase tracking-wide text-base-content/40">{group.label}</p>
 						<div class="mt-1 space-y-1">
 							{#each group.links as link}
 								<a
 									href={link.href}
 									class="block rounded-md px-4 py-2 text-sm font-medium transition-colors {
 										$page.url.pathname === link.href || (link.href !== '/' && $page.url.pathname.startsWith(link.href + '/'))
-											? 'bg-blue-100 text-blue-900'
-											: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+											? 'bg-primary/10 text-primary'
+											: 'text-base-content/70 hover:bg-base-200 hover:text-base-content'
 									}"
 								>
 									{link.label}

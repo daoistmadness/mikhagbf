@@ -504,15 +504,15 @@
     switch (type) {
       case 'MISSING':
       case 'MISSING_ALT':
-        return 'bg-red-50 text-red-700 ring-red-200';
+        return 'badge-error badge-outline';
       case 'DUPLICATE_NAME':
-        return 'bg-amber-50 text-amber-700 ring-amber-200';
+        return 'badge-warning badge-outline';
       case 'WRONG_VERSION':
       case 'WRONG_SERIES':
       case 'WRONG_TYPE':
-        return 'bg-blue-50 text-blue-700 ring-blue-200';
+        return 'badge-info badge-outline';
       default:
-        return 'bg-slate-50 text-slate-700 ring-slate-200';
+        return 'badge-neutral badge-outline';
     }
   }
 
@@ -882,236 +882,230 @@
   }
 </script>
 
-<div class="mx-auto max-w-6xl space-y-8 py-6 px-4 sm:py-8">
-  <header class="border-b border-slate-200 pb-6">
-    <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Sync Tool</h1>
-    <p class="mt-2 text-slate-500">Browser-side fetcher for GBF Wiki data to bypass server-side blocks.</p>
+<div class="mx-auto max-w-6xl space-y-8 py-6 px-4 sm:py-8 text-base-content">
+  <header class="border-b border-base-200 pb-6">
+    <h1 class="text-3xl font-bold tracking-tight">Sync Tool</h1>
+    <p class="mt-2 text-base-content/70">Browser-side fetcher for GBF Wiki data to bypass server-side blocks.</p>
   </header>
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <!-- Characters Section -->
-    <section class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-        <h2 class="font-semibold text-slate-800">Characters</h2>
-      </div>
-      <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
-        <div class="flex-1">
-          {#if characters.state === 'idle'}
-            <p class="text-sm text-slate-500">Ready to collect character data.</p>
-          {:else if characters.state === 'fetching'}
-            <div class="space-y-2">
-              <div class="flex justify-between text-xs font-medium text-slate-600">
-                <span>Fetching data...</span>
-                <span>Offset: {characters.offset}</span>
-              </div>
-              <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div class="bg-blue-600 h-full animate-progress-indeterminate"></div>
-              </div>
-              <p class="text-xs text-slate-500">{characters.rows.length} rows collected</p>
-            </div>
-          {:else if characters.state === 'fetched'}
-            <div class="p-3 bg-green-50 border border-green-100 rounded-lg">
-              <p class="text-sm text-green-700 font-medium">Ready: {characters.rows.length} rows collected</p>
-            </div>
-          {:else if characters.state === 'importing'}
-            <div class="space-y-2">
-              <p class="text-sm text-blue-700 font-medium animate-pulse">Importing to database...</p>
-              <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div class="bg-blue-600 h-full animate-progress-indeterminate"></div>
-              </div>
-            </div>
-          {:else if characters.state === 'done'}
-            <div class="p-3 bg-blue-50 border border-blue-100 rounded-lg space-y-1">
-              <p class="text-sm text-blue-700 font-bold">Import Complete</p>
-              <div class="text-xs text-blue-600 grid grid-cols-3 gap-1">
-                <span>+{characters.result?.inserted} new</span>
-                <span>~{characters.result?.updated} upd</span>
-                <span class="text-red-500">!{characters.result?.failed} fail</span>
-              </div>
-            </div>
-          {:else if characters.state === 'error'}
-            <div class="p-3 bg-red-50 border border-red-100 rounded-lg">
-              <p class="text-sm text-red-700 font-medium">{characters.error}</p>
-            </div>
-          {/if}
+    <section class="card bg-base-100 border border-base-200 shadow-sm">
+      <div class="card-body p-0">
+        <div class="px-6 py-4 border-b border-base-200 bg-base-200/50">
+          <h2 class="font-semibold">Characters</h2>
         </div>
-
-        <div class="mt-auto space-y-2 pt-4">
-          <div class="mb-4 space-y-2 rounded-lg border border-slate-100 bg-slate-50/50 p-3">
-            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Debug: Field Selection</span>
-            <div class="flex flex-col gap-1.5">
-              {#each TEST_FIELD_LISTS as fieldSet, i}
-                <button 
-                  onclick={() => activeTestFieldIndex = i}
-                  class="text-left px-2 py-1 text-[10px] rounded border font-mono break-all transition-all {activeTestFieldIndex === i ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'}"
-                >
-                  {fieldSet}
-                </button>
-              {/each}
-            </div>
+        <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
+          <div class="flex-1">
+            {#if characters.state === 'idle'}
+              <p class="text-sm text-base-content/70">Ready to collect character data.</p>
+            {:else if characters.state === 'fetching'}
+              <div class="space-y-2">
+                <div class="flex justify-between text-xs font-medium text-base-content/60">
+                  <span>Fetching data...</span>
+                  <span>Offset: {characters.offset}</span>
+                </div>
+                <progress class="progress progress-primary w-full"></progress>
+                <p class="text-xs text-base-content/60">{characters.rows.length} rows collected</p>
+              </div>
+            {:else if characters.state === 'fetched'}
+              <div class="alert alert-success shadow-sm p-3">
+                <span class="text-sm font-medium">Ready: {characters.rows.length} rows collected</span>
+              </div>
+            {:else if characters.state === 'importing'}
+              <div class="space-y-2">
+                <p class="text-sm text-primary font-medium animate-pulse">Importing to database...</p>
+                <progress class="progress progress-primary w-full"></progress>
+              </div>
+            {:else if characters.state === 'done'}
+              <div class="alert alert-info shadow-sm p-3 flex-col items-start gap-1">
+                <span class="text-sm font-bold">Import Complete</span>
+                <div class="text-xs grid grid-cols-3 gap-1 w-full">
+                  <span>+{characters.result?.inserted} new</span>
+                  <span>~{characters.result?.updated} upd</span>
+                  <span class="text-error">!{characters.result?.failed} fail</span>
+                </div>
+              </div>
+            {:else if characters.state === 'error'}
+              <div class="alert alert-error shadow-sm p-3">
+                <span class="text-sm font-medium">{characters.error}</span>
+              </div>
+            {/if}
           </div>
 
-          <button 
-            onclick={() => fetchFromWiki('characters')}
-            disabled={['fetching', 'importing'].includes(characters.state)}
-          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {characters.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
-          </button>
-          <button 
-            onclick={() => importToDb('characters')}
-            disabled={characters.state !== 'fetched'}
-          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Import to DB
-          </button>
+          <div class="mt-auto space-y-2 pt-4">
+            <div class="mb-4 space-y-2 rounded-lg border border-base-200 bg-base-200/50 p-3">
+              <span class="block text-[10px] font-bold uppercase tracking-wider text-base-content/60">Debug: Field Selection</span>
+              <div class="flex flex-col gap-1.5">
+                {#each TEST_FIELD_LISTS as fieldSet, i}
+                  <button 
+                    onclick={() => activeTestFieldIndex = i}
+                    class="btn btn-xs justify-start font-mono text-[10px] h-auto py-1 break-all {activeTestFieldIndex === i ? 'btn-primary' : 'btn-outline'}"
+                  >
+                    {fieldSet}
+                  </button>
+                {/each}
+              </div>
+            </div>
+
+            <button 
+              onclick={() => fetchFromWiki('characters')}
+              disabled={['fetching', 'importing'].includes(characters.state)}
+              class="btn btn-neutral w-full"
+            >
+              {characters.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
+            </button>
+            <button 
+              onclick={() => importToDb('characters')}
+              disabled={characters.state !== 'fetched'}
+              class="btn btn-primary w-full"
+            >
+              Import to DB
+            </button>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- Weapons Section -->
-    <section class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-        <h2 class="font-semibold text-slate-800">Weapons</h2>
-      </div>
-      <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
-        <div class="flex-1">
-          {#if weapons.state === 'idle'}
-            <p class="text-sm text-slate-500">Ready to collect weapon data.</p>
-          {:else if weapons.state === 'fetching'}
-            <div class="space-y-2">
-              <div class="flex justify-between text-xs font-medium text-slate-600">
-                <span>Fetching data...</span>
-                <span>Offset: {weapons.offset}</span>
-              </div>
-              <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div class="bg-orange-600 h-full animate-progress-indeterminate"></div>
-              </div>
-              <p class="text-xs text-slate-500">{weapons.rows.length} rows collected</p>
-            </div>
-          {:else if weapons.state === 'fetched'}
-            <div class="p-3 bg-green-50 border border-green-100 rounded-lg">
-              <p class="text-sm text-green-700 font-medium">Ready: {weapons.rows.length} rows collected</p>
-            </div>
-          {:else if weapons.state === 'importing'}
-            <div class="space-y-2">
-              <p class="text-sm text-blue-700 font-medium animate-pulse">Importing to database...</p>
-              <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div class="bg-blue-600 h-full animate-progress-indeterminate"></div>
-              </div>
-            </div>
-          {:else if weapons.state === 'done'}
-            <div class="p-3 bg-blue-50 border border-blue-100 rounded-lg space-y-1">
-              <p class="text-sm text-blue-700 font-bold">Import Complete</p>
-              <div class="text-xs text-blue-600 grid grid-cols-3 gap-1">
-                <span>+{weapons.result?.inserted} new</span>
-                <span>~{weapons.result?.updated} upd</span>
-                <span class="text-red-500">!{weapons.result?.failed} fail</span>
-              </div>
-            </div>
-          {:else if weapons.state === 'error'}
-            <div class="p-3 bg-red-50 border border-red-100 rounded-lg">
-              <p class="text-sm text-red-700 font-medium">{weapons.error}</p>
-            </div>
-          {/if}
+    <section class="card bg-base-100 border border-base-200 shadow-sm">
+      <div class="card-body p-0">
+        <div class="px-6 py-4 border-b border-base-200 bg-base-200/50">
+          <h2 class="font-semibold">Weapons</h2>
         </div>
+        <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
+          <div class="flex-1">
+            {#if weapons.state === 'idle'}
+              <p class="text-sm text-base-content/70">Ready to collect weapon data.</p>
+            {:else if weapons.state === 'fetching'}
+              <div class="space-y-2">
+                <div class="flex justify-between text-xs font-medium text-base-content/60">
+                  <span>Fetching data...</span>
+                  <span>Offset: {weapons.offset}</span>
+                </div>
+                <progress class="progress progress-primary w-full"></progress>
+                <p class="text-xs text-base-content/60">{weapons.rows.length} rows collected</p>
+              </div>
+            {:else if weapons.state === 'fetched'}
+              <div class="alert alert-success shadow-sm p-3">
+                <span class="text-sm font-medium">Ready: {weapons.rows.length} rows collected</span>
+              </div>
+            {:else if weapons.state === 'importing'}
+              <div class="space-y-2">
+                <p class="text-sm text-primary font-medium animate-pulse">Importing to database...</p>
+                <progress class="progress progress-primary w-full"></progress>
+              </div>
+            {:else if weapons.state === 'done'}
+              <div class="alert alert-info shadow-sm p-3 flex-col items-start gap-1">
+                <span class="text-sm font-bold">Import Complete</span>
+                <div class="text-xs grid grid-cols-3 gap-1 w-full">
+                  <span>+{weapons.result?.inserted} new</span>
+                  <span>~{weapons.result?.updated} upd</span>
+                  <span class="text-error">!{weapons.result?.failed} fail</span>
+                </div>
+              </div>
+            {:else if weapons.state === 'error'}
+              <div class="alert alert-error shadow-sm p-3">
+                <span class="text-sm font-medium">{weapons.error}</span>
+              </div>
+            {/if}
+          </div>
 
-        <div class="space-y-2 pt-4">
-          <button 
-            onclick={() => fetchFromWiki('weapons')}
-            disabled={['fetching', 'importing'].includes(weapons.state)}
-          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {weapons.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
-          </button>
-          <button 
-            onclick={() => importToDb('weapons')}
-            disabled={weapons.state !== 'fetched'}
-          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Import to DB
-          </button>
+          <div class="space-y-2 pt-4">
+            <button 
+              onclick={() => fetchFromWiki('weapons')}
+              disabled={['fetching', 'importing'].includes(weapons.state)}
+              class="btn btn-neutral w-full"
+            >
+              {weapons.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
+            </button>
+            <button 
+              onclick={() => importToDb('weapons')}
+              disabled={weapons.state !== 'fetched'}
+              class="btn btn-primary w-full"
+            >
+              Import to DB
+            </button>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- Summons Section -->
-    <section class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-        <h2 class="font-semibold text-slate-800">Summons</h2>
-      </div>
-      <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
-        <div class="flex-1">
-          {#if summons.state === 'idle'}
-            <p class="text-sm text-slate-500">Ready to collect summon data.</p>
-          {:else if summons.state === 'fetching'}
-            <div class="space-y-2">
-              <div class="flex justify-between text-xs font-medium text-slate-600">
-                <span>Fetching data...</span>
-                <span>Offset: {summons.offset}</span>
-              </div>
-              <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div class="bg-purple-600 h-full animate-progress-indeterminate"></div>
-              </div>
-              <p class="text-xs text-slate-500">{summons.rows.length} rows collected</p>
-            </div>
-          {:else if summons.state === 'fetched'}
-            <div class="p-3 bg-green-50 border border-green-100 rounded-lg">
-              <p class="text-sm text-green-700 font-medium">Ready: {summons.rows.length} rows collected</p>
-            </div>
-          {:else if summons.state === 'importing'}
-            <div class="space-y-2">
-              <p class="text-sm text-blue-700 font-medium animate-pulse">Importing to database...</p>
-              <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                <div class="bg-blue-600 h-full animate-progress-indeterminate"></div>
-              </div>
-            </div>
-          {:else if summons.state === 'done'}
-            <div class="p-3 bg-blue-50 border border-blue-100 rounded-lg space-y-1">
-              <p class="text-sm text-blue-700 font-bold">Import Complete</p>
-              <div class="text-xs text-blue-600 grid grid-cols-3 gap-1">
-                <span>+{summons.result?.inserted} new</span>
-                <span>~{summons.result?.updated} upd</span>
-                <span class="text-red-500">!{summons.result?.failed} fail</span>
-              </div>
-            </div>
-          {:else if summons.state === 'error'}
-            <div class="p-3 bg-red-50 border border-red-100 rounded-lg">
-              <p class="text-sm text-red-700 font-medium">{summons.error}</p>
-            </div>
-          {/if}
+    <section class="card bg-base-100 border border-base-200 shadow-sm">
+      <div class="card-body p-0">
+        <div class="px-6 py-4 border-b border-base-200 bg-base-200/50">
+          <h2 class="font-semibold">Summons</h2>
         </div>
+        <div class="flex flex-1 flex-col space-y-4 p-4 sm:p-6">
+          <div class="flex-1">
+            {#if summons.state === 'idle'}
+              <p class="text-sm text-base-content/70">Ready to collect summon data.</p>
+            {:else if summons.state === 'fetching'}
+              <div class="space-y-2">
+                <div class="flex justify-between text-xs font-medium text-base-content/60">
+                  <span>Fetching data...</span>
+                  <span>Offset: {summons.offset}</span>
+                </div>
+                <progress class="progress progress-primary w-full"></progress>
+                <p class="text-xs text-base-content/60">{summons.rows.length} rows collected</p>
+              </div>
+            {:else if summons.state === 'fetched'}
+              <div class="alert alert-success shadow-sm p-3">
+                <span class="text-sm font-medium">Ready: {summons.rows.length} rows collected</span>
+              </div>
+            {:else if summons.state === 'importing'}
+              <div class="space-y-2">
+                <p class="text-sm text-primary font-medium animate-pulse">Importing to database...</p>
+                <progress class="progress progress-primary w-full"></progress>
+              </div>
+            {:else if summons.state === 'done'}
+              <div class="alert alert-info shadow-sm p-3 flex-col items-start gap-1">
+                <span class="text-sm font-bold">Import Complete</span>
+                <div class="text-xs grid grid-cols-3 gap-1 w-full">
+                  <span>+{summons.result?.inserted} new</span>
+                  <span>~{summons.result?.updated} upd</span>
+                  <span class="text-error">!{summons.result?.failed} fail</span>
+                </div>
+              </div>
+            {:else if summons.state === 'error'}
+              <div class="alert alert-error shadow-sm p-3">
+                <span class="text-sm font-medium">{summons.error}</span>
+              </div>
+            {/if}
+          </div>
 
-        <div class="space-y-2 pt-4">
-          <button 
-            onclick={() => fetchFromWiki('summons')}
-            disabled={['fetching', 'importing'].includes(summons.state)}
-          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {summons.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
-          </button>
-          <button 
-            onclick={() => importToDb('summons')}
-            disabled={summons.state !== 'fetched'}
-          class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Import to DB
-          </button>
+          <div class="space-y-2 pt-4">
+            <button 
+              onclick={() => fetchFromWiki('summons')}
+              disabled={['fetching', 'importing'].includes(summons.state)}
+              class="btn btn-neutral w-full"
+            >
+              {summons.state === 'idle' ? 'Fetch from Wiki' : 'Refetch'}
+            </button>
+            <button 
+              onclick={() => importToDb('summons')}
+              disabled={summons.state !== 'fetched'}
+              class="btn btn-primary w-full"
+            >
+              Import to DB
+            </button>
+          </div>
         </div>
       </div>
     </section>
   </div>
 
-  <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-    <div class="flex flex-col gap-4 border-b border-slate-100 bg-slate-50/50 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+  <section class="card bg-base-100 border border-base-200 shadow-sm">
+    <div class="flex flex-col gap-4 border-b border-base-200 bg-base-200/50 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h2 class="text-lg font-semibold text-slate-900">Registry Audit</h2>
-        <p class="mt-1 text-sm text-slate-500">Review wiki and local registry differences before applying any changes.</p>
+        <h2 class="text-lg font-semibold text-base-content">Registry Audit</h2>
+        <p class="mt-1 text-sm text-base-content/70">Review wiki and local registry differences before applying any changes.</p>
       </div>
       <button
         onclick={() => runRegistryAudit()}
         disabled={!['idle', 'results'].includes(registryAudit.phase)}
-        class="inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        class="btn btn-neutral"
       >
         Run Audit
       </button>
@@ -1119,32 +1113,30 @@
 
     <div class="space-y-6 p-4 sm:p-6">
       {#if registryAudit.error}
-        <div class="rounded-lg border border-red-100 bg-red-50 p-3 text-sm font-medium text-red-700">
+        <div class="alert alert-error p-3 text-sm font-medium">
           {registryAudit.error}
         </div>
       {/if}
 
       {#if ['fetching-wiki', 'fetching-db', 'comparing', 'applying'].includes(registryAudit.phase)}
-        <div class="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <div class="space-y-4 rounded-lg border border-base-200 bg-base-200/50 p-4">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p class="text-sm font-medium text-slate-700">
+            <p class="text-sm font-medium text-base-content">
               {#if registryAudit.phase === 'applying' && registryAudit.applyProgress}
                 Applying fix {registryAudit.applyProgress.current} of {registryAudit.applyProgress.total}...
               {:else}
                 {auditPhaseLabel()}
               {/if}
             </p>
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-base-content/60">
               {registryAudit.phase === 'applying' ? 'Database updates in progress' : 'Read-only scan in progress'}
             </p>
           </div>
-          <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-            <div class="h-full bg-slate-900 animate-progress-indeterminate"></div>
-          </div>
-          <div class="grid gap-3 text-xs text-slate-600 sm:grid-cols-3">
+          <progress class="progress progress-primary w-full"></progress>
+          <div class="grid gap-3 text-xs text-base-content/70 sm:grid-cols-3">
             {#each AUDIT_PANELS as panel (panel.entity)}
-              <div class="rounded-lg border border-slate-200 bg-white p-3">
-                <p class="font-semibold text-slate-800">{panel.label}</p>
+              <div class="card bg-base-100 border border-base-200 p-3">
+                <p class="font-semibold text-base-content">{panel.label}</p>
                 <p class="mt-1">Wiki: {registryAudit.progress[panel.entity].wikiRows}</p>
                 <p>DB: {registryAudit.progress[panel.entity].dbRows}</p>
               </div>
@@ -1154,7 +1146,7 @@
       {/if}
 
       {#if registryAudit.applySummary}
-        <div class="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm font-medium text-blue-700">
+        <div class="alert alert-info p-3 text-sm font-medium">
           {registryAudit.applySummary.applied} applied, {registryAudit.applySummary.failed} failed
         </div>
       {/if}
@@ -1163,74 +1155,74 @@
         <div class="space-y-4">
           {#each AUDIT_PANELS as panel (panel.entity)}
             {@const issueCount = auditEntityIssueCount(panel.entity)}
-            <details class="overflow-hidden rounded-lg border border-slate-200 bg-white" open={issueCount > 0}>
-              <summary class="flex cursor-pointer items-center justify-between gap-4 bg-slate-50 px-4 py-3">
-                <span class="font-semibold text-slate-900">{panel.label}</span>
+            <details class="collapse collapse-arrow border border-base-200 bg-base-100" open={issueCount > 0}>
+              <summary class="collapse-title flex cursor-pointer items-center justify-between gap-4 px-4 py-3 min-h-0">
+                <span class="font-semibold text-base-content">{panel.label}</span>
                 {#if issueCount > 0}
-                  <span class="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-200">
+                  <span class="badge badge-error badge-outline font-semibold">
                     {issueCount} issues found
                   </span>
                 {:else}
-                  <span class="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 ring-1 ring-inset ring-green-200">
+                  <span class="badge badge-success badge-outline font-semibold">
                     Clean
                   </span>
                 {/if}
               </summary>
 
-              <div class="space-y-4 p-4">
+              <div class="collapse-content space-y-4 p-4">
                 {#each panel.issueTypes as issueType (issueType)}
                   {@const typeCount = auditIssueCountByType(panel.entity, issueType)}
                   {#if typeCount > 0}
-                    <div class="rounded-lg border border-slate-200">
-                      <div class="flex flex-col gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="rounded-lg border border-base-200">
+                      <div class="flex flex-col gap-3 border-b border-base-200 bg-base-200/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                         <div class="flex items-center gap-2">
-                          <span class={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${auditIssueBadgeClass(issueType)}`}>
+                          <span class={`badge ${auditIssueBadgeClass(issueType)}`}>
                             {issueType}
                           </span>
-                          <span class="text-sm font-medium text-slate-700">{typeCount}</span>
+                          <span class="text-sm font-medium text-base-content/70">{typeCount}</span>
                         </div>
                         <div class="flex items-center gap-3 text-sm">
-                          <label class="inline-flex items-center gap-2 text-slate-600">
+                          <label class="inline-flex items-center gap-2 text-base-content/70 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={isAuditCategorySelected(panel.entity, issueType)}
                               onchange={(event) =>
                                 setAuditCategorySelection(panel.entity, issueType, event.currentTarget.checked)}
-                              class="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                              class="checkbox checkbox-sm"
                             />
                             Select all
                           </label>
                           <button
                             type="button"
                             onclick={() => setAuditCategorySelection(panel.entity, issueType, false)}
-                            class="font-medium text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline"
+                            class="btn btn-ghost btn-xs font-medium"
                           >
                             Deselect all
                           </button>
                         </div>
                       </div>
 
-                      <div class="divide-y divide-slate-100">
+                      <div class="divide-y divide-base-200/50">
                         {#each auditIssuesByType(panel.entity, issueType) as issue (issue.id)}
-                          <label class="grid cursor-pointer gap-3 px-4 py-3 sm:grid-cols-[auto_1fr] sm:items-start">
+                          <label class="grid cursor-pointer gap-3 px-4 py-3 sm:grid-cols-[auto_1fr] sm:items-start hover:bg-base-200/20">
                             <input
                               type="checkbox"
                               checked={issue.selected}
                               onchange={(event) => updateAuditIssueSelection(issue.id, event.currentTarget.checked)}
-                              class="mt-1 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                              class="checkbox checkbox-sm mt-1"
                             />
                             <span class="min-w-0 space-y-1">
                               <span class="flex flex-wrap items-center gap-2">
-                                <span class={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${auditIssueBadgeClass(issue.type)}`}>
+                                <span class={`badge ${auditIssueBadgeClass(issue.type)}`}>
                                   {issue.type}
                                 </span>
                                 {#if issue.targetId}
-                                  <span class="text-xs font-medium text-slate-500">DB #{issue.targetId}</span>
+                                  <span class="text-xs font-medium text-base-content/60">DB #{issue.targetId}</span>
                                 {/if}
                               </span>
-                              <span class="block text-sm text-slate-700">
-                                <span class="font-medium text-slate-900">{issue.wikiValue}</span>
-                                <span class="px-2 text-slate-400">-&gt;</span>
+                              <span class="block text-sm text-base-content/80">
+                                <span class="font-medium text-base-content">{issue.wikiValue}</span>
+                                <span class="px-2 text-base-content/50">-&gt;</span>
                                 <span>{issue.dbValue}</span>
                               </span>
                             </span>
@@ -1245,13 +1237,13 @@
           {/each}
         </div>
 
-        <div class="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p class="text-sm text-slate-500">{selectedAuditIssueCount()} fixes selected</p>
+        <div class="flex flex-col gap-3 border-t border-base-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p class="text-sm text-base-content/60">{selectedAuditIssueCount()} fixes selected</p>
           <button
             type="button"
             onclick={applySelectedFixes}
             disabled={selectedAuditIssueCount() === 0}
-            class="inline-flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="btn btn-primary"
           >
             Apply Selected Fixes
           </button>
@@ -1260,14 +1252,3 @@
     </div>
   </section>
 </div>
-
-<style>
-  @keyframes progress-indeterminate {
-    0% { transform: translateX(-100%); width: 30%; }
-    50% { transform: translateX(100%); width: 60%; }
-    100% { transform: translateX(300%); width: 30%; }
-  }
-  .animate-progress-indeterminate {
-    animation: progress-indeterminate 1.5s infinite linear;
-  }
-</style>

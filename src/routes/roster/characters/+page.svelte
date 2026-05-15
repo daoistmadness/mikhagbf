@@ -197,17 +197,17 @@
 	}
 </script>
 
-<div class="space-y-6">
+<div class="space-y-6 text-base-content">
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="space-y-1">
 			<h1 class="text-2xl font-bold">Characters</h1>
-			<p class="text-sm text-slate-500">Mark owned units and keep notes current for exports.</p>
+			<p class="text-sm text-base-content/60">Mark owned units and keep notes current for exports.</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-3">
-			<span class="text-sm text-slate-500">Total: {total}</span>
+			<span class="text-sm text-base-content/60">Total: {total}</span>
 			<button 
 				on:click={() => { showAddRow = !showAddRow; addError = null; }}
-				class="inline-flex items-center justify-center rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+				class="btn btn-primary btn-sm h-10"
 			>
 				{showAddRow ? 'Cancel Add' : 'Add custom'}
 			</button>
@@ -215,37 +215,37 @@
 	</div>
 
 	<!-- Filters -->
-	<div class="sticky top-3 z-10 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+	<div class="sticky top-3 z-10 card bg-base-100 border border-base-200 p-4 shadow-sm rounded-lg">
 		<div class="grid gap-4 md:grid-cols-4">
 		<div class="flex flex-col gap-1">
-			<label for="search" class="text-xs text-slate-500 mb-1">Search Name</label>
+			<label for="search" class="text-xs text-base-content/60 mb-1">Search Name</label>
 			<input 
 				id="search" 
 				type="text" 
 				bind:value={searchQuery}
 				placeholder="Filter by name..." 
-				class="w-full rounded border border-slate-300 px-3 py-2 text-sm outline-none transition-all focus:ring-2 focus:ring-blue-500"
+				class="input input-bordered input-sm w-full"
 			/>
 		</div>
 		<div class="flex flex-col gap-1">
-			<label for="element" class="text-xs text-slate-500 mb-1">Element</label>
-			<select id="element" bind:value={filterElement} class="w-full rounded border border-slate-300 px-3 py-2 text-sm bg-white outline-none transition-all focus:ring-2 focus:ring-blue-500">
+			<label for="element" class="text-xs text-base-content/60 mb-1">Element</label>
+			<select id="element" bind:value={filterElement} class="select select-bordered select-sm w-full">
 				{#each elements as el}
 					<option value={el}>{el}</option>
 				{/each}
 			</select>
 		</div>
 		<div class="flex flex-col gap-1">
-			<label for="version" class="text-xs text-slate-500 mb-1">Version</label>
-			<select id="version" bind:value={filterVersion} class="w-full rounded border border-slate-300 px-3 py-2 text-sm bg-white outline-none transition-all focus:ring-2 focus:ring-blue-500">
+			<label for="version" class="text-xs text-base-content/60 mb-1">Version</label>
+			<select id="version" bind:value={filterVersion} class="select select-bordered select-sm w-full">
 				{#each versions as v}
 					<option value={v}>{v}</option>
 				{/each}
 			</select>
 		</div>
-		<div class="flex items-center">
-			<label class="flex min-h-11 items-center gap-2 rounded-md border border-slate-200 px-3 text-sm cursor-pointer">
-				<input type="checkbox" bind:checked={showOwnedOnly} class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+		<div class="flex items-end pb-0.5">
+			<label class="flex h-8 w-full items-center gap-2 rounded-md border border-base-200 px-3 text-sm cursor-pointer">
+				<input type="checkbox" bind:checked={showOwnedOnly} class="checkbox checkbox-primary checkbox-sm" />
 				Show owned only
 			</label>
 		</div>
@@ -253,15 +253,15 @@
 	</div>
 
 	{#if actionError}
-		<div class="bg-red-50 text-red-600 p-3 rounded text-sm flex justify-between items-center border border-red-100 animate-in fade-in slide-in-from-top-2">
+		<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center animate-in fade-in slide-in-from-top-2">
 			<span>{actionError}</span>
-			<button class="text-red-800 hover:underline" on:click={() => actionError = null}>Dismiss</button>
+			<button class="font-bold hover:underline" on:click={() => actionError = null}>Dismiss</button>
 		</div>
 	{/if}
 
-	<div class="hidden md:block bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-		<table class="w-full text-left text-sm whitespace-nowrap">
-			<thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+	<div class="hidden md:block bg-base-100 rounded-lg shadow-sm border border-base-200 overflow-hidden">
+		<table class="table table-sm w-full text-left whitespace-nowrap">
+			<thead class="bg-base-200 border-b border-base-200 text-base-content/70">
 				<tr>
 					<th class="px-4 py-3 font-medium">Name</th>
 					<th class="px-4 py-3 font-medium">Element</th>
@@ -270,66 +270,66 @@
 					<th class="px-4 py-3 font-medium w-24 text-center">Owned</th>
 				</tr>
 			</thead>
-			<tbody class="divide-y divide-slate-100">
+			<tbody class="divide-y divide-base-200">
 				{#if showAddRow}
-					<tr class="bg-blue-50/30">
+					<tr class="bg-primary/5">
 						<td class="px-4 py-3">
 							<input 
 								type="text" 
 								bind:value={newCharName} 
 								placeholder="Character name" 
-								class="border border-slate-300 rounded px-2 py-1.5 w-full text-sm outline-none focus:ring-2 focus:ring-blue-500"
+								class="input input-bordered input-sm w-full"
 							/>
 						</td>
 						<td class="px-4 py-3">
-							<select bind:value={newCharElement} class="border border-slate-300 rounded px-2 py-1.5 text-sm w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
+							<select bind:value={newCharElement} class="select select-bordered select-sm w-full bg-base-100">
 								{#each addElements as el}
 									<option value={el}>{el}</option>
 								{/each}
 							</select>
 						</td>
 						<td class="px-4 py-3">
-							<select bind:value={newCharVersion} class="border border-slate-300 rounded px-2 py-1.5 text-sm w-full bg-white outline-none focus:ring-2 focus:ring-blue-500">
+							<select bind:value={newCharVersion} class="select select-bordered select-sm w-full bg-base-100">
 								{#each addVersions as v}
 									<option value={v}>{v}</option>
 								{/each}
 							</select>
 						</td>
 						<td class="px-4 py-3">
-							<span class="text-slate-400 italic text-xs">Notes can be added after saving</span>
+							<span class="text-base-content/40 italic text-xs">Notes can be added after saving</span>
 						</td>
 						<td class="px-4 py-3 text-center relative">
 							<button 
 								on:click={saveCustomCharacter} 
 								disabled={adding}
-								class="bg-blue-600 text-white px-4 py-1.5 rounded text-xs font-medium hover:bg-blue-700 disabled:opacity-50 w-full transition-colors"
+								class="btn btn-primary btn-xs w-full"
 							>
 								{adding ? 'Saving...' : 'Save'}
 							</button>
 							{#if addError}
-								<div class="text-red-600 text-xs mt-1 absolute -bottom-5 left-0 right-0">{addError}</div>
+								<div class="text-error text-xs mt-1 absolute -bottom-5 left-0 right-0">{addError}</div>
 							{/if}
 						</td>
 					</tr>
 				{/if}
 
 				{#each characters as char (char.id)}
-					<tr class="hover:bg-slate-50 transition-colors">
-						<td class="px-4 py-3 font-medium text-slate-900">
+					<tr class="hover:bg-base-200 transition-colors">
+						<td class="px-4 py-3 font-medium text-base-content">
 							<span 
 								contenteditable="true" 
-								class="outline-none focus:bg-white focus:ring-2 focus:ring-blue-400 rounded px-1.5 py-0.5 -ml-1.5 border border-transparent inline-block min-w-[80px] transition-all"
+								class="outline-none focus:bg-base-200 focus:ring-2 focus:ring-primary/40 rounded px-1.5 py-0.5 -ml-1.5 border border-transparent inline-block min-w-[80px] transition-all"
 								on:blur={(e) => updateField(char, 'name', e)}
 								role="textbox"
 								tabindex="0"
 							>{char.name}</span>
 						</td>
-						<td class="px-4 py-3 text-slate-700">{char.element}</td>
-						<td class="px-4 py-3 text-slate-700">{char.version}</td>
+						<td class="px-4 py-3 text-base-content/80">{char.element}</td>
+						<td class="px-4 py-3 text-base-content/80">{char.version}</td>
 						<td class="px-4 py-3 max-w-[300px] truncate hover:whitespace-normal hover:break-words">
 							<span 
 								contenteditable="true" 
-								class="outline-none focus:bg-white focus:ring-2 focus:ring-blue-400 rounded px-1.5 py-0.5 -ml-1.5 border border-transparent inline-block w-full min-h-[24px] text-slate-600 empty:before:content-['Add_note...'] empty:before:text-slate-400 transition-all"
+								class="outline-none focus:bg-base-200 focus:ring-2 focus:ring-primary/40 rounded px-1.5 py-0.5 -ml-1.5 border border-transparent inline-block w-full min-h-[24px] text-base-content/70 empty:before:content-['Add_note...'] empty:before:text-base-content/40 transition-all"
 								on:blur={(e) => updateField(char, 'notes', e)}
 								role="textbox"
 								tabindex="0"
@@ -340,7 +340,7 @@
 								type="checkbox" 
 								checked={char.isOwned}
 								on:change={() => toggleOwned(char)}
-								class="w-5 h-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+								class="checkbox checkbox-primary checkbox-sm"
 							/>
 						</td>
 					</tr>
@@ -348,10 +348,10 @@
 
 				<!-- Sentinel for Infinite Scroll -->
 				<tr bind:this={sentinel}>
-					<td colspan="5" class="px-4 py-8 text-center text-slate-500">
+					<td colspan="5" class="px-4 py-8 text-center text-base-content/50">
 						{#if loading}
 							<div class="flex items-center justify-center gap-2">
-								<div class="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+								<span class="loading loading-spinner loading-sm text-primary"></span>
 								<span>Loading more skyfarers...</span>
 							</div>
 						{:else if characters.length >= total && total > 0}
@@ -367,37 +367,37 @@
 
 	<div class="space-y-3 md:hidden">
 		{#if showAddRow}
-			<div class="rounded-lg border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+			<div class="rounded-lg border border-primary/10 bg-primary/5 p-4 space-y-3">
 				<div class="grid gap-3">
 					<input
 						type="text"
 						bind:value={newCharName}
 						placeholder="Character name"
-						class="w-full rounded border border-slate-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+						class="input input-bordered input-sm w-full"
 					/>
 					<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-						<select bind:value={newCharElement} class="w-full rounded border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+						<select bind:value={newCharElement} class="select select-bordered select-sm w-full bg-base-100">
 							{#each addElements as el}
 								<option value={el}>{el}</option>
 							{/each}
 						</select>
-						<select bind:value={newCharVersion} class="w-full rounded border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+						<select bind:value={newCharVersion} class="select select-bordered select-sm w-full bg-base-100">
 							{#each addVersions as v}
 								<option value={v}>{v}</option>
 							{/each}
 						</select>
 					</div>
-					<p class="text-xs text-slate-500">Notes can be added after saving.</p>
+					<p class="text-xs text-base-content/50">Notes can be added after saving.</p>
 					<div class="flex flex-col gap-2">
 						<button
 							on:click={saveCustomCharacter}
 							disabled={adding}
-							class="inline-flex min-h-11 items-center justify-center rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+							class="btn btn-primary btn-sm w-full"
 						>
 							{adding ? 'Saving...' : 'Save'}
 						</button>
 						{#if addError}
-							<p class="text-sm text-red-600">{addError}</p>
+							<p class="text-sm text-error">{addError}</p>
 						{/if}
 					</div>
 				</div>
@@ -405,36 +405,36 @@
 		{/if}
 
 		{#each characters as char (char.id)}
-			<article class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+			<article class="card bg-base-100 border border-base-200 p-4 shadow-sm">
 				<div class="flex items-start justify-between gap-3">
 					<div class="min-w-0 flex-1 space-y-2">
 						<div
 							contenteditable="true"
-							class="min-h-8 rounded px-1.5 py-0.5 text-sm font-medium text-slate-900 outline-none transition focus:bg-slate-50 focus:ring-2 focus:ring-blue-400"
+							class="min-h-8 rounded px-1.5 py-0.5 text-sm font-medium text-base-content outline-none transition focus:bg-base-200 focus:ring-2 focus:ring-primary/40"
 							on:blur={(e) => updateField(char, 'name', e)}
 							role="textbox"
 							tabindex="0"
 						>{char.name}</div>
-						<div class="flex flex-wrap gap-2 text-xs text-slate-500">
-							<span class="rounded bg-slate-100 px-2 py-1">{char.element}</span>
-							<span class="rounded bg-slate-100 px-2 py-1">{char.version}</span>
-							<span class="rounded px-2 py-1 font-medium {char.isOwned ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">{char.isOwned ? 'Owned' : 'Not owned'}</span>
+						<div class="flex flex-wrap gap-2 text-xs text-base-content/50">
+							<span class="badge badge-ghost badge-sm">{char.element}</span>
+							<span class="badge badge-ghost badge-sm">{char.version}</span>
+							<span class="badge badge-sm {char.isOwned ? 'badge-success badge-outline' : 'badge-ghost text-base-content/60'}">{char.isOwned ? 'Owned' : 'Not owned'}</span>
 						</div>
 					</div>
-					<label class="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-slate-200 bg-white">
+					<label class="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-base-200 bg-base-100">
 						<input
 							type="checkbox"
 							checked={char.isOwned}
 							on:change={() => toggleOwned(char)}
-							class="h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+							class="checkbox checkbox-primary checkbox-sm"
 						/>
 					</label>
 				</div>
 				<div class="mt-3 space-y-2">
-					<p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Notes</p>
+					<p class="text-xs font-semibold uppercase tracking-wide text-base-content/50">Notes</p>
 					<div
 						contenteditable="true"
-						class="min-h-10 rounded border border-slate-200 px-3 py-2 text-sm text-slate-600 outline-none transition focus:bg-slate-50 focus:ring-2 focus:ring-blue-400 empty:before:content-['Add_note...'] empty:before:text-slate-400"
+						class="min-h-10 rounded border border-base-200 px-3 py-2 text-sm text-base-content/70 outline-none transition focus:bg-base-200 focus:ring-2 focus:ring-primary/40 empty:before:content-['Add_note...'] empty:before:text-base-content/40"
 						on:blur={(e) => updateField(char, 'notes', e)}
 						role="textbox"
 						tabindex="0"
@@ -443,10 +443,10 @@
 			</article>
 		{/each}
 
-		<div bind:this={sentinel} class="py-4 text-center text-slate-500">
+		<div bind:this={sentinel} class="py-4 text-center text-base-content/50">
 			{#if loading}
 				<div class="flex items-center justify-center gap-2">
-					<div class="h-4 w-4 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+					<span class="loading loading-spinner loading-sm text-primary"></span>
 					<span>Loading more skyfarers...</span>
 				</div>
 			{:else if characters.length >= total && total > 0}

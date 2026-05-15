@@ -75,22 +75,22 @@
 
 	function teamStatus(team: Team) {
 		if (!team.grid) {
-			return { label: 'Missing grid', className: 'bg-rose-50 text-rose-700 border-rose-200' };
+			return { label: 'Missing grid', className: 'badge-error' };
 		}
 
 		if (!team.mcClass.trim()) {
-			return { label: 'Missing MC class', className: 'bg-amber-50 text-amber-800 border-amber-200' };
+			return { label: 'Missing MC class', className: 'badge-warning' };
 		}
 
 		if ((team.mcSkills ?? []).filter(Boolean).length === 0) {
-			return { label: 'Missing MC skill', className: 'bg-orange-50 text-orange-800 border-orange-200' };
+			return { label: 'Missing MC skill', className: 'badge-warning' };
 		}
 
 		if ((team.characters ?? []).length === 0) {
-			return { label: 'Missing characters', className: 'bg-slate-100 text-slate-700 border-slate-200' };
+			return { label: 'Missing characters', className: 'badge-neutral' };
 		}
 
-		return { label: 'Complete', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+		return { label: 'Complete', className: 'badge-success' };
 	}
 
 	onMount(loadData);
@@ -253,19 +253,19 @@
 <div class="space-y-6">
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="min-w-0">
-			<h1 class="text-2xl font-bold text-slate-900">Teams</h1>
-			<p class="text-sm text-slate-500 mt-1">Element-locked grid links with flexible tactical character slots.</p>
+			<h1 class="text-2xl font-bold text-base-content">Teams</h1>
+			<p class="text-sm text-base-content/70 mt-1">Element-locked grid links with flexible tactical character slots.</p>
 		</div>
-		<button on:click={() => startCreate()} class="inline-flex min-h-11 items-center justify-center rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 sm:w-auto">
+		<button on:click={() => startCreate()} class="btn btn-primary sm:w-auto">
 			New Team
 		</button>
 	</div>
 
-	<div class="flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-white p-2">
+	<div class="flex flex-wrap gap-2 rounded-lg border border-base-200 bg-base-100 p-2 shadow-sm">
 		{#each elements as element (element)}
 			<button
 				on:click={() => { activeElement = element; if (!showCreate) form = emptyForm(element); }}
-				class="px-4 py-2 rounded text-sm font-semibold transition-colors {activeElement === element ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}"
+				class="btn btn-sm {activeElement === element ? 'btn-neutral' : 'btn-ghost'}"
 			>
 				{element}
 			</button>
@@ -273,135 +273,137 @@
 	</div>
 
 	{#if actionError}
-		<div class="bg-red-50 text-red-600 p-3 rounded text-sm border border-red-100">{actionError}</div>
+		<div class="alert alert-error text-sm p-3 shadow-sm">{actionError}</div>
 	{/if}
 
 	{#if showCreate}
-		<div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm sm:p-5">
-			<div class="grid grid-cols-1 gap-4 lg:grid-cols-4">
-				<div>
-					<label for="team-name" class="block text-xs text-slate-500 mb-1">Name</label>
-					<input id="team-name" bind:value={form.name} class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
-				</div>
-				<div>
-					<label for="team-element" class="block text-xs text-slate-500 mb-1">Element</label>
-					<select id="team-element" value={form.element} on:change={handleFormElementChange} class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white">
-						{#each elements as element (element)}<option value={element}>{element}</option>{/each}
-					</select>
-				</div>
-				<div>
-					<label for="team-type" class="block text-xs text-slate-500 mb-1">Type</label>
-					<select id="team-type" bind:value={form.type} class="w-full border border-slate-300 rounded px-3 py-2 text-sm bg-white">
-						{#each teamTypes as type (type)}<option value={type}>{type}</option>{/each}
-					</select>
-				</div>
-				<div>
-					<label for="team-grid" class="block text-xs text-slate-500 mb-1">Linked Grid</label>
-					<SearchableSelect
-						id="team-grid"
-						bind:value={form.gridId}
-						options={activeGridSelectOptions}
-						placeholder="No grid"
-						searchPlaceholder="Search grids..."
-						clearable
-						ariaLabel="Linked grid"
-					/>
-				</div>
-			</div>
-
-			<div class="grid grid-cols-1 gap-4 lg:grid-cols-5 mt-4">
-				<div>
-					<label for="team-mc-class" class="block text-xs text-slate-500 mb-1">MC Class</label>
-					<input id="team-mc-class" bind:value={form.mcClass} placeholder="Manadiver" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
-				</div>
-				{#each [0, 1, 2, 3] as index (index)}
+		<div class="card bg-base-100 border border-base-200 shadow-sm">
+			<div class="card-body p-4 sm:p-5">
+				<div class="grid grid-cols-1 gap-4 lg:grid-cols-4">
 					<div>
-						<label for="team-skill-{index}" class="block text-xs text-slate-500 mb-1">Skill {index + 1}{index === 3 ? ' (Optional)' : ''}</label>
-						<input id="team-skill-{index}" bind:value={form.mcSkills[index]} class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
+						<label for="team-name" class="block text-xs text-base-content/60 mb-1">Name</label>
+						<input id="team-name" bind:value={form.name} class="input input-bordered input-sm w-full" />
 					</div>
-				{/each}
-			</div>
-
-			<div class="grid grid-cols-1 gap-4 lg:grid-cols-2 mt-4">
-				<div>
-					<label for="team-mc-notes" class="block text-xs text-slate-500 mb-1">MC Notes / Manatura</label>
-					<input id="team-mc-notes" bind:value={form.mcNotes} placeholder="e.g. Leviathan Minimo" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
-				</div>
-				<div>
-					<label for="team-mainhand" class="block text-xs text-slate-500 mb-1">Mainhand Note</label>
-					<input id="team-mainhand" bind:value={form.mainhandNote} placeholder="e.g. Hraesvelgr" class="w-full border border-slate-300 rounded px-3 py-2 text-sm" />
-				</div>
-			</div>
-
-			<div class="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-5">
-				{#each form.slots as slot, index (slot.slotIndex)}
-					<div class="border border-slate-200 rounded-lg p-3 bg-slate-50">
-						<div class="flex justify-between items-center mb-2">
-							<span class="text-sm font-bold {index <= 2 ? 'text-blue-700' : 'text-emerald-700'}">{slotLabel(index)}</span>
-							<label class="flex items-center gap-1 text-xs text-slate-500">
-								<input type="checkbox" bind:checked={slot.isEssential} />
-								Essential
-							</label>
-						</div>
+					<div>
+						<label for="team-element" class="block text-xs text-base-content/60 mb-1">Element</label>
+						<select id="team-element" value={form.element} on:change={handleFormElementChange} class="select select-bordered select-sm w-full">
+							{#each elements as element (element)}<option value={element}>{element}</option>{/each}
+						</select>
+					</div>
+					<div>
+						<label for="team-type" class="block text-xs text-base-content/60 mb-1">Type</label>
+						<select id="team-type" bind:value={form.type} class="select select-bordered select-sm w-full">
+							{#each teamTypes as type (type)}<option value={type}>{type}</option>{/each}
+						</select>
+					</div>
+					<div>
+						<label for="team-grid" class="block text-xs text-base-content/60 mb-1">Linked Grid</label>
 						<SearchableSelect
-							id={`team-slot-${index}`}
-							bind:value={slot.characterId}
-							options={characterSelectOptions}
-							placeholder="Empty"
-							searchPlaceholder="Search characters..."
+							id="team-grid"
+							bind:value={form.gridId}
+							options={activeGridSelectOptions}
+							placeholder="No grid"
+							searchPlaceholder="Search grids..."
 							clearable
-							ariaLabel={`Team slot ${slotLabel(index)}`}
+							ariaLabel="Linked grid"
 						/>
 					</div>
-				{/each}
-			</div>
+				</div>
 
-			<div class="mt-4">
-				<label for="team-notes" class="block text-xs text-slate-500 mb-1">Notes</label>
-				<textarea id="team-notes" bind:value={form.notes} rows="3" class="w-full border border-slate-300 rounded px-3 py-2 text-sm"></textarea>
-			</div>
+				<div class="grid grid-cols-1 gap-4 lg:grid-cols-5 mt-4">
+					<div>
+						<label for="team-mc-class" class="block text-xs text-base-content/60 mb-1">MC Class</label>
+						<input id="team-mc-class" bind:value={form.mcClass} placeholder="Manadiver" class="input input-bordered input-sm w-full" />
+					</div>
+					{#each [0, 1, 2, 3] as index (index)}
+						<div>
+							<label for="team-skill-{index}" class="block text-xs text-base-content/60 mb-1">Skill {index + 1}{index === 3 ? ' (Optional)' : ''}</label>
+							<input id="team-skill-{index}" bind:value={form.mcSkills[index]} class="input input-bordered input-sm w-full" />
+						</div>
+					{/each}
+				</div>
 
-			<div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				{#if activeGrid}
-					<a href="/grids/{form.element}?grid_id={activeGrid.id}" class="text-sm text-blue-600 font-medium hover:text-blue-800">Edit {activeGrid.name}</a>
-				{:else}
-					<a href="/grids" class="text-sm text-blue-600 font-medium hover:text-blue-800">Create a {form.element} grid</a>
-				{/if}
-				<div class="flex flex-col gap-2 sm:flex-row">
-					<button on:click={() => showCreate = false} class="inline-flex min-h-11 items-center justify-center rounded border border-slate-300 px-4 py-2 text-sm font-medium">Cancel</button>
-					<button on:click={saveTeam} disabled={saving} class="inline-flex min-h-11 items-center justify-center rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-						{saving ? 'Saving...' : 'Save Team'}
-					</button>
+				<div class="grid grid-cols-1 gap-4 lg:grid-cols-2 mt-4">
+					<div>
+						<label for="team-mc-notes" class="block text-xs text-base-content/60 mb-1">MC Notes / Manatura</label>
+						<input id="team-mc-notes" bind:value={form.mcNotes} placeholder="e.g. Leviathan Minimo" class="input input-bordered input-sm w-full" />
+					</div>
+					<div>
+						<label for="team-mainhand" class="block text-xs text-base-content/60 mb-1">Mainhand Note</label>
+						<input id="team-mainhand" bind:value={form.mainhandNote} placeholder="e.g. Hraesvelgr" class="input input-bordered input-sm w-full" />
+					</div>
+				</div>
+
+				<div class="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-5">
+					{#each form.slots as slot, index (slot.slotIndex)}
+						<div class="border rounded-lg p-3 {index <= 2 ? 'bg-blue-500/10 border-blue-500/30' : 'bg-emerald-500/10 border-emerald-500/30'}">
+							<div class="flex justify-between items-center mb-2">
+								<span class="text-xs font-bold {index <= 2 ? 'text-blue-700 dark:text-blue-400' : 'text-emerald-700 dark:text-emerald-400'}">{slotLabel(index)}</span>
+								<label class="flex items-center gap-1 text-xs text-base-content/60 cursor-pointer">
+									<input type="checkbox" bind:checked={slot.isEssential} class="checkbox checkbox-primary checkbox-xs" />
+									Essential
+								</label>
+							</div>
+							<SearchableSelect
+								id={`team-slot-${index}`}
+								bind:value={slot.characterId}
+								options={characterSelectOptions}
+								placeholder="Empty"
+								searchPlaceholder="Search characters..."
+								clearable
+								ariaLabel={`Team slot ${slotLabel(index)}`}
+							/>
+						</div>
+					{/each}
+				</div>
+
+				<div class="mt-4">
+					<label for="team-notes" class="block text-xs text-base-content/60 mb-1">Notes</label>
+					<textarea id="team-notes" bind:value={form.notes} rows="3" class="textarea textarea-bordered textarea-sm w-full"></textarea>
+				</div>
+
+				<div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+					{#if activeGrid}
+						<a href="/grids/{form.element}?grid_id={activeGrid.id}" class="link link-primary text-sm font-medium">Edit {activeGrid.name}</a>
+					{:else}
+						<a href="/grids" class="link link-primary text-sm font-medium">Create a {form.element} grid</a>
+					{/if}
+					<div class="flex flex-col gap-2 sm:flex-row">
+						<button on:click={() => showCreate = false} class="btn btn-outline btn-sm">Cancel</button>
+						<button on:click={saveTeam} disabled={saving} class="btn btn-primary btn-sm min-w-[100px]">
+							{saving ? 'Saving...' : 'Save Team'}
+						</button>
+					</div>
 				</div>
 			</div>
 		</div>
 	{/if}
 
 	{#if loading}
-		<p class="text-slate-600">Loading teams...</p>
+		<p class="text-base-content/70">Loading teams...</p>
 	{:else if filteredTeams.length === 0}
-		<div class="bg-white border border-slate-200 rounded-lg p-8 text-center text-slate-500">
+		<div class="card bg-base-100 border border-base-200 p-8 text-center text-base-content/60 shadow-sm">
 			No {activeElement} teams yet.
 		</div>
 	{:else}
 		<div class="space-y-3">
 			{#each filteredTeams as team (team.id)}
-				<div class="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
-					<button class="w-full text-left p-4 hover:bg-slate-50" on:click={() => toggle(team.id)}>
+				<div class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
+					<button class="w-full text-left p-4 hover:bg-base-200/50 transition-colors" on:click={() => toggle(team.id)}>
 						<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 							<div class="flex min-w-0 items-start gap-3">
-								<span class="transition-transform {expandedIds.includes(team.id) ? 'rotate-90' : ''}">▶</span>
+								<span class="transition-transform mt-0.5 {expandedIds.includes(team.id) ? 'rotate-90' : ''}">▶</span>
 								<div class="min-w-0">
-									<h2 class="font-bold text-slate-900">{team.name}</h2>
-									<p class="text-xs text-slate-500">{team.mcClass || 'No MC class'} {team.grid ? `• ${team.grid.name}${team.grid.category ? ` (${team.grid.category})` : ''}` : '• No linked grid'}</p>
+									<h2 class="font-bold text-base-content">{team.name}</h2>
+									<p class="text-xs text-base-content/70">{team.mcClass || 'No MC class'} {team.grid ? `• ${team.grid.name}${team.grid.category ? ` (${team.grid.category})` : ''}` : '• No linked grid'}</p>
 								</div>
 							</div>
 							<div class="flex flex-wrap items-center gap-2">
-								<span class="px-2 py-1 rounded text-xs font-bold border {teamStatus(team).className}">
+								<span class="badge font-bold {teamStatus(team).className}">
 									{teamStatus(team).label}
 								</span>
-								<span class="px-2 py-1 rounded bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100">{team.type}</span>
-								<span class="px-2 py-1 rounded text-xs font-bold border {team.grid?.highlanderReady ? 'bg-green-50 text-green-700 border-green-100' : 'bg-slate-50 text-slate-500 border-slate-200'}">
+								<span class="badge badge-info font-bold">{team.type}</span>
+								<span class="badge font-bold {team.grid?.highlanderReady ? 'badge-success' : 'badge-neutral'}">
 									{team.grid?.highlanderReady ? 'Highlander Ready' : 'Not Highlander'}
 								</span>
 							</div>
@@ -409,28 +411,28 @@
 					</button>
 
 					{#if expandedIds.includes(team.id)}
-						<div class="border-t border-slate-100 p-4 space-y-4">
+						<div class="border-t border-base-200 p-4 space-y-4">
 							<div class="grid grid-cols-1 gap-3 lg:grid-cols-5">
 								{#each [0, 1, 2, 3, 4] as index (index)}
 									{@const assigned = slotCharacter(team, index)}
-									<div class="border rounded-lg p-3 {index <= 2 ? 'bg-blue-50/40 border-blue-100' : 'bg-emerald-50/40 border-emerald-100'}">
-										<p class="text-xs font-bold mb-1 {index <= 2 ? 'text-blue-700' : 'text-emerald-700'}">{slotLabel(index)}</p>
-										<p class="text-sm font-semibold text-slate-900">{assigned?.character.name ?? 'Empty'}</p>
+									<div class="border rounded-lg p-3 {index <= 2 ? 'bg-blue-500/10 border-blue-500/30' : 'bg-emerald-500/10 border-emerald-500/30'}">
+										<p class="text-xs font-bold mb-1 {index <= 2 ? 'text-blue-700 dark:text-blue-400' : 'text-emerald-700 dark:text-emerald-400'}">{slotLabel(index)}</p>
+										<p class="text-sm font-semibold text-base-content">{assigned?.character.name ?? 'Empty'}</p>
 										{#if assigned}
-											<p class="text-xs text-slate-500">{assigned.character.element}{assigned.isEssential ? ' • Essential' : ''}</p>
+											<p class="text-xs text-base-content/70">{assigned.character.element}{assigned.isEssential ? ' • Essential' : ''}</p>
 										{/if}
 									</div>
 								{/each}
 							</div>
 							<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 								{#if team.grid}
-									<a href="/grids/{team.element}?grid_id={team.grid.id}" class="text-sm text-blue-600 font-medium hover:text-blue-800">Edit {team.grid.name}</a>
+									<a href="/grids/{team.element}?grid_id={team.grid.id}" class="text-sm text-primary font-medium hover:opacity-80">Edit {team.grid.name}</a>
 								{:else}
-									<span class="text-sm text-red-600 font-medium">No linked grid</span>
+									<span class="text-sm text-error font-medium">No linked grid</span>
 								{/if}
 								<div class="flex flex-col gap-2 sm:flex-row">
-									<button on:click={() => editTeam(team)} class="inline-flex min-h-10 items-center justify-center rounded border border-slate-300 px-3 py-1.5 text-xs font-medium">Edit</button>
-									<button on:click={() => deleteTeam(team)} class="inline-flex min-h-10 items-center justify-center rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600">Delete</button>
+									<button on:click={() => editTeam(team)} class="btn btn-outline btn-sm">Edit</button>
+									<button on:click={() => deleteTeam(team)} class="btn btn-outline btn-error btn-sm">Delete</button>
 								</div>
 							</div>
 						</div>
