@@ -1,6 +1,6 @@
 # [AGENTS.md]
 # [System prompts and instructions for external AI Roster Analysts]
-# [Tech Stack: SvelteKit / Bun / Cloudflare D1]
+# [Tech Stack: SvelteKit / Bun / Cloudflare D1 / DaisyUI 5 / Tailwind 4]
 
 # Instructions for AI Agents (AGENTS.md)
 
