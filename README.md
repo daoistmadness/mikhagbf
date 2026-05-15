@@ -30,14 +30,16 @@ The fastest way to get started is using the unified development script:
 - **Runtime/Package Manager**: [Bun](https://bun.sh/)
 - **Database**: [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite)
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
-- **Testing**: [Playwright](https://playwright.dev/) for E2E
+- **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with [DaisyUI 5.x](https://daisyui.com/)
+- **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification
 - **Deployment**: [Cloudflare Pages](https://pages.cloudflare.com/)
 
 ## Current Verified Baseline
 
-As of the latest sync/export optimization milestone:
+As of the latest UI modernization milestone (v0.2.0):
 
+- **Modernized UI**: 100% of pages and components migrated to DaisyUI theme-aware tokens.
+- **Theme Support**: Full support for `fantasy` (light) and `night` (dark) modes.
 - Characters: 653 registry rows
 - Weapons: 1,663 unique registry rows
 - Summons: 302 unique registry rows
@@ -56,7 +58,7 @@ Ensure you have [Bun](https://bun.sh/) installed in your WSL environment.
 # Install dependencies
 bun install
 
-# Verify type safety
+# Verify type safety and UI consistency
 bun run check
 
 # Production build
@@ -80,12 +82,14 @@ bun run build
 - [Architecture Overview](/home/mikhailryu/projects/mikhagbf/docs/ARCHITECTURE.md)
 - [API Reference](/home/mikhailryu/projects/mikhagbf/docs/API.md)
 - [Setup Guide](/home/mikhailryu/projects/mikhagbf/docs/SETUP.md)
+- [Contributing Standards](/home/mikhailryu/projects/mikhagbf/docs/CONTRIBUTING.md)
 - [AI Agent Instructions](/home/mikhailryu/projects/mikhagbf/AGENTS.md)
 
 ## Key Workflows
 
 1. Browser-side GBF Wiki sync through `/sync-tool`, which avoids Cloudflare-side fetch failures.
 2. AI-ready roster export through `/api/export/roster`, with owned-only weapons and summons by default and `?include_unowned=true` for the full registry.
+3. Fully reactive roster management with real-time star/quantity updates and theme-aware visual feedback.
 
 ---
-*Version 0.1.0 - Stable sync/export baseline*
+*Version 0.2.0 - UI Modernization Milestone*

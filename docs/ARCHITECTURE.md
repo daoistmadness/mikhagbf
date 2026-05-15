@@ -39,8 +39,8 @@ This document outlines the architectural design, technical stack, and key engine
 - **Runtime**: Bun (Package manager and script runner).
 - **Database**: Cloudflare D1 (SQLite).
 - **ORM**: Drizzle ORM.
-- **Styling**: Tailwind CSS 4.x.
-- **Verification**: Playwright for E2E checks.
+- **Styling**: Tailwind CSS 4.x with DaisyUI 5.x.
+- **Verification**: Playwright for E2E and UI regression checks.
 - **Local persistence**: Deterministic Wrangler/D1 state at `./wrangler-state`.
 
 ## 3. Key Architectural Decisions
@@ -92,10 +92,19 @@ The application focuses on being a compact source of truth for downstream agents
 
 To reduce architectural complexity, the legacy `routine` system has been retired in favor of the **Recurring Tasks** system. This system is period-aware (Daily/Weekly/Monthly) and optimized for both UI tracking and AI agent consumption.
 
+### 3.8 DaisyUI Modernization & Design System
+
+In v0.2.0, the application underwent a complete visual modernization. All hardcoded Slate/Blue Tailwind classes were replaced with DaisyUI theme-aware tokens.
+
+- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions) to ensure full compatibility with dark mode (`night` theme).
+- **Component Consistency**: Tables, Buttons, Badges, and Form inputs follow DaisyUI semantic patterns across all pages (Characters, Summons, Weapons, Teams, Grids).
+- **Protected Logic**: Styling changes were strictly decoupled from inventory mutation logic (Awakening, Copy management) and infinite-scroll sentinels.
+
 ## 4. Current Verified Baseline
 
-As of the latest sync/export optimization milestone:
+As of the latest UI modernization milestone (v0.2.0):
 
+- **Modernized UI**: 100% of pages migrated to theme-aware tokens.
 - Characters: 653 registry rows
 - Weapons: 1,663 unique registry rows
 - Summons: 302 unique registry rows
@@ -107,4 +116,4 @@ As of the latest sync/export optimization milestone:
 - User/copy data is preserved during re-sync
 
 ---
-*Last Updated: 2026-05-15*
+*Last Updated: 2026-05-16*

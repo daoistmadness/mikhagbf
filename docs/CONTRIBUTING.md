@@ -11,7 +11,9 @@ Thank you for contributing to the GBF Roster Manager! Please follow these guidel
 
 ### Styling & UI
 
-- **Tailwind CSS Only**: Do not add component libraries (like HeadlessUI or Radix). Build required interactions using vanilla Svelte and Tailwind.
+- **Tailwind CSS + DaisyUI**: The project uses **Tailwind CSS 4.x** with **DaisyUI 5.x**. Do not add other component libraries.
+- **Semantic Tokens**: Always use DaisyUI semantic tokens (e.g., `base-100`, `base-content`, `primary`, `btn-sm`) instead of hardcoded colors like `bg-white` or `text-slate-900`. This ensures automatic compatibility with light and dark themes.
+- **Responsive-First**: Use `md:` and `lg:` modifiers to ensure the UI remains usable on mobile (e.g., card-based layouts for mobile roster vs. tables for desktop).
 - **No SSR**: The application is designed as a client-side management tool. All data should be fetched from `+server.ts` endpoints via the browser.
 
 ### Interactions

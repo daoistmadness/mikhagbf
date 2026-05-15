@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.0] - 2026-05-16
+
+### Added
+- **DaisyUI Integration**: Integrated DaisyUI 5.x with Tailwind CSS 4.x for theme-aware component styling.
+- **Dark Mode Support**: Full support for `night` (dark) and `fantasy` (light) themes across all application surfaces.
+- **SearchableSelect Modernization**: Migrated the core `SearchableSelect` component to use theme tokens while preserving keyboard and ARIA accessibility.
+
+### Changed
+- **UI Modernization**: 100% of application pages (Dashboard, Grids, Teams, Readiness, Recurring Tasks, Sync Tool, Export, Roster) migrated from hardcoded Tailwind colors to DaisyUI semantic tokens.
+- **Responsive Roster UI**: Redesigned mobile views for Characters, Weapons, and Summons using card-based layouts for better ergonomics on small screens.
+- **Inventory UI**: Standardized nested copy-management and awakening fields with theme-aware inputs, badges, and action buttons.
+
+### Verified
+- **Build Safety**: Confirmed 100% build and type-check success across the new styling stack.
+- **Logic Persistence**: Verified that styling changes had zero impact on inventory mutation, infinite scroll, or sync logic.
+
 ## [0.1.1] - 2026-05-15
 
 ### Changed
