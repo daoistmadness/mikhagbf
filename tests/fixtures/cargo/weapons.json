@@ -1,0 +1,24 @@
+{
+	"cargoquery": [
+		{
+			"title": {
+				"id": "201",
+				"name": "Test Sword",
+				"element": "fire",
+				"rarity": "SSR",
+				"type": "sabre",
+				"series": "Class Champion"
+			}
+		},
+		{
+			"title": {
+				"id": "202",
+				"name": "Broken Weapon",
+				"element": "water",
+				"rarity": "SSR",
+				"type": "unknown",
+				"series": "Omega"
+			}
+		}
+	]
+}

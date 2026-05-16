@@ -85,8 +85,8 @@ Returns a JSON representation of the player's account. The default payload is op
 #### Key Object Structures
 
 - **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, and important `notes` regarding interpreting the payload.
-- **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, and AI export checks.
-- **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and estimated JSON size.
+- **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, a derived `overall_status`, and AI export checks generated from the exported account state.
+- **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`.
 - **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case.
 - **`weapons` / `summons`**: Registry payload with exact copy state. By default, only owned items are exported.
   - `is_owned`: Boolean indicating possession.
@@ -102,6 +102,7 @@ Returns a JSON representation of the player's account. The default payload is op
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
   - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, and `is_essential`.
 - **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
+- **Deprecated summary buckets**: The export no longer emits special category arrays such as `grand_characters`, `eternals`, `evokers`, `providence_summons`, or `revans_weapons`. These were placeholder fields and are intentionally not part of the authoritative export contract.
 
 ### Recurring Tasks
 - `GET /api/recurring-tasks`
@@ -114,6 +115,7 @@ Returns a JSON representation of the player's account. The default payload is op
 
 - **Timestamps**: Numeric integers (Unix ms).
 - **Highlander**: Validated across basic/extra slots, ignoring Mainhand.
+- **Recurring task totals**: `daily_completed`, `weekly_completed`, and `monthly_completed` are derived from the exported task statuses.
 - **Registry timestamps**: Omitted from export payloads by design.
 
 ---

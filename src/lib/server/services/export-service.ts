@@ -20,6 +20,12 @@ const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Ligh
 
 type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; weaponId: number; weapon: typeof weapons.$inferSelect };
 type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; summon: typeof summons.$inferSelect };
+type AiExportCheck = {
+  key: string;
+  label: string;
+  ready: boolean;
+  fixHref: string;
+};
 
 function groupByGridId<T extends { gridId: number }>(rows: T[]) {
   const grouped = new Map<number, T[]>();
@@ -29,6 +35,14 @@ function groupByGridId<T extends { gridId: number }>(rows: T[]) {
     grouped.set(row.gridId, list);
   }
   return grouped;
+}
+
+function countCompletedTasks<T extends { status: { is_completed: boolean } }>(tasks: T[]) {
+  return tasks.reduce((count, task) => count + (task.status.is_completed ? 1 : 0), 0);
+}
+
+function byteLength(value: unknown) {
+  return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
 function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeaponRow[], gridSummonRows: GridSummonRow[]) {
@@ -165,6 +179,13 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
     if (!teamsMap.has(row.team.id)) teamsMap.set(row.team.id, serializeTeam(row.team, row.grid, [], gridWeaponsByGridId.get(row.grid?.id ?? -1) ?? [], gridSummonsByGridId.get(row.grid?.id ?? -1) ?? []));
     if (row.character && row.slotIndex !== null) teamsMap.get(row.team.id).characters.push({ slotIndex: row.slotIndex, isEssential: row.isEssential, character: row.character });
   }
+  const formattedCharacters = allCharacters.map((character) => {
+    const c = { ...character, is_owned: character.isOwned };
+    delete (c as any).isOwned;
+    delete (c as any).createdAt;
+    delete (c as any).updatedAt;
+    return c;
+  });
   const teamsByElement = {} as Record<CombatElement, any[]>;
   for (const element of combatElements) {
     teamsByElement[element] = [];
@@ -175,19 +196,33 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
     }
   }
 
-  const formattedCharacters = allCharacters.map((character) => {
-    const c = { ...character, is_owned: character.isOwned };
-    delete (c as any).isOwned;
-    delete (c as any).createdAt;
-    delete (c as any).updatedAt;
-    return c;
-  });
+  const incompleteTeamsCount = Array.from(teamsMap.values()).filter((team) => !team.is_complete).length;
+  const emptyGridsCount = serializedGrids.filter((grid) => grid.weapons.mainhand.length === 0).length;
+  const aiExportChecks: AiExportCheck[] = [
+    { key: 'ownedCharacters', label: 'Has owned characters', ready: formattedCharacters.some((character) => character.is_owned), fixHref: '/roster/characters' },
+    { key: 'weaponCopyStates', label: 'Has weapon copy states', ready: weaponsData.some((weapon) => weapon.copies.length > 0), fixHref: '/roster/weapons' },
+    { key: 'summonCopyStates', label: 'Has summon copy states', ready: summonsData.some((summon) => summon.copies.length > 0), fixHref: '/roster/summons' },
+    { key: 'grids', label: 'Has at least one grid', ready: serializedGrids.length > 0, fixHref: '/grids' },
+    { key: 'teams', label: 'Has at least one team', ready: teamsMap.size > 0, fixHref: '/teams' },
+    { key: 'teamGridLinks', label: 'Teams are linked to grids', ready: teamsMap.size > 0 && Array.from(teamsMap.values()).every((team) => Boolean(team.linked_grid_id)), fixHref: '/teams' },
+    { key: 'teamGridElements', label: 'Linked grids match team elements', ready: teamRows.length > 0 && teamRows.every((row) => Boolean(row.team.gridId && row.grid && row.grid.element === row.team.element)), fixHref: '/teams' },
+    { key: 'mcSetup', label: 'MC class and skills are filled', ready: teamsMap.size > 0 && Array.from(teamsMap.values()).every((team) => Boolean(team.mc.class.trim()) && team.mc.skills.length > 0), fixHref: '/teams' }
+  ];
+  const generatedAt = Date.now();
+  const recurringSummary = {
+    daily_completed: countCompletedTasks(recurringByFrequency.daily),
+    daily_total: recurringByFrequency.daily.length,
+    weekly_completed: countCompletedTasks(recurringByFrequency.weekly),
+    weekly_total: recurringByFrequency.weekly.length,
+    monthly_completed: countCompletedTasks(recurringByFrequency.monthly),
+    monthly_total: recurringByFrequency.monthly.length
+  };
 
-  return {
+  const buildPayload = (estimatedJsonBytes: number) => ({
     meta: {
       schema_version: '1.0.0',
       export_type: 'full',
-      generated_at: Date.now(),
+      generated_at: generatedAt,
       notes: 'Complete roster export'
     },
     characters: formattedCharacters,
@@ -196,31 +231,19 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
     grids: gridsByElement,
     teams: teamsByElement,
     readiness_summary: {
-      overall_status: 'ok',
-      incomplete_teams_count: Array.from(teamsMap.values()).filter((t) => !t.is_complete).length,
-      empty_grids_count: serializedGrids.filter((g) => g.weapons.mainhand.length === 0).length,
-      ai_export_checks: []
+      overall_status: aiExportChecks.every((check) => check.ready) && incompleteTeamsCount === 0 && emptyGridsCount === 0 ? 'ok' : 'warning',
+      incomplete_teams_count: incompleteTeamsCount,
+      empty_grids_count: emptyGridsCount,
+      ai_export_checks: aiExportChecks
     },
     recurring_tasks: {
-      generated_at: Date.now(),
+      generated_at: generatedAt,
       ...recurringByFrequency,
-      summary: {
-        daily_completed: 0,
-        daily_total: recurringByFrequency.daily.length,
-        weekly_completed: 0,
-        weekly_total: recurringByFrequency.weekly.length,
-        monthly_completed: 0,
-        monthly_total: recurringByFrequency.monthly.length
-      }
+      summary: recurringSummary
     },
     summary: {
-      grand_characters: [],
-      eternals: [],
-      evokers: [],
-      providence_summons: [],
       highlander_ready: highlanderReady,
       highlander_ready_grids: highlanderReadyGrids,
-      revans_weapons: [],
       payload_stats: {
         characters: formattedCharacters.length,
         owned_characters: formattedCharacters.filter((c) => c.is_owned).length,
@@ -228,10 +251,24 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
         total_weapons_registry: totalWeaponsRegistry,
         summons_exported: summonsData.length,
         total_summons_registry: totalSummonsRegistry,
-        estimated_json_bytes: 0
+        estimated_json_bytes: estimatedJsonBytes
       }
     }
-  };
+  });
+
+  let payload = buildPayload(0);
+  let estimatedJsonBytes = byteLength(payload);
+  for (let i = 0; i < 5; i++) {
+    const nextPayload = buildPayload(estimatedJsonBytes);
+    const nextEstimatedJsonBytes = byteLength(nextPayload);
+    payload = nextPayload;
+    if (nextEstimatedJsonBytes === estimatedJsonBytes) {
+      break;
+    }
+    estimatedJsonBytes = nextEstimatedJsonBytes;
+  }
+
+  return payload;
 }
 
 export async function buildOwnedCharactersExport(db: AppDb) {
@@ -304,6 +341,7 @@ export async function buildElementTeamExport(db: AppDb, element: CombatElement) 
       is_complete: false,
       missing_setup: ['No team found'],
       linked_grid_id: null,
+      linked_grid: null,
       mc: {
         class: null,
         skills: [],
@@ -392,6 +430,7 @@ export async function buildElementPackageExport(db: AppDb, element: CombatElemen
       is_complete: false,
       missing_setup: ['No team found'],
       linked_grid_id: null,
+      linked_grid: null,
       mc: {
         class: null,
         skills: [],

@@ -10,6 +10,33 @@ describe('Roster export scopes', () => {
     expect(body.meta.export_type).toBe('full');
   });
 
+  test('full export exposes derived contract fields and omits placeholder buckets', async () => {
+    const res = await fetch(`${BASE_URL}/api/export/roster`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+
+    expect(body.summary.payload_stats.estimated_json_bytes).toBeGreaterThan(0);
+
+    expect(typeof body.recurring_tasks.summary.daily_completed).toBe('number');
+    expect(typeof body.recurring_tasks.summary.weekly_completed).toBe('number');
+    expect(typeof body.recurring_tasks.summary.monthly_completed).toBe('number');
+
+    expect(Array.isArray(body.readiness_summary.ai_export_checks)).toBe(true);
+    expect(body.readiness_summary.ai_export_checks.length).toBeGreaterThan(0);
+    for (const check of body.readiness_summary.ai_export_checks) {
+      expect(typeof check.key).toBe('string');
+      expect(typeof check.label).toBe('string');
+      expect(typeof check.ready).toBe('boolean');
+      expect(typeof check.fixHref).toBe('string');
+    }
+
+    expect(body.summary).not.toHaveProperty('grand_characters');
+    expect(body.summary).not.toHaveProperty('eternals');
+    expect(body.summary).not.toHaveProperty('evokers');
+    expect(body.summary).not.toHaveProperty('providence_summons');
+    expect(body.summary).not.toHaveProperty('revans_weapons');
+  });
+
   test('owned-characters export returns grouped characters only', async () => {
     const res = await fetch(`${BASE_URL}/api/export/roster?scope=owned-characters`);
     expect(res.status).toBe(200);
