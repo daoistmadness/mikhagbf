@@ -206,8 +206,9 @@ export function buildCharacterDisplayName(row: {
   link?: string | null;
   pageName?: string | null;
   series?: string | null;
+  styleName?: string | null;
 }): string {
-  const baseName = normalizeCharacterName(row.name);
+  const baseName = normalizeCharacterName(row.name, row.styleName);
   const pageName = row.link?.trim() || row.pageName?.trim();
 
   if (pageName && pageName.includes('(') && pageName.includes(')')) {

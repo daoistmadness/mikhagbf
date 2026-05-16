@@ -25,7 +25,15 @@ export default defineConfig({
 		{
 			name: 'chromium',
 			use: {
-				...devices['Desktop Chrome']
+				...devices['Desktop Chrome'],
+				launchOptions: {
+					args: [
+						'--no-sandbox',
+						'--disable-setuid-sandbox',
+						'--disable-dev-shm-usage',
+						'--disable-seccomp-filter-sandbox'
+					]
+				}
 			}
 		}
 	],

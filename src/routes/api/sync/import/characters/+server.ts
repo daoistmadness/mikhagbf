@@ -22,6 +22,8 @@ type CargoCharacterTitle = {
   element?: string | null;
   rarity?: string | null;
   series?: string | null;
+  style_name?: string | null;
+  'style name'?: string | null;
 };
 
 type CargoCharacterRow = {
@@ -77,7 +79,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
         name: title?.name,
         link: title?.link,
         pageName: title?._pageName,
-        series: title?.series
+        series: title?.series,
+        styleName: title?.['style name'] ?? title?.style_name
       });
       if (!mappedName) continue;
       if (seenNames.has(mappedName)) continue;

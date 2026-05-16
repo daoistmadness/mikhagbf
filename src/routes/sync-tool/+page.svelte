@@ -77,6 +77,7 @@
     element?: string;
     rarity?: string;
     series?: string | null;
+    style_name?: string | null;
   };
 
   type WikiWeapon = {
@@ -211,15 +212,15 @@
 
   const TEST_FIELD_LISTS = [
     'id,name,element,rarity,series',
-    '_pageName,id,name,element,rarity,series',
-    'id,_pageName=link,name,element,rarity,series'
+    '_pageName,id,name,element,rarity,series,style name=style_name',
+    'id,_pageName=link,name,element,rarity,series,style name=style_name'
   ];
   let activeTestFieldIndex = 2; // Default to current best guess
 
   const CONFIG = {
     characters: {
       tables: 'characters',
-      fields: 'id,_pageName=link,name,element,rarity,series',
+      fields: 'id,_pageName=link,name,element,rarity,series,style name=style_name',
       where: "rarity='SSR'"
     },
     weapons: {
