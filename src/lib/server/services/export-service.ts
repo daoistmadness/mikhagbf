@@ -209,6 +209,7 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
     { key: 'mcSetup', label: 'MC class and skills are filled', ready: teamsMap.size > 0 && Array.from(teamsMap.values()).every((team) => Boolean(team.mc.class.trim()) && team.mc.skills.length > 0), fixHref: '/teams' }
   ];
   const generatedAt = Date.now();
+
   const recurringSummary = {
     daily_completed: countCompletedTasks(recurringByFrequency.daily),
     daily_total: recurringByFrequency.daily.length,
