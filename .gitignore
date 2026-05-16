@@ -1,47 +1,9 @@
-# Dependencies
 node_modules/
-
-# SvelteKit
 .svelte-kit/
-build/
-.vercel/
-.netlify/
-.cloudflare/
-
-# Wrangler / Cloudflare
 .wrangler/
-
-# Build outputs
-dist/
-
-# Environment variables
-.env
-.env.*
-!.env.example
-
-# Logs
-*.log
-server_debug.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# OS Files
-.DS_Store
-Thumbs.db
-
-# IDEs
-.idea/
-.vscode/
-*.swp
-*.swo
-
-# Project specific
-files.txt
-.sisyphus/
-.playwright-mcp/
-.gemini/
 wrangler-state/
-scratch/
+playwright-report/
+test-results/
 test-failure.png
+.sisyphus/
+scratch/
