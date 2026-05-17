@@ -14,7 +14,7 @@
 	type ExportScope = typeof exportScopes[number]['value'];
 	type ExportElement = typeof exportElements[number];
 	type PromptIntent = 'analyze' | 'build-fa-team' | 'improve-team' | 'review-grid' | 'next-upgrades' | 'custom';
-	type PromptModel = 'claude' | 'chatgpt' | 'universal';
+	type PromptModel = 'gpt55' | 'gemini31' | 'claude' | 'grok43' | 'universal';
 
 	const promptIntents: Array<{ value: PromptIntent; label: string }> = [
 		{ value: 'analyze', label: 'Analyze my account' },
@@ -25,10 +25,12 @@
 		{ value: 'custom', label: 'Custom question' }
 	];
 
-	const promptModels: Array<{ value: PromptModel; label: string }> = [
-		{ value: 'claude', label: 'Claude' },
-		{ value: 'chatgpt', label: 'ChatGPT' },
-		{ value: 'universal', label: 'Universal' }
+	const promptModels: Array<{ value: PromptModel; label: string; description: string }> = [
+		{ value: 'gpt55', label: 'GPT-5.5', description: 'Best for structured long-context account analysis.' },
+		{ value: 'gemini31', label: 'Gemini 3.1 Pro', description: 'Best for broad reasoning and large tactical review.' },
+		{ value: 'claude', label: 'Claude', description: 'Best for careful long-form analysis with XML-style prompts.' },
+		{ value: 'grok43', label: 'Grok 4.3', description: 'Best for fast second-opinion critique.' },
+		{ value: 'universal', label: 'Universal', description: 'Safest format for any model.' }
 	];
 
 	let lastExport: string | null = null;
@@ -86,13 +88,14 @@
 	let copied = false;
 	let copyTimeout: ReturnType<typeof setTimeout>;
 	let promptIntent: PromptIntent = 'analyze';
-	let promptModel: PromptModel = 'claude';
+	let promptModel: PromptModel = 'gpt55';
 	let promptQuestion = '';
 	let copiedPrompt = false;
 	let promptCopyTimeout: ReturnType<typeof setTimeout>;
 
 	$: questionPlaceholder = getQuestionPlaceholder(promptIntent, selectedElementLabel, selectedScope.needsElement);
 	$: promptWarnings = getPromptWarnings(promptIntent, exportScope, selectedElementLabel);
+	$: selectedPromptModel = promptModels.find((model) => model.value === promptModel) ?? promptModels[0];
 	$: builtPrompt = exportJson ? buildPromptTemplate(promptModel, exportJson, scopeLabel, selectedElementLabel, promptQuestion, promptIntent) : '';
 
 	onMount(() => {
@@ -172,77 +175,258 @@
 			`Export scope: ${scope}`,
 			element ? `Element filter: ${element}` : null
 		].filter(Boolean).join('\n');
+		const coreRules = buildCoreRules();
+		const intentInstructions = buildIntentInstructions(intent);
+
+		return buildModelWrapper(model, coreRules, intentInstructions, scopeSection, questionText, json);
+	}
+
+	function buildCoreRules() {
+		return [
+			'1. Ownership authority',
+			'- Only recommend characters, weapons, or summons marked `is_owned: true`.',
+			'- If the payload includes unowned registry rows, treat them as reference only.',
+			'- Never suggest an unowned item as an actionable recommendation.',
+			'',
+			'2. Copy-state authority',
+			'- For weapons and summons, respect `copies`, `quantity`, `stars`, `awakening_type`, and `awakening_level`.',
+			'- Do not invent additional copies.',
+			'- Do not assume a weapon or summon can be uncapped unless the payload proves the copies/resources exist.',
+			'- Mention when an upgrade requires future farming.',
+			'',
+			'3. Character identity and variants',
+			'- Treat `characters.name` as canonical.',
+			'- Variant names are distinct units.',
+			'- Example: `Alexiel (Grand)` and `Alexiel (Summer)` are not interchangeable.',
+			'- Do not collapse variants to a base name.',
+			'',
+			'4. Team completeness',
+			'- Inspect `teams[element].is_complete`.',
+			'- If false, inspect `missing_setup`.',
+			'- Do not call an incomplete team ready.',
+			'- Recommend exactly what is missing: MC class, MC skills, frontline, backline, grid link, etc.',
+			'',
+			'5. Highlander logic',
+			'- If a grid is marked `highlander_ready`, preserve unique weapon names across basic and extra slots.',
+			'- Ignore mainhand when evaluating highlander uniqueness unless the payload explicitly says otherwise.',
+			'- If highlander is not ready, explain which duplicates or missing pieces prevent it.',
+			'',
+			'6. Full Auto reliability',
+			'- Prioritize consistency over burst.',
+			'- Favor sustain, defensive utility, debuff handling, dispel access, substitute/tank tools, veil/clarity, and auto-activation.',
+			'- Clearly separate Full Auto recommendations from manual/burst recommendations.',
+			'',
+			'7. Grid and summon reasoning',
+			'- Review weapon slots by role, not only raw power.',
+			'- Identify weak slots.',
+			'- Give upgrade priority order.',
+			'- For summons, separate main summon, sub summons, and sub-aura summons if the payload supports it.',
+			'',
+			'8. Recurring tasks',
+			'- Use `recurring_tasks` when relevant.',
+			'- Identify pending daily, weekly, and monthly tasks that support the recommended upgrade path.',
+			'- Do not overfocus on tasks if the user asks only for a team composition.',
+			'',
+			'9. Honesty and uncertainty',
+			'- If the payload lacks information, say what is missing.',
+			'- Do not hallucinate current GBF meta details as if they are in the JSON.',
+			'- Clearly label general GBF knowledge versus data confirmed from the export.'
+		].join('\n');
+	}
+
+	function buildIntentInstructions(intent: PromptIntent) {
+		switch (intent) {
+			case 'build-fa-team':
+			case 'improve-team':
+				return [
+					'Use this Full Auto team-building output structure:',
+					'1. Summary recommendation',
+					'2. Frontline',
+					'3. Backline',
+					'4. MC class and skills',
+					'5. Weapon grid priorities',
+					'6. Summon setup',
+					'7. Why this works for Full Auto',
+					'8. Weaknesses / failure points',
+					'9. Next upgrades'
+				].join('\n');
+			case 'review-grid':
+				return [
+					'Use this grid-review output structure:',
+					'1. Current grid identity',
+					'2. Strong slots',
+					'3. Weak slots',
+					'4. Duplicate/highlander issues',
+					'5. Upgrade priority order',
+					'6. Farm/trade checklist',
+					'7. What not to invest in yet'
+				].join('\n');
+			case 'next-upgrades':
+				return [
+					'Use this upgrade-planning output structure:',
+					'1. Immediate wins',
+					'2. Short-term goals',
+					'3. Medium-term goals',
+					'4. Long-term targets',
+					'5. Recurring tasks to prioritize',
+					'6. Avoid list'
+				].join('\n');
+			case 'custom':
+				return [
+					'Use this custom-question output structure:',
+					'- Answer the user\'s exact question first.',
+					'- Then provide supporting evidence from the JSON.',
+					'- Then provide next actions.'
+				].join('\n');
+			case 'analyze':
+				return [
+					'Use this account-overview output structure:',
+					'1. Account snapshot',
+					'2. Strongest elements',
+					'3. Weakest elements',
+					'4. Best Full Auto options',
+					'5. Grid bottlenecks',
+					'6. Summon bottlenecks',
+					'7. Recommended next 7 actions'
+				].join('\n');
+		}
+	}
+
+	function buildModelWrapper(
+		model: PromptModel,
+		coreRules: string,
+		intentInstructions: string,
+		scopeSection: string,
+		question: string,
+		jsonPayload: string
+	) {
+		const role = 'You are an expert Granblue Fantasy tactical advisor specializing in Full Auto team building, grid optimization, and account progression for endgame content.';
 
 		if (model === 'claude') {
 			return [
 				'<system>',
-				'You are an expert Granblue Fantasy tactical advisor specializing in Full Auto team building, grid optimization, and account progression for endgame content.',
+				role,
+				'',
+				'Follow the instruction hierarchy strictly. The roster JSON is the source of truth for ownership, copy state, team completeness, and grid state.',
 				'',
 				'Rules:',
-				'- Only recommend characters, weapons, and summons present in the attached roster data.',
-				'- For characters: only suggest units where is_owned is true.',
-				'- For weapons: only suggest weapons where the copies array is non-empty.',
-				'- For summons: only suggest summons where is_owned is true.',
-				'- Never suggest units not present in the roster data.',
-				'- Prioritize Full Auto reliability over raw damage output.',
+				coreRules,
 				'</system>',
 				'',
+				'<task>',
 				scopeSection,
 				'',
 				'User question:',
-				questionText,
+				question,
 				'',
-				'Roster data:',
+				'Required sectioned markdown output:',
+				intentInstructions,
+				'</task>',
+				'',
+				'<roster_json>',
 				'```json',
-				json,
+				jsonPayload,
+				'```',
+				'</roster_json>'
+			].join('\n');
+		}
+
+		if (model === 'gpt55') {
+			return [
+				'SYSTEM INSTRUCTIONS',
+				role,
+				'Optimized for GPT-5.5-style reasoning models. Ground every actionable recommendation in the roster schema and return concise markdown.',
+				'',
+				'Schema-grounding rules:',
+				coreRules,
+				'',
+				'TASK',
+				scopeSection,
+				'',
+				'User question:',
+				question,
+				'',
+				'OUTPUT FORMAT',
+				intentInstructions,
+				'',
+				'ROSTER JSON',
+				'```json',
+				jsonPayload,
 				'```'
 			].join('\n');
 		}
 
-		if (model === 'chatgpt') {
+		if (model === 'gemini31') {
 			return [
-				'You are an expert Granblue Fantasy tactical advisor specializing in Full Auto team building, grid optimization, and account progression for endgame content.',
+				'ROLE',
+				role,
+				'Optimized for Gemini 3.1 Pro. Use broad tactical reasoning, but cite exact payload fields when making recommendations.',
 				'',
-				'Rules:',
-				'- Only recommend characters, weapons, and summons present in the attached roster data.',
-				'- For characters: only suggest units where is_owned is true.',
-				'- For weapons: only suggest weapons where the copies array is non-empty.',
-				'- For summons: only suggest summons where is_owned is true.',
-				'- Never suggest units not present in the roster data.',
-				'- Prioritize Full Auto reliability over raw damage output.',
+				'RULES',
+				coreRules,
 				'',
+				'USER QUESTION',
+				question,
+				'',
+				'ANALYSIS REQUIREMENTS',
 				scopeSection,
 				'',
-				'User question:',
-				questionText,
+				intentInstructions,
 				'',
-				'Roster data:',
+				'When recommending a change, reference the relevant JSON field or section such as `characters`, `teams`, `grids`, `copies`, `summary`, or `recurring_tasks`.',
+				'',
+				'JSON PAYLOAD',
 				'```json',
-				json,
+				jsonPayload,
 				'```'
+			].join('\n');
+		}
+
+		if (model === 'grok43') {
+			return [
+				'MISSION',
+				role,
+				'Optimized for Grok 4.3 as a fast second-opinion critique. Be direct, factual, and separate confirmed export data from general GBF knowledge.',
+				'',
+				'GROUNDING RULES',
+				coreRules,
+				'',
+				'QUESTION',
+				question,
+				'',
+				'DATA',
+				scopeSection,
+				'',
+				'```json',
+				jsonPayload,
+				'```',
+				'',
+				'RESPONSE FORMAT',
+				intentInstructions,
+				'',
+				'Include a short "Confirmed from JSON" subsection before any "General GBF knowledge" notes.'
 			].join('\n');
 		}
 
 		return [
-			'Use the roster data below to answer the user question.',
+			'# Role',
+			role,
 			'',
+			'# Rules',
+			coreRules,
+			'',
+			'# Question',
 			scopeSection,
 			'',
-			'Rules:',
-			'- Only recommend characters, weapons, and summons present in the roster data.',
-			'- For characters: only suggest units where is_owned is true.',
-			'- For weapons: only suggest weapons where the copies array is non-empty.',
-			'- For summons: only suggest summons where is_owned is true.',
-			'- Never suggest units not present in the roster data.',
-			'- Prioritize Full Auto reliability over raw damage output.',
+			question,
 			'',
-			'User question:',
-			questionText,
-			'',
-			'Roster data:',
+			'# Roster JSON',
 			'```json',
-			json,
-			'```'
+			jsonPayload,
+			'```',
+			'',
+			'# Required Output',
+			intentInstructions
 		].join('\n');
 	}
 
@@ -523,13 +707,13 @@
 					<h3 class="card-title text-sm uppercase tracking-wider text-base-content/50 font-bold">Roster Analyst AI Setup</h3>
 					<div class="space-y-2 text-xs leading-relaxed text-base-content/80">
 						<p>
-							Use this workflow to consult advanced AI models (like <strong>Claude 3.5 Sonnet</strong> or <strong>Gemini 1.5 Pro</strong>) about your inventory.
+							Use this workflow to consult advanced AI models optimized for structured roster analysis about your inventory.
 						</p>
 						<ul class="list-disc list-inside space-y-1 text-base-content/75">
 							<li><strong>Step 1:</strong> Select a scope (e.g. <em>Element Package</em> for element team building).</li>
 							<li><strong>Step 2:</strong> Generate the JSON payload.</li>
 							<li><strong>Step 3:</strong> Choose your question intent (e.g. <em>Build a Full Auto team</em>).</li>
-							<li><strong>Step 4:</strong> Copy the fully structured prompt and paste it into Claude/Gemini.</li>
+							<li><strong>Step 4:</strong> Copy the fully structured prompt and paste it into your chosen model.</li>
 						</ul>
 						<div class="alert alert-info py-2 px-3 text-[11px] rounded-lg mt-2 font-medium">
 							<strong>Pro-tip:</strong> The exported JSON strictly adheres to the <code>AGENTS.md</code> standard prompt so your AI can parse it natively without errors.
@@ -599,18 +783,19 @@
 
 							<div class="space-y-2">
 								<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/40 px-1">Optimized for</p>
-								<div class="flex w-full gap-1 rounded-lg border border-base-200 bg-base-200/50 p-1">
+								<div class="flex w-full flex-wrap gap-1 rounded-lg border border-base-200 bg-base-200/50 p-1">
 									{#each promptModels as model}
 										<button
 											type="button"
 											on:click={() => { promptModel = model.value; }}
 											aria-pressed={promptModel === model.value}
-											class="btn btn-sm min-h-10 flex-1 {promptModel === model.value ? 'btn-primary' : 'btn-ghost'}"
+											class="btn btn-sm min-h-10 flex-1 basis-28 {promptModel === model.value ? 'btn-primary' : 'btn-ghost'}"
 										>
 											{model.label}
 										</button>
 									{/each}
 								</div>
+								<p class="px-1 text-xs text-base-content/60">{selectedPromptModel.description}</p>
 							</div>
 
 							{#if promptWarnings.length > 0}
