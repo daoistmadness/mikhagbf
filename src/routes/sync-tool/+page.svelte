@@ -10,11 +10,22 @@
     mapWeaponType,
     normalizeName
   } from '$lib/utils';
+  import {
+    createAuditWarning,
+    defaultAuditFields,
+    fetchAuditWikiWindow,
+    getCargoTitle,
+    wikiRowLabel,
+    requestWikiCargoQuery,
+    WIKI_AUDIT_BATCH_LIMIT,
+    WIKI_AUDIT_ENDPOINT,
+    WIKI_CARGO_CONFIG,
+    WIKI_RETRYABLE_STATUSES
+  } from '$lib/wiki-audit';
+  import type { AuditWarning, AuditEntity, RegistryEntity, WikiBatchResult, WikiRequestOpts } from '$lib/wiki-audit';
 
   type EntityState = 'idle' | 'fetching' | 'fetched' | 'importing' | 'done' | 'error';
-  type RegistryEntity = keyof typeof CONFIG;
   type AuditPhase = 'idle' | 'fetching-wiki' | 'fetching-db' | 'comparing' | 'results' | 'applying';
-  type AuditEntity = 'characters' | 'weapons' | 'summons';
   type AuditIssueType =
     | 'MISSING'
     | 'DUPLICATE_NAME'
@@ -23,16 +34,14 @@
     | 'WRONG_TYPE'
     | 'MISSING_ALT';
 
+  // AuditWarning and CargoQueryResponse are imported from $lib/wiki-audit
+
   type SyncState = {
     state: EntityState;
     offset: number;
     rows: any[];
     error: string | null;
     result: { inserted: number; updated: number; failed: number } | null;
-  };
-
-  type CargoQueryResponse = {
-    cargoquery?: any[];
   };
 
   type ApiListResponse<T> = {
@@ -137,6 +146,7 @@
       summons: DbSummon[];
     };
     results: AuditResults;
+    warnings: AuditWarning[];
     applyProgress: { current: number; total: number } | null;
     applySummary: { applied: number; failed: number } | null;
   };
@@ -205,35 +215,30 @@
         weapons: [],
         summons: []
       },
+      warnings: [],
       applyProgress: null,
       applySummary: null
     };
   }
 
-  const TEST_FIELD_LISTS = [
-    'id,name,element,rarity,series',
-    '_pageName,id,name,element,rarity,series,style name=style_name',
-    'id,_pageName=link,name,element,rarity,series,style name=style_name'
-  ];
-  let activeTestFieldIndex = 2; // Default to current best guess
+  function sleep(ms: number) {
+    return new Promise<void>((resolve) => globalThis.setTimeout(resolve, ms));
+  }
 
-  const CONFIG = {
-    characters: {
-      tables: 'characters',
-      fields: 'id,_pageName=link,name,element,rarity,series,style name=style_name',
-      where: "rarity='SSR'"
-    },
-    weapons: {
-      tables: 'weapons',
-      fields: 'id,name,element,rarity,type,series,awakening',
-      where: "rarity='SSR'"
-    },
-    summons: {
-      tables: 'summons',
-      fields: 'id,name,element,rarity,series',
-      where: "rarity='SSR' OR rarity='SSR+'"
+  function auditFieldOverride(type: RegistryEntity, compact = false) {
+    if (type === 'characters') {
+      return compact ? defaultAuditFields('characters', true) : TEST_FIELD_LISTS[activeTestFieldIndex];
     }
-  };
+    return defaultAuditFields(type, compact);
+  }
+
+  const TEST_FIELD_LISTS = [
+    'id,_pageName=link,name,element,rarity,series'
+  ];
+  let activeTestFieldIndex = 0;
+
+  // Re-export CONFIG alias for the legacy fetchFromWiki sync path.
+  const CONFIG = WIKI_CARGO_CONFIG;
 
   async function fetchFromWiki(type: RegistryEntity) {
     const state = type === 'characters' ? characters : type === 'weapons' ? weapons : summons;
@@ -350,60 +355,44 @@
     }
   }
 
-  function getCargoTitle<T>(row: { title?: T } | T): T {
-    if (row && typeof row === 'object' && 'title' in row && row.title) {
-      return row.title as T;
-    }
+  // WikiBatchResult, wikiRowLabel, getCargoTitle are imported from $lib/wiki-audit
 
-    return row as T;
+  function wikiAuditOpts(type: RegistryEntity): WikiRequestOpts {
+    return { fields: auditFieldOverride(type, false), sleep };
   }
 
-  async function fetchAuditWikiRows<T>(type: RegistryEntity): Promise<T[]> {
-    const { tables, fields, where } = CONFIG[type];
+  async function fetchAuditWikiRows<T>(type: RegistryEntity): Promise<WikiBatchResult<T>> {
     const rows: T[] = [];
+    const warnings: AuditWarning[] = [];
     let offset = 0;
 
     while (true) {
-      const url = new URL('https://gbf.wiki/api.php');
-      url.searchParams.set('action', 'cargoquery');
-      url.searchParams.set('format', 'json');
-      url.searchParams.set('origin', '*');
-      url.searchParams.set('limit', '500');
-      url.searchParams.set('offset', offset.toString());
-      url.searchParams.set('tables', tables);
-      const fieldOverride = type === 'characters' ? TEST_FIELD_LISTS[activeTestFieldIndex] : fields;
-      url.searchParams.set('fields', fieldOverride);
-      url.searchParams.set('where', where);
+      const batch = await fetchAuditWikiWindow<T>(
+        globalThis.fetch,
+        type,
+        offset,
+        WIKI_AUDIT_BATCH_LIMIT,
+        wikiAuditOpts(type)
+      );
+      rows.push(...batch.rows);
+      warnings.push(...batch.warnings);
 
-      console.log(`[registry-audit] Fetching wiki ${type} (Offset: ${offset}):`, url.toString());
-      const response = await fetch(url.toString());
-      if (response.status === 403) throw new Error('Wiki blocked the request (403). Try again in a few minutes.');
-      if (!response.ok) throw new Error(`Wiki API returned error ${response.status}.`);
-
-      const data = await response.json() as any;
-      console.log(`[registry-audit] Raw wiki ${type} response:`, data);
-
-      if (data.error) {
-        throw new Error(`Wiki API Error: ${data.error.info || JSON.stringify(data.error)}`);
-      }
-
-      const pageRows = (data.cargoquery || []).map((row: any) => getCargoTitle<T>(row));
-      if (pageRows.length === 0) break;
-
-      rows.push(...pageRows);
       registryAudit = {
         ...registryAudit,
         progress: {
           ...registryAudit.progress,
           [type]: { ...registryAudit.progress[type], wikiRows: rows.length }
-        }
+        },
+        warnings: [...registryAudit.warnings, ...batch.warnings]
       };
 
-      offset += 500;
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await sleep(100);
+
+      if (batch.rows.length === 0) break;
+      offset += WIKI_AUDIT_BATCH_LIMIT;
     }
 
-    return rows;
+    return { rows, warnings };
   }
 
   async function fetchAuditDbRows<T>(type: RegistryEntity): Promise<T[]> {
@@ -842,15 +831,24 @@
     try {
       registryAudit = { ...registryAudit, phase: 'fetching-wiki', currentEntity: 'characters' };
       const auditWikiCharacters = await fetchAuditWikiRows<WikiCharacter>('characters');
-      registryAudit = { ...registryAudit, wiki: { ...registryAudit.wiki, characters: auditWikiCharacters } };
+      registryAudit = {
+        ...registryAudit,
+        wiki: { ...registryAudit.wiki, characters: auditWikiCharacters.rows }
+      };
 
       registryAudit = { ...registryAudit, currentEntity: 'weapons' };
       const auditWikiWeapons = await fetchAuditWikiRows<WikiWeapon>('weapons');
-      registryAudit = { ...registryAudit, wiki: { ...registryAudit.wiki, weapons: auditWikiWeapons } };
+      registryAudit = {
+        ...registryAudit,
+        wiki: { ...registryAudit.wiki, weapons: auditWikiWeapons.rows }
+      };
 
       registryAudit = { ...registryAudit, currentEntity: 'summons' };
       const auditWikiSummons = await fetchAuditWikiRows<WikiSummon>('summons');
-      registryAudit = { ...registryAudit, wiki: { ...registryAudit.wiki, summons: auditWikiSummons } };
+      registryAudit = {
+        ...registryAudit,
+        wiki: { ...registryAudit.wiki, summons: auditWikiSummons.rows }
+      };
 
       registryAudit = { ...registryAudit, phase: 'fetching-db', currentEntity: 'characters' };
       const auditDbCharacters = await fetchAuditDbRows<DbCharacter>('characters');
@@ -866,9 +864,9 @@
 
       registryAudit = { ...registryAudit, phase: 'comparing', currentEntity: null };
       const results = {
-        characters: compareCharacters(auditWikiCharacters, auditDbCharacters),
-        weapons: compareWeapons(auditWikiWeapons, auditDbWeapons),
-        summons: compareSummons(auditWikiSummons, auditDbSummons)
+        characters: compareCharacters(auditWikiCharacters.rows, auditDbCharacters),
+        weapons: compareWeapons(auditWikiWeapons.rows, auditDbWeapons),
+        summons: compareSummons(auditWikiSummons.rows, auditDbSummons)
       };
 
       registryAudit = { ...registryAudit, phase: 'results', results };
@@ -938,7 +936,7 @@
             <div class="mb-4 space-y-2 rounded-lg border border-base-200 bg-base-200/50 p-3">
               <span class="block text-[10px] font-bold uppercase tracking-wider text-base-content/60">Debug: Field Selection</span>
               <div class="flex flex-col gap-1.5">
-                {#each TEST_FIELD_LISTS as fieldSet, i}
+                {#each TEST_FIELD_LISTS as fieldSet, i (fieldSet)}
                   <button 
                     onclick={() => activeTestFieldIndex = i}
                     class="btn btn-xs justify-start font-mono text-[10px] h-auto py-1 break-all {activeTestFieldIndex === i ? 'btn-primary' : 'btn-outline'}"
@@ -1116,6 +1114,34 @@
       {#if registryAudit.error}
         <div class="alert alert-error p-3 text-sm font-medium">
           {registryAudit.error}
+        </div>
+      {/if}
+
+      {#if registryAudit.warnings.length > 0}
+        {@const visibleWarnings = registryAudit.warnings.slice(0, 4)}
+        <div class="alert alert-warning items-start gap-3 p-4">
+          <div class="space-y-2">
+            <p class="font-semibold">Partial wiki results were loaded.</p>
+            <p class="text-sm text-base-content/80">
+              Some wiki requests failed, so the audit continued with the rows it could fetch.
+            </p>
+            <ul class="space-y-1 text-xs text-base-content/70">
+              {#each visibleWarnings as warning, index (warning.entity + warning.endpoint + warning.message + index)}
+                <li class="space-y-1">
+                  <div class="font-medium text-base-content">
+                    {warning.entity} / {warning.endpoint}
+                  </div>
+                  <div>{warning.message}</div>
+                  <div>Failed titles: {warning.titles.join(', ')}</div>
+                </li>
+              {/each}
+            </ul>
+            {#if registryAudit.warnings.length > visibleWarnings.length}
+              <p class="text-xs text-base-content/60">
+                +{registryAudit.warnings.length - visibleWarnings.length} more failure(s)
+              </p>
+            {/if}
+          </div>
         </div>
       {/if}
 

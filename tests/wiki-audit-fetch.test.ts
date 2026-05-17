@@ -5,6 +5,7 @@
 import { describe, expect, mock, test } from 'bun:test';
 import {
 	createAuditWarning,
+	defaultAuditFields,
 	fetchAuditWikiWindow,
 	looksLikeJson,
 	parseJsonSafely,
@@ -55,6 +56,10 @@ function cargoResponse(rows: unknown[]): Response {
 // ─── Pure helper unit tests ───────────────────────────────────────────────────
 
 describe('looksLikeJson', () => {
+	test('character default fields avoid brittle style alias', () => {
+		expect(defaultAuditFields('characters', false)).toBe('id,_pageName=link,name,element,rarity,series');
+	});
+
 	test('accepts object bodies', () => {
 		expect(looksLikeJson('{ "key": 1 }')).toBe(true);
 	});

@@ -68,7 +68,7 @@ export const WIKI_RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 export const WIKI_CARGO_CONFIG = {
 	characters: {
 		tables: 'characters',
-		fields: 'id,_pageName=link,name,element,rarity,series,style name=style_name',
+		fields: 'id,_pageName=link,name,element,rarity,series',
 		where: "rarity='SSR'"
 	},
 	weapons: {
