@@ -884,8 +884,29 @@
 <div class="mx-auto max-w-6xl space-y-8 py-6 px-4 sm:py-8 text-base-content">
   <header class="border-b border-base-200 pb-6">
     <h1 class="text-3xl font-bold tracking-tight">Sync Tool</h1>
-    <p class="mt-2 text-base-content/70">Browser-side fetcher for GBF Wiki data to bypass server-side blocks.</p>
+    <p class="mt-2 text-base-content/70">Browser-side fetcher for GBF Wiki data to avoid Cloudflare-side server fetch failures.</p>
   </header>
+
+  <!-- Browser-Side Sync Callout -->
+  <section class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
+    <div class="card-body p-5 gap-3">
+      <h2 class="card-title text-base sm:text-lg flex items-center gap-2">
+        <svg class="h-5 w-5 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        Why does the Sync run Browser-side?
+      </h2>
+      <p class="text-sm text-base-content/85 leading-relaxed">
+        The app fetches GBF Wiki data from your browser, then imports the collected rows locally. This avoids the server-side 403 failures that can happen when Cloudflare Pages fetches the wiki directly. By running fetches client-side, the request path behaves like a normal user session.
+      </p>
+      <div class="alert alert-info bg-info/5 border-info/20 text-xs p-3 flex-col sm:flex-row items-start sm:items-center gap-3">
+        <span class="font-bold text-info shrink-0">Ideal Flow:</span>
+        <span class="text-base-content/80">
+          Click <strong>Fetch from Wiki</strong> (loads catalog into memory) &rarr; Click <strong>Import to DB</strong> (saves items into your SQLite registry) &rarr; Run <strong>Registry Audit</strong> (cleans names and detects version updates).
+        </span>
+      </div>
+    </div>
+  </section>
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <!-- Characters Section -->

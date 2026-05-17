@@ -131,6 +131,79 @@
 
 	<MutationStatus state={status} message={statusMessage} />
 
+	<!-- Onboarding Quick-Start Guide -->
+	<section class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
+		<div class="card-body p-5 gap-4">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<h2 class="card-title text-base sm:text-lg flex items-center gap-2">
+					<svg class="h-5 w-5 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+					</svg>
+					Quick-Start Onboarding Guide
+				</h2>
+				<span class="badge badge-primary badge-sm">Getting Started</span>
+			</div>
+			
+			<p class="text-sm text-base-content/75 leading-relaxed">
+				Follow the 4-step ideal workflow below to populate your inventory, check database completeness, and start generating tactical full-auto plans with AI:
+			</p>
+
+			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-1">
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
+					<div>
+						<div class="flex items-center gap-2">
+							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">1</span>
+							<p class="font-bold text-sm text-base-content">Sync Catalog</p>
+						</div>
+						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
+							Populate characters, weapons, and summons registries directly from the GBF Wiki Cargo databases via secure client-side fetch.
+						</p>
+					</div>
+					<a href="/sync-tool" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Go to Sync Tool →</a>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
+					<div>
+						<div class="flex items-center gap-2">
+							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">2</span>
+							<p class="font-bold text-sm text-base-content">Mark Roster</p>
+						</div>
+						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
+							Browse through characters, weapons, and summons to check the boxes for items you own, ensuring exact copy star stages.
+						</p>
+					</div>
+					<a href="/roster/characters" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Manage Roster →</a>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
+					<div>
+						<div class="flex items-center gap-2">
+							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">3</span>
+							<p class="font-bold text-sm text-base-content">Assemble Grids</p>
+						</div>
+						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
+							Build dedicated weapon grids and frontline teams. Leverage the Readiness engine to resolve mismatch errors or missing links.
+						</p>
+					</div>
+					<a href="/grids" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Manage Grids →</a>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
+					<div>
+						<div class="flex items-center gap-2">
+							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">4</span>
+							<p class="font-bold text-sm text-base-content">Roster Analyst Export</p>
+						</div>
+						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
+							Generate highly compressed element packages or whole roster JSON bundles to build precise context prompts for AI roster analyst bots.
+						</p>
+					</div>
+					<a href="/export" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Advisor Export →</a>
+				</div>
+			</div>
+		</div>
+	</section>
+
 	{#if error}
 		<div class="alert alert-error items-start shadow-sm" role="alert">
 			<div>

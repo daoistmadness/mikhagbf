@@ -347,7 +347,28 @@
 	<ElementSwitcher active={filterElement === 'All' || filterElement === 'Any' ? 'Fire' : filterElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { filterElement = element; }} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
 
-	<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
+	{#if total === 0 && !loading && !searchQuery && filterElement === 'All' && filterType === 'All' && filterSeries === 'All'}
+		<div class="card bg-base-100 border border-base-200 shadow-sm">
+			<div class="card-body p-6 text-center max-w-lg mx-auto gap-4 py-12">
+				<div class="flex items-center justify-center h-16 w-16 rounded-full bg-secondary/10 text-secondary mx-auto shrink-0">
+					<svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+					</svg>
+				</div>
+				<div>
+					<h2 class="text-xl font-bold text-base-content">Your Weapons Catalog is Empty</h2>
+					<p class="mt-2 text-sm text-base-content/70 leading-relaxed">
+						It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing weapons allows you to record drop copy states and build proper grids.
+					</p>
+				</div>
+				<div class="flex flex-wrap justify-center gap-3 mt-2">
+					<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
+					<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddRegistryModal}>Add Custom Weapon</button>
+				</div>
+			</div>
+		</div>
+	{:else}
+		<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
 		<div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
 			<div class="col-span-2 flex flex-col gap-1 md:col-span-1">
 				<label for="search" class="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-base-content/50 sm:text-xs">Search Name</label>
@@ -670,4 +691,5 @@
 			{/if}
 		</div>
 	</div>
+	{/if}
 </div>

@@ -127,6 +127,59 @@
 		</button>
 	</div>
 
+	<!-- Onboarding Helper Card -->
+	<section class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
+		<div class="card-body p-5 gap-4">
+			<h2 class="card-title text-base sm:text-lg flex items-center gap-2">
+				<svg class="h-5 w-5 text-info shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+				</svg>
+				Optimizing Your Account for AI Advice
+			</h2>
+			<p class="text-sm text-base-content/75 leading-relaxed">
+				To ensure the AI Roster Analyst gives accurate, viable team builds, your catalog and setup should satisfy the critical requirements audited below:
+			</p>
+			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-1">
+				<div class="rounded-lg border border-base-200 bg-base-200/20 p-3 flex flex-col justify-between hover:border-primary/40 transition-colors">
+					<div>
+						<p class="font-bold text-xs uppercase tracking-wider text-base-content/40 mb-1">1. Roster ownership</p>
+						<p class="text-xs text-base-content/70 leading-relaxed">
+							Mark characters, weapons, and summons you possess in the registry.
+						</p>
+					</div>
+					<a href="/roster/characters" class="text-xs text-primary font-bold hover:underline block mt-2">Manage roster &rarr;</a>
+				</div>
+				<div class="rounded-lg border border-base-200 bg-base-200/20 p-3 flex flex-col justify-between hover:border-primary/40 transition-colors">
+					<div>
+						<p class="font-bold text-xs uppercase tracking-wider text-base-content/40 mb-1">2. Record copy stages</p>
+						<p class="text-xs text-base-content/70 leading-relaxed">
+							Register copies with exact stars, ensuring weapon/summon values match game state.
+						</p>
+					</div>
+					<a href="/roster/weapons" class="text-xs text-primary font-bold hover:underline block mt-2">Manage copies &rarr;</a>
+				</div>
+				<div class="rounded-lg border border-base-200 bg-base-200/20 p-3 flex flex-col justify-between hover:border-primary/40 transition-colors">
+					<div>
+						<p class="font-bold text-xs uppercase tracking-wider text-base-content/40 mb-1">3. Grid & Team Parity</p>
+						<p class="text-xs text-base-content/70 leading-relaxed">
+							Link frontline teams to valid element grids so the AI can verify class skill constraints.
+						</p>
+					</div>
+					<a href="/grids" class="text-xs text-primary font-bold hover:underline block mt-2">Check grids &rarr;</a>
+				</div>
+				<div class="rounded-lg border border-base-200 bg-base-200/20 p-3 flex flex-col justify-between hover:border-primary/40 transition-colors">
+					<div>
+						<p class="font-bold text-xs uppercase tracking-wider text-base-content/40 mb-1">4. AI Advisor Export</p>
+						<p class="text-xs text-base-content/70 leading-relaxed">
+							Choose scoped exports (like element packages) to stay within LLM context limits.
+						</p>
+					</div>
+					<a href="/export" class="text-xs text-primary font-bold hover:underline block mt-2">Advisor Export &rarr;</a>
+				</div>
+			</div>
+		</div>
+	</section>
+
 	{#if loading}
 		<div class="space-y-4" aria-label="Loading readiness">
 			<div class="card bg-base-100 border border-base-200 shadow-sm">

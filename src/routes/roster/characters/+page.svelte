@@ -272,62 +272,83 @@
 	<ElementSwitcher active={filterElement === 'All' || filterElement === 'Any' ? 'Fire' : filterElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { filterElement = element; }} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
 
-	<!-- Filters -->
-	<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
-		<div class="grid gap-3 md:gap-4 grid-cols-2 md:grid-cols-4">
-			<div class="flex flex-col gap-1 col-span-2 md:col-span-1">
-				<label for="search" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-base-content/50 mb-0.5">Search Name</label>
-				<input 
-					id="search" 
-					type="text" 
-					bind:value={searchQuery}
-					placeholder="Filter by name..." 
-					class="input input-bordered input-sm w-full h-10 sm:h-8"
-				/>
-			</div>
-			<div class="flex flex-col gap-1">
-				<label for="element" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-base-content/50 mb-0.5">Element</label>
-				<select id="element" bind:value={filterElement} class="select select-bordered select-sm w-full h-10 sm:h-8">
-					{#each elements as el}
-						<option value={el}>{el}</option>
-					{/each}
-				</select>
-			</div>
-			<div class="flex flex-col gap-1">
-				<label for="version" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-base-content/50 mb-0.5">Version</label>
-				<select id="version" bind:value={filterVersion} class="select select-bordered select-sm w-full h-10 sm:h-8">
-					{#each versions as v}
-						<option value={v}>{v}</option>
-					{/each}
-				</select>
-			</div>
-			<div class="flex items-end pb-0.5 col-span-2 md:col-span-1">
-				<label class="flex h-10 sm:h-8 w-full items-center gap-3 rounded-md border border-base-200 px-3 text-sm cursor-pointer hover:bg-base-200/50 transition-colors">
-					<input type="checkbox" bind:checked={showOwnedOnly} class="checkbox checkbox-primary checkbox-sm" />
-					<span class="text-xs font-medium">Show owned only</span>
-				</label>
+	{#if total === 0 && !loading && !searchQuery && filterElement === 'All' && filterVersion === 'All'}
+		<div class="card bg-base-100 border border-base-200 shadow-sm">
+			<div class="card-body p-6 text-center max-w-lg mx-auto gap-4 py-12">
+				<div class="flex items-center justify-center h-16 w-16 rounded-full bg-primary/10 text-primary mx-auto shrink-0">
+					<svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+					</svg>
+				</div>
+				<div>
+					<h2 class="text-xl font-bold text-base-content">Your Character Catalog is Empty</h2>
+					<p class="mt-2 text-sm text-base-content/70 leading-relaxed">
+						It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing takes less than a minute and populates all characters, elements, and versions.
+					</p>
+				</div>
+				<div class="flex flex-wrap justify-center gap-3 mt-2">
+					<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
+					<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddModal}>Add Custom Character</button>
+				</div>
 			</div>
 		</div>
-	</div>
-
-	{#if actionError}
-		<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center animate-in fade-in slide-in-from-top-2" role="alert">
-			<span>{actionError}</span>
-			<button class="font-bold hover:underline" on:click={() => actionError = null} aria-label="Dismiss character error">Dismiss</button>
-		</div>
-	{/if}
-
-	{#if error}
-		<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
-			<div>
-				<p class="font-bold">Characters could not load.</p>
-				<p>{error}</p>
+	{:else}
+		<!-- Filters -->
+		<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
+			<div class="grid gap-3 md:gap-4 grid-cols-2 md:grid-cols-4">
+				<div class="flex flex-col gap-1 col-span-2 md:col-span-1">
+					<label for="search" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-base-content/50 mb-0.5">Search Name</label>
+					<input 
+						id="search" 
+						type="text" 
+						bind:value={searchQuery}
+						placeholder="Filter by name..." 
+						class="input input-bordered input-sm w-full h-10 sm:h-8"
+					/>
+				</div>
+				<div class="flex flex-col gap-1">
+					<label for="element" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-base-content/50 mb-0.5">Element</label>
+					<select id="element" bind:value={filterElement} class="select select-bordered select-sm w-full h-10 sm:h-8">
+						{#each elements as el}
+							<option value={el}>{el}</option>
+						{/each}
+					</select>
+				</div>
+				<div class="flex flex-col gap-1">
+					<label for="version" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-base-content/50 mb-0.5">Version</label>
+					<select id="version" bind:value={filterVersion} class="select select-bordered select-sm w-full h-10 sm:h-8">
+						{#each versions as v}
+							<option value={v}>{v}</option>
+						{/each}
+					</select>
+				</div>
+				<div class="flex items-end pb-0.5 col-span-2 md:col-span-1">
+					<label class="flex h-10 sm:h-8 w-full items-center gap-3 rounded-md border border-base-200 px-3 text-sm cursor-pointer hover:bg-base-200/50 transition-colors">
+						<input type="checkbox" bind:checked={showOwnedOnly} class="checkbox checkbox-primary checkbox-sm" />
+						<span class="text-xs font-medium">Show owned only</span>
+					</label>
+				</div>
 			</div>
-			<button class="btn btn-outline btn-sm" on:click={() => loadCharacters(true)}>Retry</button>
 		</div>
-	{/if}
 
-	{#if showAddModal}
+		{#if actionError}
+			<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center animate-in fade-in slide-in-from-top-2" role="alert">
+				<span>{actionError}</span>
+				<button class="font-bold hover:underline" on:click={() => actionError = null} aria-label="Dismiss character error">Dismiss</button>
+			</div>
+		{/if}
+
+		{#if error}
+			<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
+				<div>
+					<p class="font-bold">Characters could not load.</p>
+					<p>{error}</p>
+				</div>
+				<button class="btn btn-outline btn-sm" on:click={() => loadCharacters(true)}>Retry</button>
+			</div>
+		{/if}
+
+		{#if showAddModal}
 		<div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="add-character-title" aria-describedby="add-character-help" tabindex="-1" on:keydown={(event) => { if (event.key === 'Escape') void closeAddModal(); }}>
 			<div class="modal-box max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto p-4 sm:p-6">
 				<h2 id="add-character-title" class="text-lg font-bold">Add custom character</h2>
@@ -587,4 +608,5 @@
 			{/if}
 		</div>
 	</div>
+	{/if}
 </div>
