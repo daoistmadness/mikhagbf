@@ -3,6 +3,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { apiFetch } from '$lib/api';
+	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
+	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
+	import MutationStatus from '$lib/components/MutationStatus.svelte';
 	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
 
 	const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
@@ -35,6 +38,9 @@
 	let actionError: string | null = null;
 	let saving = false;
 	let showCreate = false;
+	let mutationState: 'idle' | 'saving' | 'success' | 'error' = 'idle';
+	let mutationMessage = '';
+	let mutationTimer: ReturnType<typeof setTimeout> | null = null;
 
 	let form = emptyForm('Earth');
 
@@ -199,6 +205,7 @@
 		}
 		saving = true;
 		actionError = null;
+		setMutationState('saving', 'Saving team.');
 		try {
 			const payload = {
 				id: form.id ?? undefined,
@@ -220,8 +227,10 @@
 			});
 			showCreate = false;
 			await loadData();
+			setMutationState('success', 'Team saved.');
 		} catch (err: any) {
 			actionError = err.message || 'Failed to save team';
+			setMutationState('error', actionError ?? 'Failed to save team');
 		} finally {
 			saving = false;
 		}
@@ -248,32 +257,43 @@
 	function slotCharacter(team: Team, index: number) {
 		return team.characters.find((slot) => slot.slotIndex === index);
 	}
+
+	function setMutationState(state: typeof mutationState, message = '') {
+		mutationState = state;
+		mutationMessage = message;
+		if (mutationTimer) clearTimeout(mutationTimer);
+		if (state === 'success') {
+			mutationTimer = setTimeout(() => {
+				mutationState = 'idle';
+				mutationMessage = '';
+			}, 1800);
+		}
+	}
 </script>
 
 <div class="space-y-6">
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Teams' }]} />
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="min-w-0">
 			<h1 class="text-2xl font-bold text-base-content">Teams</h1>
 			<p class="text-sm text-base-content/70 mt-1">Element-locked grid links with flexible tactical character slots.</p>
 		</div>
-		<button on:click={() => startCreate()} class="btn btn-primary sm:w-auto">
+		<button on:click={() => startCreate()} class="btn btn-primary min-h-11 sm:w-auto">
 			New Team
 		</button>
 	</div>
 
-	<div class="flex flex-wrap gap-2 rounded-lg border border-base-200 bg-base-100 p-2 shadow-sm">
-		{#each elements as element (element)}
-			<button
-				on:click={() => { activeElement = element; if (!showCreate) form = emptyForm(element); }}
-				class="btn btn-sm {activeElement === element ? 'btn-neutral' : 'btn-ghost'}"
-			>
-				{element}
-			</button>
-		{/each}
-	</div>
+	<ElementSwitcher active={activeElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { activeElement = element; if (!showCreate) form = emptyForm(element); }} />
+	<MutationStatus state={mutationState} message={mutationMessage} />
 
 	{#if actionError}
-		<div class="alert alert-error text-sm p-3 shadow-sm">{actionError}</div>
+		<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
+			<div>
+				<p class="font-bold">Teams could not update.</p>
+				<p>{actionError}</p>
+			</div>
+			<button class="btn btn-outline btn-sm" on:click={loadData}>Retry</button>
+		</div>
 	{/if}
 
 	{#if showCreate}
@@ -336,11 +356,11 @@
 
 				<div class="mt-5 grid grid-cols-1 gap-3 xl:grid-cols-5">
 					{#each form.slots as slot, index (slot.slotIndex)}
-						<div class="border rounded-lg p-3 {index <= 2 ? 'bg-blue-500/10 border-blue-500/30' : 'bg-emerald-500/10 border-emerald-500/30'}">
+						<div class="border rounded-lg p-3 {index <= 2 ? 'bg-primary/10 border-primary/30' : 'bg-base-200/60 border-base-300'}">
 							<div class="flex justify-between items-center mb-2">
-								<span class="text-xs font-bold {index <= 2 ? 'text-blue-700 dark:text-blue-400' : 'text-emerald-700 dark:text-emerald-400'}">{slotLabel(index)}</span>
+								<span class="text-xs font-bold {index <= 2 ? 'text-primary' : 'text-base-content/70'}">{slotLabel(index)}</span>
 								<label class="flex items-center gap-1 text-xs text-base-content/60 cursor-pointer">
-									<input type="checkbox" bind:checked={slot.isEssential} class="checkbox checkbox-primary checkbox-xs" />
+									<input type="checkbox" bind:checked={slot.isEssential} class="checkbox checkbox-primary checkbox-xs" aria-label={`Mark ${slotLabel(index)} as essential`} />
 									Essential
 								</label>
 							</div>
@@ -368,9 +388,9 @@
 					{:else}
 						<a href="/grids" class="link link-primary text-sm font-medium">Create a {form.element} grid</a>
 					{/if}
-					<div class="flex flex-col gap-2 sm:flex-row">
-						<button on:click={() => showCreate = false} class="btn btn-outline btn-sm">Cancel</button>
-						<button on:click={saveTeam} disabled={saving} class="btn btn-primary btn-sm min-w-[100px]">
+					<div class="grid grid-cols-2 gap-2 sm:flex">
+						<button on:click={() => showCreate = false} class="btn btn-outline btn-sm min-h-11">Cancel</button>
+						<button on:click={saveTeam} disabled={saving} class="btn btn-primary btn-sm min-h-11 min-w-[100px]">
 							{saving ? 'Saving...' : 'Save Team'}
 						</button>
 					</div>
@@ -380,19 +400,38 @@
 	{/if}
 
 	{#if loading}
-		<p class="text-base-content/70">Loading teams...</p>
+		<div class="space-y-3" aria-label="Loading teams">
+			{#each Array(3) as _, index (index)}
+				<div class="card bg-base-100 border border-base-200 shadow-sm">
+					<div class="card-body gap-3 p-4">
+						<div class="skeleton h-5 w-40"></div>
+						<div class="skeleton h-3 w-56"></div>
+						<div class="flex gap-2">
+							<div class="skeleton h-6 w-20"></div>
+							<div class="skeleton h-6 w-24"></div>
+						</div>
+					</div>
+				</div>
+			{/each}
+		</div>
 	{:else if filteredTeams.length === 0}
-		<div class="card bg-base-100 border border-base-200 p-8 text-center text-base-content/60 shadow-sm">
-			No {activeElement} teams yet.
+		<div class="card bg-base-100 border border-dashed border-base-300 shadow-sm">
+			<div class="card-body items-center p-6 text-center sm:p-8">
+				<h2 class="card-title">No {activeElement} teams yet.</h2>
+				<p class="max-w-md text-sm text-base-content/60">Start one to link roster, MC setup, and grid state.</p>
+				<button class="btn btn-primary btn-sm mt-2 min-h-10" on:click={() => startCreate(activeElement)}>New {activeElement} team</button>
+			</div>
 		</div>
 	{:else}
 		<div class="space-y-3">
 			{#each filteredTeams as team (team.id)}
 				<div class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
-					<button class="w-full text-left p-4 hover:bg-base-200/50 transition-colors" on:click={() => toggle(team.id)}>
+					<button class="min-h-14 w-full p-4 text-left transition-colors hover:bg-base-200/50" on:click={() => toggle(team.id)} aria-expanded={expandedIds.includes(team.id)} aria-label={`${expandedIds.includes(team.id) ? 'Collapse' : 'Expand'} ${team.name} team details`}>
 						<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 							<div class="flex min-w-0 items-start gap-3">
-								<span class="transition-transform mt-0.5 {expandedIds.includes(team.id) ? 'rotate-90' : ''}">▶</span>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 transition-transform mt-0.5 shrink-0 {expandedIds.includes(team.id) ? 'rotate-90' : ''}" aria-hidden="true">
+									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+								</svg>
 								<div class="min-w-0">
 									<h2 class="font-bold text-base-content">{team.name}</h2>
 									<p class="text-xs text-base-content/70">{team.mcClass || 'No MC class'} {team.grid ? `• ${team.grid.name}${team.grid.category ? ` (${team.grid.category})` : ''}` : '• No linked grid'}</p>
@@ -415,8 +454,8 @@
 							<div class="grid grid-cols-1 gap-3 lg:grid-cols-5">
 								{#each [0, 1, 2, 3, 4] as index (index)}
 									{@const assigned = slotCharacter(team, index)}
-									<div class="border rounded-lg p-3 {index <= 2 ? 'bg-blue-500/10 border-blue-500/30' : 'bg-emerald-500/10 border-emerald-500/30'}">
-										<p class="text-xs font-bold mb-1 {index <= 2 ? 'text-blue-700 dark:text-blue-400' : 'text-emerald-700 dark:text-emerald-400'}">{slotLabel(index)}</p>
+									<div class="border rounded-lg p-3 {index <= 2 ? 'bg-primary/10 border-primary/30' : 'bg-base-200/60 border-base-300'}">
+										<p class="text-xs font-bold mb-1 {index <= 2 ? 'text-primary' : 'text-base-content/70'}">{slotLabel(index)}</p>
 										<p class="text-sm font-semibold text-base-content">{assigned?.character.name ?? 'Empty'}</p>
 										{#if assigned}
 											<p class="text-xs text-base-content/70">{assigned.character.element}{assigned.isEssential ? ' • Essential' : ''}</p>
@@ -430,9 +469,9 @@
 								{:else}
 									<span class="text-sm text-error font-medium">No linked grid</span>
 								{/if}
-								<div class="flex flex-col gap-2 sm:flex-row">
-									<button on:click={() => editTeam(team)} class="btn btn-outline btn-sm">Edit</button>
-									<button on:click={() => deleteTeam(team)} class="btn btn-outline btn-error btn-sm">Delete</button>
+								<div class="grid grid-cols-2 gap-2 sm:flex">
+									<button on:click={() => editTeam(team)} class="btn btn-outline btn-sm min-h-11">Edit</button>
+									<button on:click={() => deleteTeam(team)} class="btn btn-outline btn-error btn-sm min-h-11">Delete</button>
 								</div>
 							</div>
 						</div>

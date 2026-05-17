@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { apiFetch } from '$lib/api';
+	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
+	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 
 	const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
 
@@ -71,16 +73,18 @@
 	}
 
 	const elementColors: Record<string, string> = {
-		Fire: 'border-red-500/30 bg-red-500/10 text-red-700',
-		Water: 'border-blue-500/30 bg-blue-500/10 text-blue-700',
-		Earth: 'border-amber-500/30 bg-amber-500/10 text-amber-700',
-		Wind: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700',
-		Light: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-700',
-		Dark: 'border-purple-500/30 bg-purple-500/10 text-purple-700'
+		Fire: 'border-base-300 bg-base-100',
+		Water: 'border-base-300 bg-base-100',
+		Earth: 'border-base-300 bg-base-100',
+		Wind: 'border-base-300 bg-base-100',
+		Light: 'border-base-300 bg-base-100',
+		Dark: 'border-base-300 bg-base-100'
 	};
 </script>
 
 <div class="space-y-6">
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Grids' }]} />
+
 	<div class="flex justify-between items-end gap-4 flex-wrap">
 		<div>
 			<h1 class="text-2xl font-bold text-base-content">Grids</h1>
@@ -88,8 +92,10 @@
 		</div>
 	</div>
 
+	<ElementSwitcher label="Choose grid element" active={createForm.element as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={updateCreateElement} />
+
 	<div class="card bg-base-100 border border-base-200 shadow-sm">
-		<div class="card-body p-5">
+		<div class="card-body p-4 sm:p-5">
 			<div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
 				<div>
 					<label for="grid-create-element" class="block text-xs text-base-content/70 mb-1">Element</label>
@@ -105,7 +111,7 @@
 					<label for="grid-create-category" class="block text-xs text-base-content/70 mb-1">Category</label>
 					<input id="grid-create-category" bind:value={createForm.category} placeholder="FA, M3, Burst" class="input input-bordered input-sm w-full" />
 				</div>
-				<button on:click={createGrid} disabled={creating} class="btn btn-neutral btn-sm w-full">
+				<button on:click={createGrid} disabled={creating} class="btn btn-primary btn-sm min-h-11 w-full md:min-h-8">
 					{creating ? 'Creating...' : 'Create Grid'}
 				</button>
 			</div>
@@ -113,13 +119,32 @@
 	</div>
 
 	{#if actionError}
-		<div class="alert alert-error text-sm p-3 rounded shadow-sm">{actionError}</div>
+		<div class="alert alert-error items-start text-sm rounded shadow-sm" role="alert">
+			<div>
+				<p class="font-bold">Grids could not update.</p>
+				<p>{actionError}</p>
+			</div>
+			<button class="btn btn-outline btn-sm" on:click={loadGrids}>Retry</button>
+		</div>
 	{/if}
 
 	{#if loading}
-		<p class="text-base-content/70">Loading grids...</p>
+		<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading grids">
+			{#each Array(3) as _, index (index)}
+				<div class="card bg-base-100 border border-base-200 shadow-sm">
+					<div class="card-body gap-3 p-5">
+						<div class="skeleton h-5 w-32"></div>
+						<div class="skeleton h-3 w-40"></div>
+						<div class="grid grid-cols-2 gap-2">
+							<div class="skeleton h-9"></div>
+							<div class="skeleton h-9"></div>
+						</div>
+					</div>
+				</div>
+			{/each}
+		</div>
 	{:else}
-		<div class="space-y-6">
+		<div class="space-y-8">
 			{#each elements as element (element)}
 				<section>
 					<div class="flex items-center justify-between mb-3">
@@ -146,8 +171,10 @@
 								</div>
 							</a>
 						{:else}
-							<div class="border border-dashed border-base-300 rounded-lg p-4 text-sm text-base-content/50 bg-base-100">
-								No {element} grids yet.
+							<div class="rounded-lg border border-dashed border-base-300 bg-base-100 p-5 text-center text-sm text-base-content/70">
+								<p class="font-semibold text-base-content">No {element} grids yet.</p>
+								<p class="mt-1">Use the form above to start one.</p>
+								<button class="btn btn-outline btn-sm mt-3 min-h-10" on:click={() => updateCreateElement(element)}>Set up {element}</button>
 							</div>
 						{/each}
 					</div>

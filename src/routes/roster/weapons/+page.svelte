@@ -1,6 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { apiFetch } from '$lib/api';
+	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
+	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
+	import MutationStatus from '$lib/components/MutationStatus.svelte';
 
 	type WeaponCopy = {
 		id: number;
@@ -52,11 +55,17 @@
 
 	// Add Registry Weapon state
 	let showAddRegistry = false;
+	let showAddRegistryModal = false;
 	let newWepName = '';
 	let newWepElement = 'Fire';
 	let newWepType = 'Sword';
 	let newWepSeries = 'Omega';
 	let addingRegistry = false;
+	let mutationState: 'idle' | 'saving' | 'success' | 'error' = 'idle';
+	let mutationMessage = '';
+	let mutationTimer: ReturnType<typeof setTimeout> | null = null;
+	let addRegistryButton: HTMLButtonElement;
+	let addRegistryNameInput: HTMLInputElement;
 
 	// Options
 	const elements = ['All', 'Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'];
@@ -64,6 +73,38 @@
 	const seriesList = ['All', 'Omega', 'Primal', 'Dark Opus', 'Ultima', 'Bahamut', 'Revans', 'Exo', 'CCW', 'Other'];
 	const awakeningTypes = ['None', 'Attack', 'Defense', 'Special'];
 	const starLevels = [0, 1, 2, 3, 4, 5];
+
+	function setMutationState(state: typeof mutationState, message = '') {
+		mutationState = state;
+		mutationMessage = message;
+		if (mutationTimer) clearTimeout(mutationTimer);
+		if (state === 'success') {
+			mutationTimer = setTimeout(() => {
+				mutationState = 'idle';
+				mutationMessage = '';
+			}, 1800);
+		}
+	}
+
+	async function openAddRegistryModal() {
+		showAddRegistryModal = true;
+		await tick();
+		addRegistryNameInput?.focus();
+	}
+
+	async function closeAddRegistryModal() {
+		showAddRegistryModal = false;
+		await tick();
+		addRegistryButton?.focus();
+	}
+
+	function clearWeaponFilters() {
+		filterElement = 'All';
+		filterType = 'All';
+		filterSeries = 'All';
+		searchQuery = '';
+		showOwnedOnly = false;
+	}
 
 	async function loadWeapons(reset = false) {
 		if (loading) return;
@@ -126,6 +167,13 @@
 		expandedIds = expandedIds.includes(id) ? expandedIds.filter((item) => item !== id) : [...expandedIds, id];
 	}
 
+	function handleRowKeydown(event: KeyboardEvent, id: number) {
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			toggleRow(id);
+		}
+	}
+
 	function getOwnershipSummary(copies: WeaponCopy[]) {
 		const total = totalCopies(copies);
 		if (total === 0) return 'Not owned';
@@ -150,6 +198,7 @@
 	async function saveRegistryWeapon() {
 		if (!newWepName.trim()) return;
 		addingRegistry = true;
+		setMutationState('saving', 'Creating custom weapon.');
 		try {
 			const res = await apiFetch<{ data: Weapon }>('/api/weapons', {
 				method: 'POST',
@@ -165,10 +214,15 @@
 				weapons = [res.data, ...weapons];
 				total += 1;
 				showAddRegistry = false;
+				showAddRegistryModal = false;
 				newWepName = '';
+				await tick();
+				addRegistryButton?.focus();
+				setMutationState('success', 'Custom weapon created.');
 			}
 		} catch (err: any) {
 			actionError = err.message;
+			setMutationState('error', actionError ?? 'Failed to add weapon');
 		} finally {
 			addingRegistry = false;
 		}
@@ -205,6 +259,7 @@
 				}
 			}
 			weapons = [...weapons];
+			setMutationState('saving', `Saving ${weapon.name}.`);
 
 			const res = await apiFetch<{ data: WeaponCopy }>(`/api/weapons/${wepId}/copies`, {
 				method: 'POST',
@@ -222,10 +277,12 @@
 			} else {
 				// Deletion successful
 			}
+			setMutationState('success', `${weapon.name} saved.`);
 		} catch (err: any) {
 			weapon.copies = originalCopies;
 			weapons = [...weapons];
 			actionError = `Failed to update copy: ${err.message}`;
+			setMutationState('error', `Failed to save ${weapon.name}.`);
 		}
 	}
 
@@ -273,6 +330,7 @@
 </script>
 
 <div class="space-y-6 text-base-content">
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Roster', href: '/roster/characters' }, { label: 'Weapons' }]} />
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="space-y-1">
 			<h1 class="text-2xl font-bold">Weapons</h1>
@@ -280,49 +338,89 @@
 		</div>
 		<div class="flex flex-wrap items-center gap-3">
 			<span class="text-sm text-base-content/60">Total: {total}</span>
-			<button on:click={() => { showAddRegistry = !showAddRegistry; }} class="btn btn-primary btn-sm h-10">
-				{showAddRegistry ? 'Cancel' : 'Add to Registry'}
+			<button bind:this={addRegistryButton} on:click={openAddRegistryModal} class="btn btn-primary btn-sm h-10">
+				Add to Registry
 			</button>
 		</div>
 	</div>
 
-	<div class="sticky top-3 z-20 card bg-base-100 border border-base-200 p-4 shadow-sm rounded-lg">
-		<div class="grid gap-4 md:grid-cols-4">
-			<div class="flex flex-col gap-1">
-				<label for="search" class="text-xs text-base-content/60">Search Name</label>
-				<input id="search" type="text" bind:value={searchQuery} placeholder="Filter by name..." class="input input-bordered input-sm w-full" />
+	<ElementSwitcher active={filterElement === 'All' || filterElement === 'Any' ? 'Fire' : filterElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { filterElement = element; }} />
+	<MutationStatus state={mutationState} message={mutationMessage} />
+
+	<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
+		<div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+			<div class="col-span-2 flex flex-col gap-1 md:col-span-1">
+				<label for="search" class="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-base-content/50 sm:text-xs">Search Name</label>
+				<input id="search" type="text" bind:value={searchQuery} placeholder="Filter by name..." class="input input-bordered input-sm h-10 w-full sm:h-8" />
 			</div>
 			<div class="flex flex-col gap-1">
-				<label for="element" class="text-xs text-base-content/60">Element</label>
-				<select id="element" bind:value={filterElement} class="select select-bordered select-sm w-full">
+				<label for="element" class="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-base-content/50 sm:text-xs">Element</label>
+				<select id="element" bind:value={filterElement} class="select select-bordered select-sm h-10 w-full sm:h-8">
 					{#each elements as el (el)}<option value={el}>{el}</option>{/each}
 				</select>
 			</div>
 			<div class="flex flex-col gap-1">
-				<label for="type" class="text-xs text-base-content/60">Type</label>
-				<select id="type" bind:value={filterType} class="select select-bordered select-sm w-full">
+				<label for="type" class="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-base-content/50 sm:text-xs">Type</label>
+				<select id="type" bind:value={filterType} class="select select-bordered select-sm h-10 w-full sm:h-8">
 					{#each types as t (t)}<option value={t}>{t}</option>{/each}
 				</select>
 			</div>
 			<div class="flex flex-col gap-1">
-				<label for="series" class="text-xs text-base-content/60">Series</label>
-				<select id="series" bind:value={filterSeries} class="select select-bordered select-sm w-full">
+				<label for="series" class="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-base-content/50 sm:text-xs">Series</label>
+				<select id="series" bind:value={filterSeries} class="select select-bordered select-sm h-10 w-full sm:h-8">
 					{#each seriesList as s (s)}<option value={s}>{s}</option>{/each}
 				</select>
 			</div>
-			<div class="flex items-center md:col-span-4">
-				<label class="flex min-h-11 items-center gap-2 rounded-md border border-base-200 px-3 text-sm cursor-pointer">
+			<div class="col-span-2 flex items-center md:col-span-4">
+				<label class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md border border-base-200 px-3 text-sm transition-colors hover:bg-base-200/50 sm:h-8">
 					<input type="checkbox" bind:checked={showOwnedOnly} class="checkbox checkbox-primary checkbox-sm" />
-					Show owned only
+					<span class="text-xs font-medium">Show owned only</span>
 				</label>
 			</div>
 		</div>
 	</div>
 
 	{#if actionError}
-		<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center animate-in fade-in slide-in-from-top-2">
+		<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center animate-in fade-in slide-in-from-top-2" role="alert">
 			<span>{actionError}</span>
-			<button class="font-bold hover:underline" on:click={() => actionError = null}>Dismiss</button>
+			<button class="font-bold hover:underline" on:click={() => actionError = null} aria-label="Dismiss weapon error">Dismiss</button>
+		</div>
+	{/if}
+
+	{#if error}
+		<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
+			<div>
+				<p class="font-bold">Weapons could not load.</p>
+				<p>{error}</p>
+			</div>
+			<button class="btn btn-outline btn-sm" on:click={() => loadWeapons(true)}>Retry</button>
+		</div>
+	{/if}
+
+	{#if showAddRegistryModal}
+		<div class="modal modal-open" role="dialog" aria-modal="true" aria-labelledby="add-weapon-title" aria-describedby="add-weapon-help" tabindex="-1" on:keydown={(event) => { if (event.key === 'Escape') void closeAddRegistryModal(); }}>
+			<div class="modal-box max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto p-4 sm:p-6">
+				<h2 id="add-weapon-title" class="text-lg font-bold">Add custom weapon</h2>
+				<p id="add-weapon-help" class="mt-1 text-sm text-base-content/70">Create a registry row without touching copy management behavior.</p>
+				<div class="mt-5 space-y-3">
+					<label for="new-weapon-name" class="sr-only">Weapon name</label>
+					<input id="new-weapon-name" bind:this={addRegistryNameInput} type="text" bind:value={newWepName} placeholder="Weapon name" class="input input-bordered input-sm min-h-10 w-full" />
+					<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+						<label for="new-weapon-element" class="sr-only">Weapon element</label>
+						<select id="new-weapon-element" bind:value={newWepElement} class="select select-bordered select-sm min-h-10 w-full bg-base-100">{#each elements.filter((e) => e !== 'All') as el (el)}<option value={el}>{el}</option>{/each}</select>
+						<label for="new-weapon-type" class="sr-only">Weapon type</label>
+						<select id="new-weapon-type" bind:value={newWepType} class="select select-bordered select-sm min-h-10 w-full bg-base-100">{#each types.filter((t) => t !== 'All') as t (t)}<option value={t}>{t}</option>{/each}</select>
+						<label for="new-weapon-series" class="sr-only">Weapon series</label>
+						<select id="new-weapon-series" bind:value={newWepSeries} class="select select-bordered select-sm min-h-10 w-full bg-base-100">{#each seriesList.filter((s) => s !== 'All') as s (s)}<option value={s}>{s}</option>{/each}</select>
+					</div>
+				</div>
+				<div class="modal-action grid grid-cols-2 gap-2 sm:flex">
+					<button class="btn btn-ghost min-h-11" on:click={closeAddRegistryModal}>Cancel</button>
+					<button on:click={saveRegistryWeapon} disabled={addingRegistry} class="btn btn-primary min-h-11">
+						{addingRegistry ? 'Saving...' : 'Add to Registry'}
+					</button>
+				</div>
+			</div>
 		</div>
 	{/if}
 
@@ -348,10 +446,12 @@
 					</tr>
 				{/if}
 				{#each weapons as wep (wep.id)}
-					<tr class="cursor-pointer transition-colors hover:bg-base-200" on:click={() => toggleRow(wep.id)}>
+					<tr class="cursor-pointer transition-colors hover:bg-base-200" on:click={() => toggleRow(wep.id)} on:keydown={(event) => handleRowKeydown(event, wep.id)} tabindex="0" aria-expanded={expandedIds.includes(wep.id)} aria-label={`${expandedIds.includes(wep.id) ? 'Collapse' : 'Expand'} ${wep.name} copy details`}>
 						<td class="px-4 py-3 font-medium text-base-content">
 							<div class="flex items-center gap-2">
-								<span class="transform transition-transform {expandedIds.includes(wep.id) ? 'rotate-90' : ''}">▶</span>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 transition-transform shrink-0 {expandedIds.includes(wep.id) ? 'rotate-90' : ''}" aria-hidden="true">
+									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+								</svg>
 								{wep.name}
 							</div>
 						</td>
@@ -402,7 +502,7 @@
 												</tr>
 											{/each}
 											{#if wep.copies.length === 0}
-												<tr class="bg-base-200/30"><td colspan="5" class="px-4 py-4 text-center text-base-content/50 italic">No owned copies recorded.</td></tr>
+												<tr class="bg-base-200/30"><td colspan="5" class="px-4 py-4 text-center text-base-content/60">No copies recorded. Add a dropped 0★ copy below.</td></tr>
 											{/if}
 											<tr class="bg-base-200/30"><td colspan="5" class="px-4 py-2"><button on:click|stopPropagation={() => addEmptyCopy(wep.id)} class="btn btn-ghost btn-xs text-primary hover:bg-primary/10 font-bold">+ Add dropped 0★ copy</button></td></tr>
 										</tbody>
@@ -422,7 +522,16 @@
 						{:else if weapons.length >= total && total > 0}
 							<span>End of registry.</span>
 						{:else if weapons.length === 0 && !loading}
-							<span>No weapons found.</span>
+							<div class="mx-auto max-w-sm space-y-3">
+								<div>
+									<p class="font-semibold text-base-content">No weapons match these filters.</p>
+									<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom weapon.</p>
+								</div>
+								<div class="flex justify-center gap-2">
+									<button class="btn btn-outline btn-sm min-h-10" on:click={clearWeaponFilters}>Clear filters</button>
+									<button class="btn btn-primary btn-sm min-h-10" on:click={openAddRegistryModal}>Add weapon</button>
+								</div>
+							</div>
 						{/if}
 					</td>
 				</tr>
@@ -446,12 +555,14 @@
 		{/if}
 
 		{#each weapons as wep (wep.id)}
-			<article class="card bg-base-100 border border-base-200 p-4 shadow-sm">
-				<button type="button" class="w-full text-left" on:click={() => toggleRow(wep.id)}>
+			<article class="card bg-base-100 border border-base-200 p-3 shadow-sm">
+				<button type="button" class="min-h-11 w-full text-left" on:click={() => toggleRow(wep.id)} aria-expanded={expandedIds.includes(wep.id)} aria-label={`${expandedIds.includes(wep.id) ? 'Collapse' : 'Expand'} ${wep.name} copy details`}>
 					<div class="flex items-start justify-between gap-3">
 						<div class="min-w-0 flex-1 space-y-2">
 							<div class="flex items-center gap-2">
-								<span class="transition-transform {expandedIds.includes(wep.id) ? 'rotate-90' : ''}">▶</span>
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 transition-transform shrink-0 {expandedIds.includes(wep.id) ? 'rotate-90' : ''}" aria-hidden="true">
+									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+								</svg>
 								<h2 class="truncate text-base font-semibold text-base-content">{wep.name}</h2>
 							</div>
 							<div class="flex flex-wrap gap-2 text-xs text-base-content/70">
@@ -473,7 +584,7 @@
 								{#each starLevels as stars (stars)}
 									<button 
 										on:click|stopPropagation={() => incrementCopy(wep.id, stars)} 
-										class="btn btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-primary/10 hover:border-primary/20"
+										class="btn btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-primary/10 hover:border-primary/20"
 									>+{stars}★</button>
 								{/each}
 							</div>
@@ -485,7 +596,7 @@
 										<span class="badge badge-primary badge-outline badge-sm font-bold">{copy.stars}★</span>
 										<button 
 											on:click|stopPropagation={() => deleteCopy(wep.id, copy.stars)} 
-											class="btn btn-ghost btn-xs text-error hover:bg-error/10"
+											class="btn btn-ghost btn-sm min-h-10 text-error hover:bg-error/10"
 										>Delete</button>
 									</div>
 									<div class="mt-3 grid gap-3">
@@ -493,7 +604,7 @@
 											<button 
 												aria-label="Decrease {copy.stars} star weapon copies" 
 												on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity - 1 })} 
-												class="btn btn-square btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-base-200"
+												class="btn btn-square btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-base-200"
 											>-</button>
 											<input 
 												aria-label="{copy.stars} star weapon copy quantity" 
@@ -502,12 +613,12 @@
 												max="99" 
 												value={copy.quantity} 
 												on:change|stopPropagation={(e) => handleQuantityInput(wep.id, copy.stars, e)} 
-												class="input input-bordered input-xs min-w-0 flex-1 text-center font-semibold" 
+												class="input input-bordered input-sm min-h-10 min-w-0 flex-1 text-center font-semibold" 
 											/>
 											<button 
 												aria-label="Increase {copy.stars} star weapon copies" 
 												on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity + 1 })} 
-												class="btn btn-square btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-base-200"
+												class="btn btn-square btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-base-200"
 											>+</button>
 										</div>
 										<div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_84px]">
@@ -525,7 +636,7 @@
 								</div>
 							{/each}
 							{#if wep.copies.length === 0}
-								<div class="rounded border border-dashed border-base-300 bg-base-100/50 px-4 py-5 text-center text-sm text-base-content/50 italic">No owned copies recorded.</div>
+								<div class="rounded border border-dashed border-base-300 bg-base-100/50 px-4 py-5 text-center text-sm text-base-content/60">No copies recorded. Add a dropped 0★ copy below.</div>
 							{/if}
 						</div>
 						<button 
@@ -537,7 +648,7 @@
 			</article>
 		{/each}
 
-		<div bind:this={sentinel} class="py-4 text-center text-base-content/50">
+		<div bind:this={sentinel} class="rounded-lg border border-dashed border-base-300 bg-base-100 px-4 py-6 text-center text-sm text-base-content/60">
 			{#if loading}
 				<div class="flex items-center justify-center gap-2">
 					<span class="loading loading-spinner loading-sm text-primary"></span>
@@ -546,7 +657,16 @@
 			{:else if weapons.length >= total && total > 0}
 				<span>End of registry.</span>
 			{:else if weapons.length === 0 && !loading}
-				<span>No weapons found.</span>
+				<div class="space-y-3">
+					<div>
+						<p class="font-semibold text-base-content">No weapons match these filters.</p>
+						<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom weapon.</p>
+					</div>
+					<div class="grid grid-cols-2 gap-2">
+						<button class="btn btn-outline btn-sm min-h-10" on:click={clearWeaponFilters}>Clear filters</button>
+						<button class="btn btn-primary btn-sm min-h-10" on:click={openAddRegistryModal}>Add weapon</button>
+					</div>
+				</div>
 			{/if}
 		</div>
 	</div>
