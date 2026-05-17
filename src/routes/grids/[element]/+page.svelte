@@ -3,6 +3,9 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import { apiFetch } from '$lib/api';
+	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
+	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
+	import MutationStatus from '$lib/components/MutationStatus.svelte';
 	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
 
 	$: element = $page.params.element ?? '';
@@ -14,6 +17,8 @@
 	type Summon = { id: number; name: string; element: string; copies: SummonCopy[] };
 
 	type GridSlot = { id: number; stars: number } | null;
+	type WeaponSlotType = 'mainhand' | 'basic' | 'extra';
+	type SummonSlotType = 'main' | 'friend' | 'sub' | 'sub_aura';
 
 	type GridWeaponSlotResponse = { slotIndex: number; stars: number; weapon: { id: number } };
 	type GridSummonSlotResponse = { slotIndex: number; stars: number; summon: { id: number } };
@@ -47,6 +52,9 @@
 	let currentGrid: GridData['grid'] | null = null;
 	let gridName = '';
 	let gridCategory = '';
+	let mutationState: 'idle' | 'saving' | 'success' | 'error' = 'idle';
+	let mutationMessage = '';
+	let mutationTimer: ReturnType<typeof setTimeout> | null = null;
 
 	let gridState = {
 		weapons: { mainhand: [null] as GridSlot[], basic: Array(9).fill(null) as GridSlot[], extra: Array(3).fill(null) as GridSlot[] },
@@ -165,6 +173,7 @@
 		}
 		savingMeta = true;
 		actionError = null;
+		setMutationState('saving', 'Saving grid details.');
 		try {
 			await apiFetch(`/api/grids/${element}`, {
 				method: 'PUT',
@@ -172,8 +181,10 @@
 				body: JSON.stringify({ id: currentGrid.id, name: gridName, category: gridCategory })
 			});
 			await loadData(element, currentGrid.id);
+			setMutationState('success', 'Grid details saved.');
 		} catch (err: any) {
 			actionError = err.message || 'Failed to save grid details';
+			setMutationState('error', actionError ?? 'Failed to save grid details');
 		} finally {
 			savingMeta = false;
 		}
@@ -199,14 +210,15 @@
 		}
 	}
 
-	async function updateWeaponSlot(slotType: 'mainhand' | 'basic' | 'extra', slotIndex: number, selection: GridSlot, original: GridSlot) {
+	async function updateWeaponSlot(slotType: WeaponSlotType, slotIndex: number, selection: GridSlot, original: GridSlot) {
 		if (!currentGrid) {
 			actionError = 'Create a grid before assigning slots.';
-			return;
+			return false;
 		}
 		gridState.weapons[slotType][slotIndex] = selection;
 		gridState = { ...gridState };
 		actionError = null;
+		setMutationState('saving', 'Updating weapon slot.');
 		
 		try {
 			await apiFetch(`/api/grids/${element}`, {
@@ -220,21 +232,26 @@
 					stars: selection?.stars ?? 0
 				})
 			});
+			setMutationState('success', 'Weapon slot saved.');
+			return true;
 		} catch (err: any) {
 			gridState.weapons[slotType][slotIndex] = original;
 			gridState = { ...gridState };
 			actionError = `Failed to update weapon slot: ${err.message}`;
+			setMutationState('error', actionError);
+			return false;
 		}
 	}
 
-	async function updateSummonSlot(slotType: 'main' | 'friend' | 'sub' | 'sub_aura', slotIndex: number, selection: GridSlot, original: GridSlot) {
+	async function updateSummonSlot(slotType: SummonSlotType, slotIndex: number, selection: GridSlot, original: GridSlot) {
 		if (!currentGrid) {
 			actionError = 'Create a grid before assigning slots.';
-			return;
+			return false;
 		}
 		gridState.summons[slotType][slotIndex] = selection;
 		gridState = { ...gridState };
 		actionError = null;
+		setMutationState('saving', 'Updating summon slot.');
 		
 		try {
 			await apiFetch(`/api/grids/${element}`, {
@@ -248,10 +265,14 @@
 					stars: selection?.stars ?? 0
 				})
 			});
+			setMutationState('success', 'Summon slot saved.');
+			return true;
 		} catch (err: any) {
 			gridState.summons[slotType][slotIndex] = original;
 			gridState = { ...gridState };
 			actionError = `Failed to update summon slot: ${err.message}`;
+			setMutationState('error', actionError);
+			return false;
 		}
 	}
 
@@ -263,10 +284,10 @@
 	) {
 		if (selectedValue === null || selectedValue === '') {
 			if (type === 'weapon') {
-				const weaponSlotType = slotType as 'mainhand' | 'basic' | 'extra';
+				const weaponSlotType = slotType as WeaponSlotType;
 				updateWeaponSlot(weaponSlotType, slotIndex, null, gridState.weapons[weaponSlotType][slotIndex]);
 			} else {
-				const summonSlotType = slotType as 'main' | 'friend' | 'sub' | 'sub_aura';
+				const summonSlotType = slotType as SummonSlotType;
 				updateSummonSlot(summonSlotType, slotIndex, null, gridState.summons[summonSlotType][slotIndex]);
 			}
 			return;
@@ -276,10 +297,10 @@
 		const selection = { id, stars };
 
 		if (type === 'weapon') {
-			const weaponSlotType = slotType as 'mainhand' | 'basic' | 'extra';
+			const weaponSlotType = slotType as WeaponSlotType;
 			updateWeaponSlot(weaponSlotType, slotIndex, selection, gridState.weapons[weaponSlotType][slotIndex]);
 		} else {
-			const summonSlotType = slotType as 'main' | 'friend' | 'sub' | 'sub_aura';
+			const summonSlotType = slotType as SummonSlotType;
 			updateSummonSlot(summonSlotType, slotIndex, selection, gridState.summons[summonSlotType][slotIndex]);
 		}
 	}
@@ -288,18 +309,32 @@
 	$: flatWeaponOptions = weaponPool.flatMap(w => 
 		w.copies.map(c => ({
 			key: `${w.id}-${c.stars}`,
-			label: w.name,
-			description: `${w.element}${c.quantity ? ` · ${c.stars}★ ×${c.quantity}` : ` · ${c.stars}★`}${c.awakeningType && c.awakeningType !== 'None' ? ` · ${c.awakeningType} Awakening ${c.awakeningLevel ?? 0}` : ''}`
+			label: `${w.name} (${c.stars}★)`,
+			element: w.element,
+			stars: c.stars,
+			description: `${w.element} weapon · ${c.quantity ? `×${c.quantity}` : 'copy tracked'}${c.awakeningType && c.awakeningType !== 'None' ? ` · ${c.awakeningType} Awakening ${c.awakeningLevel ?? 0}` : ''}`
 		}))
-	).sort((a, b) => a.label.localeCompare(b.label));
+	).sort((a, b) => {
+		const elementRank = Number(a.element !== element) - Number(b.element !== element);
+		if (elementRank !== 0) return elementRank;
+		const nameRank = a.label.localeCompare(b.label);
+		return nameRank || b.stars - a.stars;
+	});
 
 	$: flatSummonOptions = summonPool.flatMap(s => 
 		s.copies.map(c => ({
 			key: `${s.id}-${c.stars}`,
-			label: s.name,
-			description: `${s.element} · ${c.stars}★ ×${c.quantity}`
+			label: `${s.name} (${c.stars}★)`,
+			element: s.element,
+			stars: c.stars,
+			description: `${s.element} summon · ×${c.quantity}`
 		}))
-	).sort((a, b) => a.label.localeCompare(b.label));
+	).sort((a, b) => {
+		const elementRank = Number(a.element !== element) - Number(b.element !== element);
+		if (elementRank !== 0) return elementRank;
+		const nameRank = a.label.localeCompare(b.label);
+		return nameRank || b.stars - a.stars;
+	});
 
 	$: weaponSelectOptions = flatWeaponOptions.map((option) => ({
 		value: option.key,
@@ -327,16 +362,109 @@
 
 	$: hlSlots = [...gridState.weapons.basic, ...gridState.weapons.extra].filter(s => s !== null);
 	$: hasDuplicates = new Set(hlSlots.map(s => s?.id)).size !== hlSlots.length;
+	$: duplicateWeaponIds = new Set(hlSlots.reduce<number[]>((ids, slot) => {
+		if (!slot) return ids;
+		if (hlSlots.filter((item) => item?.id === slot.id).length > 1) ids.push(slot.id);
+		return ids;
+	}, []));
+	$: duplicateWeaponNames = [...duplicateWeaponIds].map((id) => weaponPool.find((weapon) => weapon.id === id)?.name ?? `Weapon #${id}`);
 	$: hlState = hlSlots.length === 0 ? 'empty' : (hasDuplicates ? 'invalid' : 'valid');
+
+	function slotWrapperClass(slot: GridSlot, slotType: 'mainhand' | 'basic' | 'extra' | 'main' | 'friend' | 'sub' | 'sub_aura') {
+		const isDuplicate = slot?.id ? duplicateWeaponIds.has(slot.id) : false;
+		const base = 'rounded-lg border p-2 sm:p-3 transition-colors';
+		if (slotType === 'mainhand') return `${base} border-primary/25 bg-primary/5`;
+		if (slotType === 'extra') return `${base} border-secondary/25 bg-secondary/5`;
+		if (slotType === 'friend' || slotType === 'sub_aura') return `${base} border-base-300 bg-base-100`;
+		if (isDuplicate) return `${base} border-error/30 bg-error/5`;
+		return `${base} border-base-200 bg-base-100`;
+	}
+
+	function selectedWeaponLabel(slot: GridSlot) {
+		if (!slot) return 'Empty slot';
+		const weapon = weaponPool.find((item) => item.id === slot.id);
+		return weapon ? `${weapon.name} (${slot.stars}★)` : `Weapon #${slot.id} (${slot.stars}★)`;
+	}
+
+	function selectedSummonLabel(slot: GridSlot) {
+		if (!slot) return 'Empty slot';
+		const summon = summonPool.find((item) => item.id === slot.id);
+		return summon ? `${summon.name} (${slot.stars}★)` : `Summon #${slot.id} (${slot.stars}★)`;
+	}
+
+	function nextEmptyIndex(slots: GridSlot[], slotIndex: number) {
+		const after = slots.findIndex((slot, index) => index > slotIndex && !slot);
+		if (after !== -1) return after;
+		return slots.findIndex((slot, index) => index !== slotIndex && !slot);
+	}
+
+	async function clearWeaponSlot(slotType: WeaponSlotType, slotIndex: number) {
+		await updateWeaponSlot(slotType, slotIndex, null, gridState.weapons[slotType][slotIndex]);
+	}
+
+	async function clearSummonSlot(slotType: SummonSlotType, slotIndex: number) {
+		await updateSummonSlot(slotType, slotIndex, null, gridState.summons[slotType][slotIndex]);
+	}
+
+	async function copyWeaponToNextEmpty(slotType: WeaponSlotType, slotIndex: number) {
+		const slot = gridState.weapons[slotType][slotIndex];
+		const targetIndex = nextEmptyIndex(gridState.weapons[slotType], slotIndex);
+		if (!slot || targetIndex === -1) return;
+		await updateWeaponSlot(slotType, targetIndex, { ...slot }, gridState.weapons[slotType][targetIndex]);
+	}
+
+	async function copySummonToNextEmpty(slotType: SummonSlotType, slotIndex: number) {
+		const slot = gridState.summons[slotType][slotIndex];
+		const targetIndex = nextEmptyIndex(gridState.summons[slotType], slotIndex);
+		if (!slot || targetIndex === -1) return;
+		await updateSummonSlot(slotType, targetIndex, { ...slot }, gridState.summons[slotType][targetIndex]);
+	}
+
+	async function swapWeaponSlot(slotType: WeaponSlotType, slotIndex: number, direction: 1 | -1) {
+		const targetIndex = slotIndex + direction;
+		const slots = gridState.weapons[slotType];
+		if (targetIndex < 0 || targetIndex >= slots.length) return;
+		const current = slots[slotIndex];
+		const target = slots[targetIndex];
+		if (await updateWeaponSlot(slotType, targetIndex, current ? { ...current } : null, target)) {
+			await updateWeaponSlot(slotType, slotIndex, target ? { ...target } : null, current);
+		}
+	}
+
+	async function swapSummonSlot(slotType: SummonSlotType, slotIndex: number, direction: 1 | -1) {
+		const targetIndex = slotIndex + direction;
+		const slots = gridState.summons[slotType];
+		if (targetIndex < 0 || targetIndex >= slots.length) return;
+		const current = slots[slotIndex];
+		const target = slots[targetIndex];
+		if (await updateSummonSlot(slotType, targetIndex, current ? { ...current } : null, target)) {
+			await updateSummonSlot(slotType, slotIndex, target ? { ...target } : null, current);
+		}
+	}
+
+	function setMutationState(state: typeof mutationState, message = '') {
+		mutationState = state;
+		mutationMessage = message;
+		if (mutationTimer) clearTimeout(mutationTimer);
+		if (state === 'success') {
+			mutationTimer = setTimeout(() => {
+				mutationState = 'idle';
+				mutationMessage = '';
+			}, 1800);
+		}
+	}
 </script>
 
 <div class="space-y-6">
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Grids', href: '/grids' }, { label: element }]} />
+	<ElementSwitcher active={element as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} hrefForElement={(nextElement) => `/grids/${nextElement}${selectedGridId ? `?grid_id=${selectedGridId}` : ''}`} />
+	<MutationStatus state={mutationState} message={mutationMessage} />
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 		<div class="min-w-0">
 			<h1 class="flex flex-wrap items-center gap-2 text-2xl font-bold sm:gap-4 text-base-content">
 				{element} Grids
 				{#if hlState === 'valid'}
-					<span class="badge badge-success badge-lg font-bold">Highlander ✓</span>
+					<span class="badge badge-success badge-lg font-bold">Highlander OK</span>
 				{:else if hlState === 'invalid'}
 					<span class="badge badge-error badge-lg font-bold">Duplicates Detected</span>
 				{:else}
@@ -349,143 +477,229 @@
 			</div>
 			<p class="text-sm text-base-content/70 mt-1">{currentGrid?.name ?? `No ${element} grid selected`}</p>
 		</div>
-		<button on:click={exportRoster} class="btn btn-neutral sm:w-auto">
+		<button on:click={exportRoster} class="btn btn-neutral min-h-11 sm:w-auto" aria-label={`Export ${element} grid roster JSON`}>
 			Export JSON
 		</button>
 	</div>
 
 	<div class="card bg-base-100 border border-base-200 shadow-sm">
-		<div class="card-body p-4">
-			<div class="grid grid-cols-1 lg:grid-cols-5 gap-3 items-end">
-				<div>
-					<label for="grid-selector" class="block text-xs text-base-content/70 mb-1">Selected Grid</label>
-					<select id="grid-selector" value={selectedGridId ?? ''} on:change={handleGridChange} class="select select-bordered select-sm w-full">
+		<div class="card-body p-3 sm:p-4">
+			<div class="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3 items-end">
+				<div class="col-span-2 lg:col-span-1">
+					<label for="grid-selector" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/40 mb-1">Selected Grid</label>
+					<select id="grid-selector" value={selectedGridId ?? ''} on:change={handleGridChange} class="select select-bordered select-sm w-full h-10 sm:h-8">
 						{#each gridList as grid (grid.id)}
 							<option value={grid.id}>{grid.name}</option>
 						{/each}
 					</select>
 				</div>
-				<div>
-					<label for="grid-name" class="block text-xs text-base-content/70 mb-1">Name</label>
-					<input id="grid-name" bind:value={gridName} disabled={!currentGrid} class="input input-bordered input-sm w-full" />
+				<div class="col-span-2 lg:col-span-1">
+					<label for="grid-name" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/40 mb-1">Grid name</label>
+					<input id="grid-name" bind:value={gridName} disabled={!currentGrid} class="input input-bordered input-sm w-full h-10 sm:h-8" />
 				</div>
-				<div>
-					<label for="grid-category" class="block text-xs text-base-content/70 mb-1">Category</label>
-					<input id="grid-category" bind:value={gridCategory} disabled={!currentGrid} placeholder="FA, M3, Burst" class="input input-bordered input-sm w-full" />
+				<div class="col-span-2 lg:col-span-1">
+					<label for="grid-category" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/40 mb-1">Grid category</label>
+					<input id="grid-category" bind:value={gridCategory} disabled={!currentGrid} placeholder="FA, M3, Burst" aria-describedby="grid-category-help" class="input input-bordered input-sm w-full h-10 sm:h-8" />
+					<p id="grid-category-help" class="sr-only">Optional short label such as Full Auto, M3, or Burst.</p>
 				</div>
-				<div class="flex flex-col gap-2 sm:flex-row">
-					<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="btn btn-primary btn-sm flex-1">
-						{savingMeta ? 'Saving...' : 'Save'}
+				<div class="flex gap-2 col-span-1 lg:col-span-1">
+					<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="btn btn-primary btn-sm flex-1 h-10 sm:h-8 font-bold" aria-label="Save grid name and category">
+						{savingMeta ? 'Saving' : 'Save'}
 					</button>
-					<button on:click={createGrid} class="btn btn-outline btn-sm flex-1">
+					<button on:click={createGrid} class="btn btn-outline btn-sm flex-1 h-10 sm:h-8 font-bold" aria-label={`Create new ${element} grid`}>
 						New
 					</button>
 				</div>
-				<button on:click={deleteGrid} disabled={!currentGrid || deleting} class="btn btn-error btn-outline btn-sm">
-					{deleting ? 'Deleting...' : 'Delete Grid'}
+				<button on:click={deleteGrid} disabled={!currentGrid || deleting} class="btn btn-error btn-outline btn-sm col-span-1 h-10 font-bold lg:col-span-1 sm:h-8" aria-label={`Delete selected ${element} grid`}>
+					{deleting ? 'Deleting' : 'Delete'}
 				</button>
 			</div>
 			{#if gridList.length === 0}
-				<p class="text-sm text-base-content/60 mt-3">Create a {element} grid before assigning weapon or summon slots.</p>
+				<p class="text-xs text-base-content/40 mt-2 italic px-1">Create a {element} grid before assigning slots.</p>
 			{/if}
 		</div>
 	</div>
 
 	{#if actionError}
-		<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center">
+		<div class="alert alert-error text-sm p-3 shadow-sm flex justify-between items-center" role="alert">
 			<span>{actionError}</span>
-			<button on:click={() => actionError = null} class="btn btn-ghost btn-xs btn-circle">&times;</button>
+			<button on:click={() => actionError = null} class="btn btn-ghost btn-xs btn-circle" aria-label="Dismiss grid error">&times;</button>
+		</div>
+	{/if}
+
+	{#if hlState === 'invalid'}
+		<div class="alert alert-warning items-start text-sm shadow-sm" role="status">
+			<div>
+				<p class="font-bold">Highlander duplicates in Basic/Extra slots.</p>
+				<p>Repeated weapons: {duplicateWeaponNames.join(', ')}. Mainhand is ignored for this check.</p>
+			</div>
 		</div>
 	{/if}
 
 	{#if loading}
-		<p class="text-base-content/70">Loading grid...</p>
+		<div class="grid grid-cols-1 gap-6 xl:grid-cols-2" aria-label="Loading grid builder">
+			{#each Array(2) as _, index (index)}
+				<div class="card bg-base-100 border border-base-200 shadow-sm">
+					<div class="card-body gap-4 p-4 sm:p-6">
+						<div class="skeleton h-6 w-28"></div>
+						<div class="grid gap-3 sm:grid-cols-2">
+							<div class="skeleton h-16"></div>
+							<div class="skeleton h-16"></div>
+							<div class="skeleton h-16"></div>
+							<div class="skeleton h-16"></div>
+						</div>
+					</div>
+				</div>
+			{/each}
+		</div>
 	{:else if error}
-		<p class="text-error font-medium">{error}</p>
+		<div class="alert alert-error items-start shadow-sm" role="alert">
+			<div>
+				<p class="font-bold">Grid data could not load.</p>
+				<p class="text-sm">{error}</p>
+			</div>
+			<div class="flex gap-2">
+				<button class="btn btn-outline btn-sm" on:click={() => loadData(element, selectedGridId)}>Retry</button>
+				<a class="btn btn-ghost btn-sm" href="/grids">All grids</a>
+			</div>
+		</div>
+	{:else if !currentGrid}
+		<div class="card bg-base-100 border border-dashed border-base-300 shadow-sm">
+			<div class="card-body items-center p-6 text-center sm:p-8">
+				<h2 class="card-title">No {element} grid selected.</h2>
+				<p class="max-w-md text-sm text-base-content/60">Create a grid before assigning weapon and summon slots.</p>
+				<button class="btn btn-primary btn-sm mt-2 min-h-10" on:click={createGrid}>Create {element} grid</button>
+			</div>
+		</div>
 	{:else}
 		<div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-8 items-start">
 			<!-- Weapons Section -->
 			<div class="card bg-base-100 border border-base-200 shadow-sm">
-				<div class="card-body p-4 sm:p-6">
-					<h2 class="text-lg font-bold mb-4 border-b border-base-200 pb-2 flex items-center justify-between gap-3 text-base-content">
-						<span>Weapons</span>
-						<span class="text-sm font-semibold text-base-content/60">Weapons {totalWeaponCount}/13</span>
-					</h2>
+				<div class="card-body p-3 sm:p-6">
+					<div class="mb-4 border-b border-base-200 pb-3">
+						<div class="flex items-center justify-between gap-3 text-base-content">
+							<h2 class="text-lg font-bold">Weapons</h2>
+							<span class="text-sm font-semibold text-base-content/60">{totalWeaponCount}/13 filled</span>
+						</div>
+						<p class="mt-1 text-xs text-base-content/60">Picker lists current-element weapon copies first. Use Clear, Copy, and Swap for faster grid edits.</p>
+					</div>
 					<div class="space-y-6">
 						<div>
 							<label for="weapon-mainhand" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
 								<span>Mainhand</span>
 								<span class="text-xs font-semibold text-base-content/60">{weaponCounts.mainhand}/1</span>
 							</label>
-						<SearchableSelect
-							id="weapon-mainhand"
-							value={gridState.weapons.mainhand[0] ? `${gridState.weapons.mainhand[0].id}-${gridState.weapons.mainhand[0].stars}` : null}
-							options={weaponSelectOptions}
-							placeholder="— empty —"
-							searchPlaceholder="Search weapons..."
-							clearable
-							ariaLabel="Mainhand weapon"
-							onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'mainhand', 0)}
-						/>
-					</div>
-					<div>
-						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
-							<span>Basic Slots</span>
-							<span class="text-xs font-semibold text-base-content/60">{weaponCounts.basic}/9</span>
-						</p>
-						<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-							{#each Array(9) as _, i (i)}
-								<div>
-									<label for="weapon-basic-{i}" class="block text-xs font-medium text-base-content/60 mb-1">Slot {i + 1}</label>
-									<SearchableSelect
-										id="weapon-basic-{i}"
-										value={gridState.weapons.basic[i] ? `${gridState.weapons.basic[i]?.id}-${gridState.weapons.basic[i]?.stars}` : null}
-										options={weaponSelectOptions}
-										placeholder="— empty —"
-										searchPlaceholder="Search weapons..."
-										clearable
-										ariaLabel={`Basic weapon slot ${i + 1}`}
-										onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'basic', i)}
-									/>
+							<div class={slotWrapperClass(gridState.weapons.mainhand[0], 'mainhand')}>
+								<div class="mb-2 flex items-center justify-between gap-2">
+									<p class="truncate text-xs font-medium text-base-content/70">{selectedWeaponLabel(gridState.weapons.mainhand[0])}</p>
+									<button class="btn btn-ghost btn-xs min-h-8" disabled={!gridState.weapons.mainhand[0]} on:click={() => clearWeaponSlot('mainhand', 0)}>Clear</button>
 								</div>
-							{/each}
+								<SearchableSelect
+									id="weapon-mainhand"
+									value={gridState.weapons.mainhand[0] ? `${gridState.weapons.mainhand[0].id}-${gridState.weapons.mainhand[0].stars}` : null}
+									options={weaponSelectOptions}
+									placeholder="Pick mainhand..."
+									searchPlaceholder="Search name, element, stars..."
+									clearable
+									ariaLabel="Mainhand weapon"
+									onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'mainhand', 0)}
+								/>
+							</div>
 						</div>
-					</div>
-					<div class="pt-4 border-t border-base-200">
-						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-purple-700 dark:text-purple-400">
-							<span>Extra Slots</span>
-							<span class="text-xs font-semibold text-purple-500">{weaponCounts.extra}/3</span>
-						</p>
-						<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-							{#each Array(3) as _, i (i)}
-								<div>
-									<label for="weapon-extra-{i}" class="block text-xs font-medium text-purple-500 mb-1">EX{i + 1}</label>
-									<SearchableSelect
-										id="weapon-extra-{i}"
-										value={gridState.weapons.extra[i] ? `${gridState.weapons.extra[i]?.id}-${gridState.weapons.extra[i]?.stars}` : null}
-										options={weaponSelectOptions}
-										placeholder="— empty —"
-										searchPlaceholder="Search weapons..."
-										clearable
-										ariaLabel={`Extra weapon slot ${i + 1}`}
-										class="border-purple-500/30 bg-purple-500/10"
-										onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'extra', i)}
-									/>
-								</div>
-							{/each}
+						<div>
+							<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
+								<span>Basic Slots</span>
+								<span class="text-xs font-semibold text-base-content/60">{weaponCounts.basic}/9</span>
+							</p>
+							<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+								{#each Array(9) as _, i (i)}
+									{@const slot = gridState.weapons.basic[i]}
+									{@const isDuplicate = Boolean(slot?.id && duplicateWeaponIds.has(slot.id))}
+									<div class={slotWrapperClass(gridState.weapons.basic[i], 'basic')}>
+										<div class="mb-2 flex items-start justify-between gap-2">
+											<div class="min-w-0">
+												<label for="weapon-basic-{i}" class="block text-xs font-bold text-base-content/70">Basic {i + 1}</label>
+												<p class="truncate text-[11px] text-base-content/55">{selectedWeaponLabel(slot)}</p>
+												{#if isDuplicate}
+													<p class="mt-1 text-[11px] font-semibold text-error">Duplicate in Highlander pool</p>
+												{/if}
+											</div>
+											<span class="badge badge-xs {slot ? 'badge-neutral' : 'badge-ghost'}">{slot ? `${slot.stars}★` : 'Empty'}</span>
+										</div>
+										<SearchableSelect
+											id="weapon-basic-{i}"
+											value={gridState.weapons.basic[i] ? `${gridState.weapons.basic[i]?.id}-${gridState.weapons.basic[i]?.stars}` : null}
+											options={weaponSelectOptions}
+											placeholder="Pick weapon copy..."
+											searchPlaceholder="Search name, element, stars..."
+											clearable
+											ariaLabel={`Basic weapon slot ${i + 1}`}
+											onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'basic', i)}
+										/>
+										<div class="mt-2 grid grid-cols-4 gap-1">
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot} on:click={() => clearWeaponSlot('basic', i)}>Clear</button>
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot || nextEmptyIndex(gridState.weapons.basic, i) === -1} on:click={() => copyWeaponToNextEmpty('basic', i)}>Copy</button>
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={i === 0} on:click={() => swapWeaponSlot('basic', i, -1)}>Up</button>
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={i === gridState.weapons.basic.length - 1} on:click={() => swapWeaponSlot('basic', i, 1)}>Down</button>
+										</div>
+									</div>
+								{/each}
+							</div>
+						</div>
+						<div class="pt-4 border-t border-base-200">
+							<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
+								<span>Extra Slots</span>
+								<span class="text-xs font-semibold text-base-content/60">{weaponCounts.extra}/3</span>
+							</p>
+							<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+								{#each Array(3) as _, i (i)}
+									{@const slot = gridState.weapons.extra[i]}
+									{@const isDuplicate = Boolean(slot?.id && duplicateWeaponIds.has(slot.id))}
+									<div class={slotWrapperClass(slot, 'extra')}>
+										<div class="mb-2 flex items-start justify-between gap-2">
+											<div class="min-w-0">
+												<label for="weapon-extra-{i}" class="block text-xs font-bold text-base-content/70">Extra {i + 1}</label>
+												<p class="truncate text-[11px] text-base-content/55">{selectedWeaponLabel(slot)}</p>
+												{#if isDuplicate}
+													<p class="mt-1 text-[11px] font-semibold text-error">Duplicate in Highlander pool</p>
+												{/if}
+											</div>
+											<span class="badge badge-xs {slot ? 'badge-neutral' : 'badge-ghost'}">{slot ? `${slot.stars}★` : 'Empty'}</span>
+										</div>
+										<SearchableSelect
+											id="weapon-extra-{i}"
+											value={slot ? `${slot.id}-${slot.stars}` : null}
+											options={weaponSelectOptions}
+											placeholder="Pick extra weapon..."
+											searchPlaceholder="Search name, element, stars..."
+											clearable
+											ariaLabel={`Extra weapon slot ${i + 1}`}
+											onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'extra', i)}
+										/>
+										<div class="mt-2 grid grid-cols-4 gap-1">
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot} on:click={() => clearWeaponSlot('extra', i)}>Clear</button>
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot || nextEmptyIndex(gridState.weapons.extra, i) === -1} on:click={() => copyWeaponToNextEmpty('extra', i)}>Copy</button>
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={i === 0} on:click={() => swapWeaponSlot('extra', i, -1)}>Up</button>
+											<button class="btn btn-ghost btn-xs min-h-8" disabled={i === gridState.weapons.extra.length - 1} on:click={() => swapWeaponSlot('extra', i, 1)}>Down</button>
+										</div>
+									</div>
+								{/each}
+							</div>
 						</div>
 					</div>
 				</div>
 			</div>
-		</div>
 
 			<!-- Summons Section -->
 			<div class="card bg-base-100 border border-base-200 shadow-sm">
-				<div class="card-body p-4 sm:p-6">
-					<h2 class="text-lg font-bold mb-4 border-b border-base-200 pb-2 flex items-center justify-between gap-3 text-base-content">
-						<span>Summons</span>
-						<span class="text-sm font-semibold text-base-content/60">Summons {totalSummonCount}/8</span>
-					</h2>
+				<div class="card-body p-3 sm:p-6">
+					<div class="mb-4 border-b border-base-200 pb-3">
+						<div class="flex items-center justify-between gap-3 text-base-content">
+							<h2 class="text-lg font-bold">Summons</h2>
+							<span class="text-sm font-semibold text-base-content/60">{totalSummonCount}/8 filled</span>
+						</div>
+						<p class="mt-1 text-xs text-base-content/60">Main/Friend are single slots. Sub and Aura slots support quick clear, copy, and adjacent swap.</p>
+					</div>
 					<div class="space-y-6">
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 							<div>
@@ -493,34 +707,46 @@
 									<span>Main</span>
 									<span class="text-xs font-semibold text-base-content/60">{summonCounts.main}/1</span>
 								</label>
-							<SearchableSelect
-								id="summon-main"
-								value={gridState.summons.main[0] ? `${gridState.summons.main[0].id}-${gridState.summons.main[0].stars}` : null}
-								options={summonSelectOptions}
-								placeholder="— empty —"
-								searchPlaceholder="Search summons..."
-								clearable
-								ariaLabel="Main summon"
-								onSelect={(selected) => handleSelectionValue(selected, 'summon', 'main', 0)}
-							/>
+								<div class={slotWrapperClass(gridState.summons.main[0], 'main')}>
+									<div class="mb-2 flex items-center justify-between gap-2">
+										<p class="truncate text-xs font-medium text-base-content/70">{selectedSummonLabel(gridState.summons.main[0])}</p>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={!gridState.summons.main[0]} on:click={() => clearSummonSlot('main', 0)}>Clear</button>
+									</div>
+									<SearchableSelect
+										id="summon-main"
+										value={gridState.summons.main[0] ? `${gridState.summons.main[0].id}-${gridState.summons.main[0].stars}` : null}
+										options={summonSelectOptions}
+										placeholder="Pick main summon..."
+										searchPlaceholder="Search name, element, stars..."
+										clearable
+										ariaLabel="Main summon"
+										onSelect={(selected) => handleSelectionValue(selected, 'summon', 'main', 0)}
+									/>
+								</div>
+							</div>
+							<div>
+								<label for="summon-friend" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
+									<span>Friend</span>
+									<span class="text-xs font-semibold text-base-content/60">{summonCounts.friend}/1</span>
+								</label>
+								<div class={slotWrapperClass(gridState.summons.friend[0], 'friend')}>
+									<div class="mb-2 flex items-center justify-between gap-2">
+										<p class="truncate text-xs font-medium text-base-content/70">{selectedSummonLabel(gridState.summons.friend[0])}</p>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={!gridState.summons.friend[0]} on:click={() => clearSummonSlot('friend', 0)}>Clear</button>
+									</div>
+									<SearchableSelect
+										id="summon-friend"
+										value={gridState.summons.friend[0] ? `${gridState.summons.friend[0].id}-${gridState.summons.friend[0].stars}` : null}
+										options={summonSelectOptions}
+										placeholder="Pick friend summon..."
+										searchPlaceholder="Search name, element, stars..."
+										clearable
+										ariaLabel="Friend summon"
+										onSelect={(selected) => handleSelectionValue(selected, 'summon', 'friend', 0)}
+									/>
+								</div>
+							</div>
 						</div>
-						<div>
-							<label for="summon-friend" class="mb-1 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
-								<span>Friend</span>
-								<span class="text-xs font-semibold text-base-content/60">{summonCounts.friend}/1</span>
-							</label>
-							<SearchableSelect
-								id="summon-friend"
-								value={gridState.summons.friend[0] ? `${gridState.summons.friend[0].id}-${gridState.summons.friend[0].stars}` : null}
-								options={summonSelectOptions}
-								placeholder="— empty —"
-								searchPlaceholder="Search summons..."
-								clearable
-								ariaLabel="Friend summon"
-								onSelect={(selected) => handleSelectionValue(selected, 'summon', 'friend', 0)}
-							/>
-						</div>
-					</div>
 					<div>
 						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
 							<span>Sub Slots</span>
@@ -528,42 +754,67 @@
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							{#each Array(4) as _, i (i)}
-								<div>
-									<label for="summon-sub-{i}" class="block text-xs font-medium text-base-content/60 mb-1">Sub {i + 1}</label>
+								{@const slot = gridState.summons.sub[i]}
+								<div class={slotWrapperClass(slot, 'sub')}>
+									<div class="mb-2 flex items-start justify-between gap-2">
+										<div class="min-w-0">
+											<label for="summon-sub-{i}" class="block text-xs font-bold text-base-content/70">Sub {i + 1}</label>
+											<p class="truncate text-[11px] text-base-content/55">{selectedSummonLabel(slot)}</p>
+										</div>
+										<span class="badge badge-xs {slot ? 'badge-neutral' : 'badge-ghost'}">{slot ? `${slot.stars}★` : 'Empty'}</span>
+									</div>
 									<SearchableSelect
 										id="summon-sub-{i}"
-										value={gridState.summons.sub[i] ? `${gridState.summons.sub[i]?.id}-${gridState.summons.sub[i]?.stars}` : null}
+										value={slot ? `${slot.id}-${slot.stars}` : null}
 										options={summonSelectOptions}
-										placeholder="— empty —"
-										searchPlaceholder="Search summons..."
+										placeholder="Pick sub summon..."
+										searchPlaceholder="Search name, element, stars..."
 										clearable
 										ariaLabel={`Sub summon slot ${i + 1}`}
 										onSelect={(selected) => handleSelectionValue(selected, 'summon', 'sub', i)}
 									/>
+									<div class="mt-2 grid grid-cols-4 gap-1">
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot} on:click={() => clearSummonSlot('sub', i)}>Clear</button>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot || nextEmptyIndex(gridState.summons.sub, i) === -1} on:click={() => copySummonToNextEmpty('sub', i)}>Copy</button>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={i === 0} on:click={() => swapSummonSlot('sub', i, -1)}>Up</button>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={i === gridState.summons.sub.length - 1} on:click={() => swapSummonSlot('sub', i, 1)}>Down</button>
+									</div>
 								</div>
 							{/each}
 						</div>
 					</div>
 					<div class="pt-4 border-t border-base-200">
-						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-blue-700 dark:text-blue-400">
+						<p class="mb-2 flex items-center justify-between gap-3 text-sm font-bold text-base-content/80">
 							<span>Sub Aura</span>
-							<span class="text-xs font-semibold text-blue-500">{summonCounts.subAura}/2</span>
+							<span class="text-xs font-semibold text-base-content/60">{summonCounts.subAura}/2</span>
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							{#each Array(2) as _, i (i)}
-								<div>
-									<label for="summon-aura-{i}" class="block text-xs font-medium text-blue-500 mb-1">Aura {i + 1}</label>
+								{@const slot = gridState.summons.sub_aura[i]}
+								<div class={slotWrapperClass(slot, 'sub_aura')}>
+									<div class="mb-2 flex items-start justify-between gap-2">
+										<div class="min-w-0">
+											<label for="summon-aura-{i}" class="block text-xs font-bold text-base-content/70">Aura {i + 1}</label>
+											<p class="truncate text-[11px] text-base-content/55">{selectedSummonLabel(slot)}</p>
+										</div>
+										<span class="badge badge-xs {slot ? 'badge-neutral' : 'badge-ghost'}">{slot ? `${slot.stars}★` : 'Empty'}</span>
+									</div>
 									<SearchableSelect
 										id="summon-aura-{i}"
-										value={gridState.summons.sub_aura[i] ? `${gridState.summons.sub_aura[i]?.id}-${gridState.summons.sub_aura[i]?.stars}` : null}
+										value={slot ? `${slot.id}-${slot.stars}` : null}
 										options={summonSelectOptions}
-										placeholder="— empty —"
-										searchPlaceholder="Search summons..."
+										placeholder="Pick aura summon..."
+										searchPlaceholder="Search name, element, stars..."
 										clearable
 										ariaLabel={`Sub aura slot ${i + 1}`}
-										class="border-blue-500/30 bg-blue-500/10"
 										onSelect={(selected) => handleSelectionValue(selected, 'summon', 'sub_aura', i)}
 									/>
+									<div class="mt-2 grid grid-cols-4 gap-1">
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot} on:click={() => clearSummonSlot('sub_aura', i)}>Clear</button>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot || nextEmptyIndex(gridState.summons.sub_aura, i) === -1} on:click={() => copySummonToNextEmpty('sub_aura', i)}>Copy</button>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={i === 0} on:click={() => swapSummonSlot('sub_aura', i, -1)}>Up</button>
+										<button class="btn btn-ghost btn-xs min-h-8" disabled={i === gridState.summons.sub_aura.length - 1} on:click={() => swapSummonSlot('sub_aura', i, 1)}>Down</button>
+									</div>
 								</div>
 							{/each}
 						</div>

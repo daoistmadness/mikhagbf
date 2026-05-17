@@ -44,6 +44,7 @@
 	let searchInputId = $derived(`${controlId}-search`);
 
 	let root: HTMLDivElement | null = null;
+	let triggerButton = $state<HTMLButtonElement | null>(null);
 	let searchInput = $state<HTMLInputElement | null>(null);
 	let open = $state(false);
 	let query = $state('');
@@ -112,6 +113,7 @@
 		query = '';
 		highlightedIndex = -1;
 		onSelect?.(option.value, option);
+		void tick().then(() => triggerButton?.focus());
 	}
 
 	async function clearSelection() {
@@ -166,7 +168,7 @@
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			closeMenu();
-			searchInput?.blur();
+			triggerButton?.focus();
 		}
 	}
 
@@ -186,13 +188,15 @@
 	{/if}
 
 	<button
+		bind:this={triggerButton}
 		type="button"
 		id={controlId}
 		class="input input-bordered flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm text-base-content transition-colors disabled:cursor-not-allowed disabled:bg-base-200 disabled:text-base-content/40"
 		aria-label={ariaLabel ?? placeholder}
 		aria-haspopup="listbox"
 		aria-expanded={open}
-		aria-controls={listboxId}
+		aria-controls={open ? listboxId : undefined}
+		aria-describedby={selectedOption?.description ? `${controlId}-description` : undefined}
 		disabled={disabled}
 		onclick={toggleMenu}
 		onkeydown={handleTriggerKeydown}
@@ -211,24 +215,25 @@
 					bind:value={query}
 					id={searchInputId}
 					type="text"
-					class="input input-bordered input-sm w-full"
+					class="input input-bordered input-sm min-h-10 w-full"
 					placeholder={searchPlaceholder}
 					aria-label={ariaLabel ? `${ariaLabel} search` : searchPlaceholder}
 					oninput={handleSearchInput}
 					onkeydown={handleSearchKeydown}
 				/>
 
-				{#if clearable && value !== null}
+		{#if clearable && value !== null}
 					<button
 						type="button"
-						class="btn btn-ghost btn-sm w-full justify-start font-medium text-base-content/70"
+						class="btn btn-ghost btn-sm min-h-10 w-full justify-start font-medium text-base-content/70"
+						aria-label={`Clear ${ariaLabel ?? placeholder}`}
 						onclick={clearSelection}
 					>
 						Clear selection
 					</button>
 				{/if}
 
-				<div id={listboxId} role="listbox" aria-labelledby={controlId} class="max-h-72 overflow-y-auto">
+				<div id={listboxId} role="listbox" aria-labelledby={controlId} class="max-h-[min(18rem,45vh)] overflow-y-auto">
 					{#if filteredOptions.length > 0}
 						{#each filteredOptions as option, index (String(option.value))}
 							<button
@@ -254,5 +259,8 @@
 				</div>
 			</div>
 		</div>
+	{/if}
+	{#if selectedOption?.description}
+		<p id={`${controlId}-description`} class="sr-only">{selectedOption.description}</p>
 	{/if}
 </div>

@@ -11,7 +11,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"lint": "bun run check",
 		"test": "bun run test:e2e",
-		"test:periods": "bun tests/recurring-periods.test.ts",
+		"test:periods": "bun test tests/recurring-periods.test.ts",
 		"test:e2e": "playwright test",
 		"test:e2e:headed": "playwright test --headed",
 		"test:e2e:ui": "playwright test --ui",

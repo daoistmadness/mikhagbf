@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { apiFetch } from '$lib/api';
+	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 
 	const exportScopes = [
 		{ value: 'full', label: 'Full Account Export', needsElement: false, description: 'Best for whole-account planning. Largest payload.' },
@@ -35,15 +36,52 @@
 	let downloadError: string | null = null;
 	let exportScope: ExportScope = 'full';
 	let exportElement: ExportElement = 'Fire';
+	let includeUnowned = false;
+
 	$: selectedScope = exportScopes.find((scope) => scope.value === exportScope) ?? exportScopes[0];
 	$: selectedElementLabel = selectedScope.needsElement ? exportElement : '';
 	$: scopeLabel = getScopeLabel(exportScope, exportElement);
 	$: exportWarning = getExportWarning(exportScope);
 
+	$: {
+		// Clear generated payload if scope parameters change to prevent stale prompt builds
+		if (exportScope || exportElement || includeUnowned) {
+			exportJson = null;
+		}
+	}
+
 	let showPreview = false;
 	let exportJson: string | null = null;
 	let loadingPreview = false;
 	let previewError: string | null = null;
+
+	$: parsedPayload = exportJson ? (() => {
+		try {
+			return JSON.parse(exportJson);
+		} catch {
+			return null;
+		}
+	})() : null;
+
+	$: payloadStats = parsedPayload ? {
+		type: parsedPayload.meta?.export_type || '',
+		schema: parsedPayload.meta?.schema_version || '1.0.0',
+		time: parsedPayload.meta?.generated_at ? new Date(parsedPayload.meta.generated_at).toLocaleString() : '',
+		sizeKb: exportJson ? (exportJson.length / 1024).toFixed(1) : '0.0',
+		charCount: parsedPayload.summary?.payload_stats?.characters ?? 
+                   parsedPayload.summary?.total_owned_characters ??
+                   parsedPayload.summary?.total_characters ?? 
+                   (parsedPayload.characters ? (Array.isArray(parsedPayload.characters) ? parsedPayload.characters.length : Object.values(parsedPayload.characters).flat().length) : 0),
+		ownedCharCount: parsedPayload.summary?.payload_stats?.owned_characters ?? 
+                        parsedPayload.summary?.total_owned_characters ??
+                        parsedPayload.summary?.owned_characters ?? 0,
+		weaponsCount: parsedPayload.summary?.payload_stats?.weapons_exported ?? 
+                      parsedPayload.referenced_weapons?.length ?? 0,
+		summonsCount: parsedPayload.summary?.payload_stats?.summons_exported ?? 
+                      parsedPayload.referenced_summons?.length ?? 0,
+		hasTeam: Boolean(parsedPayload.team || parsedPayload.teams),
+		hasGrid: Boolean(parsedPayload.grid || parsedPayload.grids),
+	} : null;
 
 	let copied = false;
 	let copyTimeout: ReturnType<typeof setTimeout>;
@@ -214,7 +252,12 @@
 		
 		try {
 			const params = new URLSearchParams({ scope: exportScope });
-			if (exportScope !== 'full' && selectedScope.needsElement) params.set('element', exportElement);
+			if (exportScope !== 'full' && selectedScope.needsElement) {
+				params.set('element', exportElement);
+			}
+			if (includeUnowned && (exportScope === 'full' || exportScope === 'element')) {
+				params.set('include_unowned', 'true');
+			}
 			const res = await fetch(`/api/export/roster?${params.toString()}`);
 			const cloned = res.clone();
 			if (!res.ok) {
@@ -251,7 +294,12 @@
 			previewError = null;
 			try {
 				const params = new URLSearchParams({ scope: exportScope });
-				if (exportScope !== 'full' && selectedScope.needsElement) params.set('element', exportElement);
+				if (exportScope !== 'full' && selectedScope.needsElement) {
+					params.set('element', exportElement);
+				}
+				if (includeUnowned && (exportScope === 'full' || exportScope === 'element')) {
+					params.set('include_unowned', 'true');
+				}
 				const data = await apiFetch<any>(`/api/export/roster?${params.toString()}`);
 				exportJson = JSON.stringify(data, null, 2);
 			} catch (err: any) {
@@ -288,216 +336,396 @@
 	}
 </script>
 
-<div class="mx-auto max-w-4xl space-y-6 text-base-content">
-	<h1 class="text-2xl font-bold text-base-content">Export</h1>
-	
-	<div class="card bg-base-100 border border-base-200 p-4 shadow-sm sm:p-6">
-		<h2 class="text-lg font-bold mb-2">Export Data</h2>
-		<p class="text-base-content/70 mb-6 text-sm">
-			Full export can be large. For raid or team-building questions, Element Package is usually better.
+<div class="mx-auto max-w-5xl space-y-6 text-base-content">
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Export' }]} />
+
+	<section class="space-y-3">
+		<div class="flex flex-wrap items-center gap-3">
+			<p class="text-sm font-semibold uppercase tracking-wide text-primary">Export</p>
+			<span class="badge badge-info badge-sm">AI-first workflow</span>
+		</div>
+		<h1 class="text-2xl font-bold text-base-content sm:text-3xl">Export and prompt builder</h1>
+		<p class="max-w-3xl text-sm text-base-content/70">
+			Generate a scoped roster payload, review the JSON, and turn it into a copy-paste prompt for external analysis.
 		</p>
-		<div class="grid gap-4 md:grid-cols-2 mb-6">
-			<label class="block text-sm font-medium text-base-content/80">
-				Export type
-				<select bind:value={exportScope} class="select select-bordered w-full mt-1">
-					{#each exportScopes as scope}
-						<option value={scope.value}>{scope.label}</option>
-					{/each}
-				</select>
-			</label>
-			{#if selectedScope.needsElement}
-				<label class="block text-sm font-medium text-base-content/80">
-					Element
-					<select bind:value={exportElement} class="select select-bordered w-full mt-1">
-						{#each exportElements as element}
-							<option value={element}>{element}</option>
-						{/each}
-					</select>
-				</label>
-			{/if}
-		</div>
+	</section>
 
-		<div class="mb-6 alert alert-info shadow-sm">
-			<div>
-				<p class="text-sm font-bold">{selectedScope.label}</p>
-				<p class="mt-1 text-sm">{selectedScope.description}</p>
-				{#if exportWarning}
-					<p class="mt-2 text-sm opacity-80">{exportWarning}</p>
-				{/if}
-			</div>
-		</div>
-
-		<div class="mb-6 grid gap-3 sm:grid-cols-2">
-			{#each exportScopes as scope}
-				<div class="card bg-base-200/50 border border-base-200 p-3">
-					<p class="text-sm font-bold text-base-content">{scope.label}</p>
-					<p class="mt-1 text-sm leading-5 text-base-content/70">{scope.description}</p>
-				</div>
-			{/each}
-		</div>
-		
-		<div class="flex flex-col gap-2">
-			<button 
-				on:click={downloadRoster} 
-				disabled={downloading}
-				class="btn btn-primary sm:w-auto"
-			>
-				{#if downloading}
-					<span class="loading loading-spinner loading-sm"></span>
-					Downloading...
-				{:else}
-					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-				Generate Export JSON
-				{/if}
-			</button>
-			
-			{#if downloadError}
-				<p class="text-error text-sm font-medium mt-1">{downloadError}</p>
-			{/if}
-			
-			{#if lastExport}
-				<p class="text-sm text-base-content/60 font-medium mt-1">Last exported: {lastExport}</p>
-			{/if}
-		</div>
+	<div class="steps steps-horizontal w-full min-w-0 overflow-x-auto rounded-box bg-base-100 p-2 text-[10px] shadow-sm sm:p-4 sm:text-xs">
+		<div class="step step-primary">Scope</div>
+		<div class="step {exportJson ? 'step-primary' : ''}">Payload</div>
+		<div class="step {exportJson ? 'step-primary' : ''}">Prompt</div>
+		<div class="step {exportJson && copiedPrompt ? 'step-primary' : ''}">Finish</div>
 	</div>
 
-	<div class="card bg-base-100 border border-base-200 p-4 shadow-sm sm:p-6">
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-			<div>
-				<h2 class="text-lg font-bold">JSON Preview</h2>
-				<p class="text-sm text-base-content/70">View the raw output before downloading.</p>
-			</div>
-			<div class="flex flex-wrap items-center gap-3">
-				{#if showPreview && exportJson}
-					<button 
-						on:click={copyToClipboard}
-						class="btn {copied ? 'btn-success' : 'btn-outline'} btn-sm h-11"
-					>
-						{#if copied}
-							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-							Copied!
-						{:else}
-							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-							Copy to clipboard
+	<div class="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+		<div class="space-y-6">
+			<div class="card bg-base-100 border border-base-200 shadow-sm">
+				<div class="card-body gap-5 p-4 sm:p-6">
+					<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+						<div>
+							<h2 class="card-title text-lg font-bold">Configure Export Scope</h2>
+							<p class="text-sm text-base-content/70">Select the roster slices needed for your AI inquiry to optimize payload size.</p>
+						</div>
+						{#if exportWarning}
+							<span class="badge badge-warning badge-outline w-fit shrink-0">Large payload warning</span>
 						{/if}
-					</button>
-				{/if}
-				<button on:click={togglePreview} class="btn btn-neutral btn-sm h-11">
-					{showPreview ? 'Hide Preview' : 'Preview JSON'}
-				</button>
-			</div>
-		</div>
-
-		{#if previewError}
-			<p class="text-error text-sm font-medium mt-4">{previewError}</p>
-		{/if}
-
-		{#if showPreview}
-			<div class="mt-6 overflow-x-auto">
-				{#if loadingPreview}
-					<div class="flex items-center gap-2 text-base-content/60 text-sm italic py-4">
-						<span class="loading loading-spinner loading-sm"></span>
-						Loading preview data...
 					</div>
-				{:else if exportJson}
-					<textarea 
-						readonly
-						class="h-[400px] w-full rounded-lg border-none bg-base-300 p-4 font-mono text-xs text-base-content shadow-inner focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm"
-						value={exportJson}
-					></textarea>
-				{/if}
-			</div>
-		{/if}
-	</div>
 
-	<div class="card bg-base-100 border border-base-200 p-4 shadow-sm sm:p-6">
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-			<div class="min-w-0">
-				<h2 class="text-lg font-bold text-base-content">Prompt Template Builder</h2>
-				{#if exportJson}
-					<p class="mt-1 text-sm text-base-content/70">Assemble a copy-paste-ready prompt for external AI tools.</p>
-				{:else}
-					<p class="mt-1 text-sm text-base-content/60">Generate an export first, then build your prompt template.</p>
-				{/if}
+					<div class="space-y-3">
+						<p class="text-sm font-semibold text-base-content/85">Export Scope</p>
+						<div class="grid gap-3 sm:grid-cols-1 md:grid-cols-2">
+							{#each exportScopes as scope}
+								<button
+									type="button"
+									on:click={() => { exportScope = scope.value; }}
+									class="card text-left border p-4 transition-all hover:border-primary/50 hover:bg-base-200/40 focus:outline-none focus:ring-2 focus:ring-primary {exportScope === scope.value ? 'border-primary bg-primary/5 shadow-sm' : 'border-base-200 bg-base-100'}"
+								>
+									<div class="flex items-start justify-between gap-2">
+										<div class="font-bold text-sm">{scope.label}</div>
+										{#if exportScope === scope.value}
+											<span class="badge badge-primary badge-sm shrink-0">Active</span>
+										{/if}
+									</div>
+									<p class="mt-2 text-xs leading-normal text-base-content/70">{scope.description}</p>
+								</button>
+							{/each}
+						</div>
+					</div>
+
+					{#if selectedScope.needsElement}
+						<div class="space-y-3 border-t border-base-200 pt-4">
+							<p class="text-sm font-semibold text-base-content/85">Filter by Element</p>
+							<div class="flex flex-wrap gap-2">
+								{#each exportElements as element}
+									<button
+										type="button"
+										on:click={() => { exportElement = element; }}
+										class="btn btn-sm min-h-10 px-4 {exportElement === element ? 'btn-primary' : 'btn-outline border-base-300 hover:border-primary/50'}"
+									>
+										{#if exportElement === element}
+											<span class="h-2 w-2 rounded-full bg-primary-content mr-1"></span>
+										{/if}
+										{element}
+									</button>
+								{/each}
+							</div>
+							<p class="text-[11px] text-base-content/60">This export scope only pulls data for the selected element, significantly optimizing context size.</p>
+						</div>
+					{/if}
+
+					{#if exportScope === 'full' || exportScope === 'element'}
+						<div class="space-y-3 border-t border-base-200 pt-4">
+							<div class="form-control rounded-box border border-base-200 bg-base-200/20 p-3">
+								<label class="label cursor-pointer justify-start gap-3 p-0">
+									<input type="checkbox" bind:checked={includeUnowned} class="toggle toggle-primary toggle-sm" />
+									<span class="label-text font-bold text-sm text-base-content">Include unowned items in registry</span>
+								</label>
+								<div class="mt-2 text-xs leading-normal text-base-content/70">
+									{#if includeUnowned}
+										<span class="text-info font-semibold">Active:</span> Includes all weapons and summons from the system registry (marked <code>is_owned: false</code> or <code>quantity: 0</code>). <strong>Best for AI advisor suggestions on what to farm next.</strong>
+									{:else}
+										<span class="text-success font-semibold">Active:</span> Exports <strong>only</strong> owned weapons/summons. <strong>Reduces JSON size by ~60%</strong> and keeps the AI focused strictly on what you currently possess.
+									{/if}
+								</div>
+							</div>
+						</div>
+					{/if}
+
+					{#if exportWarning}
+						<div class="rounded-box bg-warning/10 border border-warning/20 p-3 text-xs text-warning">
+							<strong>Large Payload Notice:</strong> {exportWarning}
+						</div>
+					{/if}
+
+					<div class="flex flex-col gap-2 border-t border-base-200 pt-4">
+						<button on:click={downloadRoster} disabled={downloading} class="btn btn-primary min-h-11 sm:w-auto">
+							{#if downloading}
+								<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+								Downloading...
+							{:else}
+								<svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+								</svg>
+								Generate Export JSON
+							{/if}
+						</button>
+						{#if downloadError}
+							<div class="alert alert-error items-start text-sm shadow-sm mt-2" role="alert">
+								<div>
+									<p class="font-bold">Export could not be generated.</p>
+									<p>{downloadError}</p>
+								</div>
+								<button class="btn btn-outline btn-sm shrink-0" on:click={downloadRoster}>Retry</button>
+							</div>
+						{/if}
+						{#if lastExport}
+							<p class="text-xs text-base-content/60 mt-1">Last exported: {lastExport}</p>
+						{/if}
+					</div>
+				</div>
 			</div>
-			{#if exportJson}
-				<div class="flex flex-wrap gap-2">
-					<button
-						type="button"
-						on:click={copyPromptToClipboard}
-						class="btn btn-outline btn-sm h-11"
-					>
-						{copiedPrompt ? 'Copied prompt' : 'Copy prompt'}
-					</button>
+
+			{#if payloadStats}
+				<div class="card border border-base-200 bg-base-100 shadow-sm transition-all animate-fade-in">
+					<div class="card-body p-4 sm:p-6 gap-4">
+						<h3 class="font-bold text-sm sm:text-base flex items-center gap-2 text-success">
+							<svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+							</svg>
+							Roster JSON Generated Successfully!
+						</h3>
+						
+						<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+							<div class="bg-base-200/50 rounded-box p-3 text-center border border-base-200">
+								<div class="text-[9px] uppercase font-bold text-base-content/50 tracking-wider">Payload Size</div>
+								<div class="text-lg font-extrabold text-primary mt-1">{payloadStats.sizeKb} KB</div>
+								<div class="text-[9px] text-base-content/60 mt-1">Optimized</div>
+							</div>
+
+							<div class="bg-base-200/50 rounded-box p-3 text-center border border-base-200">
+								<div class="text-[9px] uppercase font-bold text-base-content/50 tracking-wider">Characters</div>
+								<div class="text-lg font-extrabold text-primary mt-1">
+									{#if payloadStats.ownedCharCount > 0}
+										{payloadStats.ownedCharCount} <span class="text-[10px] font-normal text-base-content/75">own</span>
+									{:else}
+										{payloadStats.charCount}
+									{/if}
+								</div>
+								<div class="text-[9px] text-base-content/60 mt-1">Roster units</div>
+							</div>
+
+							<div class="bg-base-200/50 rounded-box p-3 text-center border border-base-200">
+								<div class="text-[9px] uppercase font-bold text-base-content/50 tracking-wider">Weapons</div>
+								<div class="text-lg font-extrabold text-primary mt-1">{payloadStats.weaponsCount}</div>
+								<div class="text-[9px] text-base-content/60 mt-1">Registry/Grid</div>
+							</div>
+
+							<div class="bg-base-200/50 rounded-box p-3 text-center border border-base-200">
+								<div class="text-[9px] uppercase font-bold text-base-content/50 tracking-wider">Summons</div>
+								<div class="text-lg font-extrabold text-primary mt-1">{payloadStats.summonsCount}</div>
+								<div class="text-[9px] text-base-content/60 mt-1">Registry/Grid</div>
+							</div>
+						</div>
+						
+						<div class="flex flex-wrap items-center gap-2 text-[11px] text-base-content/60 border-t border-base-200 pt-3">
+							<span><strong>Scope:</strong> <span class="badge badge-ghost badge-xs font-semibold uppercase">{payloadStats.type}</span></span>
+							<span>•</span>
+							<span><strong>Schema:</strong> v{payloadStats.schema}</span>
+							<span>•</span>
+							<span><strong>Generated:</strong> {payloadStats.time}</span>
+						</div>
+					</div>
 				</div>
 			{/if}
-		</div>
 
-		{#if exportJson}
-			<div class="mt-6 space-y-6">
-				<div class="space-y-2">
-					<p class="text-sm font-medium text-base-content/80">Intent</p>
-					<div class="flex flex-wrap gap-2">
-						{#each promptIntents as intent}
-							<button
-								type="button"
-								on:click={() => { promptIntent = intent.value; }}
-								class="btn btn-sm {promptIntent === intent.value ? 'btn-neutral' : 'btn-ghost border border-base-300'}"
-							>
-								{intent.label}
-							</button>
-						{/each}
-					</div>
-				</div>
-
-				<div class="space-y-2">
-					<p class="text-sm font-medium text-base-content/80">Optimized for</p>
-					<div class="inline-flex w-full flex-wrap gap-2 rounded-lg border border-base-200 bg-base-200/50 p-2">
-						{#each promptModels as model}
-							<button
-								type="button"
-								on:click={() => { promptModel = model.value; }}
-								class="btn btn-sm {promptModel === model.value ? 'btn-primary' : 'btn-ghost'}"
-							>
-								{model.label}
-							</button>
-						{/each}
-					</div>
-				</div>
-
-				{#if promptWarnings.length > 0}
-					<div class="alert alert-warning shadow-sm">
-						<ul class="space-y-1 list-disc list-inside">
-							{#each promptWarnings as warning}
-								<li>{warning}</li>
-							{/each}
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body p-4 sm:p-5 gap-3">
+					<h3 class="card-title text-sm uppercase tracking-wider text-base-content/50 font-bold">Roster Analyst AI Setup</h3>
+					<div class="space-y-2 text-xs leading-relaxed text-base-content/80">
+						<p>
+							Use this workflow to consult advanced AI models (like <strong>Claude 3.5 Sonnet</strong> or <strong>Gemini 1.5 Pro</strong>) about your inventory.
+						</p>
+						<ul class="list-disc list-inside space-y-1 text-base-content/75">
+							<li><strong>Step 1:</strong> Select a scope (e.g. <em>Element Package</em> for element team building).</li>
+							<li><strong>Step 2:</strong> Generate the JSON payload.</li>
+							<li><strong>Step 3:</strong> Choose your question intent (e.g. <em>Build a Full Auto team</em>).</li>
+							<li><strong>Step 4:</strong> Copy the fully structured prompt and paste it into Claude/Gemini.</li>
 						</ul>
+						<div class="alert alert-info py-2 px-3 text-[11px] rounded-lg mt-2 font-medium">
+							<strong>Pro-tip:</strong> The exported JSON strictly adheres to the <code>AGENTS.md</code> standard prompt so your AI can parse it natively without errors.
+						</div>
 					</div>
-				{/if}
-
-				<div class="space-y-2">
-					<label class="block text-sm font-medium text-base-content/80" for="prompt-question">Your question</label>
-					<textarea
-						id="prompt-question"
-						bind:value={promptQuestion}
-						rows="4"
-						class="textarea textarea-bordered w-full text-sm"
-						placeholder={questionPlaceholder}
-					></textarea>
-				</div>
-
-				<div class="space-y-2">
-					<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-						<p class="text-sm font-medium text-base-content/80">Prompt preview</p>
-						<p class="text-xs text-base-content/60">{scopeLabel}</p>
-					</div>
-					<textarea
-						readonly
-						class="h-[420px] w-full rounded-lg border-none bg-base-300 p-4 font-mono text-xs text-base-content shadow-inner focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm"
-						value={builtPrompt}
-					></textarea>
 				</div>
 			</div>
-		{/if}
+
+			<div class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
+				<input type="checkbox" aria-label="Toggle export scope reference" />
+				<div class="collapse-title text-lg font-bold">Scope reference</div>
+				<div class="collapse-content">
+					<div class="grid gap-3 sm:grid-cols-2">
+						{#each exportScopes as scope}
+							<div class="rounded-box border border-base-200 bg-base-200/20 p-3">
+								<p class="text-sm font-bold text-base-content">{scope.label}</p>
+								<p class="mt-1 text-xs leading-normal text-base-content/70">{scope.description}</p>
+							</div>
+						{/each}
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="space-y-6">
+			<div class="card bg-base-100 border border-base-200 shadow-sm">
+				<div class="card-body gap-4 p-4 sm:p-6">
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="min-w-0">
+							<h2 class="card-title text-lg font-bold">Prompt Template Builder</h2>
+							<p class="text-xs text-base-content/70">Inject your roster payload directly into a specialized advisor template.</p>
+						</div>
+						{#if exportJson}
+							<button type="button" on:click={copyPromptToClipboard} aria-label="Copy generated prompt to clipboard" class="btn {copiedPrompt ? 'btn-success text-success-content' : 'btn-primary'} btn-sm h-11 w-full font-bold sm:w-auto">
+								{#if copiedPrompt}
+									<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+									</svg>
+									Copied prompt!
+								{:else}
+									<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-5 4h5m-5 4h5m-5 4h5"></path>
+									</svg>
+									Copy prompt
+								{/if}
+							</button>
+						{/if}
+					</div>
+
+					{#if exportJson}
+						<div class="space-y-5">
+							<div class="space-y-2">
+								<p class="text-sm font-medium text-base-content/80">Intent</p>
+								<div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+									{#each promptIntents as intent}
+										<button
+											type="button"
+											on:click={() => { promptIntent = intent.value; }}
+											aria-pressed={promptIntent === intent.value}
+											class="btn btn-sm min-h-10 justify-start sm:justify-center {promptIntent === intent.value ? 'btn-neutral' : 'btn-ghost border border-base-300'}"
+										>
+											{intent.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+
+							<div class="space-y-2">
+								<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/40 px-1">Optimized for</p>
+								<div class="flex w-full gap-1 rounded-lg border border-base-200 bg-base-200/50 p-1">
+									{#each promptModels as model}
+										<button
+											type="button"
+											on:click={() => { promptModel = model.value; }}
+											aria-pressed={promptModel === model.value}
+											class="btn btn-sm min-h-10 flex-1 {promptModel === model.value ? 'btn-primary' : 'btn-ghost'}"
+										>
+											{model.label}
+										</button>
+									{/each}
+								</div>
+							</div>
+
+							{#if promptWarnings.length > 0}
+								<div class="alert alert-warning shadow-sm" role="status" aria-live="polite">
+									<ul class="list-inside list-disc space-y-1">
+										{#each promptWarnings as warning}
+											<li>{warning}</li>
+										{/each}
+									</ul>
+								</div>
+							{/if}
+
+							<div class="space-y-2">
+								<label class="block text-sm font-medium text-base-content/80" for="prompt-question">Your question</label>
+								<textarea
+									id="prompt-question"
+									bind:value={promptQuestion}
+									rows="4"
+									class="textarea textarea-bordered min-h-28 w-full text-sm"
+									placeholder={questionPlaceholder}
+									aria-describedby="prompt-question-help"
+								></textarea>
+								<p id="prompt-question-help" class="text-xs text-base-content/60">Describe the specific roster, team, or grid question you want the exported payload to answer.</p>
+							</div>
+
+							<div class="space-y-2">
+								<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+									<p class="text-sm font-medium text-base-content/80">Prompt preview</p>
+									<p class="text-xs text-base-content/60">{scopeLabel}</p>
+								</div>
+								<textarea
+									readonly
+									aria-label="Generated prompt preview"
+									class="h-[320px] w-full rounded-lg border-none bg-base-300 p-3 font-mono text-xs text-base-content shadow-inner focus:outline-none focus:ring-2 focus:ring-primary sm:h-[420px] sm:p-4 sm:text-sm"
+									value={builtPrompt}
+								></textarea>
+							</div>
+						</div>
+					{:else}
+						<div class="rounded-box border border-dashed border-base-300 bg-base-200/20 p-5 text-sm text-base-content/70">
+							<p class="font-semibold text-base-content">No prompt yet.</p>
+							<p class="mt-1">Generate an export to unlock the prompt builder.</p>
+							<button class="btn btn-primary btn-sm mt-3 min-h-10" on:click={downloadRoster} disabled={downloading}>
+								{downloading ? 'Generating...' : 'Generate export'}
+							</button>
+						</div>
+					{/if}
+				</div>
+			</div>
+
+			<div class="card bg-base-100 border border-base-200 shadow-sm">
+				<div class="card-body gap-4 p-4 sm:p-6">
+						<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+							<div class="min-w-0">
+								<h2 class="card-title text-lg font-bold">JSON Preview</h2>
+								<p class="text-sm text-base-content/70">Inspect the raw payload structure before copying.</p>
+							</div>
+							<div class="grid grid-cols-2 gap-2 sm:flex">
+								{#if showPreview && exportJson}
+									<button on:click={copyToClipboard} aria-label="Copy export JSON to clipboard" class="btn {copied ? 'btn-success text-success-content' : 'btn-outline'} btn-sm h-11 flex-1 font-bold">
+										{#if copied}
+											<svg class="h-4 w-4 mr-1 shrink-0 inline-flex items-center justify-center" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+											</svg>
+											Copied!
+										{:else}
+											Copy JSON
+										{/if}
+									</button>
+								{/if}
+								<button on:click={togglePreview} aria-expanded={showPreview} aria-controls="json-preview-textarea" class="btn btn-neutral btn-sm h-11 flex-1 font-bold">
+									{showPreview ? 'Hide' : 'Preview'}
+								</button>
+							</div>
+						</div>
+
+					{#if previewError}
+						<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
+							<div>
+								<p class="font-bold">Preview could not load.</p>
+								<p>{previewError}</p>
+							</div>
+							<button class="btn btn-outline btn-sm" on:click={togglePreview}>Retry preview</button>
+						</div>
+					{/if}
+
+					{#if showPreview}
+						<div class="overflow-x-auto">
+							{#if loadingPreview}
+								<div class="space-y-3 py-2" aria-label="Loading export preview">
+									<div class="flex items-center gap-2 text-sm text-base-content/60">
+										<span class="loading loading-spinner loading-sm"></span>
+										<span>Loading preview...</span>
+									</div>
+									<div class="skeleton h-44 w-full"></div>
+								</div>
+							{:else if exportJson}
+								<textarea
+									id="json-preview-textarea"
+									readonly
+									aria-label="Export JSON preview"
+									class="h-[320px] w-full rounded-lg border-none bg-base-300 p-3 font-mono text-xs text-base-content shadow-inner focus:outline-none focus:ring-2 focus:ring-primary sm:h-[400px] sm:p-4 sm:text-sm"
+									value={exportJson}
+								></textarea>
+							{/if}
+						</div>
+					{:else}
+						<div class="rounded-box border border-dashed border-base-300 bg-base-200/20 px-4 py-5 text-sm text-base-content/70">
+							<p class="font-semibold text-base-content">JSON preview is hidden.</p>
+							<p class="mt-1">Preview the payload before copying it into an AI session.</p>
+							<button class="btn btn-outline btn-sm mt-3 min-h-10" on:click={togglePreview}>Preview JSON</button>
+						</div>
+					{/if}
+				</div>
+			</div>
+		</div>
 	</div>
 </div>
