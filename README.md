@@ -36,15 +36,15 @@ The fastest way to get started is using the unified development script:
 
 ## Current Verified Baseline
 
-As of the latest UI modernization milestone (v0.2.0):
+As of the latest sync and onboarding milestone (v0.3.0):
 
 - **Modernized UI**: 100% of pages and components migrated to DaisyUI theme-aware tokens.
 - **Theme Support**: Full support for `fantasy` (light) and `night` (dark) modes.
-- Characters: 653 registry rows
-- Weapons: 1,663 unique registry rows
-- Summons: 302 unique registry rows
-- Default AI export size: about 77 KB
-- Full registry export size: about 370 KB
+- Characters: 656 registry rows
+- Weapons: 2,087 unique registry rows
+- Summons: 314 unique registry rows
+- Default AI export size: about 90 KB
+- Full registry export size: about 415 KB
 - Default export filters unowned weapons and summons
 - `?include_unowned=true` includes the full weapon/summon registry
 - Registry imports use SQL-level upsert
@@ -92,4 +92,4 @@ bun run build
 3. Fully reactive roster management with real-time star/quantity updates and theme-aware visual feedback.
 
 ---
-*Version 0.2.0 - UI Modernization Milestone*
+*Version 0.3.0 - Sync Hardening & Onboarding Milestone*

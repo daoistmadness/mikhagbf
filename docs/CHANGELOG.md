@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-05-18
+
+### Added
+
+- **Timeline Onboarding Flow**: Implemented a visual 4-step checklist timeline on the homepage (`/`) to cleanly guide new users.
+- **Readiness Advice Panel**: Integrated visual compartments on the readiness dashboard (`/readiness`) outlining roster parity guidelines for downstream AI agents.
+- **Catalog Empty States**: Added premium card-based empty-state panels on Characters, Weapons, and Summons catalog pages, pointing first-time users directly to `/sync-tool`.
+
+### Changed
+
+- **Sync Tool Phrasing**: Softened explanation copy on `/sync-tool` from aggressive scraping terms to robust connection phrasing explaining local browser session fetches.
+
+### Verified
+
+- **Registry baselines**: Characters (656 rows), Weapons (2,087 rows), Summons (314 rows).
+- **Default AI export size**: ~90 KB (compressed payload).
+- **Full registry export size**: ~415 KB.
+
 ## [0.2.0] - 2026-05-16
 
 ### Added

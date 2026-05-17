@@ -102,18 +102,18 @@ In v0.2.0, the application underwent a complete visual modernization. All hardco
 
 ## 4. Current Verified Baseline
 
-As of the latest UI modernization milestone (v0.2.0):
+As of the latest sync and onboarding milestone (v0.3.0):
 
 - **Modernized UI**: 100% of pages migrated to theme-aware tokens.
-- Characters: 653 registry rows
-- Weapons: 1,663 unique registry rows
-- Summons: 302 unique registry rows
-- Default AI export size: about 77 KB
-- Full registry export size: about 370 KB
+- Characters: 656 registry rows
+- Weapons: 2,087 unique registry rows
+- Summons: 314 unique registry rows
+- Default AI export size: about 90 KB
+- Full registry export size: about 415 KB
 - Default export filters unowned weapons and summons
 - `?include_unowned=true` includes the full weapon/summon registry
 - Registry imports use SQL-level upsert
 - User/copy data is preserved during re-sync
 
 ---
-*Last Updated: 2026-05-16*
+*Last Updated: 2026-05-18*
