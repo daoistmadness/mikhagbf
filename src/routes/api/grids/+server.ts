@@ -9,6 +9,8 @@ type GridPayload = {
   name?: string;
   element?: Element;
   category?: string;
+  highlanderEnabled?: boolean;
+  highlanderReason?: string | null;
 };
 
 function badRequest(message: string) {
@@ -50,6 +52,8 @@ async function summarizeGrid(db: ReturnType<typeof getDb>, grid: typeof grids.$i
     name: grid.name,
     element: grid.element,
     category: grid.category,
+    highlanderEnabled: grid.highlanderEnabled,
+    highlanderReason: grid.highlanderReason,
     createdAt: grid.createdAt,
     updatedAt: grid.updatedAt,
     weaponCount: weaponRows.length,
@@ -87,6 +91,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 
   const name = payload.name?.trim() || `${payload.element} Grid`;
   const category = payload.category?.trim() ?? '';
+  const highlanderEnabled = payload.highlanderEnabled ?? false;
+  const highlanderReason = payload.highlanderReason?.trim() || null;
   const now = Date.now();
 
   const db = getDb(env);
@@ -96,6 +102,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
       name,
       element: payload.element,
       category,
+      highlanderEnabled,
+      highlanderReason,
       updatedAt: now
     })
     .returning();

@@ -155,6 +155,8 @@ export const grids = sqliteTable('grids', {
   name: text('name').notNull(),
   element: text('element', { enum: elements }).notNull(),
   category: text('category').notNull().default(''),
+  highlanderEnabled: integer('highlander_enabled', { mode: 'boolean' }).notNull().default(false),
+  highlanderReason: text('highlander_reason'),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 });

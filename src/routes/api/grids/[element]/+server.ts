@@ -155,6 +155,8 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
         name: grid.name,
         element: grid.element,
         category: grid.category,
+        highlanderEnabled: grid.highlanderEnabled,
+        highlanderReason: grid.highlanderReason,
         createdAt: grid.createdAt,
         updatedAt: grid.updatedAt
       },
@@ -327,7 +329,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
     return badRequest('Invalid element parameter.');
   }
 
-  const payload = await readJson<{ id?: number; name?: string; category?: string }>(request);
+  const payload = await readJson<{ id?: number; name?: string; category?: string; highlanderEnabled?: boolean; highlanderReason?: string | null }>(request);
   if (!payload || typeof payload.id !== 'number' || !Number.isInteger(payload.id) || payload.id <= 0) {
     return badRequest('"id" is required and must be a positive integer.');
   }
@@ -342,6 +344,11 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
   const updates: Partial<typeof grids.$inferInsert> = { updatedAt: Date.now() };
   if (payload.name !== undefined) updates.name = name;
   if (payload.category !== undefined) updates.category = payload.category.trim();
+  if (payload.highlanderEnabled !== undefined) updates.highlanderEnabled = payload.highlanderEnabled;
+  if (payload.highlanderReason !== undefined) {
+    const trimmed = payload.highlanderReason?.trim();
+    updates.highlanderReason = trimmed || null;
+  }
 
   await db.update(grids).set(updates).where(eq(grids.id, payload.id));
 
@@ -350,7 +357,9 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
       id: payload.id,
       name: updates.name ?? grid.name,
       element: grid.element,
-      category: updates.category ?? grid.category
+      category: updates.category ?? grid.category,
+      highlanderEnabled: updates.highlanderEnabled ?? grid.highlanderEnabled,
+      highlanderReason: updates.highlanderReason !== undefined ? updates.highlanderReason : grid.highlanderReason
     }
   });
 };

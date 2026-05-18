@@ -11,7 +11,7 @@
 	$: element = $page.params.element ?? '';
 
 	type WeaponCopy = { stars: number; quantity: number; awakeningType?: string; awakeningLevel?: number };
-	type Weapon = { id: number; name: string; element: string; copies: WeaponCopy[] };
+	type Weapon = { id: number; name: string; element: string; copies: WeaponCopy[]; isHighlanderEligible: boolean };
 	
 	type SummonCopy = { stars: number; quantity: number };
 	type Summon = { id: number; name: string; element: string; copies: SummonCopy[] };
@@ -24,7 +24,7 @@
 	type GridSummonSlotResponse = { slotIndex: number; stars: number; summon: { id: number } };
 
 	type GridData = {
-		grid: { id: number; name: string; element: string; category: string; createdAt: number; updatedAt: number };
+		grid: { id: number; name: string; element: string; category: string; highlanderEnabled: boolean; highlanderReason: string | null; createdAt: number; updatedAt: number };
 		weapons: { mainhand: GridWeaponSlotResponse[]; basic: GridWeaponSlotResponse[]; extra: GridWeaponSlotResponse[]; };
 		summons: { main: GridSummonSlotResponse[]; friend: GridSummonSlotResponse[]; sub: GridSummonSlotResponse[]; sub_aura: GridSummonSlotResponse[]; };
 	};
@@ -36,6 +36,8 @@
 		weaponCount: number;
 		summonCount: number;
 		highlanderReady: boolean;
+		highlanderEnabled: boolean;
+		highlanderReason: string | null;
 		teamCount: number;
 	};
 
@@ -52,6 +54,8 @@
 	let currentGrid: GridData['grid'] | null = null;
 	let gridName = '';
 	let gridCategory = '';
+	let highlanderEnabled = false;
+	let highlanderReason = '';
 	let mutationState: 'idle' | 'saving' | 'success' | 'error' = 'idle';
 	let mutationMessage = '';
 	let mutationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -90,6 +94,33 @@
 	$: totalWeaponCount = weaponCounts.mainhand + weaponCounts.basic + weaponCounts.extra;
 	$: totalSummonCount = summonCounts.main + summonCounts.friend + summonCounts.sub + summonCounts.subAura;
 
+	$: poolWeapons = [
+		...gridState.weapons.basic.filter(Boolean),
+		...gridState.weapons.extra.filter(Boolean)
+	].map(slot => {
+		return weaponPool.find(w => w.id === slot!.id);
+	}).filter((w): w is Weapon => Boolean(w));
+
+	$: duplicateWeaponNames = (() => {
+		const counts = new Map<string, number>();
+		for (const w of poolWeapons) {
+			counts.set(w.name, (counts.get(w.name) || 0) + 1);
+		}
+		const dups: string[] = [];
+		for (const [name, count] of counts.entries()) {
+			if (count > 1) dups.push(name);
+		}
+		return dups;
+	})();
+
+	$: ineligibleWeapons = poolWeapons.filter(w => !w.isHighlanderEligible);
+
+	$: hlState = {
+		ready: poolWeapons.length > 0 && duplicateWeaponNames.length === 0 && ineligibleWeapons.length === 0,
+		duplicates: duplicateWeaponNames,
+		ineligible: ineligibleWeapons
+	};
+
 	async function loadData(el: string, requestedGridId: number | null = null) {
 		loading = true;
 		error = null;
@@ -117,6 +148,8 @@
 				currentGrid = gridRes.data.grid;
 				gridName = currentGrid.name;
 				gridCategory = currentGrid.category ?? '';
+				highlanderEnabled = currentGrid.highlanderEnabled ?? false;
+				highlanderReason = currentGrid.highlanderReason ?? '';
 				const gw = gridRes.data.weapons;
 				const gs = gridRes.data.summons;
 				
@@ -132,6 +165,8 @@
 				currentGrid = null;
 				gridName = `${el} Grid`;
 				gridCategory = '';
+				highlanderEnabled = false;
+				highlanderReason = '';
 			}
 			gridState = newState;
 		} catch (err: any) {
@@ -178,7 +213,7 @@
 			await apiFetch(`/api/grids/${element}`, {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: currentGrid.id, name: gridName, category: gridCategory })
+				body: JSON.stringify({ id: currentGrid.id, name: gridName, category: gridCategory, highlanderEnabled, highlanderReason })
 			});
 			await loadData(element, currentGrid.id);
 			setMutationState('success', 'Grid details saved.');
@@ -360,15 +395,18 @@
 		} catch (err: any) { actionError = 'Export failed'; }
 	}
 
-	$: hlSlots = [...gridState.weapons.basic, ...gridState.weapons.extra].filter(s => s !== null);
-	$: hasDuplicates = new Set(hlSlots.map(s => s?.id)).size !== hlSlots.length;
-	$: duplicateWeaponIds = new Set(hlSlots.reduce<number[]>((ids, slot) => {
-		if (!slot) return ids;
-		if (hlSlots.filter((item) => item?.id === slot.id).length > 1) ids.push(slot.id);
+	$: duplicateWeaponIds = (() => {
+		if (!highlanderEnabled) return new Set<number>();
+		const duplicateNames = new Set(hlState.duplicates);
+		const ids = new Set<number>();
+		for (const slot of [...gridState.weapons.basic, ...gridState.weapons.extra].filter(Boolean)) {
+			const w = weaponPool.find(item => item.id === slot!.id);
+			if (w && duplicateNames.has(w.name)) {
+				ids.add(slot!.id);
+			}
+		}
 		return ids;
-	}, []));
-	$: duplicateWeaponNames = [...duplicateWeaponIds].map((id) => weaponPool.find((weapon) => weapon.id === id)?.name ?? `Weapon #${id}`);
-	$: hlState = hlSlots.length === 0 ? 'empty' : (hasDuplicates ? 'invalid' : 'valid');
+	})();
 
 	function slotWrapperClass(slot: GridSlot, slotType: 'mainhand' | 'basic' | 'extra' | 'main' | 'friend' | 'sub' | 'sub_aura') {
 		const isDuplicate = slot?.id ? duplicateWeaponIds.has(slot.id) : false;
@@ -463,12 +501,14 @@
 		<div class="min-w-0">
 			<h1 class="flex flex-wrap items-center gap-2 text-2xl font-bold sm:gap-4 text-base-content">
 				{element} Grids
-				{#if hlState === 'valid'}
-					<span class="badge badge-success badge-lg font-bold">Highlander OK</span>
-				{:else if hlState === 'invalid'}
-					<span class="badge badge-error badge-lg font-bold">Duplicates Detected</span>
-				{:else}
+				{#if !currentGrid}
 					<span class="badge badge-neutral badge-lg bg-base-200 border-base-300 font-medium">Empty Grid</span>
+				{:else if highlanderEnabled}
+					{#if hlState.ready}
+						<span class="badge badge-success badge-lg font-bold">Highlander OK</span>
+					{:else}
+						<span class="badge badge-error badge-lg font-bold">Highlander Error</span>
+					{/if}
 				{/if}
 			</h1>
 			<div class="mt-3 flex flex-wrap gap-2">
@@ -527,11 +567,64 @@
 		</div>
 	{/if}
 
-	{#if hlState === 'invalid'}
-		<div class="alert alert-warning items-start text-sm shadow-sm" role="status">
-			<div>
-				<p class="font-bold">Highlander duplicates in Basic/Extra slots.</p>
-				<p>Repeated weapons: {duplicateWeaponNames.join(', ')}. Mainhand is ignored for this check.</p>
+	{#if currentGrid}
+		<div class="card bg-base-100 border border-base-200 shadow-sm mt-3" id="highlander-config-card">
+			<div class="card-body p-3 sm:p-4">
+				<h3 class="text-sm font-bold uppercase tracking-wider text-base-content/40 mb-2">Highlander Configuration</h3>
+				<div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+					<label class="label cursor-pointer gap-2 py-0">
+						<input type="checkbox" bind:checked={highlanderEnabled} class="checkbox checkbox-primary checkbox-sm h-6 w-6" aria-label="Enable Highlander checking for this grid" />
+						<span class="label-text font-bold text-sm">Enable Highlander Checking</span>
+					</label>
+					{#if highlanderEnabled}
+						<div class="flex-1 w-full sm:w-auto">
+							<input
+								type="text"
+								bind:value={highlanderReason}
+								placeholder="Reason (e.g., Caim backline, Gilgamesh passive)"
+								class="input input-bordered input-sm w-full h-10 sm:h-8"
+								aria-label="Highlander activation reason"
+							/>
+						</div>
+					{/if}
+				</div>
+
+				{#if highlanderEnabled}
+					<div class="mt-3 space-y-2">
+						{#if hlState.duplicates.length > 0}
+							<div class="alert alert-warning py-2 px-3 text-xs shadow-sm flex items-start gap-2" role="alert">
+								<svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-4 w-4 mt-0.5" fill="none" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+								</svg>
+								<div>
+									<p class="font-bold">Duplicate weapon names in grid:</p>
+									<p>Repeated weapons: <span class="font-mono">{hlState.duplicates.join(', ')}</span>. Mainhand slot is ignored.</p>
+								</div>
+							</div>
+						{/if}
+
+						{#if hlState.ineligible.length > 0}
+							<div class="alert alert-warning py-2 px-3 text-xs shadow-sm flex items-start gap-2" role="alert">
+								<svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-4 w-4 mt-0.5" fill="none" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+								</svg>
+								<div>
+									<p class="font-bold">Ineligible Highlander weapons in grid:</p>
+									<p>The following weapons cannot be used in a Highlander grid: <span class="font-mono">{hlState.ineligible.map(w => w.name).join(', ')}</span>.</p>
+								</div>
+							</div>
+						{/if}
+
+						{#if hlState.ready}
+							<div class="alert alert-success py-2 px-3 text-xs shadow-sm flex items-center gap-2" role="status">
+								<svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-4 w-4" fill="none" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+								</svg>
+								<span class="font-bold">Grid matches all Highlander requirements (unique names and eligible weapons).</span>
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/if}

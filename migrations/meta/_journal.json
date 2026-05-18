@@ -99,6 +99,13 @@
       "when": 1779079200000,
       "tag": "0013_character_wiki_details",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1779087454258,
+      "tag": "0014_luxuriant_pestilence",
+      "breakpoints": true
     }
   ]
 }

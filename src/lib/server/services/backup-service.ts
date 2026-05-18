@@ -1,5 +1,5 @@
 export const BACKUP_TYPE = 'mikhagbf_d1_full_backup';
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 export const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 
 type TableDefinition = {
@@ -59,7 +59,16 @@ export const BACKUP_TABLES = [
 	},
 	{
 		name: 'grids',
-		columns: ['id', 'name', 'element', 'category', 'created_at', 'updated_at']
+		columns: [
+			'id',
+			'name',
+			'element',
+			'category',
+			'highlander_enabled',
+			'highlander_reason',
+			'created_at',
+			'updated_at'
+		]
 	},
 	{
 		name: 'grid_weapons',
