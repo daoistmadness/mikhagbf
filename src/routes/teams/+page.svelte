@@ -1,6 +1,7 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
+	import { replaceState } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
@@ -99,6 +100,27 @@
 		return { label: 'Complete', className: 'badge-success' };
 	}
 
+	function assignedCharacterName(team: Team, index: number) {
+		return slotCharacter(team, index)?.character.name ?? 'Empty';
+	}
+
+	function teamCharacterSummary(team: Team, indexes: number[]) {
+		const names = indexes
+			.map((index) => slotCharacter(team, index)?.character.name)
+			.filter(Boolean) as string[];
+		return names.length > 0 ? names.join(', ') : 'Empty';
+	}
+
+	function setupSummaryItems(team: Team) {
+		return [
+			{ label: 'MC', value: team.mcClass?.trim() || 'Missing' },
+			{ label: 'Grid', value: team.grid?.name ?? 'Missing' },
+			{ label: 'Front', value: teamCharacterSummary(team, [0, 1, 2]) },
+			{ label: 'Back', value: teamCharacterSummary(team, [3, 4]) },
+			{ label: 'Mainhand', value: team.mainhandNote?.trim() || 'Not set' }
+		];
+	}
+
 	onMount(loadData);
 
 	async function loadOwnedCharacters() {
@@ -140,8 +162,10 @@
 		const teamId = Number(params.get('team_id'));
 
 		if (element && elements.includes(element)) {
-			activeElement = element;
+			setActiveElement(element, false);
 			if (!showCreate) form = emptyForm(element);
+		} else if (element) {
+			setActiveElement('Earth');
 		}
 
 		if (Number.isInteger(teamId) && teamId > 0) {
@@ -161,6 +185,20 @@
 		form = emptyForm(element);
 		form.gridId = gridsByElement[element]?.[0]?.id ?? null;
 		showCreate = true;
+	}
+
+	function setActiveElement(element: string, syncUrl = true) {
+		if (!elements.includes(element)) return;
+		activeElement = element;
+		if (!showCreate) form = emptyForm(element);
+		if (syncUrl) syncElementUrl(element);
+	}
+
+	function syncElementUrl(element: string) {
+		const url = new URL(window.location.href);
+		url.searchParams.set('element', element);
+		url.searchParams.delete('team_id');
+		replaceState(`${url.pathname}?${url.searchParams.toString()}`, {});
 	}
 
 	function updateFormElement(element: string) {
@@ -283,7 +321,7 @@
 		</button>
 	</div>
 
-	<ElementSwitcher active={activeElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { activeElement = element; if (!showCreate) form = emptyForm(element); }} />
+	<ElementSwitcher active={activeElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => setActiveElement(element)} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
 
 	{#if actionError}
@@ -426,7 +464,7 @@
 		<div class="space-y-3">
 			{#each filteredTeams as team (team.id)}
 				<div class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
-					<button class="min-h-14 w-full p-4 text-left transition-colors hover:bg-base-200/50" on:click={() => toggle(team.id)} aria-expanded={expandedIds.includes(team.id)} aria-label={`${expandedIds.includes(team.id) ? 'Collapse' : 'Expand'} ${team.name} team details`}>
+					<button class="min-h-14 w-full p-4 text-left transition-colors hover:bg-base-200/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" on:click={() => toggle(team.id)} aria-expanded={expandedIds.includes(team.id)} aria-controls={`team-details-${team.id}`} aria-label={`${expandedIds.includes(team.id) ? 'Collapse' : 'Expand'} ${team.name} team details`}>
 						<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 							<div class="flex min-w-0 items-start gap-3">
 								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 transition-transform mt-0.5 shrink-0 {expandedIds.includes(team.id) ? 'rotate-90' : ''}" aria-hidden="true">
@@ -435,6 +473,17 @@
 								<div class="min-w-0">
 									<h2 class="font-bold text-base-content">{team.name}</h2>
 									<p class="text-xs text-base-content/70">{team.mcClass || 'No MC class'} {team.grid ? `• ${team.grid.name}${team.grid.category ? ` (${team.grid.category})` : ''}` : '• No linked grid'}</p>
+									<div class="mt-3 flex flex-wrap gap-1.5">
+										{#each setupSummaryItems(team) as item (item.label)}
+											<span class="badge badge-outline max-w-full border-base-300 bg-base-100 text-xs font-medium">
+												<span class="font-bold">{item.label}:</span>
+												<span class="ml-1 max-w-44 truncate">{item.value}</span>
+											</span>
+										{/each}
+										{#if teamStatus(team).label !== 'Complete'}
+											<span class="badge badge-warning text-xs font-bold">Incomplete setup</span>
+										{/if}
+									</div>
 								</div>
 							</div>
 							<div class="flex flex-wrap items-center gap-2">
@@ -450,13 +499,13 @@
 					</button>
 
 					{#if expandedIds.includes(team.id)}
-						<div class="border-t border-base-200 p-4 space-y-4">
+						<div id={`team-details-${team.id}`} class="border-t border-base-200 p-4 space-y-4">
 							<div class="grid grid-cols-1 gap-3 lg:grid-cols-5">
 								{#each [0, 1, 2, 3, 4] as index (index)}
 									{@const assigned = slotCharacter(team, index)}
 									<div class="border rounded-lg p-3 {index <= 2 ? 'bg-primary/10 border-primary/30' : 'bg-base-200/60 border-base-300'}">
 										<p class="text-xs font-bold mb-1 {index <= 2 ? 'text-primary' : 'text-base-content/70'}">{slotLabel(index)}</p>
-										<p class="text-sm font-semibold text-base-content">{assigned?.character.name ?? 'Empty'}</p>
+										<p class="text-sm font-semibold text-base-content">{assignedCharacterName(team, index)}</p>
 										{#if assigned}
 											<p class="text-xs text-base-content/70">{assigned.character.element}{assigned.isEssential ? ' • Essential' : ''}</p>
 										{/if}

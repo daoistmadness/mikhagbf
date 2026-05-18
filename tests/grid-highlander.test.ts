@@ -1,8 +1,62 @@
 import { expect, test, describe } from 'bun:test';
+import { evaluateHighlanderGrid } from '../src/lib/server/services/highlander';
 
-const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const BASE_URL = process.env.BASE_URL;
+const describeLiveApi = BASE_URL ? describe : describe.skip;
 
-describe('Grid Highlander Configuration API', () => {
+describe('Highlander duplicate evaluation', () => {
+  test('disabled Highlander produces no duplicate/readiness fields', () => {
+    expect(
+      evaluateHighlanderGrid(false, [
+        { slotType: 'basic', weapon: { name: 'Colossus Cane Omega', isHighlanderEligible: true } },
+        { slotType: 'basic', weapon: { name: 'Colossus Cane Omega', isHighlanderEligible: true } }
+      ])
+    ).toEqual({ enabled: false });
+  });
+
+  test('enabled Highlander ignores Mainhand and checks basic plus extra slots', () => {
+    const result = evaluateHighlanderGrid(
+      true,
+      [
+        { slotType: 'mainhand', weapon: { name: 'Wilnas Finger', isHighlanderEligible: true } },
+        { slotType: 'basic', weapon: { name: 'Wilnas Finger', isHighlanderEligible: true } },
+        { slotType: 'extra', weapon: { name: 'Wilnas Finger', isHighlanderEligible: true } }
+      ],
+      '  Caim backline  '
+    );
+
+    expect(result).toEqual({
+      enabled: true,
+      reason: 'Caim backline',
+      ready: false,
+      duplicate_weapon_names: ['Wilnas Finger'],
+      ignored_slots: ['mainhand']
+    });
+  });
+
+  test('duplicate matching trims whitespace without grouping different weapon names', () => {
+    const result = evaluateHighlanderGrid(true, [
+      { slotType: 'basic', weapon: { name: ' Colossus Cane Omega ', isHighlanderEligible: true } },
+      { slotType: 'basic', weapon: { name: 'Colossus Cane Omega', isHighlanderEligible: true } },
+      { slotType: 'extra', weapon: { name: 'Colossus Cane Omega Mk II', isHighlanderEligible: true } }
+    ]);
+
+    expect(result.duplicate_weapon_names).toEqual(['Colossus Cane Omega']);
+    expect(result.ready).toBe(false);
+  });
+
+  test('eligible unique basic and extra slots are ready', () => {
+    const result = evaluateHighlanderGrid(true, [
+      { slotType: 'basic', weapon: { name: 'Colossus Cane Omega', isHighlanderEligible: true } },
+      { slotType: 'extra', weapon: { name: 'Al-Abad', isHighlanderEligible: true } }
+    ]);
+
+    expect(result.ready).toBe(true);
+    expect(result.duplicate_weapon_names).toEqual([]);
+  });
+});
+
+describeLiveApi('Grid Highlander Configuration API', () => {
   test('creates, fetches, updates, and deletes grid with Highlander configuration', async () => {
     // 1. Create a grid with Highlander enabled and a reason
     const createRes = await fetch(`${BASE_URL}/api/grids`, {

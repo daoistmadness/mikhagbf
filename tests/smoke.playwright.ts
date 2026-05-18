@@ -59,6 +59,66 @@ async function expectStableControl(page: Page, control: string) {
 	await expect(page.getByText(control, { exact: true }).first()).toBeVisible();
 }
 
+async function apiJson<T>(page: Page, path: string, init?: Parameters<Page['request']['fetch']>[1]): Promise<T> {
+	const response = await page.request.fetch(path, init);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()) as T;
+}
+
+async function createFireGrid(page: Page, name: string) {
+	const body = await apiJson<{ data: { id: number; name: string } }>(page, '/api/grids', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		data: { element: 'Fire', name, category: 'QA' } as any
+	});
+	return body.data;
+}
+
+function escapeRegex(value: string) {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function deleteFireGrid(page: Page, id: number) {
+	const response = await page.request.fetch('/api/grids/Fire', {
+		method: 'DELETE',
+		headers: { 'Content-Type': 'application/json' },
+		data: { id }
+	});
+	if (!response.ok() && response.status() !== 404) {
+		console.warn(`Failed to clean up Fire grid ${id}: ${response.status()} ${await response.text()}`);
+	}
+}
+
+async function deleteTeam(page: Page, id: number) {
+	const response = await page.request.fetch('/api/teams', {
+		method: 'DELETE',
+		headers: { 'Content-Type': 'application/json' },
+		data: { id }
+	});
+	if (!response.ok() && response.status() !== 404) {
+		console.warn(`Failed to clean up team ${id}: ${response.status()} ${await response.text()}`);
+	}
+}
+
+async function firstOwned<T>(page: Page, path: string): Promise<T | null> {
+	const body = await apiJson<{ data: T[] }>(page, path);
+	return body.data[0] ?? null;
+}
+
+async function chooseFirstSearchableOption(page: Page, label: string, search?: string) {
+	await page.getByRole('button', { name: label }).click();
+	const listbox = page.getByRole('listbox');
+	await expect(listbox).toBeVisible();
+	if (search) {
+		await page.getByLabel(`${label} search`).fill(search);
+		await expect(listbox.getByRole('option', { name: new RegExp(escapeRegex(search), 'i') }).first()).toBeVisible();
+	} else {
+		await expect(listbox.getByRole('option').first()).toBeVisible();
+	}
+	await page.keyboard.press('Enter');
+	await expect(listbox).toBeHidden();
+}
+
 test('app shell loads with stable navigation', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'domcontentloaded' });
 
@@ -99,6 +159,130 @@ test('SearchableSelect opens on the teams page', async ({ page }) => {
 
 	await expect(page.getByRole('listbox')).toBeVisible();
 	await expect(page.getByLabel('Linked grid search')).toBeVisible();
+});
+
+test('Fire grid builder supports create, edit, slot assignment, Highlander toggle, and linked delete protection', async ({ page }) => {
+	const weapon = await firstOwned<{ id: number }>(page, '/api/weapons?owned=true');
+	const summon = await firstOwned<{ id: number }>(page, '/api/summons?owned=true');
+	const character = await firstOwned<{ id: number }>(page, '/api/characters?owned=true&limit=1');
+	test.skip(!weapon || !summon || !character, 'Fire grid/team smoke test requires at least one owned weapon, summon, and character.');
+
+	const stamp = Date.now();
+	const grid = await createFireGrid(page, `Fire QA Grid ${stamp}`);
+	let teamId: number | null = null;
+
+	try {
+		await page.goto(`/grids/Fire?grid_id=${grid.id}`, { waitUntil: 'domcontentloaded' });
+		await expect(page.getByRole('heading', { name: /Fire Grids/i })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Weapon Summary' })).toBeVisible();
+
+		await page.getByRole('textbox', { name: 'Grid name' }).fill(`Fire QA Grid Edited ${stamp}`);
+		await page.getByRole('textbox', { name: 'Grid category' }).fill('FA QA');
+		await page.getByRole('button', { name: 'Save grid name and category' }).click();
+		await expect(page.getByText('Grid details saved.')).toBeVisible();
+
+		await page.getByRole('button', { name: /Jump to B1 weapon slot/i }).click();
+		await chooseFirstSearchableOption(page, 'Basic weapon slot 1');
+		await expect(page.getByText('Weapon slot saved.')).toBeVisible();
+
+		await chooseFirstSearchableOption(page, 'Main summon');
+		await expect(page.getByText('Summon slot saved.')).toBeVisible();
+
+		await page.getByLabel('Enable Highlander checking for this grid').check();
+		await expect(page.getByLabel('Highlander activation reason')).toBeVisible();
+		await page.getByLabel('Highlander activation reason').fill('QA explicit Highlander check');
+		await page.getByRole('button', { name: 'Save grid name and category' }).click();
+		await expect(page.getByText('Grid details saved.')).toBeVisible();
+
+		const teamBody = await apiJson<{ data: { id: number } }>(page, '/api/teams', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			data: {
+				name: `Fire Linked Delete QA ${stamp}`,
+				element: 'Fire',
+				type: 'FA',
+				mc_class: 'Manadiver',
+				mc_skills: ['Wild Magica'],
+				mainhand_note: 'QA mainhand',
+				grid_id: grid.id,
+				characters: [{ slotIndex: 0, characterId: character!.id, isEssential: true }]
+			} as any
+		});
+		teamId = teamBody.data.id;
+
+		await page.reload({ waitUntil: 'domcontentloaded' });
+		await page.getByRole('button', { name: /Review delete safety/i }).click();
+		await expect(page.getByRole('heading', { name: /Delete Fire QA Grid Edited/i })).toBeVisible();
+		await expect(page.getByText('Deletion blocked because this grid is linked to teams.')).toBeVisible();
+		await expect(page.getByText(`Fire Linked Delete QA ${stamp}`)).toBeVisible();
+		await expect(page.getByRole('button', { name: /Confirm delete/i })).toBeDisabled();
+	} finally {
+		if (teamId) await deleteTeam(page, teamId);
+		await deleteFireGrid(page, grid.id);
+	}
+});
+
+test('Fire teams page persists URL element and summarizes collapsed cards', async ({ page }) => {
+	const character = await firstOwned<{ id: number; name: string }>(page, '/api/characters?owned=true&limit=1');
+	test.skip(!character, 'Fire team smoke test requires at least one owned character.');
+
+	const stamp = Date.now();
+	const grid = await createFireGrid(page, `Fire Team QA Grid ${stamp}`);
+	let teamId: number | null = null;
+
+	try {
+		await page.goto('/teams?element=Fire', { waitUntil: 'domcontentloaded' });
+		await expect(page.getByRole('button', { name: 'Fire, selected' })).toBeVisible();
+		await page.reload({ waitUntil: 'domcontentloaded' });
+		await expect(page.getByRole('button', { name: 'Fire, selected' })).toBeVisible();
+
+		await page.goto('/teams?element=InvalidElement', { waitUntil: 'domcontentloaded' });
+		await expect(page.getByRole('button', { name: 'Earth, selected' })).toBeVisible();
+		await expect(page).toHaveURL(/\/teams\?element=Earth$/);
+		await page.goto('/teams?element=Fire', { waitUntil: 'domcontentloaded' });
+
+		await page.getByRole('button', { name: 'Water' }).click();
+		await expect(page).toHaveURL(/\/teams\?element=Water$/);
+		await page.getByRole('button', { name: 'Fire' }).click();
+		await expect(page).toHaveURL(/\/teams\?element=Fire$/);
+
+		await page.getByRole('button', { name: 'New Team' }).click();
+		await page.getByLabel('Name').fill(`Fire Team QA ${stamp}`);
+		await chooseFirstSearchableOption(page, 'Linked grid', `Fire Team QA Grid ${stamp}`);
+		await page.getByLabel('MC Class').fill('Manadiver');
+		await page.getByLabel('Skill 1').fill('Wild Magica');
+		await page.getByLabel('Mainhand Note').fill('QA mainhand label');
+		await chooseFirstSearchableOption(page, 'Team slot Front 1');
+		await page.getByRole('button', { name: 'Save Team' }).click();
+		await expect(page.getByText('Team saved.')).toBeVisible();
+
+		const teamsBody = await apiJson<{ data: Array<{ id: number; name: string }> }>(page, '/api/teams?element=Fire');
+		teamId = teamsBody.data.find((team) => team.name === `Fire Team QA ${stamp}`)?.id ?? null;
+
+		const card = page.getByRole('button', { name: new RegExp(`Expand Fire Team QA ${stamp} team details`) });
+		await expect(card).toBeVisible();
+		await expect(card.getByText('MC:')).toBeVisible();
+		await expect(card.getByText('Grid:')).toBeVisible();
+		await expect(card.getByText('Front:')).toBeVisible();
+		await expect(card.getByText('Back:')).toBeVisible();
+		await expect(card.getByText('Mainhand:')).toBeVisible();
+		await expect(card.getByText('QA mainhand label')).toBeVisible();
+	} finally {
+		if (teamId) await deleteTeam(page, teamId);
+		await deleteFireGrid(page, grid.id);
+	}
+});
+
+test('Fire grid and teams pages render in mobile and manual night theme compatibility smoke', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/grids/Fire', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /Fire Grids/i })).toBeVisible();
+
+	await page.goto('/teams?element=Fire', { waitUntil: 'domcontentloaded' });
+	await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'night'));
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
+	await expect(page.getByRole('heading', { name: /^Teams$/i })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Fire, selected' })).toBeVisible();
 });
 
 test('roster pages expose stable filter controls', async ({ page }) => {

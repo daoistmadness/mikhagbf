@@ -40,12 +40,17 @@
 		highlanderReason: string | null;
 		teamCount: number;
 	};
+	type LinkedTeam = { id: number; name: string; element: string; type: string; gridId: number | null };
 
 	let loading = true;
 	let error: string | null = null;
 	let actionError: string | null = null;
 	let savingMeta = false;
 	let deleting = false;
+	let deleteDialog: HTMLDialogElement | null = null;
+	let linkedTeams: LinkedTeam[] = [];
+	let loadingLinkedTeams = false;
+	let deleteModalError: string | null = null;
 
 	let weaponPool: Weapon[] = [];
 	let summonPool: Summon[] = [];
@@ -120,6 +125,22 @@
 		duplicates: duplicateWeaponNames,
 		ineligible: ineligibleWeapons
 	};
+
+	$: visualWeaponSlots = [
+		{ label: 'MH', slotType: 'mainhand' as WeaponSlotType, slotIndex: 0, slot: gridState.weapons.mainhand[0] },
+		{ label: 'B1', slotType: 'basic' as WeaponSlotType, slotIndex: 0, slot: gridState.weapons.basic[0] },
+		{ label: 'B2', slotType: 'basic' as WeaponSlotType, slotIndex: 1, slot: gridState.weapons.basic[1] },
+		{ label: 'B3', slotType: 'basic' as WeaponSlotType, slotIndex: 2, slot: gridState.weapons.basic[2] },
+		{ label: 'EX1', slotType: 'extra' as WeaponSlotType, slotIndex: 0, slot: gridState.weapons.extra[0] },
+		{ label: 'B4', slotType: 'basic' as WeaponSlotType, slotIndex: 3, slot: gridState.weapons.basic[3] },
+		{ label: 'B5', slotType: 'basic' as WeaponSlotType, slotIndex: 4, slot: gridState.weapons.basic[4] },
+		{ label: 'B6', slotType: 'basic' as WeaponSlotType, slotIndex: 5, slot: gridState.weapons.basic[5] },
+		{ label: 'EX2', slotType: 'extra' as WeaponSlotType, slotIndex: 1, slot: gridState.weapons.extra[1] },
+		{ label: 'B7', slotType: 'basic' as WeaponSlotType, slotIndex: 6, slot: gridState.weapons.basic[6] },
+		{ label: 'B8', slotType: 'basic' as WeaponSlotType, slotIndex: 7, slot: gridState.weapons.basic[7] },
+		{ label: 'B9', slotType: 'basic' as WeaponSlotType, slotIndex: 8, slot: gridState.weapons.basic[8] },
+		{ label: 'EX3', slotType: 'extra' as WeaponSlotType, slotIndex: 2, slot: gridState.weapons.extra[2] }
+	];
 
 	async function loadData(el: string, requestedGridId: number | null = null) {
 		loading = true;
@@ -225,21 +246,57 @@
 		}
 	}
 
+	async function refreshLinkedTeams() {
+		if (!currentGrid) return;
+		loadingLinkedTeams = true;
+		linkedTeams = [];
+		try {
+			const res = await apiFetch<{ data: LinkedTeam[] }>(`/api/teams?element=${element}`);
+			linkedTeams = (res.data ?? []).filter((team) => team.gridId === currentGrid?.id);
+		} catch (err: any) {
+			deleteModalError = err.message || 'Failed to check linked teams';
+		} finally {
+			loadingLinkedTeams = false;
+		}
+	}
+
+	async function openDeleteDialog() {
+		if (!currentGrid) return;
+		actionError = null;
+		deleteModalError = null;
+		deleteDialog?.showModal();
+		await refreshLinkedTeams();
+	}
+
 	async function deleteGrid() {
-		if (!currentGrid || !confirm(`Delete ${currentGrid.name}?`)) return;
+		if (!currentGrid || linkedTeams.length > 0) return;
 		deleting = true;
 		actionError = null;
+		deleteModalError = null;
 		try {
-			await apiFetch(`/api/grids/${element}`, {
+			const response = await fetch(`/api/grids/${element}`, {
 				method: 'DELETE',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ id: currentGrid.id })
 			});
+			if (!response.ok) {
+				let message = `HTTP Error ${response.status}: ${response.statusText}`;
+				try {
+					const data = await response.json() as { error?: unknown };
+					if (typeof data.error === 'string') message = data.error;
+				} catch {
+					// Keep the status-derived fallback when the error body is not JSON.
+				}
+				deleteModalError = message;
+				if (response.status === 409) await refreshLinkedTeams();
+				return;
+			}
 			const nextGrid = gridList.find((grid) => grid.id !== currentGrid?.id);
 			if (nextGrid) selectGrid(nextGrid.id);
 			else await loadData(element, null);
+			deleteDialog?.close();
 		} catch (err: any) {
-			actionError = err.message || 'Failed to delete grid';
+			deleteModalError = err.message || 'Failed to delete grid';
 		} finally {
 			deleting = false;
 		}
@@ -419,15 +476,47 @@
 	}
 
 	function selectedWeaponLabel(slot: GridSlot) {
-		if (!slot) return 'Empty slot';
+		if (!slot) return 'Empty';
 		const weapon = weaponPool.find((item) => item.id === slot.id);
 		return weapon ? `${weapon.name} (${slot.stars}★)` : `Weapon #${slot.id} (${slot.stars}★)`;
 	}
 
 	function selectedSummonLabel(slot: GridSlot) {
-		if (!slot) return 'Empty slot';
+		if (!slot) return 'Empty';
 		const summon = summonPool.find((item) => item.id === slot.id);
 		return summon ? `${summon.name} (${slot.stars}★)` : `Summon #${slot.id} (${slot.stars}★)`;
+	}
+
+	function selectedWeaponCopySummary(slot: GridSlot) {
+		if (!slot) return 'Empty';
+		const weapon = weaponPool.find((item) => item.id === slot.id);
+		const matchingCopies = weapon?.copies.filter((item) => item.stars === slot.stars) ?? [];
+		const copy = matchingCopies[0];
+		if (!copy) return `${slot.stars} stars`;
+		const details = [
+			`${copy.stars} stars`,
+			copy.quantity ? `${copy.quantity} copy${copy.quantity === 1 ? '' : 'ies'}` : 'copy tracked',
+			copy.awakeningType && copy.awakeningType !== 'None' ? `${copy.awakeningType} awakening ${copy.awakeningLevel ?? 0}` : ''
+		].filter(Boolean).join(' · ');
+		if (matchingCopies.length > 1) return `Multiple matching copies · Copy info may vary · ${details}`;
+		return details;
+	}
+
+	function weaponControlId(slotType: WeaponSlotType, slotIndex: number) {
+		if (slotType === 'mainhand') return 'weapon-mainhand';
+		return `weapon-${slotType}-${slotIndex}`;
+	}
+
+	function focusWeaponSlot(slotType: WeaponSlotType, slotIndex: number) {
+		const id = weaponControlId(slotType, slotIndex);
+		document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		document.getElementById(id)?.focus({ preventScroll: true });
+	}
+
+	function visualWeaponSlotClass(slotType: WeaponSlotType) {
+		const base = 'min-h-20 rounded-lg border p-2 text-left text-base-content transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+		if (slotType === 'mainhand') return `${base} border-primary/30 bg-primary/5 ring-1 ring-primary/20 hover:bg-primary/10`;
+		return `${base} border-base-300 bg-base-200 hover:bg-base-300`;
 	}
 
 	function nextEmptyIndex(slots: GridSlot[], slotIndex: number) {
@@ -550,7 +639,7 @@
 						New
 					</button>
 				</div>
-				<button on:click={deleteGrid} disabled={!currentGrid || deleting} class="btn btn-error btn-outline btn-sm col-span-1 h-10 font-bold lg:col-span-1 sm:h-8" aria-label={`Delete selected ${element} grid`}>
+				<button on:click={openDeleteDialog} disabled={!currentGrid || deleting} class="btn btn-error btn-outline btn-sm col-span-1 h-10 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 lg:col-span-1 sm:h-8" aria-label={`Review delete safety for selected ${element} grid`}>
 					{deleting ? 'Deleting' : 'Delete'}
 				</button>
 			</div>
@@ -566,6 +655,65 @@
 			<button on:click={() => actionError = null} class="btn btn-ghost btn-xs btn-circle" aria-label="Dismiss grid error">&times;</button>
 		</div>
 	{/if}
+
+	<dialog bind:this={deleteDialog} class="modal" aria-labelledby="delete-grid-title" aria-describedby="delete-grid-description">
+		<div class="modal-box max-w-lg border border-base-300 bg-base-100 text-base-content">
+			<h2 id="delete-grid-title" class="text-lg font-bold">Delete {currentGrid?.name ?? 'grid'}?</h2>
+			<p id="delete-grid-description" class="mt-2 text-sm text-base-content/70">
+				This checks whether teams still link to the selected grid before any delete request is sent.
+			</p>
+
+			{#if loadingLinkedTeams}
+				<div class="mt-4 flex items-center gap-3 text-sm" role="status">
+					<span class="loading loading-spinner loading-sm"></span>
+					<span>Checking linked teams...</span>
+				</div>
+			{:else if deleteModalError || linkedTeams.length > 0}
+				<div class="alert alert-warning mt-4 items-start text-sm" role="alert">
+					<div>
+						{#if linkedTeams.length > 0}
+							<p class="font-bold">Deletion blocked because this grid is linked to teams.</p>
+							<p>Unlink or move these teams before deleting the grid:</p>
+							<ul class="mt-2 list-disc space-y-1 pl-5">
+								{#each linkedTeams as team (team.id)}
+									<li>{team.name} <span class="badge badge-outline badge-sm">{team.type}</span></li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="font-bold">Grid could not be deleted.</p>
+						{/if}
+						{#if deleteModalError}
+							<p class="mt-2">{deleteModalError}</p>
+						{/if}
+					</div>
+				</div>
+			{:else}
+				<div class="alert alert-warning mt-4 items-start text-sm" role="alert">
+					<div>
+						<p class="font-bold">No linked teams were found.</p>
+						<p>Deleting this grid will remove its weapon and summon slot assignments.</p>
+					</div>
+				</div>
+			{/if}
+
+			<div class="modal-action">
+				<form method="dialog">
+					<button class="btn btn-outline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Cancel</button>
+				</form>
+				<button
+					on:click={deleteGrid}
+					disabled={loadingLinkedTeams || linkedTeams.length > 0 || deleting}
+					class="btn btn-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+					aria-label={`Confirm delete ${currentGrid?.name ?? 'selected grid'}`}
+				>
+					{deleting ? 'Deleting' : 'Delete grid'}
+				</button>
+			</div>
+		</div>
+		<form method="dialog" class="modal-backdrop">
+			<button aria-label="Close delete grid dialog">close</button>
+		</form>
+	</dialog>
 
 	{#if currentGrid}
 		<div class="card bg-base-100 border border-base-200 shadow-sm mt-3" id="highlander-config-card">
@@ -665,6 +813,35 @@
 			</div>
 		</div>
 	{:else}
+		<div class="card bg-base-100 border border-base-200 shadow-sm">
+			<div class="card-body p-3 sm:p-5">
+				<div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+					<div>
+						<h2 class="text-base font-bold text-base-content">Weapon Summary</h2>
+						<p class="text-xs text-base-content/60">Click a slot to jump to its detailed editor.</p>
+					</div>
+					<span class="badge badge-outline border-base-300 bg-base-100">{totalWeaponCount}/13 filled</span>
+				</div>
+				<div class="grid grid-cols-4 gap-2 sm:gap-3" aria-label={`${element} weapon summary`}>
+					{#each visualWeaponSlots as item (item.label)}
+						<button
+							type="button"
+							on:click={() => focusWeaponSlot(item.slotType, item.slotIndex)}
+							class={visualWeaponSlotClass(item.slotType)}
+							aria-label={`Jump to ${item.label} weapon slot, ${selectedWeaponLabel(item.slot)}`}
+						>
+							<span class="badge badge-sm {item.slotType === 'mainhand' ? 'badge-primary' : item.slotType === 'extra' ? 'badge-secondary' : 'badge-neutral'}">{item.label}</span>
+							{#if item.slotType === 'mainhand'}
+								<span class="mt-1 block text-[11px] font-bold uppercase tracking-wide text-primary">MC mainhand slot</span>
+							{/if}
+							<span class="mt-2 block truncate text-xs font-semibold">{selectedWeaponLabel(item.slot)}</span>
+							<span class="mt-1 block line-clamp-2 text-[11px] leading-4 text-base-content/65">{selectedWeaponCopySummary(item.slot)}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+		</div>
+
 		<div class="grid grid-cols-1 gap-6 xl:grid-cols-2 xl:gap-8 items-start">
 			<!-- Weapons Section -->
 			<div class="card bg-base-100 border border-base-200 shadow-sm">

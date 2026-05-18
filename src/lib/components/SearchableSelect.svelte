@@ -82,6 +82,10 @@
 		return -1;
 	}
 
+	function optionId(index: number) {
+		return `${listboxId}-option-${index}`;
+	}
+
 	async function openMenu() {
 		if (disabled) return;
 		open = true;
@@ -191,7 +195,7 @@
 		bind:this={triggerButton}
 		type="button"
 		id={controlId}
-		class="input input-bordered flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm text-base-content transition-colors disabled:cursor-not-allowed disabled:bg-base-200 disabled:text-base-content/40"
+		class="input input-bordered flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm text-base-content transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-base-200 disabled:text-base-content/40"
 		aria-label={ariaLabel ?? placeholder}
 		aria-haspopup="listbox"
 		aria-expanded={open}
@@ -218,6 +222,8 @@
 					class="input input-bordered input-sm min-h-10 w-full"
 					placeholder={searchPlaceholder}
 					aria-label={ariaLabel ? `${ariaLabel} search` : searchPlaceholder}
+					aria-controls={listboxId}
+					aria-activedescendant={highlightedIndex >= 0 ? optionId(highlightedIndex) : undefined}
 					oninput={handleSearchInput}
 					onkeydown={handleSearchKeydown}
 				/>
@@ -238,9 +244,10 @@
 						{#each filteredOptions as option, index (String(option.value))}
 							<button
 								type="button"
+								id={optionId(index)}
 								role="option"
 								aria-selected={sameValue(option.value, value)}
-								class={`flex min-h-11 w-full flex-col items-start gap-0.5 rounded px-3 py-2 text-left transition-colors ${
+								class={`flex min-h-11 w-full flex-col items-start gap-0.5 rounded px-3 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
 									index === highlightedIndex ? 'bg-primary/10 text-primary' : 'hover:bg-base-200 text-base-content'
 								} ${option.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
 								disabled={option.disabled}

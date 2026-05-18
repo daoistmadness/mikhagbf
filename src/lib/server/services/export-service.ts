@@ -14,6 +14,7 @@ import {
   weapons
 } from '../../../../schema';
 import { getRecurringTasks } from '$lib/server/recurring-tasks';
+import { evaluateHighlanderGrid } from '$lib/server/services/highlander';
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
@@ -71,33 +72,7 @@ function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeap
     sub_aura: gridSummonRows.filter((row) => row.slotType === 'sub_aura').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon }))
   };
 
-  let highlander: any;
-  if (!grid.highlanderEnabled) {
-    highlander = { enabled: false };
-  } else {
-    const poolRows = gridWeaponRows.filter((row) => row.slotType === 'basic' || row.slotType === 'extra');
-    const nameCounts = new Map<string, number>();
-    for (const row of poolRows) {
-      const name = row.weapon.name;
-      nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
-    }
-    const duplicates: string[] = [];
-    for (const [name, count] of nameCounts.entries()) {
-      if (count > 1) {
-        duplicates.push(name);
-      }
-    }
-    const allEligible = poolRows.every((row) => row.weapon.isHighlanderEligible);
-    const ready = poolRows.length > 0 && duplicates.length === 0 && allEligible;
-
-    highlander = {
-      enabled: true,
-      reason: grid.highlanderReason || null,
-      ready,
-      duplicate_weapon_names: duplicates,
-      ignored_slots: ['mainhand']
-    };
-  }
+  const highlander = evaluateHighlanderGrid(grid.highlanderEnabled, gridWeaponRows, grid.highlanderReason);
 
   return { id: grid.id, name: grid.name, element: grid.element, category: grid.category, created_at: grid.createdAt, updated_at: grid.updatedAt, highlander, weapons: weaponsBySlot, summons: summonsBySlot };
 }
@@ -162,14 +137,20 @@ function serializeTeam(team: typeof teams.$inferSelect, grid: typeof grids.$infe
     },
     characters: charactersRows
       .filter((row) => row.character && row.slotIndex !== null)
-      .map((row) => ({
-        slot_index: row.slotIndex!,
-        position: row.slotIndex! < 3 ? 'frontline' : row.slotIndex! < 5 ? 'backline' : 'sub',
-        character_id: row.character!.id,
-        character_name: row.character!.name,
-        element: row.character!.element,
-        is_essential: row.isEssential
-      }))
+      .map((row) =>
+        serializeTeamCharacter({ slotIndex: row.slotIndex!, isEssential: row.isEssential, character: row.character! })
+      )
+  };
+}
+
+function serializeTeamCharacter(row: { slotIndex: number; isEssential: boolean; character: typeof characters.$inferSelect }) {
+  return {
+    slot_index: row.slotIndex,
+    position: row.slotIndex < 3 ? 'frontline' : row.slotIndex < 5 ? 'backline' : 'sub',
+    character_id: row.character.id,
+    character_name: row.character.name,
+    element: row.character.element,
+    is_essential: row.isEssential
   };
 }
 
@@ -216,7 +197,11 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
   const teamsMap = new Map<number, any>();
   for (const row of teamRows) {
     if (!teamsMap.has(row.team.id)) teamsMap.set(row.team.id, serializeTeam(row.team, row.grid, [], gridWeaponsByGridId.get(row.grid?.id ?? -1) ?? [], gridSummonsByGridId.get(row.grid?.id ?? -1) ?? []));
-    if (row.character && row.slotIndex !== null) teamsMap.get(row.team.id).characters.push({ slotIndex: row.slotIndex, isEssential: row.isEssential, character: row.character });
+    if (row.character && row.slotIndex !== null) {
+      teamsMap.get(row.team.id).characters.push(
+        serializeTeamCharacter({ slotIndex: row.slotIndex, isEssential: Boolean(row.isEssential), character: row.character })
+      );
+    }
   }
   const formattedCharacters = allCharacters.map((character) => serializeCharacter(character, includeCharacterDetails));
   const teamsByElement = {} as Record<CombatElement, any[]>;

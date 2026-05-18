@@ -1,8 +1,9 @@
 import { expect, test, describe } from 'bun:test';
 
-const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const BASE_URL = process.env.BASE_URL;
+const describeLiveApi = BASE_URL ? describe : describe.skip;
 
-describe('API Validation', () => {
+describeLiveApi('API Validation', () => {
   describe('Characters', () => {
     test('POST /api/characters - missing name returns 400', async () => {
       const res = await fetch(`${BASE_URL}/api/characters`, {

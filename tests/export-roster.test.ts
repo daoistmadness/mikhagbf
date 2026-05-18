@@ -1,8 +1,9 @@
 import { expect, test, describe } from 'bun:test';
 
-const BASE_URL = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const BASE_URL = process.env.BASE_URL;
+const describeLiveApi = BASE_URL ? describe : describe.skip;
 
-describe('Roster export scopes', () => {
+describeLiveApi('Roster export scopes', () => {
   test('full export still works', async () => {
     const res = await fetch(`${BASE_URL}/api/export/roster`);
     expect(res.status).toBe(200);
