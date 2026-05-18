@@ -7,3 +7,4 @@ test-results/
 test-failure.png
 .sisyphus/
 scratch/
+static/

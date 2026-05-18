@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.1] - 2026-05-18
+
+### Added
+
+- **Optional & Intentional Highlander Checks**: Enabled grid-level Highlander tracking. Duplicates are calculated based on canonical weapon name matching, only when Highlander is explicitly enabled.
+- **Svelte UI Configuration Card**: Integrated a clean Highlander Configuration card beneath the grid metadata on `/grids/[element]`, featuring a toggle checkbox and a custom activation reason input field.
+- **Selective AI Export**: Refactored the `/api/export/roster` service to evaluate duplicate weapon details and readiness metrics only if `highlanderEnabled === true`. Outputs a clean, lightweight `"highlander": { "enabled": false }` if disabled to prevent downstream AI agent noise.
+- **Schema Version 3 Backup**: Promoted backup version to `3`, ensuring highlander grid settings are fully serialized/deserialized while preventing compatibility regression.
+- **Isolated Highlander Tests**: Created `tests/grid-highlander.test.ts` to fully verify the CRUD operations, whitespace trimming rules, and export shapes.
+
 ## [0.3.0] - 2026-05-18
 
 ### Added
