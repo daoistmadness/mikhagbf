@@ -38,13 +38,14 @@ export const GET: RequestHandler = async ({ platform, url }) => {
 
   const db = getDb(env);
   const includeUnowned = url.searchParams.get('include_unowned') === 'true';
+  const includeCharacterDetails = url.searchParams.get('include_character_details') === 'true';
 
-  if (scope === 'full') return json(await buildRosterExport(db, includeUnowned));
-  if (scope === 'owned-characters') return json(await buildOwnedCharactersExport(db));
+  if (scope === 'full') return json(await buildRosterExport(db, includeUnowned, includeCharacterDetails));
+  if (scope === 'owned-characters') return json(await buildOwnedCharactersExport(db, includeCharacterDetails));
   
   // Scopes below require element, which has been validated above
   const el = element as Element;
-  if (scope === 'characters') return json(await buildElementCharactersExport(db, el));
+  if (scope === 'characters') return json(await buildElementCharactersExport(db, el, includeCharacterDetails));
   if (scope === 'team') return json(await buildElementTeamExport(db, el));
-  return json(await buildElementPackageExport(db, el, includeUnowned));
+  return json(await buildElementPackageExport(db, el, includeUnowned, includeCharacterDetails));
 };

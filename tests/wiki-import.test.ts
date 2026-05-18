@@ -48,6 +48,7 @@ function createFakeDb(initial: { characters?: FakeRow[]; weapons?: FakeRow[]; su
 								} else {
 									const next = { ...store.rows[index] };
 									for (const [field, fieldValue] of Object.entries(args.set)) {
+										if (field === 'wikiDetails' && value[field] == null) continue;
 										next[field] = field in value ? value[field] : fieldValue;
 									}
 									store.rows[index] = next;
@@ -201,5 +202,113 @@ describe('GBF wiki import handlers', () => {
 		expect(response.status).toBe(200);
 		const matchingRows = sharedFakeDb.stores.get(characters)?.rows.filter((row) => row.name === 'Anila (Summer)') ?? [];
 		expect(matchingRows.some((row) => row.isOwned === true && row.element === 'Earth')).toBe(true);
+	});
+
+	test('characters import stores detailed wiki payloads', async () => {
+		resetFakeDb();
+		const [{ POST }] = await handlersPromise;
+
+		const wikiDetails = {
+			stats: {
+				max_hp: '1500',
+				max_atk: '10000',
+				element: 'Fire',
+				race: 'Draph',
+				style: 'Attack',
+				specialty: 'Spear / Axe',
+				exp_bonus: '10%',
+				gender: 'Female',
+				voice_actor: 'Aoi Yuki'
+			},
+			charge_attack: {
+				name: 'Solar Flare',
+				effect: 'Deals Fire damage to a foe.'
+			},
+			skills: [
+				{
+					name: 'Summer Mandate',
+					cooldown: '6 turns',
+					duration: '3 turns',
+					obtained_level: '45',
+					effect: 'Boosts all allies.'
+				}
+			],
+			support_skills: [
+				{
+					name: 'Zodiac Guardian',
+					obtained_level: '1',
+					effect: 'Boosts Fire allies.'
+				}
+			]
+		};
+
+		const response = await POST({
+			request: createRequest({
+				rows: [
+					{
+						title: {
+							id: '101',
+							name: 'Anila',
+							element: 'fire',
+							rarity: 'SSR',
+							series: 'Summer',
+							'style name': 'Summer',
+							wiki_details: wikiDetails
+						}
+					}
+				]
+			}),
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(response.status).toBe(200);
+		const row = sharedFakeDb.stores.get(characters)?.rows.find((item) => item.name === 'Anila (Summer)');
+		expect(row?.wikiDetails?.stats?.max_hp).toBe('1500');
+		expect(row?.wikiDetails?.charge_attack?.name).toBe('Solar Flare');
+		expect(row?.wikiDetails?.skills?.[0]?.cooldown).toBe('6 turns');
+		expect(row?.wikiDetails?.support_skills?.[0]?.effect).toBe('Boosts Fire allies.');
+	});
+
+	test('characters import preserves existing detailed wiki payloads when omitted', async () => {
+		const existingDetails = {
+			stats: { max_hp: '1500' },
+			charge_attack: { name: 'Solar Flare', effect: 'Deals Fire damage to a foe.' }
+		};
+		resetFakeDb({
+			characters: [
+				{
+					name: 'Anila (Summer)',
+					element: 'Fire',
+					version: 'Standard',
+					isOwned: false,
+					notes: '',
+					wikiDetails: existingDetails
+				}
+			]
+		});
+		const [{ POST }] = await handlersPromise;
+
+		const response = await POST({
+			request: createRequest({
+				rows: [
+					{
+						title: {
+							id: '101',
+							name: 'Anila',
+							element: 'earth',
+							rarity: 'SSR',
+							series: 'Summer',
+							'style name': 'Summer'
+						}
+					}
+				]
+			}),
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(response.status).toBe(200);
+		const row = sharedFakeDb.stores.get(characters)?.rows.find((item) => item.name === 'Anila (Summer)');
+		expect(row?.element).toBe('Earth');
+		expect(row?.wikiDetails).toEqual(existingDetails);
 	});
 });

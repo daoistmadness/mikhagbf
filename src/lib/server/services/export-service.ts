@@ -45,6 +45,19 @@ function byteLength(value: unknown) {
   return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
+function serializeCharacter(character: typeof characters.$inferSelect, includeCharacterDetails = false) {
+  const c = {
+    ...character,
+    is_owned: character.isOwned,
+    ...(includeCharacterDetails ? { wiki_details: character.wikiDetails } : {})
+  };
+  delete (c as any).isOwned;
+  delete (c as any).wikiDetails;
+  delete (c as any).createdAt;
+  delete (c as any).updatedAt;
+  return c;
+}
+
 function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeaponRow[], gridSummonRows: GridSummonRow[]) {
   const weaponsBySlot = {
     mainhand: gridWeaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, weapon: row.weapon })),
@@ -150,7 +163,7 @@ async function buildTeamExport(db: AppDb, element: CombatElement) {
   };
 }
 
-export async function buildRosterExport(db: AppDb, includeUnowned: boolean = false) {
+export async function buildRosterExport(db: AppDb, includeUnowned: boolean = false, includeCharacterDetails = false) {
   const [allCharacters, weaponRows, summonRows] = await Promise.all([db.select().from(characters), db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, eq(weapons.id, weaponCopies.weaponId)), db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, eq(summons.id, summonCopies.summonId))]);
   const recurringTasks = await getRecurringTasks(db, { frequency: 'all', includeDisabled: false });
   const recurringByFrequency = { daily: recurringTasks.filter((task) => task.frequency === 'daily'), weekly: recurringTasks.filter((task) => task.frequency === 'weekly'), monthly: recurringTasks.filter((task) => task.frequency === 'monthly') };
@@ -179,13 +192,7 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
     if (!teamsMap.has(row.team.id)) teamsMap.set(row.team.id, serializeTeam(row.team, row.grid, [], gridWeaponsByGridId.get(row.grid?.id ?? -1) ?? [], gridSummonsByGridId.get(row.grid?.id ?? -1) ?? []));
     if (row.character && row.slotIndex !== null) teamsMap.get(row.team.id).characters.push({ slotIndex: row.slotIndex, isEssential: row.isEssential, character: row.character });
   }
-  const formattedCharacters = allCharacters.map((character) => {
-    const c = { ...character, is_owned: character.isOwned };
-    delete (c as any).isOwned;
-    delete (c as any).createdAt;
-    delete (c as any).updatedAt;
-    return c;
-  });
+  const formattedCharacters = allCharacters.map((character) => serializeCharacter(character, includeCharacterDetails));
   const teamsByElement = {} as Record<CombatElement, any[]>;
   for (const element of combatElements) {
     teamsByElement[element] = [];
@@ -272,7 +279,7 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
   return payload;
 }
 
-export async function buildOwnedCharactersExport(db: AppDb) {
+export async function buildOwnedCharactersExport(db: AppDb, includeCharacterDetails = false) {
   const rows = await db.select().from(characters).where(eq(characters.isOwned, true));
   const charactersByElement = {} as Record<CombatElement, any[]>;
   for (const element of combatElements) {
@@ -280,7 +287,7 @@ export async function buildOwnedCharactersExport(db: AppDb) {
   }
   for (const character of rows) {
     if (character.element in charactersByElement) {
-      charactersByElement[character.element as CombatElement].push(character);
+      charactersByElement[character.element as CombatElement].push(serializeCharacter(character, includeCharacterDetails));
     }
   }
 
@@ -304,7 +311,7 @@ export async function buildOwnedCharactersExport(db: AppDb) {
   };
 }
 
-export async function buildElementCharactersExport(db: AppDb, element: CombatElement) {
+export async function buildElementCharactersExport(db: AppDb, element: CombatElement, includeCharacterDetails = false) {
   const rows = await db.select().from(characters).where(eq(characters.element, element));
   const ownedCount = rows.filter((c) => c.isOwned).length;
 
@@ -321,7 +328,7 @@ export async function buildElementCharactersExport(db: AppDb, element: CombatEle
       total_characters: rows.length,
       owned_characters: ownedCount
     },
-    characters: rows
+    characters: rows.map((character) => serializeCharacter(character, includeCharacterDetails))
   };
 }
 
@@ -354,7 +361,7 @@ export async function buildElementTeamExport(db: AppDb, element: CombatElement) 
   };
 }
 
-export async function buildElementPackageExport(db: AppDb, element: CombatElement, includeUnowned: boolean = false) {
+export async function buildElementPackageExport(db: AppDb, element: CombatElement, includeUnowned: boolean = false, includeCharacterDetails = false) {
   const [charactersForElement, teamExport, gridsForElement] = await Promise.all([
     db.select().from(characters).where(eq(characters.element, element)),
     buildTeamExport(db, element),
@@ -423,7 +430,7 @@ export async function buildElementPackageExport(db: AppDb, element: CombatElemen
       has_team: !!teamExport,
       has_grid: !!grid
     },
-    characters: charactersForElement,
+    characters: charactersForElement.map((character) => serializeCharacter(character, includeCharacterDetails)),
     team: teamExport ?? {
       id: 0,
       element,

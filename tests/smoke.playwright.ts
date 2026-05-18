@@ -90,6 +90,7 @@ test('SearchableSelect opens on the teams page', async ({ page }) => {
 	await page.goto('/teams', { waitUntil: 'domcontentloaded' });
 
 	await expect(page.getByRole('heading', { name: /^Teams$/i })).toBeVisible();
+	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: 'New Team' }).click();
 
 	const gridSelect = page.getByRole('button', { name: 'Linked grid' });

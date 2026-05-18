@@ -88,6 +88,7 @@ export const characters = sqliteTable('characters', {
   version: text('version', { enum: characterVersions }).notNull(),
   notes: text('notes').notNull().default(''),
   isOwned: integer('is_owned', { mode: 'boolean' }).notNull().default(false),
+  wikiDetails: text('wiki_details', { mode: 'json' }).$type<Record<string, unknown> | null>(),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({

@@ -3,6 +3,7 @@ import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { characters } from '../../../../../../schema';
 import { buildCharacterDisplayName, mapCharacterVersion, mapElement } from '$lib/utils';
+import { normalizeCharacterWikiDetailsPayload, type CharacterWikiDetails } from '$lib/wiki-character-details';
 import {
   chunkArray,
   createImportFailureResponse,
@@ -24,10 +25,14 @@ type CargoCharacterTitle = {
   series?: string | null;
   style_name?: string | null;
   'style name'?: string | null;
+  wiki_details?: CharacterWikiDetails | null;
+  wikiDetails?: CharacterWikiDetails | null;
 };
 
 type CargoCharacterRow = {
   title?: CargoCharacterTitle;
+  wiki_details?: CharacterWikiDetails | null;
+  wikiDetails?: CharacterWikiDetails | null;
 };
 
 type ImportBody = {
@@ -88,6 +93,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 
       const mappedElement = mapElement(title?.element);
       const mappedVersion = mapCharacterVersion(title?.series);
+      const wikiDetails = normalizeCharacterWikiDetailsPayload(
+        title?.wiki_details ?? title?.wikiDetails ?? row.wiki_details ?? row.wikiDetails
+      );
 
       toUpsert.push({
         name: mappedName,
@@ -95,6 +103,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
         version: mappedVersion,
         notes: '',
         isOwned: false,
+        wikiDetails,
         createdAt: now,
         updatedAt: now
       });
@@ -111,6 +120,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
             set: {
               element: sql`excluded.element`,
               version: sql`excluded.version`,
+              wikiDetails: sql`coalesce(excluded.wiki_details, ${characters.wikiDetails})`,
               updatedAt: now
             }
           });

@@ -23,6 +23,10 @@
     WIKI_RETRYABLE_STATUSES
   } from '$lib/wiki-audit';
   import type { AuditWarning, AuditEntity, RegistryEntity, WikiBatchResult, WikiRequestOpts } from '$lib/wiki-audit';
+  import {
+    parseCharacterWikiDetailsHtml,
+    type CharacterWikiDetails
+  } from '$lib/wiki-character-details';
 
   type EntityState = 'idle' | 'fetching' | 'fetched' | 'importing' | 'done' | 'error';
   type AuditPhase = 'idle' | 'fetching-wiki' | 'fetching-db' | 'comparing' | 'results' | 'applying';
@@ -42,6 +46,7 @@
     rows: any[];
     error: string | null;
     result: { inserted: number; updated: number; failed: number } | null;
+    detailProgress: { current: number; total: number } | null;
   };
 
   type ApiListResponse<T> = {
@@ -87,6 +92,7 @@
     rarity?: string;
     series?: string | null;
     style_name?: string | null;
+    wiki_details?: CharacterWikiDetails | null;
   };
 
   type WikiWeapon = {
@@ -161,6 +167,7 @@
   let weapons: SyncState = createInitialState();
   let summons: SyncState = createInitialState();
   let registryAudit: AuditState = createInitialAuditState();
+  let includeCharacterDetails = false;
 
   const AUDIT_PANELS: AuditEntityPanel[] = [
     {
@@ -186,7 +193,8 @@
       offset: 0,
       rows: [],
       error: null,
-      result: null
+      result: null,
+      detailProgress: null
     };
   }
 
@@ -248,7 +256,7 @@
       else summons = { ...summons, ...val };
     };
 
-    updateState({ state: 'fetching', offset: 0, rows: [], error: null, result: null });
+    updateState({ state: 'fetching', offset: 0, rows: [], error: null, result: null, detailProgress: null });
 
     const { tables, fields, where } = CONFIG[type];
 
@@ -321,9 +329,73 @@
         await new Promise(resolve => setTimeout(resolve, 100));
       }
 
-      updateState({ state: 'fetched' });
+      if (type === 'characters' && includeCharacterDetails) {
+        await enrichCharacterRowsWithDetails(updateState);
+      }
+
+      updateState({ state: 'fetched', detailProgress: null });
     } catch (err: any) {
-      updateState({ state: 'error', error: `Fetch failed: ${err.message}` });
+      updateState({ state: 'error', error: `Fetch failed: ${err.message}`, detailProgress: null });
+    }
+  }
+
+  function characterPageTitle(row: { title?: WikiCharacter }) {
+    const title = row.title;
+    return title?._pageName?.trim() || title?.link?.trim() || title?.name?.trim() || '';
+  }
+
+  function characterSourceUrl(pageTitle: string) {
+    return `https://gbf.wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_')).replace(/%2F/g, '/')}`;
+  }
+
+  async function fetchCharacterDetails(row: { title?: WikiCharacter }): Promise<CharacterWikiDetails | null> {
+    const pageTitle = characterPageTitle(row);
+    if (!pageTitle) return null;
+
+    const url = new URL(WIKI_AUDIT_ENDPOINT);
+    url.searchParams.set('action', 'parse');
+    url.searchParams.set('format', 'json');
+    url.searchParams.set('origin', '*');
+    url.searchParams.set('prop', 'text');
+    url.searchParams.set('redirects', '1');
+    url.searchParams.set('page', pageTitle);
+
+    const response = await fetch(url.toString(), { cache: 'no-store' });
+    if (!response.ok) return null;
+
+    const data = await response.json() as any;
+    const html = data?.parse?.text?.['*'];
+    if (typeof html !== 'string') return null;
+
+    const parsedPageTitle = typeof data?.parse?.title === 'string' ? data.parse.title : pageTitle;
+    return parseCharacterWikiDetailsHtml({
+      html,
+      sourcePage: parsedPageTitle,
+      sourceUrl: characterSourceUrl(parsedPageTitle),
+      fetchedAt: new Date().toISOString()
+    });
+  }
+
+  async function enrichCharacterRowsWithDetails(updateState: (val: Partial<SyncState>) => void) {
+    const rows = characters.rows as Array<{ title?: WikiCharacter }>;
+    const enrichedRows = [...rows];
+
+    for (const [index, row] of rows.entries()) {
+      updateState({ detailProgress: { current: index + 1, total: rows.length } });
+      const details = await fetchCharacterDetails(row);
+
+      if (details) {
+        enrichedRows[index] = {
+          ...row,
+          title: {
+            ...row.title,
+            wiki_details: details
+          }
+        };
+        updateState({ rows: enrichedRows });
+      }
+
+      await sleep(150);
     }
   }
 
@@ -922,11 +994,17 @@
             {:else if characters.state === 'fetching'}
               <div class="space-y-2">
                 <div class="flex justify-between text-xs font-medium text-base-content/60">
-                  <span>Fetching data...</span>
+                  <span>{characters.detailProgress ? 'Fetching wiki details...' : 'Fetching data...'}</span>
                   <span>Offset: {characters.offset}</span>
                 </div>
                 <progress class="progress progress-primary w-full"></progress>
-                <p class="text-xs text-base-content/60">{characters.rows.length} rows collected</p>
+                {#if characters.detailProgress}
+                  <p class="text-xs text-base-content/60">
+                    Detailed payloads: {characters.detailProgress.current} / {characters.detailProgress.total}
+                  </p>
+                {:else}
+                  <p class="text-xs text-base-content/60">{characters.rows.length} rows collected</p>
+                {/if}
               </div>
             {:else if characters.state === 'fetched'}
               <div class="alert alert-success shadow-sm p-3">
@@ -967,6 +1045,18 @@
                 {/each}
               </div>
             </div>
+
+            <label class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-base-200 bg-base-100 p-3 text-xs leading-relaxed">
+              <input
+                type="checkbox"
+                class="checkbox checkbox-primary checkbox-sm mt-0.5"
+                bind:checked={includeCharacterDetails}
+                disabled={['fetching', 'importing'].includes(characters.state)}
+              />
+              <span>
+                Include detailed character wiki payloads. Browser fetches each character page through the wiki API and stores parsed stats, charge attack, skills, and support skills as JSON.
+              </span>
+            </label>
 
             <button 
               onclick={() => fetchFromWiki('characters')}

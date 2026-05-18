@@ -37,6 +37,24 @@ describe('Roster export scopes', () => {
     expect(body.summary).not.toHaveProperty('revans_weapons');
   });
 
+  test('full export omits detailed character wiki payloads by default', async () => {
+    const res = await fetch(`${BASE_URL}/api/export/roster`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+
+    expect(body.characters.length).toBeGreaterThan(0);
+    expect(body.characters[0]).not.toHaveProperty('wiki_details');
+  });
+
+  test('full export includes detailed character wiki payload key when requested', async () => {
+    const res = await fetch(`${BASE_URL}/api/export/roster?include_character_details=true`);
+    expect(res.status).toBe(200);
+    const body = await res.json() as any;
+
+    expect(body.characters.length).toBeGreaterThan(0);
+    expect(body.characters[0]).toHaveProperty('wiki_details');
+  });
+
   test('owned-characters export returns grouped characters only', async () => {
     const res = await fetch(`${BASE_URL}/api/export/roster?scope=owned-characters`);
     expect(res.status).toBe(200);

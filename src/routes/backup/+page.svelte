@@ -255,7 +255,7 @@
 			<div>
 				<h1 class="text-2xl font-bold text-base-content sm:text-3xl">Database Backup</h1>
 				<p class="mt-1 max-w-3xl text-sm leading-relaxed text-base-content/70">
-					Export and restore the literal D1 database for local Wrangler and production portability. This is separate from AI roster exports and replaces the current database during restore.
+					Export and restore the literal D1 database for local Wrangler and production portability. Please note that this is a <strong class="text-warning font-semibold">Full database backup</strong>. Executing a restore performs a <strong class="text-error font-semibold">Destructive restore</strong> that will <strong class="text-error font-semibold">Overwrite current database</strong> entirely. This tool is <strong class="text-warning font-semibold">Not the AI roster export</strong>.
 				</p>
 			</div>
 			<button type="button" class="btn btn-outline min-h-11 sm:w-auto" on:click={loadStatus} disabled={loading}>
@@ -357,7 +357,7 @@
 					<div>
 						<h2 class="card-title text-lg">Export Full Database Backup</h2>
 						<p class="mt-1 text-sm text-base-content/70">
-							Downloads raw table data with IDs, copy states, grids, teams, and recurring task state.
+							Generates a <strong class="font-semibold text-primary">Full database backup</strong> downloading raw table data with IDs, copy states, grids, teams, and recurring task state. Note: this file is <strong class="font-semibold text-warning">Not the AI roster export</strong>.
 						</p>
 					</div>
 					<button type="button" class="btn btn-primary min-h-11 w-full" on:click={exportBackup} disabled={exporting || loading}>
@@ -371,7 +371,7 @@
 					<div>
 						<h2 class="card-title text-lg text-error">Restore Full Database Backup</h2>
 						<p class="mt-1 text-sm leading-relaxed text-base-content/70">
-							Restore deletes the current database contents and replaces them with the selected backup. Use this only when moving a full database between environments.
+							Performing a <strong class="font-semibold text-error">Destructive restore</strong> will completely <strong class="font-semibold text-error">Overwrite current database</strong> contents with the selected <strong class="font-semibold text-primary">Full database backup</strong>. Note that this utility is <strong class="font-semibold text-warning">Not the AI roster export</strong>.
 						</p>
 					</div>
 
@@ -433,15 +433,15 @@
 						/>
 					</label>
 
-					<label class="flex min-h-11 items-start gap-3 rounded-md border border-base-200 p-3 text-sm">
+					<label class="flex min-h-11 items-start gap-3 rounded-md border border-error/20 bg-error/5 p-3 text-sm">
 						<input
 							type="checkbox"
 							class="checkbox checkbox-error mt-0.5"
 							bind:checked={destructiveAccepted}
 							disabled={!selectedBackup || Boolean(backupError)}
 						/>
-						<span>
-							I understand this is destructive and will replace the current D1 database contents.
+						<span class="text-error-content font-medium">
+							I understand that performing this <strong class="font-semibold">Destructive restore</strong> will <strong class="font-semibold">Overwrite current database</strong> contents, and that this is a <strong class="font-semibold">Full database backup</strong> operation (<strong class="font-semibold">Not the AI roster export</strong>).
 						</span>
 					</label>
 

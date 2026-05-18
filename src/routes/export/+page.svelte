@@ -39,6 +39,7 @@
 	let exportScope: ExportScope = 'full';
 	let exportElement: ExportElement = 'Fire';
 	let includeUnowned = false;
+	let includeCharacterDetails = false;
 
 	$: selectedScope = exportScopes.find((scope) => scope.value === exportScope) ?? exportScopes[0];
 	$: selectedElementLabel = selectedScope.needsElement ? exportElement : '';
@@ -47,7 +48,7 @@
 
 	$: {
 		// Clear generated payload if scope parameters change to prevent stale prompt builds
-		if (exportScope || exportElement || includeUnowned) {
+		if (exportScope || exportElement || includeUnowned || includeCharacterDetails) {
 			exportJson = null;
 		}
 	}
@@ -442,6 +443,9 @@
 			if (includeUnowned && (exportScope === 'full' || exportScope === 'element')) {
 				params.set('include_unowned', 'true');
 			}
+			if (includeCharacterDetails && exportScope !== 'team') {
+				params.set('include_character_details', 'true');
+			}
 			const res = await fetch(`/api/export/roster?${params.toString()}`);
 			const cloned = res.clone();
 			if (!res.ok) {
@@ -483,6 +487,9 @@
 				}
 				if (includeUnowned && (exportScope === 'full' || exportScope === 'element')) {
 					params.set('include_unowned', 'true');
+				}
+				if (includeCharacterDetails && exportScope !== 'team') {
+					params.set('include_character_details', 'true');
 				}
 				const data = await apiFetch<any>(`/api/export/roster?${params.toString()}`);
 				exportJson = JSON.stringify(data, null, 2);
@@ -611,6 +618,20 @@
 										<span class="text-success font-semibold">Active:</span> Exports <strong>only</strong> owned weapons/summons. <strong>Reduces JSON size by ~60%</strong> and keeps the AI focused strictly on what you currently possess.
 									{/if}
 								</div>
+							</div>
+						</div>
+					{/if}
+
+					{#if exportScope !== 'team'}
+						<div class="space-y-3 border-t border-base-200 pt-4">
+							<div class="form-control rounded-box border border-base-200 bg-base-200/20 p-3">
+								<label class="label cursor-pointer justify-start gap-3 p-0">
+									<input type="checkbox" bind:checked={includeCharacterDetails} class="toggle toggle-secondary toggle-sm" />
+									<span class="label-text font-bold text-sm text-base-content">Include detailed character wiki data</span>
+								</label>
+								<p class="mt-2 text-xs leading-normal text-base-content/70">
+									Adds optional <code>wiki_details</code> JSON with parsed stats, charge attack, skills, and support skills. Leave off for compact AI exports.
+								</p>
 							</div>
 						</div>
 					{/if}

@@ -79,6 +79,7 @@ Returns a JSON representation of the player's account. The default payload is op
   - `team`: Saved team for a specific element (requires `element`).
   - `element`: Compact package for one element, including roster, team, grid, and referenced items (requires `element`).
 - **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
+- **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
 
 **Schema Version:** `1.0.0`
 
@@ -88,6 +89,7 @@ Returns a JSON representation of the player's account. The default payload is op
 - **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, a derived `overall_status`, and AI export checks generated from the exported account state.
 - **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`.
 - **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case.
+  - `wiki_details`: Optional phase-1 detailed GBF Wiki payload when synced through `/sync-tool` and requested with `include_character_details=true`, containing parsed stats, charge attack, skills, and support skills. This is raw character detail JSON preserved on the character row for future normalization.
 - **`weapons` / `summons`**: Registry payload with exact copy state. By default, only owned items are exported.
   - `is_owned`: Boolean indicating possession.
   - `total_copies`: Total quantity.

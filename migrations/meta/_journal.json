@@ -92,6 +92,13 @@
       "when": 1778559331391,
       "tag": "0012_worried_lord_hawal",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1779079200000,
+      "tag": "0013_character_wiki_details",
+      "breakpoints": true
     }
   ]
 }

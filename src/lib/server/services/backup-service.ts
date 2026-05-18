@@ -1,5 +1,5 @@
 export const BACKUP_TYPE = 'mikhagbf_d1_full_backup';
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 export const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 
 type TableDefinition = {
@@ -10,7 +10,17 @@ type TableDefinition = {
 export const BACKUP_TABLES = [
 	{
 		name: 'characters',
-		columns: ['id', 'name', 'element', 'version', 'notes', 'is_owned', 'created_at', 'updated_at']
+		columns: [
+			'id',
+			'name',
+			'element',
+			'version',
+			'notes',
+			'is_owned',
+			'wiki_details',
+			'created_at',
+			'updated_at'
+		]
 	},
 	{
 		name: 'weapons',
