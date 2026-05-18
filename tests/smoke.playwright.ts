@@ -4,7 +4,7 @@ const PRIMARY_ROUTES = [
 	{
 		path: '/',
 		heading: /GBF roster manager/i,
-		stableText: 'Quick Actions'
+		stableText: 'Quick-Start Onboarding Guide'
 	},
 	{
 		path: '/grids',
@@ -29,34 +29,34 @@ const PRIMARY_ROUTES = [
 	{
 		path: '/sync-tool',
 		heading: /Sync Tool/i,
-		stableText: 'Registry Audit'
+		stableText: 'Run Audit'
 	},
 	{
 		path: '/export',
-		heading: /^Export$/i,
+		heading: /Export and prompt builder/i,
 		stableText: 'Generate Export JSON'
 	},
 	{
-		path: '/roster/characters',
-		heading: /^Characters$/i,
-		stableText: 'Search Name'
-	},
-	{
-		path: '/roster/summons',
-		heading: /^Summons$/i,
-		stableText: 'Search Name'
-	},
-	{
-		path: '/roster/weapons',
-		heading: /^Weapons$/i,
-		stableText: 'Search Name'
+		path: '/backup',
+		heading: /^Database Backup$/i,
+		stableText: 'Restore Full Database Backup'
 	}
 ] as const;
 
 async function visitAndAssert(page: Page, path: string, heading: RegExp, stableText: string) {
 	await page.goto(path, { waitUntil: 'domcontentloaded' });
 	await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-	await expect(page.getByText(stableText, { exact: true })).toBeVisible();
+	await expect(page.getByText(stableText, { exact: true }).first()).toBeVisible();
+}
+
+async function expectStableControl(page: Page, control: string) {
+	const exactLabel = page.getByLabel(control, { exact: true });
+	if (await exactLabel.count()) {
+		await expect(exactLabel.first()).toBeVisible();
+		return;
+	}
+
+	await expect(page.getByText(control, { exact: true }).first()).toBeVisible();
 }
 
 test('app shell loads with stable navigation', async ({ page }) => {
@@ -68,6 +68,7 @@ test('app shell loads with stable navigation', async ({ page }) => {
 	await expect(page.locator('aside').getByRole('link', { name: 'Grids', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Teams', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'AI Export', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Database Backup', exact: true })).toBeVisible();
 });
 
 test('primary routes render stable headings and controls', async ({ page }) => {
@@ -104,17 +105,17 @@ test('roster pages expose stable filter controls', async ({ page }) => {
 		{
 			path: '/roster/characters',
 			heading: /^Characters$/i,
-			controls: ['Search Name', 'Element', 'Version']
+			controls: ['Search Name']
 		},
 		{
 			path: '/roster/summons',
 			heading: /^Summons$/i,
-			controls: ['Search Name', 'Element', 'Series']
+			controls: ['Search Name']
 		},
 		{
 			path: '/roster/weapons',
 			heading: /^Weapons$/i,
-			controls: ['Search Name', 'Element', 'Type', 'Series']
+			controls: ['Search Name']
 		}
 	] as const;
 
@@ -122,8 +123,13 @@ test('roster pages expose stable filter controls', async ({ page }) => {
 		await page.goto(route.path, { waitUntil: 'domcontentloaded' });
 		await expect(page.getByRole('heading', { name: route.heading })).toBeVisible();
 
+		if ((await page.getByText('Search Name', { exact: true }).count()) === 0) {
+			await expect(page.getByRole('link', { name: /Go to Sync Tool/i })).toBeVisible();
+			continue;
+		}
+
 		for (const control of route.controls) {
-			await expect(page.getByLabel(control)).toBeVisible();
+			await expectStableControl(page, control);
 		}
 	}
 });

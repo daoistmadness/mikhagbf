@@ -104,6 +104,18 @@ Returns a JSON representation of the player's account. The default payload is op
 - **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
 - **Deprecated summary buckets**: The export no longer emits special category arrays such as `grand_characters`, `eternals`, `evokers`, `providence_summons`, or `revans_weapons`. These were placeholder fields and are intentionally not part of the authoritative export contract.
 
+### Database Backup (`/backup`)
+
+The `/backup` page is a power-user database portability tool for moving the literal D1/SQLite database between local Wrangler and production Cloudflare D1 environments.
+
+This backup system is separate from `/api/export/roster`. The roster export is optimized for AI analysis, while database backup/export preserves raw table rows for full database restore.
+
+- `GET /api/backup/status` - Returns current table counts and backup schema metadata.
+- `GET /api/backup/export` - Downloads a full JSON backup containing all managed database tables.
+- `POST /api/backup/import` - Restores a full database backup into the current environment.
+
+Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, and explicit restore confirmation. It is not a merge/import tool.
+
 ### Recurring Tasks
 - `GET /api/recurring-tasks`
 - `POST /api/recurring-tasks/[template_id]/complete`

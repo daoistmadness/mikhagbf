@@ -36,7 +36,10 @@
 		},
 		{
 			label: 'Data',
-			links: [{ href: '/sync-tool', label: 'Sync Wiki Data' }]
+			links: [
+				{ href: '/sync-tool', label: 'Sync Wiki Data' },
+				{ href: '/backup', label: 'Database Backup' }
+			]
 		},
 		{
 			label: 'AI',

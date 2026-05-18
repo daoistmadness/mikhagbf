@@ -89,7 +89,8 @@ bun run build
 
 1. Browser-side GBF Wiki sync through `/sync-tool`, which avoids Cloudflare-side fetch failures.
 2. AI-ready roster export through `/api/export/roster`, with owned-only weapons and summons by default and `?include_unowned=true` for the full registry.
-3. Fully reactive roster management with real-time star/quantity updates and theme-aware visual feedback.
+3. Full database backup and destructive restore through `/backup` and `/api/backup/*`, separate from AI roster exports.
+4. Fully reactive roster management with real-time star/quantity updates and theme-aware visual feedback.
 
 ---
 *Version 0.3.0 - Sync Hardening & Onboarding Milestone*

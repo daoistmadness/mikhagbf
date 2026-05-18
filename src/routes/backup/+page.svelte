@@ -1,0 +1,471 @@
+<svelte:options runes={false} />
+
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { apiFetch } from '$lib/api';
+	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
+	import MutationStatus from '$lib/components/MutationStatus.svelte';
+
+	const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
+
+	type TableStatus = {
+		name: string;
+		columns: string[];
+		rows: number;
+	};
+
+	type BackupStatus = {
+		data: {
+			backup_type: string;
+			schema_version: number;
+			generated_at: string;
+			total_rows: number;
+			table_counts: Record<string, number>;
+			tables: TableStatus[];
+		};
+	};
+
+	type BackupPayload = {
+		meta?: {
+			backup_type?: string;
+			schema_version?: number;
+			generated_at?: string;
+		};
+		summary?: {
+			total_rows?: number;
+			table_counts?: Record<string, number>;
+		};
+		tables?: Record<string, unknown[]>;
+	};
+
+	type RestoreResponse = {
+		success: boolean;
+		restored_at: string;
+		backup_generated_at: string;
+		table_counts: Record<string, number>;
+		total_rows: number;
+	};
+
+	let loading = true;
+	let error: string | null = null;
+	let backupStatus: BackupStatus['data'] | null = null;
+	let mutationStatus: 'idle' | 'saving' | 'success' | 'error' = 'idle';
+	let mutationMessage = '';
+	let statusTimer: ReturnType<typeof setTimeout> | null = null;
+	let exporting = false;
+	let importing = false;
+	let selectedFileName = '';
+	let selectedBackup: BackupPayload | null = null;
+	let selectedBackupText = '';
+	let backupError: string | null = null;
+	let confirmationText = '';
+	let destructiveAccepted = false;
+	let lastRestore: RestoreResponse | null = null;
+	let fileInput: HTMLInputElement;
+
+	$: sortedTables = backupStatus?.tables ?? [];
+	$: selectedBackupCounts = selectedBackup?.summary?.table_counts ?? null;
+	$: selectedBackupRows = selectedBackup?.summary?.total_rows ?? countBackupRows(selectedBackup);
+	$: selectedBackupGeneratedAt = selectedBackup?.meta?.generated_at ?? '';
+	$: selectedBackupSchema = selectedBackup?.meta?.schema_version ?? null;
+	$: canRestore =
+		Boolean(selectedBackup) &&
+		!backupError &&
+		confirmationText === RESTORE_CONFIRMATION &&
+		destructiveAccepted &&
+		!importing;
+
+	onMount(loadStatus);
+
+	function setMutationStatus(next: typeof mutationStatus, message = '') {
+		mutationStatus = next;
+		mutationMessage = message;
+		if (statusTimer) clearTimeout(statusTimer);
+		if (next === 'success') {
+			statusTimer = setTimeout(() => {
+				mutationStatus = 'idle';
+				mutationMessage = '';
+			}, 3000);
+		}
+	}
+
+	async function loadStatus() {
+		loading = true;
+		error = null;
+
+		try {
+			const response = await apiFetch<BackupStatus>('/api/backup/status');
+			backupStatus = response.data;
+		} catch (err: any) {
+			error = err.message || 'Failed to load database status';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function exportBackup() {
+		exporting = true;
+		setMutationStatus('saving', 'Preparing full database backup.');
+
+		try {
+			const response = await fetch('/api/backup/export');
+			if (!response.ok) {
+				const body = await response.json().catch(() => ({})) as { error?: string };
+				throw new Error(body.error || `Export failed with HTTP ${response.status}.`);
+			}
+
+			const blob = await response.blob();
+			const disposition = response.headers.get('content-disposition') ?? '';
+			const filename = readFilename(disposition) ?? buildFallbackFilename();
+			const downloadUrl = URL.createObjectURL(blob);
+			const link = document.createElement('a');
+			link.href = downloadUrl;
+			link.download = filename;
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			URL.revokeObjectURL(downloadUrl);
+			setMutationStatus('success', 'Full database backup exported.');
+		} catch (err: any) {
+			setMutationStatus('error', err.message || 'Backup export failed.');
+		} finally {
+			exporting = false;
+		}
+	}
+
+	async function handleFileChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		selectedBackup = null;
+		selectedBackupText = '';
+		backupError = null;
+		lastRestore = null;
+		confirmationText = '';
+		destructiveAccepted = false;
+
+		if (!file) {
+			selectedFileName = '';
+			return;
+		}
+
+		selectedFileName = file.name;
+
+		try {
+			const text = await file.text();
+			const parsed = JSON.parse(text) as BackupPayload;
+			selectedBackupText = text;
+			selectedBackup = parsed;
+			backupError = validateBackupPreview(parsed);
+		} catch {
+			backupError = 'Selected file is not valid JSON.';
+		}
+	}
+
+	async function restoreBackup() {
+		if (!canRestore || !selectedBackup) return;
+
+		importing = true;
+		lastRestore = null;
+		setMutationStatus('saving', 'Restoring full database backup.');
+
+		try {
+			const response = await apiFetch<RestoreResponse>('/api/backup/import', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					confirmation: confirmationText,
+					allow_destructive_restore: destructiveAccepted,
+					backup: selectedBackup
+				})
+			});
+
+			lastRestore = response;
+			setMutationStatus('success', 'Database restore completed.');
+			clearSelectedBackup();
+			await loadStatus();
+		} catch (err: any) {
+			setMutationStatus('error', err.message || 'Database restore failed.');
+		} finally {
+			importing = false;
+		}
+	}
+
+	function clearSelectedBackup() {
+		selectedBackup = null;
+		selectedBackupText = '';
+		selectedFileName = '';
+		backupError = null;
+		confirmationText = '';
+		destructiveAccepted = false;
+		if (fileInput) fileInput.value = '';
+	}
+
+	function countBackupRows(backup: BackupPayload | null) {
+		if (!backup?.tables) return 0;
+		return Object.values(backup.tables).reduce((total, rows) => total + (Array.isArray(rows) ? rows.length : 0), 0);
+	}
+
+	function formatDate(value: string) {
+		if (!value) return 'Unknown';
+		const date = new Date(value);
+		if (Number.isNaN(date.getTime())) return value;
+		return date.toLocaleString();
+	}
+
+	function formatNumber(value: number | null | undefined) {
+		return Number(value ?? 0).toLocaleString();
+	}
+
+	function buildFallbackFilename() {
+		return `mikhagbf-d1-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+	}
+
+	function readFilename(disposition: string) {
+		const match = disposition.match(/filename="([^"]+)"/);
+		return match?.[1] ?? null;
+	}
+
+	function validateBackupPreview(backup: BackupPayload) {
+		if (backup?.meta?.backup_type !== 'mikhagbf_d1_full_backup') {
+			return 'This file is not a Mikhagbf full database backup.';
+		}
+		if (backup?.meta?.schema_version !== 1) {
+			return 'This backup schema version is not supported by this app.';
+		}
+		if (!backup.tables || typeof backup.tables !== 'object') {
+			return 'Backup is missing table data.';
+		}
+		if (!selectedBackupText.trim()) {
+			return 'Backup file is empty.';
+		}
+		return null;
+	}
+</script>
+
+<svelte:head>
+	<title>Database Backup | GBF Roster Manager</title>
+</svelte:head>
+
+<div class="max-w-7xl space-y-6">
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Database Backup' }]} />
+
+	<section class="space-y-3">
+		<p class="text-sm font-semibold uppercase tracking-wide text-primary">Power-user database tools</p>
+		<div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+			<div>
+				<h1 class="text-2xl font-bold text-base-content sm:text-3xl">Database Backup</h1>
+				<p class="mt-1 max-w-3xl text-sm leading-relaxed text-base-content/70">
+					Export and restore the literal D1 database for local Wrangler and production portability. This is separate from AI roster exports and replaces the current database during restore.
+				</p>
+			</div>
+			<button type="button" class="btn btn-outline min-h-11 sm:w-auto" on:click={loadStatus} disabled={loading}>
+				Refresh Counts
+			</button>
+		</div>
+	</section>
+
+	<MutationStatus state={mutationStatus} message={mutationMessage} />
+
+	{#if error}
+		<div class="alert alert-error items-start text-sm" role="alert">
+			<div>
+				<p class="font-bold">Database status could not load.</p>
+				<p>{error}</p>
+			</div>
+		</div>
+	{/if}
+
+	<section class="grid gap-4 md:grid-cols-3">
+		<div class="card border border-base-200 bg-base-100 shadow-sm">
+			<div class="card-body gap-2 p-5">
+				<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Rows</p>
+				{#if loading}
+					<div class="skeleton h-9 w-28"></div>
+				{:else}
+					<p class="text-3xl font-bold text-base-content">{formatNumber(backupStatus?.total_rows)}</p>
+				{/if}
+				<p class="text-sm text-base-content/60">Total rows covered by full backup.</p>
+			</div>
+		</div>
+		<div class="card border border-base-200 bg-base-100 shadow-sm">
+			<div class="card-body gap-2 p-5">
+				<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Schema</p>
+				{#if loading}
+					<div class="skeleton h-9 w-20"></div>
+				{:else}
+					<p class="text-3xl font-bold text-base-content">v{backupStatus?.schema_version ?? 0}</p>
+				{/if}
+				<p class="text-sm text-base-content/60">Backup contract version required for restore.</p>
+			</div>
+		</div>
+		<div class="card border border-base-200 bg-base-100 shadow-sm">
+			<div class="card-body gap-2 p-5">
+				<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Checked</p>
+				{#if loading}
+					<div class="skeleton h-9 w-40"></div>
+				{:else}
+					<p class="text-base font-bold text-base-content">{formatDate(backupStatus?.generated_at ?? '')}</p>
+				{/if}
+				<p class="text-sm text-base-content/60">Current environment table snapshot.</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.8fr)]">
+		<div class="card overflow-hidden border border-base-200 bg-base-100 shadow-sm">
+			<div class="border-b border-base-200 px-5 py-4">
+				<h2 class="text-lg font-bold text-base-content">Current Database Table Counts</h2>
+				<p class="mt-1 text-sm text-base-content/60">Every table below is included in the portable backup file.</p>
+			</div>
+			<div class="overflow-x-auto">
+				<table class="table table-zebra table-sm">
+					<thead>
+						<tr>
+							<th>Table</th>
+							<th class="text-right">Rows</th>
+							<th class="hidden md:table-cell">Columns</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#if loading}
+							{#each { length: 6 }, index (index)}
+								<tr>
+									<td><div class="skeleton h-4 w-36"></div></td>
+									<td><div class="ml-auto skeleton h-4 w-12"></div></td>
+									<td class="hidden md:table-cell"><div class="skeleton h-4 w-64"></div></td>
+								</tr>
+							{/each}
+						{:else}
+							{#each sortedTables as table (table.name)}
+								<tr>
+									<td class="font-mono text-xs font-semibold">{table.name}</td>
+									<td class="text-right tabular-nums">{formatNumber(table.rows)}</td>
+									<td class="hidden max-w-xl truncate font-mono text-xs text-base-content/60 md:table-cell">
+										{table.columns.join(', ')}
+									</td>
+								</tr>
+							{/each}
+						{/if}
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+		<div class="space-y-6">
+			<section class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div>
+						<h2 class="card-title text-lg">Export Full Database Backup</h2>
+						<p class="mt-1 text-sm text-base-content/70">
+							Downloads raw table data with IDs, copy states, grids, teams, and recurring task state.
+						</p>
+					</div>
+					<button type="button" class="btn btn-primary min-h-11 w-full" on:click={exportBackup} disabled={exporting || loading}>
+						{exporting ? 'Exporting...' : 'Download Backup JSON'}
+					</button>
+				</div>
+			</section>
+
+			<section class="card border border-error/30 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div>
+						<h2 class="card-title text-lg text-error">Restore Full Database Backup</h2>
+						<p class="mt-1 text-sm leading-relaxed text-base-content/70">
+							Restore deletes the current database contents and replaces them with the selected backup. Use this only when moving a full database between environments.
+						</p>
+					</div>
+
+					<label class="form-control">
+						<span class="label pb-1 text-sm font-semibold">Backup JSON file</span>
+						<input
+							bind:this={fileInput}
+							type="file"
+							accept="application/json,.json"
+							class="file-input file-input-bordered min-h-11 w-full"
+							on:change={handleFileChange}
+						/>
+					</label>
+
+					{#if selectedBackup}
+						<div class="rounded-md border border-base-200 bg-base-200/30 p-3 text-sm">
+							<p class="font-semibold text-base-content">{selectedFileName}</p>
+							<div class="mt-2 grid gap-2 sm:grid-cols-3">
+								<div>
+									<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Rows</p>
+									<p class="font-semibold">{formatNumber(selectedBackupRows)}</p>
+								</div>
+								<div>
+									<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Schema</p>
+									<p class="font-semibold">v{selectedBackupSchema ?? 'unknown'}</p>
+								</div>
+								<div>
+									<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Generated</p>
+									<p class="font-semibold">{formatDate(selectedBackupGeneratedAt)}</p>
+								</div>
+							</div>
+							{#if selectedBackupCounts}
+								<div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-3">
+									{#each Object.entries(selectedBackupCounts) as [name, count] (name)}
+										<div class="flex justify-between gap-2">
+											<span class="truncate font-mono text-base-content/60">{name}</span>
+											<span class="font-semibold tabular-nums">{formatNumber(count)}</span>
+										</div>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					{#if backupError}
+						<div class="alert alert-error items-start text-sm" role="alert">
+							<p>{backupError}</p>
+						</div>
+					{/if}
+
+					<label class="form-control">
+						<span class="label pb-1 text-sm font-semibold">Confirmation phrase</span>
+						<input
+							type="text"
+							class="input input-bordered min-h-11 font-mono text-sm"
+							placeholder={RESTORE_CONFIRMATION}
+							bind:value={confirmationText}
+							disabled={!selectedBackup || Boolean(backupError)}
+						/>
+					</label>
+
+					<label class="flex min-h-11 items-start gap-3 rounded-md border border-base-200 p-3 text-sm">
+						<input
+							type="checkbox"
+							class="checkbox checkbox-error mt-0.5"
+							bind:checked={destructiveAccepted}
+							disabled={!selectedBackup || Boolean(backupError)}
+						/>
+						<span>
+							I understand this is destructive and will replace the current D1 database contents.
+						</span>
+					</label>
+
+					<div class="flex flex-col gap-2 sm:flex-row">
+						<button type="button" class="btn btn-error min-h-11 flex-1" on:click={restoreBackup} disabled={!canRestore}>
+							{importing ? 'Restoring...' : 'Restore Full Database Backup'}
+						</button>
+						<button type="button" class="btn btn-outline min-h-11 sm:w-auto" on:click={clearSelectedBackup} disabled={importing}>
+							Clear
+						</button>
+					</div>
+				</div>
+			</section>
+		</div>
+	</section>
+
+	{#if lastRestore}
+		<section class="alert alert-success items-start text-sm" role="status">
+			<div>
+				<p class="font-bold">Restore completed.</p>
+				<p>
+					Restored {formatNumber(lastRestore.total_rows)} rows from backup generated {formatDate(lastRestore.backup_generated_at)}.
+				</p>
+			</div>
+		</section>
+	{/if}
+</div>

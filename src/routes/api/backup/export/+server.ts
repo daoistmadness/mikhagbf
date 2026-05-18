@@ -1,0 +1,19 @@
+import { json, type RequestHandler } from '@sveltejs/kit';
+import { buildDatabaseBackup } from '$lib/server/services/backup-service';
+
+export const GET: RequestHandler = async ({ platform }) => {
+	const env = platform?.env;
+	if (!env?.DB) {
+		return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+	}
+
+	const backup = await buildDatabaseBackup(env);
+	const timestamp = backup.meta.generated_at.replace(/[:.]/g, '-');
+
+	return new Response(JSON.stringify(backup, null, 2), {
+		headers: {
+			'content-type': 'application/json; charset=utf-8',
+			'content-disposition': `attachment; filename="mikhagbf-d1-backup-${timestamp}.json"`
+		}
+	});
+};
