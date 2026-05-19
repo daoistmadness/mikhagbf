@@ -19,8 +19,8 @@ const combatElements = elements.filter((element) => element !== 'Any');
 
 type ReadinessState = 'Ready' | 'Needs Setup' | 'Incomplete' | 'Warning';
 
-function copyKey(itemId: number, stars: number) {
-  return `${itemId}:${stars}`;
+function copyKey(itemId: number, stars: number, transcendenceLevel: number) {
+  return `${itemId}:${stars}:${transcendenceLevel}`;
 }
 
 function isHighlanderRelevant(name: string, category: string) {
@@ -63,8 +63,8 @@ export async function buildReadinessReport(db: AppDb) {
   const weaponsById = new Map(weaponRows.map((weapon) => [weapon.id, weapon]));
   const summonsById = new Map(summonRows.map((summon) => [summon.id, summon]));
   const gridsById = new Map(gridRows.map((grid) => [grid.id, grid]));
-  const weaponCopySet = new Set(weaponCopyRows.map((copy) => copyKey(copy.weaponId, copy.stars)));
-  const summonCopySet = new Set(summonCopyRows.map((copy) => copyKey(copy.summonId, copy.stars)));
+  const weaponCopySet = new Set(weaponCopyRows.map((copy) => copyKey(copy.weaponId, copy.stars, copy.transcendenceLevel)));
+  const summonCopySet = new Set(summonCopyRows.map((copy) => copyKey(copy.summonId, copy.stars, copy.transcendenceLevel)));
 
   const weaponCopyCountsByElement = new Map<string, number>();
   for (const copy of weaponCopyRows) {
@@ -136,10 +136,10 @@ export async function buildReadinessReport(db: AppDb) {
       }
 
       const missingWeaponCopies = weaponSlots
-        .filter((slot) => !weaponCopySet.has(copyKey(slot.weaponId, slot.stars)))
+        .filter((slot) => !weaponCopySet.has(copyKey(slot.weaponId, slot.stars, slot.transcendenceLevel)))
         .map((slot) => weaponsById.get(slot.weaponId)?.name ?? `Weapon ${slot.weaponId}`);
       const missingSummonCopies = summonSlots
-        .filter((slot) => !summonCopySet.has(copyKey(slot.summonId, slot.stars)))
+        .filter((slot) => !summonCopySet.has(copyKey(slot.summonId, slot.stars, slot.transcendenceLevel)))
         .map((slot) => summonsById.get(slot.summonId)?.name ?? `Summon ${slot.summonId}`);
       const duplicateNames = Array.from(duplicateIds).map((id) => weaponsById.get(id)?.name ?? `Weapon ${id}`);
       const highlanderRelevant = isHighlanderRelevant(grid.name, grid.category);

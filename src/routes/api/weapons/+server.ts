@@ -49,7 +49,7 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   const result = v.safeParse(weaponUpdateSchema, body);
   if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
 
-  const forbidden = ['stars', 'quantity', 'awakening_type', 'awakening_level', 'notes'];
+  const forbidden = ['stars', 'quantity', 'awakening_type', 'awakening_level', 'transcendence_level', 'transcendenceLevel', 'notes'];
   for (const key of forbidden) {
     if (body && key in body) {
       return json({ error: `Field "${key}" must be updated via the copy management endpoint.` }, { status: 400 });

@@ -26,6 +26,8 @@ type GridSlotUpsertBody = {
   weaponId?: number | null;
   summonId?: number | null;
   stars?: number;
+  transcendenceLevel?: number;
+  transcendence_level?: number;
 };
 
 function badRequest(message: string) {
@@ -54,6 +56,14 @@ function isValidSummonSlotIndex(slotType: SummonSlotType, slotIndex: number): bo
   if (slotType === 'main' || slotType === 'friend') return slotIndex === 0;
   if (slotType === 'sub') return slotIndex >= 0 && slotIndex <= 3;
   return slotIndex >= 0 && slotIndex <= 1;
+}
+
+function normalizeTranscendenceLevel(payload: GridSlotUpsertBody): number | Response {
+  const value = payload.transcendenceLevel ?? payload.transcendence_level ?? 0;
+  if (!Number.isInteger(value) || value < 0 || value > 5) {
+    return badRequest('"transcendence_level" must be an integer between 0 and 5.');
+  }
+  return value;
 }
 
 async function readJson<T>(request: Request): Promise<T | null> {
@@ -114,6 +124,7 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
       slotType: gridWeapons.slotType,
       slotIndex: gridWeapons.slotIndex,
       stars: gridWeapons.stars,
+      transcendenceLevel: gridWeapons.transcendenceLevel,
       weapon: weapons
     })
     .from(gridWeapons)
@@ -126,6 +137,7 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
       slotType: gridSummons.slotType,
       slotIndex: gridSummons.slotIndex,
       stars: gridSummons.stars,
+      transcendenceLevel: gridSummons.transcendenceLevel,
       summon: summons
     })
     .from(gridSummons)
@@ -134,18 +146,18 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
     .orderBy(gridSummons.slotIndex);
 
   const groupedWeapons = {
-    mainhand: weaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, weapon: row.weapon })),
-    basic: weaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, weapon: row.weapon })),
-    extra: weaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, weapon: row.weapon }))
+    mainhand: weaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, weapon: row.weapon })),
+    basic: weaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, weapon: row.weapon })),
+    extra: weaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, weapon: row.weapon }))
   };
 
   const groupedSummons = {
-    main: summonRows.filter((row) => row.slotType === 'main').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon })),
-    friend: summonRows.filter((row) => row.slotType === 'friend').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon })),
-    sub: summonRows.filter((row) => row.slotType === 'sub').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon })),
+    main: summonRows.filter((row) => row.slotType === 'main').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon })),
+    friend: summonRows.filter((row) => row.slotType === 'friend').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon })),
+    sub: summonRows.filter((row) => row.slotType === 'sub').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon })),
     sub_aura: summonRows
       .filter((row) => row.slotType === 'sub_aura')
-      .map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, summon: row.summon }))
+      .map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon }))
   };
 
   return json({
@@ -219,6 +231,8 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     if (!isValidWeaponSlotIndex(payload.slotType, payload.slotIndex)) {
       return badRequest('Invalid slotIndex for weapon slotType.');
     }
+    const transcendenceLevel = normalizeTranscendenceLevel(payload);
+    if (transcendenceLevel instanceof Response) return transcendenceLevel;
 
     const weaponId = payload.weaponId;
     const existing = await db
@@ -250,14 +264,15 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     }
 
     if (existing[0]) {
-      await db.update(gridWeapons).set({ weaponId, stars: payload.stars ?? 0 }).where(eq(gridWeapons.id, existing[0].id));
+      await db.update(gridWeapons).set({ weaponId, stars: payload.stars ?? 0, transcendenceLevel }).where(eq(gridWeapons.id, existing[0].id));
     } else {
       await db.insert(gridWeapons).values({
         gridId: grid.id,
         slotType: payload.slotType,
         slotIndex: payload.slotIndex,
         weaponId,
-        stars: payload.stars ?? 0
+        stars: payload.stars ?? 0,
+        transcendenceLevel
       });
     }
 
@@ -269,6 +284,8 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     if (!isValidSummonSlotIndex(payload.slotType, payload.slotIndex)) {
       return badRequest('Invalid slotIndex for summon slotType.');
     }
+    const transcendenceLevel = normalizeTranscendenceLevel(payload);
+    if (transcendenceLevel instanceof Response) return transcendenceLevel;
 
     const summonId = payload.summonId;
     const existing = await db
@@ -300,14 +317,15 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     }
 
     if (existing[0]) {
-      await db.update(gridSummons).set({ summonId, stars: payload.stars ?? 0 }).where(eq(gridSummons.id, existing[0].id));
+      await db.update(gridSummons).set({ summonId, stars: payload.stars ?? 0, transcendenceLevel }).where(eq(gridSummons.id, existing[0].id));
     } else {
       await db.insert(gridSummons).values({
         gridId: grid.id,
         slotType: payload.slotType,
         slotIndex: payload.slotIndex,
         summonId,
-        stars: payload.stars ?? 0
+        stars: payload.stars ?? 0,
+        transcendenceLevel
       });
     }
 

@@ -11,6 +11,15 @@ function isValidAwakeningType(value: unknown): value is (typeof awakeningTypes)[
   return typeof value === 'string' && awakeningTypes.includes(value as (typeof awakeningTypes)[number]);
 }
 
+function normalizeTranscendenceLevel(body: Record<string, unknown>) {
+  const value = body.transcendenceLevel ?? body.transcendence_level;
+  if (value === undefined) return undefined;
+  if (!Number.isInteger(value) || Number(value) < 0 || Number(value) > 5) {
+    return null;
+  }
+  return Number(value);
+}
+
 export const GET: RequestHandler = async ({ params, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
@@ -51,6 +60,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   }
 
   const { stars, quantity, awakeningType, awakeningLevel, notes } = body;
+  const transcendenceLevel = normalizeTranscendenceLevel(body);
 
   if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0 || stars > 5) {
     return badRequest('Invalid stars value (0-5).');
@@ -75,6 +85,9 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   if (awakeningLevel !== undefined && (!Number.isInteger(awakeningLevel) || awakeningLevel < 0 || awakeningLevel > 9)) {
     return badRequest('Awakening level must be between 0 and 9.');
   }
+  if (transcendenceLevel === null) {
+    return badRequest('Transcendence level must be between 0 and 5.');
+  }
 
   const existingRows = await db
     .select()
@@ -84,6 +97,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   const existing = existingRows[0];
   const nextAwakeningType = awakeningType ?? existing?.awakeningType ?? 'None';
   const nextAwakeningLevel = nextAwakeningType === 'None' ? 0 : awakeningLevel ?? existing?.awakeningLevel ?? 0;
+  const nextTranscendenceLevel = transcendenceLevel ?? existing?.transcendenceLevel ?? 0;
   const nextQuantity = quantity ?? existing?.quantity ?? 1;
   const nextNotes = notes !== undefined ? String(notes) : existing?.notes ?? '';
   const now = Date.now();
@@ -96,6 +110,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       quantity: nextQuantity,
       awakeningType: nextAwakeningType,
       awakeningLevel: nextAwakeningLevel,
+      transcendenceLevel: nextTranscendenceLevel,
       notes: nextNotes,
       updatedAt: now
     })
@@ -105,6 +120,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
         quantity: nextQuantity,
         awakeningType: nextAwakeningType,
         awakeningLevel: nextAwakeningLevel,
+        transcendenceLevel: nextTranscendenceLevel,
         notes: nextNotes,
         updatedAt: now
       }

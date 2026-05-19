@@ -48,7 +48,7 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   const result = v.safeParse(summonUpdateSchema, body);
   if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
 
-  const forbidden = ['stars', 'notes', 'is_owned'];
+  const forbidden = ['stars', 'transcendence_level', 'transcendenceLevel', 'notes', 'is_owned'];
   for (const key of forbidden) {
     if (body && key in body) {
       return json({ error: `Field "${key}" must be managed via the copy endpoint.` }, { status: 400 });

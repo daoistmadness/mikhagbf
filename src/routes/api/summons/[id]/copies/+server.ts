@@ -7,6 +7,15 @@ function badRequest(message: string) {
   return json({ error: message }, { status: 400 });
 }
 
+function normalizeTranscendenceLevel(body: Record<string, unknown>) {
+  const value = body.transcendenceLevel ?? body.transcendence_level;
+  if (value === undefined) return undefined;
+  if (!Number.isInteger(value) || Number(value) < 0 || Number(value) > 5) {
+    return null;
+  }
+  return Number(value);
+}
+
 export const GET: RequestHandler = async ({ params, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
@@ -47,6 +56,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   }
 
   const { stars, quantity, notes } = body;
+  const transcendenceLevel = normalizeTranscendenceLevel(body);
 
   if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0 || stars > 5) {
     return badRequest('Invalid stars value (0-5).');
@@ -65,6 +75,9 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   if (quantity !== undefined && (!Number.isInteger(quantity) || quantity < 1)) {
     return badRequest('Quantity must be a positive integer, or 0 to remove the copy state.');
   }
+  if (transcendenceLevel === null) {
+    return badRequest('Transcendence level must be between 0 and 5.');
+  }
 
   const existingRows = await db
     .select()
@@ -73,6 +86,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     .limit(1);
   const existing = existingRows[0];
   const nextQuantity = quantity ?? existing?.quantity ?? 1;
+  const nextTranscendenceLevel = transcendenceLevel ?? existing?.transcendenceLevel ?? 0;
   const nextNotes = notes !== undefined ? String(notes) : existing?.notes ?? '';
   const now = Date.now();
 
@@ -82,6 +96,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       summonId,
       stars,
       quantity: nextQuantity,
+      transcendenceLevel: nextTranscendenceLevel,
       notes: nextNotes,
       updatedAt: now
     })
@@ -89,6 +104,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       target: [summonCopies.summonId, summonCopies.stars],
       set: {
         quantity: nextQuantity,
+        transcendenceLevel: nextTranscendenceLevel,
         notes: nextNotes,
         updatedAt: now
       }
