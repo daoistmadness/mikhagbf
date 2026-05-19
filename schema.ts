@@ -114,6 +114,7 @@ export const weaponCopies = sqliteTable('weapon_copies', {
   stars: integer('stars').notNull().default(0),
   awakeningType: text('awakening_type', { enum: awakeningTypes }).notNull().default('None'),
   awakeningLevel: integer('awakening_level').notNull().default(0),
+  transcendenceLevel: integer('transcendence_level').notNull().default(0),
   quantity: integer('quantity').notNull().default(1),
   notes: text('notes').notNull().default(''),
   createdAt: integer('created_at').notNull().default(nowMs),
@@ -122,6 +123,7 @@ export const weaponCopies = sqliteTable('weapon_copies', {
   weaponStarsUnique: uniqueIndex('weapon_copies_weapon_id_stars_unique').on(table.weaponId, table.stars),
   starsRange: check('weapon_copies_stars_range', sql`${table.stars} BETWEEN 0 AND 5`),
   awakeningLevelRange: check('weapon_copies_awakening_level_range', sql`${table.awakeningLevel} BETWEEN 0 AND 9`),
+  transcendenceLevelRange: check('weapon_copies_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`),
   quantityMin: check('weapon_copies_quantity_min', sql`${table.quantity} > 0`)
 }));
 
@@ -141,13 +143,15 @@ export const summonCopies = sqliteTable('summon_copies', {
   summonId: integer('summon_id').notNull().references(() => summons.id, { onDelete: 'cascade' }),
   stars: integer('stars').notNull().default(0),
   quantity: integer('quantity').notNull().default(1),
+  transcendenceLevel: integer('transcendence_level').notNull().default(0),
   notes: text('notes').notNull().default(''),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
   summonStarsUnique: uniqueIndex('summon_copies_summon_id_stars_unique').on(table.summonId, table.stars),
   starsRange: check('summon_copies_stars_range', sql`${table.stars} BETWEEN 0 AND 5`),
-  quantityMin: check('summon_copies_quantity_min', sql`${table.quantity} > 0`)
+  quantityMin: check('summon_copies_quantity_min', sql`${table.quantity} > 0`),
+  transcendenceLevelRange: check('summon_copies_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`)
 }));
 
 export const grids = sqliteTable('grids', {
@@ -167,7 +171,8 @@ export const gridWeapons = sqliteTable('grid_weapons', {
   slotType: text('slot_type', { enum: gridWeaponSlotTypes }).notNull(),
   slotIndex: integer('slot_index').notNull(),
   weaponId: integer('weapon_id').notNull().references(() => weapons.id, { onDelete: 'restrict' }),
-  stars: integer('stars').notNull().default(0)
+  stars: integer('stars').notNull().default(0),
+  transcendenceLevel: integer('transcendence_level').notNull().default(0)
 }, (table) => ({
   slotUnique: uniqueIndex('grid_weapons_grid_id_slot_type_slot_index_unique').on(
     table.gridId,
@@ -178,7 +183,8 @@ export const gridWeapons = sqliteTable('grid_weapons', {
     (${table.slotType} = 'mainhand' AND ${table.slotIndex} = 0) OR
     (${table.slotType} = 'basic' AND ${table.slotIndex} BETWEEN 0 AND 8) OR
     (${table.slotType} = 'extra' AND ${table.slotIndex} BETWEEN 0 AND 2)
-  `)
+  `),
+  transcendenceLevelRange: check('grid_weapons_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`)
 }));
 
 export const gridSummons = sqliteTable('grid_summons', {
@@ -187,7 +193,8 @@ export const gridSummons = sqliteTable('grid_summons', {
   slotType: text('slot_type', { enum: gridSummonSlotTypes }).notNull(),
   slotIndex: integer('slot_index').notNull(),
   summonId: integer('summon_id').notNull().references(() => summons.id, { onDelete: 'restrict' }),
-  stars: integer('stars').notNull().default(0)
+  stars: integer('stars').notNull().default(0),
+  transcendenceLevel: integer('transcendence_level').notNull().default(0)
 }, (table) => ({
   slotUnique: uniqueIndex('grid_summons_grid_id_slot_type_slot_index_unique').on(
     table.gridId,
@@ -199,7 +206,8 @@ export const gridSummons = sqliteTable('grid_summons', {
     (${table.slotType} = 'friend' AND ${table.slotIndex} = 0) OR
     (${table.slotType} = 'sub' AND ${table.slotIndex} BETWEEN 0 AND 3) OR
     (${table.slotType} = 'sub_aura' AND ${table.slotIndex} BETWEEN 0 AND 1)
-  `)
+  `),
+  transcendenceLevelRange: check('grid_summons_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`)
 }));
 
 export const teams = sqliteTable('teams', {
