@@ -79,11 +79,12 @@ bun run build
 
 ## Documentation
 
-- [Architecture Overview](/home/mikhailryu/projects/mikhagbf/docs/ARCHITECTURE.md)
-- [API Reference](/home/mikhailryu/projects/mikhagbf/docs/API.md)
-- [Setup Guide](/home/mikhailryu/projects/mikhagbf/docs/SETUP.md)
-- [Contributing Standards](/home/mikhailryu/projects/mikhagbf/docs/CONTRIBUTING.md)
-- [AI Agent Instructions](/home/mikhailryu/projects/mikhagbf/AGENTS.md)
+- [Project Context Pack](./PROJECT_CONTEXT.md) - Compact onboarding and operating rules for AI coding agents.
+- [Architecture Overview](./docs/ARCHITECTURE.md)
+- [API Reference](./docs/API.md)
+- [Setup Guide](./docs/SETUP.md)
+- [Contributing Standards](./docs/CONTRIBUTING.md)
+- [AI Agent Instructions](./AGENTS.md)
 
 ## Key Workflows
 
