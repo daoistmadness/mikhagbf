@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { apiFetch } from '$lib/api';
+	import { invalidate } from '$app/navigation';
+	import type { PageData } from './$types';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
+
+	export let data: PageData;
 
 	type Task = {
 		frequency: 'daily' | 'weekly' | 'monthly';
@@ -30,7 +32,7 @@
 		monthly: { complete: number; total: number };
 	};
 
-	let loading = true;
+	let loading = false;
 	let error: string | null = null;
 	let counts: SummaryCounts | null = null;
 	let readinessReady = false;
@@ -47,8 +49,6 @@
 		{ href: '/recurring-tasks', label: 'Recurring Tasks', description: 'Track daily, weekly, and monthly chores.' }
 	];
 
-	onMount(loadDashboard);
-
 	function setStatus(next: typeof status, message = '') {
 		status = next;
 		statusMessage = message;
@@ -61,42 +61,43 @@
 		}
 	}
 
+	function calculateCounts(d: PageData): SummaryCounts {
+		const teamData = (d.teams ?? []) as Array<{ gridId: number | null; mcClass: string; mcSkills: string[]; characters: Array<unknown> }>;
+		const gridData = (d.grids ?? []) as Array<{ weaponCount: number; summonCount: number; highlanderReady: boolean }>;
+		const taskData = (d.tasks ?? []) as Task[];
+
+		return {
+			characters: d.charactersTotal ?? 0,
+			weapons: d.weaponsTotal ?? 0,
+			summons: d.summonsTotal ?? 0,
+			teams: teamData.length,
+			grids: gridData.length,
+			completeTeams: teamData.filter((team) => team.gridId && team.mcClass.trim() && (team.mcSkills ?? []).filter(Boolean).length > 0 && (team.characters ?? []).length > 0).length,
+			completeGrids: gridData.filter((grid) => grid.weaponCount > 0 && grid.summonCount > 0 && grid.highlanderReady).length,
+			incompleteGrids: gridData.filter((grid) => !(grid.weaponCount > 0 && grid.summonCount > 0 && grid.highlanderReady)).length,
+			daily: { complete: taskData.filter((task) => task.frequency === 'daily' && task.status.is_completed).length, total: taskData.filter((task) => task.frequency === 'daily').length },
+			weekly: { complete: taskData.filter((task) => task.frequency === 'weekly' && task.status.is_completed).length, total: taskData.filter((task) => task.frequency === 'weekly').length },
+			monthly: { complete: taskData.filter((task) => task.frequency === 'monthly' && task.status.is_completed).length, total: taskData.filter((task) => task.frequency === 'monthly').length }
+		};
+	}
+
+	$: if (data) {
+		counts = calculateCounts(data);
+		readinessReady = Boolean(data.readiness?.aiExportReady);
+		nextFixes = data.readiness?.nextFixes ?? [];
+		error = data.error || null;
+	}
+
 	async function loadDashboard() {
 		loading = true;
 		error = null;
 		setStatus('saving', 'Refreshing dashboard metrics.');
 
 		try {
-			const [characters, weapons, summons, teams, grids, tasks, readiness] = await Promise.all([
-				apiFetch<{ total: number }>('/api/characters?owned=true&limit=1'),
-				apiFetch<{ total: number }>('/api/weapons?owned=true&limit=1'),
-				apiFetch<{ total: number }>('/api/summons?owned=true&limit=1'),
-				apiFetch<{ data: Array<{ gridId: number | null; mcClass: string; mcSkills: string[]; characters: Array<unknown> }> }>('/api/teams'),
-				apiFetch<{ data: Array<{ weaponCount: number; summonCount: number; highlanderReady: boolean }> }>('/api/grids'),
-				apiFetch<{ data: Task[] }>('/api/recurring-tasks'),
-				apiFetch<ReadinessResponse>('/api/readiness')
-			]);
-
-			const teamData = teams.data ?? [];
-			const gridData = grids.data ?? [];
-			const taskData = tasks.data ?? [];
-
-			counts = {
-				characters: characters.total ?? 0,
-				weapons: weapons.total ?? 0,
-				summons: summons.total ?? 0,
-				teams: teamData.length,
-				grids: gridData.length,
-				completeTeams: teamData.filter((team) => team.gridId && team.mcClass.trim() && (team.mcSkills ?? []).filter(Boolean).length > 0 && (team.characters ?? []).length > 0).length,
-				completeGrids: gridData.filter((grid) => grid.weaponCount > 0 && grid.summonCount > 0 && grid.highlanderReady).length,
-				incompleteGrids: gridData.filter((grid) => !(grid.weaponCount > 0 && grid.summonCount > 0 && grid.highlanderReady)).length,
-				daily: { complete: taskData.filter((task) => task.frequency === 'daily' && task.status.is_completed).length, total: taskData.filter((task) => task.frequency === 'daily').length },
-				weekly: { complete: taskData.filter((task) => task.frequency === 'weekly' && task.status.is_completed).length, total: taskData.filter((task) => task.frequency === 'weekly').length },
-				monthly: { complete: taskData.filter((task) => task.frequency === 'monthly' && task.status.is_completed).length, total: taskData.filter((task) => task.frequency === 'monthly').length }
-			};
-
-			readinessReady = Boolean(readiness.data.aiExportReady);
-			nextFixes = readiness.data.nextFixes ?? [];
+			await invalidate('app:dashboard');
+			if (data.error) {
+				throw new Error(data.error);
+			}
 			setStatus('success', 'Dashboard metrics updated.');
 		} catch (err: any) {
 			error = err.message || 'Failed to load dashboard';
