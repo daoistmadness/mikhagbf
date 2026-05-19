@@ -298,16 +298,9 @@ Every code change must include a documentation impact check. If behavior changes
 
 ## Recent Important Changes
 
-- Fire Grid / Fire Team UX hardening.
-- Linked grid delete protection with modal-local error handling.
-- Compact weapon summary grid on Grid pages.
-- Non-color-only Mainhand labeling in grid summaries.
-- Collapsed Team card setup badges.
-- `/teams?element=...` URL sync and invalid URL canonicalization to `Earth`.
-- `SearchableSelect` ARIA improvements.
-- Highlander duplicate evaluation extracted into a pure server helper.
-- Expanded unit/integration tests for export, API contracts, sync/import, backup/restore, and Highlander logic.
-- Team character export serialization corrected to match the intended documented export shape.
+See `CHANGELOG.md` for full version history.
+
+**Behaviorally significant for agents**: Highlander duplicate evaluation is extracted into a pure server helper (`src/lib/server/highlander.ts` or equivalent) - do not inline duplicate logic in new endpoints.
 
 ## Future Agent Instructions
 
