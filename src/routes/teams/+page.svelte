@@ -124,15 +124,20 @@
 	onMount(loadData);
 
 	async function loadOwnedCharacters() {
-		const collected: Character[] = [];
-		let offset = 0;
-		let total = 0;
-		do {
-			const res = await apiFetch<{ data: Character[]; total: number }>('/api/characters?owned=true&limit=100&offset=' + offset);
-			collected.push(...(res.data ?? []));
-			total = res.total ?? collected.length;
-			offset += 100;
-		} while (collected.length < total);
+		const firstPageRes = await apiFetch<{ data: Character[]; total: number }>('/api/characters?owned=true&limit=100&offset=0');
+		const collected: Character[] = [...(firstPageRes.data ?? [])];
+		const total = firstPageRes.total ?? collected.length;
+
+		if (total > 100) {
+			const promises: Promise<{ data: Character[]; total: number }>[] = [];
+			for (let offset = 100; offset < total; offset += 100) {
+				promises.push(apiFetch<{ data: Character[]; total: number }>(`/api/characters?owned=true&limit=100&offset=${offset}`));
+			}
+			const results = await Promise.all(promises);
+			for (const res of results) {
+				collected.push(...(res.data ?? []));
+			}
+		}
 		return collected;
 	}
 
