@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.3] - 2026-05-19
+
+### Added
+
+- **SvelteKit SEO & Accessibility Meta Headers**: Integrated robust `<svelte:head>` blocks containing unique page `<title>` elements and high-quality `<meta name="description">` tags across all 12 key SvelteKit pages (Backup, Sync Tool, Weapons/Summons/Characters Roster, Roster Export, Grids list, Dynamic Element Grid Builder, Readiness, Teams list, and Recurring Tasks), guaranteeing screen-reader announcement support and clean browser title transitions.
+- **Dynamic SSR Page Parameters Store Integration**: Structured the element grid builder (`src/routes/grids/[element]/+page.svelte`) dynamic metadata to consume SvelteKit's `$page.params.element` store directly, providing robust fallback reliability during initial server-side rendering (SSR).
+
+### Changed
+
+- **Optimized Character-Loading Performance**: Refactored paginated character fetching on the `/teams` list page to eliminate the sequential client-side request waterfall. The new parallelized fetching strategy makes a single initial request to discover the total matching count, and instantly parallelizes all subsequent chunk requests via `Promise.all`, reducing maximum roundtrip latency to at most two cycles.
+
+### Verified
+
+- **Build and Check Safety**: Confirmed 100% build and svelte-check compilation success with zero errors/warnings.
+- **Test Baseline Status**: Static/offline suite validations verified clean; live backend integrations (Wrangler/D1 live bindings) could not complete in the local environment and are marked as attempted/unrun.
+
 ## [0.3.2] - 2026-05-19
 
 ### Added
