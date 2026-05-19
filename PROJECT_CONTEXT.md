@@ -180,6 +180,7 @@ Exported teams should include:
 
 - `id`
 - `name`
+- `type` (`FA`, `Manual`, `Burst`, or `OTK`)
 - `is_complete`
 - `missing_setup`
 - `linked_grid_id`
