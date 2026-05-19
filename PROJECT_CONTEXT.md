@@ -1,0 +1,332 @@
+# Mikhagbf Roster Manager Project Context
+
+This is the default onboarding/context pack for future AI coding agents. Read this first, then inspect the relevant source files before editing.
+
+## Project Summary
+
+Mikhagbf Roster Manager is a SvelteKit app for managing Granblue Fantasy account state: rosters, weapons, summons, grids, teams, recurring tasks, database backups, and AI-ready roster exports.
+
+The product model is a structured database and exporter for external AI analysis. It is not an in-app AI chatbot. External agents consume exported JSON from `/api/export/roster` or the Export page.
+
+## Tech Stack
+
+- SvelteKit / Svelte 5
+- Bun
+- Cloudflare Pages
+- Cloudflare D1 / SQLite
+- Drizzle ORM
+- Tailwind CSS 4.x
+- DaisyUI 5.x
+- Playwright
+- Bun test runner
+
+## Data Model Summary
+
+Core entities and relationships at a glance. Do not infer schema details beyond what is listed here - inspect `schema.ts` for authoritative column definitions.
+
+### Registry tables (populated via Wiki sync)
+
+- **Characters** - canonical registry row per variant name (`name` unique). Columns: `element`, `version`, `is_owned`, `notes`, `wiki_details`.
+- **Weapons** - `name` unique. Columns: `element`, `type`, `series`, `is_highlander_eligible`.
+- **Summons** - `name` unique. Columns: `element`, `series`.
+
+### Copy tables (user-managed, never overwritten by sync)
+
+- **WeaponCopies** - one row per `(weapon_id, stars)`. Tracks `quantity`, `awakening_type`, `awakening_level`, `notes`. Cascades on weapon delete.
+- **SummonCopies** - one row per `(summon_id, stars)`. Tracks `quantity`, `notes`. Cascades on summon delete.
+
+### Grid tables
+
+- **Grids** - `name`, `element`, `category`, `highlander_enabled`, `highlander_reason`.
+- **GridWeapons** - slot types: `mainhand` (index 0 only), `basic` (0-8), `extra` (0-2). Unique per `(grid_id, slot_type, slot_index)`. FK to weapon is RESTRICT (weapon cannot be deleted while in use in a grid).
+- **GridSummons** - slot types: `main` (index 0), `friend` (index 0), `sub` (0-3), `sub_aura` (0-1). FK to summon is RESTRICT.
+
+### Team tables
+
+- **Teams** - `name` unique. Links to one Grid via `grid_id` (RESTRICT). Stores `mc_class`, `mc_skills` (JSON string array), `mc_notes`, `mainhand_note`, `type` (FA/Manual/Burst/OTK).
+- **TeamCharacters** - join table. `slot_index` 0-4 per team, one character per slot per team (both unique). `is_essential` flag per slot. FK to character is RESTRICT.
+
+### Recurring task tables
+
+- **RecurringTaskTemplates** - one row per task slug. `frequency` (daily/weekly/monthly), `category`, `priority`, `min_rank`, `is_default`.
+- **RecurringTaskStatuses** - tracks completion per `(template_id, period_key)`.
+- **RecurringTaskCustomizations** - per-template user overrides: `is_enabled`, `custom_priority`, `custom_notes`.
+
+### Key constraints to preserve
+
+- All timestamps are stored as Unix milliseconds integers (not ISO strings).
+- `weapons.id` and `summons.id` are RESTRICT-deleted - grid slots must be cleared before a weapon/summon can be removed.
+- `grids.id` is RESTRICT-deleted - teams must be unlinked before a grid can be removed.
+- Highlander duplicate checks run only on `basic` and `extra` GridWeapon slots; `mainhand` is excluded.
+
+## Core Engineering Rules
+
+- Preserve Cloudflare D1 compatibility.
+- Preserve current API and export contracts.
+- Do not make schema changes unless explicitly required.
+- Keep patches small, targeted, and reviewable.
+- Add or update tests for behavior changes.
+- Prefer pure helper extraction for business logic when it reduces risk or duplication.
+- Use DaisyUI/Tailwind semantic theme classes such as `bg-base-100`, `bg-base-200`, `text-base-content`, `btn`, `badge`, `alert`, and `border-base-300`.
+- Avoid hardcoded color classes such as `bg-red-500`, `text-slate-700`, `border-blue-400`, and unnecessary `dark:*`.
+- Preserve readability in both `fantasy` and `night` themes.
+
+## Main Features
+
+- Roster management for characters, weapons, and summons.
+- Weapon/summon copy state management.
+- Grid builder with Mainhand, basic weapon, extra weapon, and summon slots.
+- Team builder with linked grids, MC class, MC skills, notes, and character slots.
+- Recurring tasks for daily, weekly, and monthly account chores.
+- Browser-side GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`.
+- AI roster export via `/api/export/roster`.
+- Full database backup and destructive restore via `/backup` and `/api/backup/*`.
+
+## Important Domain Rules
+
+- Character names are canonical and variant-aware. `Alexiel (Grand)` and `Alexiel (Summer)` must remain separate.
+- Registry re-sync must preserve user-managed data.
+- Character imports preserve `is_owned` and `notes`.
+- Weapon imports preserve `weapon_copies`.
+- Summon imports preserve `summon_copies`.
+- Copy state is authoritative. Do not invent or mutate copy data in exports.
+- Mainhand is distinct from regular weapon grid slots.
+- Highlander checks are optional and grid-controlled.
+- Highlander checks only run when explicitly enabled.
+- Highlander duplicate checks ignore Mainhand.
+- Highlander duplicate checks include basic and extra weapon slots.
+
+## Key API Contracts
+
+Most endpoints return JSON and expect `application/json`.
+
+### Grids
+
+```text
+GET /api/grids?element=[element]
+GET /api/grids/[element]?grid_id=[id]
+POST /api/grids
+PUT /api/grids/[element]
+DELETE /api/grids/[element]
+```
+
+Grid deletion must not silently orphan linked teams. Deleting a grid linked to an active team is rejected server-side with a conflict response.
+
+Mainhand is represented separately from `basic` and `extra` weapon slots.
+
+### Teams
+
+```text
+GET /api/teams
+POST /api/teams
+PUT /api/teams
+DELETE /api/teams
+```
+
+Teams link to a valid same-element grid. MC skills are normalized/truncated by the API and empty values are filtered from the AI export.
+
+### Export
+
+```text
+GET /api/export/roster
+```
+
+Important options:
+
+```text
+include_unowned=true
+include_character_details=true
+scope=full
+scope=owned-characters
+scope=characters&element=Fire
+scope=team&element=Fire
+scope=element&element=Fire
+```
+
+Default full export behavior:
+
+- Characters are exported as the full registry and include `is_owned`.
+- Weapons and summons are owned-only by default.
+- `include_unowned=true` includes unowned weapon and summon registry rows.
+- Registry timestamps are intentionally omitted.
+- `summary.payload_stats` contains useful counts and estimated JSON byte size.
+- `meta` contains schema version, generated timestamp, export type, and interpretation notes.
+
+Exported teams should include:
+
+- `id`
+- `name`
+- `is_complete`
+- `missing_setup`
+- `linked_grid_id`
+- `mc.class`
+- `mc.skills`
+- `mc.notes`
+- `mc.mainhand_note`
+- character slots with `slot_index`, `position`, `character_id`, `character_name`, `element`, and `is_essential`
+
+Exported grid Highlander state must be clean when disabled:
+
+```json
+{
+  "highlander": {
+    "enabled": false
+  }
+}
+```
+
+When Highlander is enabled, duplicate/readiness data is derived from basic and extra weapon slots only.
+
+### Sync Imports
+
+```text
+POST /api/sync/import/characters
+POST /api/sync/import/weapons
+POST /api/sync/import/summons
+```
+
+These endpoints accept browser-fetched GBF Wiki Cargo rows, chunk input conservatively, and use SQL-level Drizzle upserts keyed by canonical registry name.
+
+### Backup
+
+```text
+GET /api/backup/status
+GET /api/backup/export
+POST /api/backup/import
+```
+
+Backup/restore is separate from AI roster export. Restore is destructive and requires explicit confirmation plus schema/table/column validation.
+
+## Testing Baseline
+
+Run these before completing behavior changes:
+
+```bash
+bun run check
+bun run build
+bun run test
+bun run test:e2e
+git diff --check
+```
+
+Current automated coverage includes:
+
+- export service tests
+- API route-handler contract tests
+- sync/import preservation tests
+- backup/restore safety tests
+- Highlander logic tests
+- Playwright smoke tests for core UI flows
+
+Live HTTP Bun tests may be opt-in with `BASE_URL`, while core API contract coverage runs against an isolated in-memory SQLite/Drizzle test database.
+
+Docs-only changes normally require only:
+
+```bash
+bun run check
+git diff --check
+```
+
+## Local Dev Quickstart
+
+### Prerequisites
+
+- Bun (package manager and script runner)
+- Wrangler CLI (bundled via devDependencies, no global install needed)
+- Node.js >=18 (required by Wrangler internals)
+
+### Environment
+
+No `.env` file is required. All bindings are declared in `wrangler.toml`:
+
+| Binding | Type | Purpose |
+|---------|------|---------|
+| `DB` | Cloudflare D1 | Primary SQLite database |
+
+The local D1 state persists at `./wrangler-state` (gitignored). Delete this directory to reset local state.
+
+### First-time setup
+
+```bash
+bun install
+bun run db:migrate:local       # Applies all migrations to local D1
+bun run dev                    # Starts dev server at http://localhost:3000
+```
+
+After first boot, use `/sync-tool` in the browser to import characters, weapons, and summons from the GBF Wiki. There is no standalone seed script for production data - the sync tool is the intended onboarding path.
+
+### Running tests
+
+```bash
+bun run check                  # Type check (required before all PRs)
+bun run test                   # Unit + integration tests (in-memory SQLite)
+bun run test:e2e               # Playwright smoke tests (requires dev server)
+bun run build                  # Verify production build
+```
+
+Unit tests use an isolated in-memory SQLite database (see `tests/helpers/test-db.ts`). They do not require a running server or Wrangler. E2E tests require the dev server; set `BASE_URL` to run against a different host.
+
+Recurring task templates are seeded automatically in-app on first load - no manual step needed.
+
+### Deploying schema changes
+
+```bash
+bun run db:generate            # Generate new Drizzle migration from schema diff
+bun run db:migrate:local       # Apply locally
+bun run db:migrate:prod        # Apply to production D1 (destructive - confirm first)
+```
+
+## Documentation Maintenance Rule
+
+Every code change must include a documentation impact check. If behavior changes, update the relevant docs in the same patch.
+
+- If API request or response shapes change, update `docs/API.md`.
+- If architecture, storage, sync, export, or deployment behavior changes, update `docs/ARCHITECTURE.md`.
+- If setup, scripts, commands, or onboarding changes, update `README.md`.
+- If AI export interpretation or external-agent instructions change, update `AGENTS.md`.
+- If user-facing features, verified baselines, tests, or notable fixes change, update `CHANGELOG.md`.
+- If project-wide rules, testing baseline, or recent major context changes, update `PROJECT_CONTEXT.md`.
+- If no docs need updating, the final response must explicitly say: `Documentation impact: no doc changes required`.
+
+## Recent Important Changes
+
+- Fire Grid / Fire Team UX hardening.
+- Linked grid delete protection with modal-local error handling.
+- Compact weapon summary grid on Grid pages.
+- Non-color-only Mainhand labeling in grid summaries.
+- Collapsed Team card setup badges.
+- `/teams?element=...` URL sync and invalid URL canonicalization to `Earth`.
+- `SearchableSelect` ARIA improvements.
+- Highlander duplicate evaluation extracted into a pure server helper.
+- Expanded unit/integration tests for export, API contracts, sync/import, backup/restore, and Highlander logic.
+- Team character export serialization corrected to match the intended documented export shape.
+
+## Future Agent Instructions
+
+1. Read `PROJECT_CONTEXT.md` first.
+2. Inspect relevant source files before editing.
+3. Preserve API, schema, and export compatibility.
+4. Preserve Highlander opt-in behavior.
+5. Preserve Mainhand distinction from normal grid weapon slots.
+6. Use DaisyUI semantic theme classes.
+7. Add or update tests for behavior changes.
+8. Run the relevant verification commands.
+9. Return a concise summary of files changed, behavior changed, tests, and verification results.
+
+## Preferred Completion Format
+
+```markdown
+## Files Changed
+
+## Summary
+
+## Behavior Changes
+
+## Tests Added or Updated
+
+## Documentation Impact
+
+## Verification Results
+
+## Remaining Gaps
+```
