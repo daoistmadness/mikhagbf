@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Transcendence Level Tracking**: Added `transcendence_level` to weapon copies, summon copies, grid weapon slots, and grid summon slots for export, backup, and grid API contracts.
+
 ## [0.3.1] - 2026-05-18
 
 ### Added

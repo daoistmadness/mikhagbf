@@ -32,8 +32,8 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 
 ### Copy tables (user-managed, never overwritten by sync)
 
-- **WeaponCopies** - one row per `(weapon_id, stars)`. Tracks `quantity`, `awakening_type`, `awakening_level`, `notes`. Cascades on weapon delete.
-- **SummonCopies** - one row per `(summon_id, stars)`. Tracks `quantity`, `notes`. Cascades on summon delete.
+- **WeaponCopies** - one row per `(weapon_id, stars)`. Tracks `quantity`, `awakening_type`, `awakening_level`, `transcendence_level`, `notes`. Cascades on weapon delete.
+- **SummonCopies** - one row per `(summon_id, stars)`. Tracks `quantity`, `transcendence_level`, `notes`. Cascades on summon delete.
 
 ### Grid tables
 
@@ -58,6 +58,7 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 - `weapons.id` and `summons.id` are RESTRICT-deleted - grid slots must be cleared before a weapon/summon can be removed.
 - `grids.id` is RESTRICT-deleted - teams must be unlinked before a grid can be removed.
 - Highlander duplicate checks run only on `basic` and `extra` GridWeapon slots; `mainhand` is excluded.
+- `transcendence_level` is stored on `weapon_copies`, `summon_copies`, `grid_weapons`, and `grid_summons`. Range 0-5. Default 0. Distinct from `stars` - represents GBF transcendence stages (Level 210-250), not uncap depth.
 
 ## Core Engineering Rules
 

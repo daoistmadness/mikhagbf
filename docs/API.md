@@ -17,13 +17,14 @@ All endpoints return JSON and expect `application/json`.
 
 ### Inventory Copies
 - `GET /api/[weapons|summons]/[id]/copies` - List owned copies.
-- `POST /api/[weapons|summons]/[id]/copies` - Upsert a copy (stars, quantity).
+- `POST /api/[weapons|summons]/[id]/copies` - Upsert a copy (`stars`, `quantity`, optional `transcendence_level`; weapons also accept awakening fields).
 
 ### Grids & Teams
 - `GET /api/grids?element=[element]` - List grids for an element (includes `highlanderEnabled` and `highlanderReason`).
 - `GET /api/grids/[element]?grid_id=[id]` - Get details of a specific grid (includes `highlanderEnabled` and `highlanderReason`).
 - `POST /api/grids` - Create a new grid (accepts optional `highlanderEnabled` and `highlanderReason`).
-- `PUT /api/grids/[element]` - Update grid layout, weapons, summons, or metadata (accepts `highlanderEnabled` and `highlanderReason`).
+- `POST /api/grids/[element]` - Upsert or clear a grid weapon/summon slot. Slot payloads accept `stars` and optional `transcendence_level`.
+- `PUT /api/grids/[element]` - Update grid metadata (accepts `highlanderEnabled` and `highlanderReason`).
 - `DELETE /api/grids/[element]` - Delete a grid.
 - `GET /api/teams` - List teams.
 - `POST /api/teams` - Save/Update team (binds characters to grid).
@@ -96,8 +97,9 @@ Returns a JSON representation of the player's account. The default payload is op
 - **`weapons` / `summons`**: Registry payload with exact copy state. By default, only owned items are exported.
   - `is_owned`: Boolean indicating possession.
   - `total_copies`: Total quantity.
-  - `copies`: Array containing `stars`, `quantity`, `awakening_type` (weapons only), `awakening_level`, and `notes`.
+  - `copies`: Array containing `stars`, `quantity`, `transcendence_level`, `awakening_type` (weapons only), `awakening_level` (weapons only), and `notes`.
 - **`grids`**: Object keyed by element (for example `grids.Fire`, `grids.Water`). Lists weapons/summons grouped by slot.
+  - Grid weapon and summon slots include `stars` and `transcendence_level`; `transcendence_level` is distinct from uncap stars and ranges from 0 to 5.
   - `highlander`: Object containing `enabled: boolean` (authoritative) and `reason: string | null`. Evaluates duplicate weapon names and readiness metrics **only** when `enabled` is `true`. If `enabled` is `false`, it returns a clean `{ "enabled": false }` state.
 - **`teams`**: Object keyed by element.
   - `id`: Numeric team ID.
