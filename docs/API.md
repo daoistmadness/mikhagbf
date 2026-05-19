@@ -6,6 +6,29 @@
 
 All endpoints return JSON and expect `application/json`.
 
+## Error Responses
+
+All endpoints return errors in the following shape:
+
+```json
+{
+  "error": "Human-readable description of the failure.",
+  "code": "MACHINE_READABLE_CODE"
+}
+```
+
+### Error codes
+
+| Code | Typical HTTP status | When used |
+|---|---|---|
+| `NOT_FOUND` | 404 | Requested resource does not exist |
+| `VALIDATION_ERROR` | 400 | Request body or parameters failed validation |
+| `CONFLICT` | 409 | Generic resource conflict |
+| `GRID_LINKED` | 409 | Grid deletion blocked by a linked active team |
+| `INTERNAL_ERROR` | 500 | Unhandled server error |
+
+New endpoints must use `apiError` from `src/lib/server/api-response.ts` and must use a code from the table above. To add a new code, update both the `ErrorCode` type and this table in the same patch.
+
 ## 1. Resource CRUD
 
 ### Characters, Weapons, & Summons
