@@ -1,5 +1,5 @@
 export const BACKUP_TYPE = 'mikhagbf_d1_full_backup';
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
 export const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 
 type TableDefinition = {
@@ -47,6 +47,7 @@ export const BACKUP_TABLES = [
 			'stars',
 			'awakening_type',
 			'awakening_level',
+			'transcendence_level',
 			'quantity',
 			'notes',
 			'created_at',
@@ -55,7 +56,7 @@ export const BACKUP_TABLES = [
 	},
 	{
 		name: 'summon_copies',
-		columns: ['id', 'summon_id', 'stars', 'quantity', 'notes', 'created_at', 'updated_at']
+		columns: ['id', 'summon_id', 'stars', 'quantity', 'transcendence_level', 'notes', 'created_at', 'updated_at']
 	},
 	{
 		name: 'grids',
@@ -72,11 +73,11 @@ export const BACKUP_TABLES = [
 	},
 	{
 		name: 'grid_weapons',
-		columns: ['id', 'grid_id', 'slot_type', 'slot_index', 'weapon_id', 'stars']
+		columns: ['id', 'grid_id', 'slot_type', 'slot_index', 'weapon_id', 'stars', 'transcendence_level']
 	},
 	{
 		name: 'grid_summons',
-		columns: ['id', 'grid_id', 'slot_type', 'slot_index', 'summon_id', 'stars']
+		columns: ['id', 'grid_id', 'slot_type', 'slot_index', 'summon_id', 'stars', 'transcendence_level']
 	},
 	{
 		name: 'teams',

@@ -229,7 +229,7 @@
 		if (backup?.meta?.backup_type !== 'mikhagbf_d1_full_backup') {
 			return 'This file is not a Mikhagbf full database backup.';
 		}
-		if (backup?.meta?.schema_version !== 1) {
+		if (backup?.meta?.schema_version !== 4) {
 			return 'This backup schema version is not supported by this app.';
 		}
 		if (!backup.tables || typeof backup.tables !== 'object') {
