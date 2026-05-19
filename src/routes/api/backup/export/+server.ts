@@ -1,10 +1,11 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { buildDatabaseBackup } from '$lib/server/services/backup-service';
+import { apiError } from '$lib/server/api-response';
 
 export const GET: RequestHandler = async ({ platform }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
-		return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 	}
 
 	const backup = await buildDatabaseBackup(env);

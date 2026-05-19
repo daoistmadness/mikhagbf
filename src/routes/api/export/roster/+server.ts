@@ -1,5 +1,6 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { apiError } from '$lib/server/api-response';
 import {
   buildElementCharactersExport,
   buildElementPackageExport,
@@ -24,16 +25,16 @@ function isElement(value: string | null): value is Element {
 export const GET: RequestHandler = async ({ platform, url }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const scope = url.searchParams.get('scope') ?? 'full';
   const element = url.searchParams.get('element');
-  if (!isScope(scope)) return json({ error: 'Invalid export scope.' }, { status: 400 });
+  if (!isScope(scope)) return apiError(400, 'VALIDATION_ERROR', 'Invalid export scope.');
 
   const elementRequired = ['characters', 'team', 'element'].includes(scope);
   if (elementRequired && !isElement(element)) {
-    return json({ error: 'Valid element is required for this export scope.' }, { status: 400 });
+    return apiError(400, 'VALIDATION_ERROR', 'Valid element is required for this export scope.');
   }
 
   const db = getDb(env);

@@ -1,4 +1,4 @@
-import { json } from '@sveltejs/kit';
+import { apiError } from '$lib/server/api-response';
 import * as v from 'valibot';
 import type { BaseIssue, BaseSchema, InferOutput } from 'valibot';
 
@@ -9,7 +9,7 @@ type ParsedJsonBody<TSchema extends JsonSchema> =
   | { ok: false; response: Response };
 
 export function jsonBadRequest(error = 'Invalid request body.') {
-  return json({ error }, { status: 400 });
+  return apiError(400, 'VALIDATION_ERROR', error);
 }
 
 export async function parseJsonBody<const TSchema extends JsonSchema>(

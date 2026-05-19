@@ -1,5 +1,6 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { apiError } from '$lib/server/api-response';
 import * as v from 'valibot';
 import { characterCreateSchema, characterDeleteSchema, characterUpdateSchema } from '$lib/server/validation/registry';
 import { createCharacter, deleteCharacter, listCharacters, updateCharacter } from '$lib/server/services/characters-service';
@@ -16,7 +17,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
 export const GET: RequestHandler = async ({ url, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   return respond(await listCharacters(getDb(env), {
@@ -31,33 +32,33 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 
 export const POST: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const body = await readJson(request);
   const result = v.safeParse(characterCreateSchema, body);
-  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
   return respond(await createCharacter(getDb(env), result.output));
 };
 
 export const PUT: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const body = await readJson(request);
   const result = v.safeParse(characterUpdateSchema, body);
-  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
   return respond(await updateCharacter(getDb(env), result.output));
 };
 
 export const DELETE: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const body = await readJson(request);
   const result = v.safeParse(characterDeleteSchema, body);
-  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
   return respond(await deleteCharacter(getDb(env), result.output));
 };

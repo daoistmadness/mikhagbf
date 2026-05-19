@@ -1,5 +1,6 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { apiError } from '$lib/server/api-response';
 import * as v from 'valibot';
 import { weaponCreateSchema, weaponDeleteSchema, weaponUpdateSchema } from '$lib/server/validation/registry';
 import { createWeapon, deleteWeapon, listWeapons, updateWeapon } from '$lib/server/services/weapons-service';
@@ -16,7 +17,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
 export const GET: RequestHandler = async ({ url, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   return respond(await listWeapons(getDb(env), {
@@ -32,27 +33,27 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 
 export const POST: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const body = await readJson(request);
   const result = v.safeParse(weaponCreateSchema, body);
-  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
   return respond(await createWeapon(getDb(env), result.output));
 };
 
 export const PUT: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const body = await readJson(request) as any;
   const result = v.safeParse(weaponUpdateSchema, body);
-  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
   const forbidden = ['stars', 'quantity', 'awakening_type', 'awakening_level', 'transcendence_level', 'transcendenceLevel', 'notes'];
   for (const key of forbidden) {
     if (body && key in body) {
-      return json({ error: `Field "${key}" must be updated via the copy management endpoint.` }, { status: 400 });
+      return apiError(400, 'VALIDATION_ERROR', `Field "${key}" must be updated via the copy management endpoint.`);
     }
   }
 
@@ -61,11 +62,11 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
 
 export const DELETE: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const body = await readJson(request);
   const result = v.safeParse(weaponDeleteSchema, body);
-  if (!result.success) return json({ error: 'Validation failed', issues: result.issues }, { status: 400 });
+  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
   return respond(await deleteWeapon(getDb(env), result.output));
 };

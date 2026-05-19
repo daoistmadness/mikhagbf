@@ -1,11 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { apiError } from '$lib/server/api-response';
 import { awakeningTypes, weaponCopies } from '../../../../../../schema';
-
-function badRequest(message: string) {
-  return json({ error: message }, { status: 400 });
-}
 
 function isValidAwakeningType(value: unknown): value is (typeof awakeningTypes)[number] {
   return typeof value === 'string' && awakeningTypes.includes(value as (typeof awakeningTypes)[number]);
@@ -23,12 +20,12 @@ function normalizeTranscendenceLevel(body: Record<string, unknown>) {
 export const GET: RequestHandler = async ({ params, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const id = parseInt(params.id ?? '');
   if (isNaN(id)) {
-    return badRequest('Invalid weapon ID.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid weapon ID.');
   }
 
   const db = getDb(env);
@@ -44,26 +41,26 @@ export const GET: RequestHandler = async ({ params, platform }) => {
 export const POST: RequestHandler = async ({ params, request, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const weaponId = parseInt(params.id ?? '');
   if (isNaN(weaponId)) {
-    return badRequest('Invalid weapon ID.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid weapon ID.');
   }
 
   let body: any;
   try {
     body = await request.json();
   } catch {
-    return badRequest('Invalid JSON body.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid JSON body.');
   }
 
   const { stars, quantity, awakeningType, awakeningLevel, notes } = body;
   const transcendenceLevel = normalizeTranscendenceLevel(body);
 
   if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0 || stars > 5) {
-    return badRequest('Invalid stars value (0-5).');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid stars value (0-5).');
   }
 
   const db = getDb(env);
@@ -77,16 +74,16 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   }
 
   if (quantity !== undefined && (!Number.isInteger(quantity) || quantity < 1)) {
-    return badRequest('Quantity must be a positive integer, or 0 to remove the copy state.');
+    return apiError(400, 'VALIDATION_ERROR', 'Quantity must be a positive integer, or 0 to remove the copy state.');
   }
   if (awakeningType !== undefined && !isValidAwakeningType(awakeningType)) {
-    return badRequest('Invalid awakening type.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid awakening type.');
   }
   if (awakeningLevel !== undefined && (!Number.isInteger(awakeningLevel) || awakeningLevel < 0 || awakeningLevel > 9)) {
-    return badRequest('Awakening level must be between 0 and 9.');
+    return apiError(400, 'VALIDATION_ERROR', 'Awakening level must be between 0 and 9.');
   }
   if (transcendenceLevel === null) {
-    return badRequest('Transcendence level must be between 0 and 5.');
+    return apiError(400, 'VALIDATION_ERROR', 'Transcendence level must be between 0 and 5.');
   }
 
   const existingRows = await db

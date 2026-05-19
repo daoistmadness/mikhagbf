@@ -35,4 +35,17 @@ describe('apiError helper', () => {
     expect(body).toHaveProperty('error');
     expect(body).toHaveProperty('code');
   });
+
+  test('includes issues when provided', async () => {
+    const { apiError } = await apiResponse;
+
+    const response = apiError(400, 'VALIDATION_ERROR', 'Validation failed.', [{ path: ['name'], message: 'Required' }]);
+    const body = await response.json();
+
+    expect(body).toMatchObject({
+      error: 'Validation failed.',
+      code: 'VALIDATION_ERROR',
+      issues: [{ path: ['name'], message: 'Required' }]
+    });
+  });
 });
