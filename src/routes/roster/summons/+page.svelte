@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { invalidate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
+	import type { PageData } from './$types';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
+
+	export let data: PageData;
 
 	type SummonCopy = {
 		id: number;
@@ -39,6 +43,13 @@
 	const limit = 50;
 	let sentinel: HTMLElement;
 
+	$: if (data) {
+		summons = (data.summons || []) as Summon[];
+		total = data.total || 0;
+		offset = data.summons ? data.summons.length : 0;
+		error = data.error || null;
+	}
+
 	// UI State
 	let expandedIds: number[] = [];
 
@@ -47,6 +58,7 @@
 	let filterSeries = 'All';
 	let searchQuery = '';
 	let showOwnedOnly = false;
+	let firstFilterRun = true;
 
 	// Add Registry Summon state
 	let showAddRegistry = false;
@@ -138,7 +150,12 @@
 
 	$: {
 		filterElement; filterSeries; searchQuery; showOwnedOnly;
-		loadSummons(true);
+
+		if (firstFilterRun) {
+			firstFilterRun = false;
+		} else {
+			loadSummons(true);
+		}
 	}
 
 	onMount(() => {
