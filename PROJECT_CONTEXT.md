@@ -2,6 +2,27 @@
 
 This is the default onboarding/context pack for future AI coding agents. Read this first, then inspect the relevant source files before editing.
 
+## Starting a Session
+
+Before making any changes, run the following prompt to gather full project context:
+
+> Before we begin any work on mikhagbf-roster-manager, gather and share the following
+> context with me. Do not start editing anything yet.
+>
+> 1. Read and output the full contents of `PROJECT_CONTEXT.md`.
+> 2. Read and output the Drizzle schema file (likely `schema.ts`). If multiple schema
+>    files exist, list all paths and output each one.
+> 3. Read and output `.env.example`, or list env vars from `wrangler.toml` if no
+>    example file exists.
+> 4. Output only the scripts block from `package.json`.
+> 5. Search for a seed or DB init script. Output path and contents if found, otherwise
+>    say explicitly: "No seed script found."
+> 6. Output `docs/ARCHITECTURE.md` if it exists, otherwise say so.
+> 7. Stop and wait for instructions. Do not propose changes, open other files, or run
+>    any commands.
+
+Once context is confirmed, proceed with the task.
+
 ## Project Summary
 
 Mikhagbf Roster Manager is a SvelteKit app for managing Granblue Fantasy account state: rosters, weapons, summons, grids, teams, recurring tasks, database backups, and AI-ready roster exports.
