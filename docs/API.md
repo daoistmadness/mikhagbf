@@ -13,7 +13,8 @@ All endpoints return errors in the following shape:
 ```json
 {
   "error": "Human-readable description of the failure.",
-  "code": "MACHINE_READABLE_CODE"
+  "code": "MACHINE_READABLE_CODE",
+  "issues": []
 }
 ```
 
@@ -28,6 +29,8 @@ All endpoints return errors in the following shape:
 | `INTERNAL_ERROR` | 500 | Unhandled server error |
 
 New endpoints must use `apiError` from `src/lib/server/api-response.ts` and must use a code from the table above. To add a new code, update both the `ErrorCode` type and this table in the same patch.
+
+Validation failures may include an optional `issues` array with structured validation details.
 
 ## 1. Resource CRUD
 
@@ -105,6 +108,16 @@ The sync import endpoints (`POST /api/sync/import/characters`, `/weapons`, `/sum
 ```
 
 These endpoints are intentional exceptions to the standard error convention.
+
+The following endpoints are retired tombstones and return `410 Gone` with `{ success: false, error: string }`:
+
+- `GET /api/sync/status`
+- `POST /api/sync/characters`
+- `POST /api/sync/weapons`
+- `POST /api/sync/summons`
+- `GET|PUT /api/routine`
+
+`POST /api/backup/import` returns the backup restore contract shape `{ success, error }` and is also an intentional exception.
 
 ### Export (`/api/export/roster`)
 
