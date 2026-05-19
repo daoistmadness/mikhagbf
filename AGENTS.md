@@ -67,3 +67,67 @@ You are an expert Granblue Fantasy tactical advisor specializing in **Full Auto 
 
 ---
 *Optimized for any capable long-context model. Tested with Claude Sonnet and Gemini Pro series.*
+
+---
+
+## 4. Coding Agent Rules for This Repository
+
+This section is for AI coding agents working on this codebase, not for agents consuming exported roster JSON.
+
+### Before You Start
+
+1. Read `PROJECT_CONTEXT.md` first.
+2. Inspect relevant source files before editing.
+3. Read `docs/UI_ENGINEERING_GUIDELINES.md` for frontend and UI rules.
+4. Read `docs/API.md` for API contracts and error codes.
+
+### Rules
+
+- Keep documentation, API behavior, and export contracts consistent with existing specifications.
+- Use SvelteKit SSR and server `load` functions by default. Do not add `export const ssr = false` without a documented reason.
+- Avoid `onMount` fetches for required initial page content.
+- Use daisyUI semantic classes and Tailwind theme tokens instead of hardcoded color utilities.
+- Ensure accessibility basics on all UI changes: semantic HTML, visible focus states, labeled form controls, accessible icon-only buttons.
+- Add `<title>` and `<meta name="description">` via `<svelte:head>` for meaningful routes.
+- Preserve Cloudflare Pages/D1 compatibility. Do not introduce Node-only runtime APIs.
+- Use `apiOk` and `apiError` from `src/lib/server/api-response.ts` for API endpoints. Use documented `ErrorCode` values from `docs/API.md`.
+- Preserve Unix millisecond integer timestamps.
+- Keep patches small, targeted, and reviewable.
+- Add or update tests for behavior changes.
+
+### Validation Baseline
+
+Run before completing work:
+
+```bash
+bun run check        # Type-check
+bun run build        # Production build validation
+bun run test         # Unit + integration tests
+bun run test:e2e     # Playwright smoke tests (requires dev server)
+git diff --check     # Whitespace check
+```
+
+Docs-only changes require only:
+
+```bash
+bun run check
+git diff --check
+```
+
+### Completion Format
+
+```markdown
+## Files Changed
+
+## Summary
+
+## Behavior Changes
+
+## Tests Added or Updated
+
+## Documentation Impact
+
+## Verification Results
+
+## Remaining Gaps
+```

@@ -81,6 +81,58 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 - Highlander duplicate checks run only on `basic` and `extra` GridWeapon slots; `mainhand` is excluded.
 - `transcendence_level` is stored on `weapon_copies`, `summon_copies`, `grid_weapons`, and `grid_summons`. Range 0-5. Default 0. Distinct from `stars` - represents GBF transcendence stages (Level 210-250), not uncap depth.
 
+## SvelteKit, UI, Accessibility, SEO, and daisyUI Rules
+
+> For detailed guidance and review checklists, see [`docs/UI_ENGINEERING_GUIDELINES.md`](docs/UI_ENGINEERING_GUIDELINES.md).
+
+### Performance and Data Loading
+
+- Keep SvelteKit SSR enabled unless there is a clear documented reason to disable it.
+- Use server `load` functions for data required during initial page render.
+- Avoid fetching required page data in `onMount`.
+- Avoid client/server waterfalls and chained fetches when the data can be loaded in parallel.
+- Use dynamic `import(...)` only for non-critical or conditional code paths.
+- Minimize third-party browser scripts.
+- Use production-like validation with `bun run build`, not only dev mode.
+
+### Accessibility
+
+- Prefer semantic HTML and accessible controls.
+- Keep focus states visible.
+- Do not use unnecessary `autofocus`.
+- Ensure icon-only buttons have accessible names.
+- Use meaningful image `alt` text, or `alt=""` only for decorative images.
+
+### SEO and Metadata
+
+- Use `<svelte:head>` with a unique `<title>` for every meaningful route.
+- Add route descriptions with `<meta name="description">` for public or indexable pages.
+
+### Images and Icons
+
+- Prefer optimized local image handling for important local images.
+- Use responsive image `sizes` where appropriate.
+- Prefer CSS/Iconify-style icons instead of large Svelte component icon libraries.
+
+### daisyUI and Tailwind CSS
+
+- Prefer daisyUI semantic classes and theme tokens (`base-100`, `base-content`, `primary`, `btn`, `badge`, `alert`, etc.).
+- Avoid hardcoded color utilities such as `bg-red-500`, `text-slate-700`, `border-blue-400`, and unnecessary `dark:*`.
+- Preserve readability in both `fantasy` and `night` themes.
+- Use Tailwind utilities for layout, spacing, and responsive design.
+- Avoid custom CSS unless Tailwind/daisyUI cannot express the design cleanly.
+- Avoid `!` utility overrides except as a last resort.
+
+### Platform and API
+
+- Preserve Cloudflare Pages/D1 compatibility.
+- Do not introduce Node-only runtime APIs.
+- Preserve current API and export contracts.
+- Use `apiOk` and `apiError` for new API endpoints.
+- Use documented `ErrorCode` values from `docs/API.md`.
+- Do not make schema changes unless explicitly required.
+- Preserve Unix millisecond integer timestamps.
+
 ## Core Engineering Rules
 
 - Preserve Cloudflare D1 compatibility.
@@ -319,6 +371,7 @@ Every code change must include a documentation impact check. If behavior changes
 - If AI export interpretation or external-agent instructions change, update `AGENTS.md`.
 - If user-facing features, verified baselines, tests, or notable fixes change, update `CHANGELOG.md`.
 - If project-wide rules, testing baseline, or recent major context changes, update `PROJECT_CONTEXT.md`.
+- If frontend, UI, accessibility, or daisyUI conventions change, update `docs/UI_ENGINEERING_GUIDELINES.md`.
 - If no docs need updating, the final response must explicitly say: `Documentation impact: no doc changes required`.
 
 ## Recent Important Changes
@@ -330,14 +383,18 @@ See `CHANGELOG.md` for full version history.
 ## Future Agent Instructions
 
 1. Read `PROJECT_CONTEXT.md` first.
-2. Inspect relevant source files before editing.
-3. Preserve API, schema, and export compatibility.
-4. Preserve Highlander opt-in behavior.
-5. Preserve Mainhand distinction from normal grid weapon slots.
-6. Use DaisyUI semantic theme classes.
-7. Add or update tests for behavior changes.
-8. Run the relevant verification commands.
-9. Return a concise summary of files changed, behavior changed, tests, and verification results.
+2. Read `docs/UI_ENGINEERING_GUIDELINES.md` for frontend and UI rules.
+3. Read `AGENTS.md` Section 4 for coding agent workflow.
+4. Inspect relevant source files before editing.
+5. Preserve API, schema, and export compatibility.
+6. Preserve Highlander opt-in behavior.
+7. Preserve Mainhand distinction from normal grid weapon slots.
+8. Use DaisyUI semantic theme classes.
+9. Ensure accessibility basics on all UI changes.
+10. Add `<title>` and metadata for meaningful routes.
+11. Add or update tests for behavior changes.
+12. Run the relevant verification commands.
+13. Return a concise summary of files changed, behavior changed, tests, and verification results.
 
 ## Preferred Completion Format
 
