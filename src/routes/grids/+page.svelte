@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { invalidate } from '$app/navigation';
+	import type { PageData } from './$types';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
+
+	export let data: PageData;
 
 	const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
 
@@ -18,21 +21,26 @@
 	};
 
 	let grids: GridSummary[] = [];
-	let loading = true;
+	let loading = false;
 	let actionError: string | null = null;
 	let creating = false;
 	let createForm = { element: 'Earth', name: 'Earth Grid', category: '' };
 
 	$: gridsByElement = Object.fromEntries(elements.map((element) => [element, grids.filter((grid) => grid.element === element)]));
 
-	onMount(loadGrids);
+	$: if (data) {
+		grids = (data.grids || []) as GridSummary[];
+		actionError = data.error || null;
+	}
 
 	async function loadGrids() {
 		loading = true;
 		actionError = null;
 		try {
-			const res = await apiFetch<{ data: GridSummary[] }>('/api/grids');
-			grids = res.data ?? [];
+			await invalidate('app:grids');
+			if (data.error) {
+				throw new Error(data.error);
+			}
 		} catch (err: any) {
 			actionError = err.message || 'Failed to load grids';
 		} finally {
