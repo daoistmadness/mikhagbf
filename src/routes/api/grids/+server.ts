@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { apiError } from '$lib/server/api-response';
 import { elements, grids, gridSummons, gridWeapons, teams, weapons } from '../../../../schema';
 
 type Element = (typeof elements)[number];
@@ -12,10 +13,6 @@ type GridPayload = {
   highlanderEnabled?: boolean;
   highlanderReason?: string | null;
 };
-
-function badRequest(message: string) {
-  return json({ error: message }, { status: 400 });
-}
 
 function isValidElement(value: unknown): value is Element {
   return typeof value === 'string' && elements.includes(value as Element) && value !== 'Any';
@@ -65,10 +62,10 @@ async function summarizeGrid(db: ReturnType<typeof getDb>, grid: typeof grids.$i
 
 export const GET: RequestHandler = async ({ url, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const element = url.searchParams.get('element');
-  if (element && !isValidElement(element)) return badRequest('Invalid element filter.');
+  if (element && !isValidElement(element)) return apiError(400, 'VALIDATION_ERROR', 'Invalid element filter.');
 
   const db = getDb(env);
   const rows = await db
@@ -83,11 +80,11 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 
 export const POST: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const payload = await readJson<GridPayload>(request);
-  if (!payload) return badRequest('Invalid JSON body.');
-  if (!isValidElement(payload.element)) return badRequest('"element" must be a combat element.');
+  if (!payload) return apiError(400, 'VALIDATION_ERROR', 'Invalid JSON body.');
+  if (!isValidElement(payload.element)) return apiError(400, 'VALIDATION_ERROR', '"element" must be a combat element.');
 
   const name = payload.name?.trim() || `${payload.element} Grid`;
   const category = payload.category?.trim() ?? '';

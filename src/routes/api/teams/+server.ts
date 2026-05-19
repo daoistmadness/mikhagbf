@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { apiError } from '$lib/server/api-response';
 import { characters, elements, grids, gridWeapons, teamCharacters, teams, teamTypes, weapons } from '../../../../schema';
 
 type Element = (typeof elements)[number];
@@ -26,21 +27,6 @@ type TeamPayload = {
   characters?: TeamCharacterPayload[];
 };
 
-function badRequest(message: string) {
-  return json({ error: message }, { status: 400 });
-}
-
-class ApiError extends Error {
-  constructor(message: string, public status = 400) {
-    super(message);
-  }
-}
-
-function errorJson(error: unknown) {
-  if (error instanceof ApiError) return json({ error: error.message }, { status: error.status });
-  throw error;
-}
-
 function isValidElement(value: unknown): value is Element {
   return typeof value === 'string' && elements.includes(value as Element) && value !== 'Any';
 }
@@ -62,19 +48,23 @@ function normalizeSkills(value: unknown): string[] {
   return value.slice(0, 4).map((skill) => String(skill ?? '').trim());
 }
 
-async function assertMatchingGrid(db: ReturnType<typeof getDb>, gridId: number | null | undefined, element: Element) {
-  if (gridId === null || gridId === undefined) throw new ApiError('A team must link to a grid.');
-  if (!Number.isInteger(gridId) || gridId <= 0) throw new ApiError('"grid_id" must be a positive integer.');
+async function assertMatchingGrid(db: ReturnType<typeof getDb>, gridId: number | null | undefined, element: Element): Promise<Response | null> {
+  if (gridId === null || gridId === undefined) return apiError(400, 'VALIDATION_ERROR', 'A team must link to a grid.');
+  if (!Number.isInteger(gridId) || gridId <= 0) return apiError(400, 'VALIDATION_ERROR', '"grid_id" must be a positive integer.');
 
   const gridRows = await db.select().from(grids).where(eq(grids.id, gridId)).limit(1);
   const grid = gridRows[0];
-  if (!grid) throw new ApiError('Grid not found.', 404);
-  if (grid.element !== element) throw new ApiError('Linked grid must match the team element.');
-  return grid;
+  if (!grid) return apiError(404, 'NOT_FOUND', 'Grid not found.');
+  if (grid.element !== element) return apiError(400, 'VALIDATION_ERROR', 'Linked grid must match the team element.');
+  return null;
 }
 
-async function replaceTeamCharacters(db: ReturnType<typeof getDb>, teamId: number, slots: TeamCharacterPayload[] | undefined) {
-  if (!slots) return;
+async function replaceTeamCharacters(
+  db: ReturnType<typeof getDb>,
+  teamId: number,
+  slots: TeamCharacterPayload[] | undefined
+): Promise<Response | null> {
+  if (!slots) return null;
 
   const normalized = slots
     .filter((slot) => slot.characterId !== null && slot.characterId !== undefined)
@@ -88,10 +78,16 @@ async function replaceTeamCharacters(db: ReturnType<typeof getDb>, teamId: numbe
   const seenSlots = new Set<number>();
   const seenCharacters = new Set<number>();
   for (const slot of normalized) {
-    if (!Number.isInteger(slot.characterId) || slot.characterId <= 0) throw new ApiError('Character ids must be positive integers.');
-    if (!Number.isInteger(slot.slotIndex) || slot.slotIndex < 0 || slot.slotIndex > 4) throw new ApiError('Team character slots must be between 0 and 4.');
-    if (seenSlots.has(slot.slotIndex)) throw new ApiError('Each slot can only contain one character.');
-    if (seenCharacters.has(slot.characterId)) throw new ApiError('A character cannot be assigned twice to the same team.');
+    if (!Number.isInteger(slot.characterId) || slot.characterId <= 0) {
+      return apiError(400, 'VALIDATION_ERROR', 'Character ids must be positive integers.');
+    }
+    if (!Number.isInteger(slot.slotIndex) || slot.slotIndex < 0 || slot.slotIndex > 4) {
+      return apiError(400, 'VALIDATION_ERROR', 'Team character slots must be between 0 and 4.');
+    }
+    if (seenSlots.has(slot.slotIndex)) return apiError(400, 'VALIDATION_ERROR', 'Each slot can only contain one character.');
+    if (seenCharacters.has(slot.characterId)) {
+      return apiError(400, 'VALIDATION_ERROR', 'A character cannot be assigned twice to the same team.');
+    }
     seenSlots.add(slot.slotIndex);
     seenCharacters.add(slot.characterId);
   }
@@ -101,11 +97,12 @@ async function replaceTeamCharacters(db: ReturnType<typeof getDb>, teamId: numbe
       .select({ id: characters.id })
       .from(characters)
       .where(inArray(characters.id, normalized.map((slot) => slot.characterId)));
-    if (existing.length !== normalized.length) throw new ApiError('One or more characters were not found.', 404);
+    if (existing.length !== normalized.length) return apiError(404, 'NOT_FOUND', 'One or more characters were not found.');
   }
 
   await db.delete(teamCharacters).where(eq(teamCharacters.teamId, teamId));
   if (normalized.length > 0) await db.insert(teamCharacters).values(normalized);
+  return null;
 }
 
 async function getTeams(db: ReturnType<typeof getDb>, element?: string | null) {
@@ -167,111 +164,110 @@ async function getTeams(db: ReturnType<typeof getDb>, element?: string | null) {
 
 export const GET: RequestHandler = async ({ url, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const element = url.searchParams.get('element');
-  if (element && element !== 'All' && !isValidElement(element)) return badRequest('Invalid element filter.');
+  if (element && element !== 'All' && !isValidElement(element)) return apiError(400, 'VALIDATION_ERROR', 'Invalid element filter.');
 
   return json({ data: await getTeams(getDb(env), element) });
 };
 
 export const POST: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const payload = await readJson<TeamPayload>(request);
-  if (!payload) return badRequest('Invalid JSON body.');
+  if (!payload) return apiError(400, 'VALIDATION_ERROR', 'Invalid JSON body.');
 
   const name = payload.name?.trim();
-  if (!name) return badRequest('"name" is required.');
-  if (!isValidElement(payload.element)) return badRequest('"element" must be a combat element.');
-  if (!isValidTeamType(payload.type)) return badRequest('"type" must be FA, Manual, Burst, or OTK.');
+  if (!name) return apiError(400, 'VALIDATION_ERROR', '"name" is required.');
+  if (!isValidElement(payload.element)) return apiError(400, 'VALIDATION_ERROR', '"element" must be a combat element.');
+  if (!isValidTeamType(payload.type)) return apiError(400, 'VALIDATION_ERROR', '"type" must be FA, Manual, Burst, or OTK.');
 
   const db = getDb(env);
-  try {
-    await assertMatchingGrid(db, payload.grid_id, payload.element);
+  const gridValidation = await assertMatchingGrid(db, payload.grid_id, payload.element);
+  if (gridValidation) return gridValidation;
 
-    const inserted = await db
-      .insert(teams)
-      .values({
-        name,
-        element: payload.element,
-        type: payload.type,
-        mcClass: payload.mc_class?.trim() ?? '',
-        mcSkills: normalizeSkills(payload.mc_skills),
-        mcNotes: payload.mc_notes?.trim() ?? '',
-        mainhandNote: payload.mainhand_note?.trim() ?? '',
-        gridId: payload.grid_id ?? null,
-        notes: payload.notes?.trim() ?? '',
-        updatedAt: Date.now()
-      })
-      .returning();
+  const inserted = await db
+    .insert(teams)
+    .values({
+      name,
+      element: payload.element,
+      type: payload.type,
+      mcClass: payload.mc_class?.trim() ?? '',
+      mcSkills: normalizeSkills(payload.mc_skills),
+      mcNotes: payload.mc_notes?.trim() ?? '',
+      mainhandNote: payload.mainhand_note?.trim() ?? '',
+      gridId: payload.grid_id ?? null,
+      notes: payload.notes?.trim() ?? '',
+      updatedAt: Date.now()
+    })
+    .returning();
 
-    await replaceTeamCharacters(db, inserted[0].id, payload.characters);
-    return json({ data: (await getTeams(db)).find((team) => team.id === inserted[0].id) }, { status: 201 });
-  } catch (error) {
-    return errorJson(error);
-  }
+  const characterValidation = await replaceTeamCharacters(db, inserted[0].id, payload.characters);
+  if (characterValidation) return characterValidation;
+
+  return json({ data: (await getTeams(db)).find((team) => team.id === inserted[0].id) }, { status: 201 });
 };
 
 export const PUT: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const payload = await readJson<TeamPayload>(request);
   if (!payload || typeof payload.id !== 'number' || !Number.isInteger(payload.id) || payload.id <= 0) {
-    return badRequest('"id" is required and must be a positive integer.');
+    return apiError(400, 'VALIDATION_ERROR', '"id" is required and must be a positive integer.');
   }
 
   const db = getDb(env);
   const existingRows = await db.select().from(teams).where(eq(teams.id, payload.id)).limit(1);
   const existing = existingRows[0];
-  if (!existing) return json({ error: 'Team not found.' }, { status: 404 });
+  if (!existing) return apiError(404, 'NOT_FOUND', 'Team not found.');
 
   const nextElement = payload.element ?? existing.element;
-  if (!isValidElement(nextElement)) return badRequest('"element" must be a combat element.');
-  if (payload.type !== undefined && !isValidTeamType(payload.type)) return badRequest('"type" must be FA, Manual, Burst, or OTK.');
+  if (!isValidElement(nextElement)) return apiError(400, 'VALIDATION_ERROR', '"element" must be a combat element.');
+  if (payload.type !== undefined && !isValidTeamType(payload.type)) {
+    return apiError(400, 'VALIDATION_ERROR', '"type" must be FA, Manual, Burst, or OTK.');
+  }
 
   const nextGridId = payload.grid_id !== undefined ? payload.grid_id : existing.gridId;
-  try {
-    await assertMatchingGrid(db, nextGridId, nextElement);
+  const gridValidation = await assertMatchingGrid(db, nextGridId, nextElement);
+  if (gridValidation) return gridValidation;
 
-    const updates: Partial<typeof teams.$inferInsert> = { updatedAt: Date.now() };
-    if (payload.name !== undefined) {
-      const name = payload.name.trim();
-      if (!name) return badRequest('"name" must not be empty.');
-      updates.name = name;
-    }
-    if (payload.element !== undefined) updates.element = nextElement;
-    if (payload.type !== undefined) updates.type = payload.type;
-    if (payload.mc_class !== undefined) updates.mcClass = payload.mc_class.trim();
-    if (payload.mc_skills !== undefined) updates.mcSkills = normalizeSkills(payload.mc_skills);
-    if (payload.mc_notes !== undefined) updates.mcNotes = payload.mc_notes.trim();
-    if (payload.mainhand_note !== undefined) updates.mainhandNote = payload.mainhand_note.trim();
-    if (payload.grid_id !== undefined) updates.gridId = payload.grid_id;
-    if (payload.notes !== undefined) updates.notes = payload.notes.trim();
-
-    await db.update(teams).set(updates).where(eq(teams.id, payload.id));
-    await replaceTeamCharacters(db, payload.id, payload.characters);
-
-    return json({ data: (await getTeams(db)).find((team) => team.id === payload.id) });
-  } catch (error) {
-    return errorJson(error);
+  const updates: Partial<typeof teams.$inferInsert> = { updatedAt: Date.now() };
+  if (payload.name !== undefined) {
+    const name = payload.name.trim();
+    if (!name) return apiError(400, 'VALIDATION_ERROR', '"name" must not be empty.');
+    updates.name = name;
   }
+  if (payload.element !== undefined) updates.element = nextElement;
+  if (payload.type !== undefined) updates.type = payload.type;
+  if (payload.mc_class !== undefined) updates.mcClass = payload.mc_class.trim();
+  if (payload.mc_skills !== undefined) updates.mcSkills = normalizeSkills(payload.mc_skills);
+  if (payload.mc_notes !== undefined) updates.mcNotes = payload.mc_notes.trim();
+  if (payload.mainhand_note !== undefined) updates.mainhandNote = payload.mainhand_note.trim();
+  if (payload.grid_id !== undefined) updates.gridId = payload.grid_id;
+  if (payload.notes !== undefined) updates.notes = payload.notes.trim();
+
+  await db.update(teams).set(updates).where(eq(teams.id, payload.id));
+  const characterValidation = await replaceTeamCharacters(db, payload.id, payload.characters);
+  if (characterValidation) return characterValidation;
+
+  return json({ data: (await getTeams(db)).find((team) => team.id === payload.id) });
 };
 
 export const DELETE: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
-  if (!env?.DB) return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const payload = await readJson<{ id?: number }>(request);
   if (!payload || typeof payload.id !== 'number' || !Number.isInteger(payload.id) || payload.id <= 0) {
-    return badRequest('"id" is required and must be a positive integer.');
+    return apiError(400, 'VALIDATION_ERROR', '"id" is required and must be a positive integer.');
   }
 
   const db = getDb(env);
   const deleted = await db.delete(teams).where(eq(teams.id, payload.id)).returning({ id: teams.id });
-  if (deleted.length === 0) return json({ error: 'Team not found.' }, { status: 404 });
+  if (deleted.length === 0) return apiError(404, 'NOT_FOUND', 'Team not found.');
 
   return json({ data: { id: deleted[0].id } });
 };

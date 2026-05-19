@@ -1,6 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { apiError } from '$lib/server/api-response';
 import {
   elements,
   grids,
@@ -30,10 +31,6 @@ type GridSlotUpsertBody = {
   transcendence_level?: number;
 };
 
-function badRequest(message: string) {
-  return json({ error: message }, { status: 400 });
-}
-
 function isValidElement(value: string): value is Element {
   return elements.includes(value as Element);
 }
@@ -61,7 +58,7 @@ function isValidSummonSlotIndex(slotType: SummonSlotType, slotIndex: number): bo
 function normalizeTranscendenceLevel(payload: GridSlotUpsertBody): number | Response {
   const value = payload.transcendenceLevel ?? payload.transcendence_level ?? 0;
   if (!Number.isInteger(value) || value < 0 || value > 5) {
-    return badRequest('"transcendence_level" must be an integer between 0 and 5.');
+    return apiError(400, 'VALIDATION_ERROR', '"transcendence_level" must be an integer between 0 and 5.');
   }
   return value;
 }
@@ -98,19 +95,19 @@ async function getGridById(db: ReturnType<typeof getDb>, gridId: number, element
 export const GET: RequestHandler = async ({ params, url, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const element = params.element;
   if (!element || !isValidElement(element)) {
-    return badRequest('Invalid element parameter.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid element parameter.');
   }
 
   const db = getDb(env);
   const gridIdParam = url.searchParams.get('grid_id') ?? url.searchParams.get('gridId');
   const gridId = gridIdParam ? Number(gridIdParam) : null;
   if (gridId !== null && (!Number.isInteger(gridId) || gridId <= 0)) {
-    return badRequest('"grid_id" must be a positive integer.');
+    return apiError(400, 'VALIDATION_ERROR', '"grid_id" must be a positive integer.');
   }
 
   const grid = gridId ? await getGridById(db, gridId, element) : await getGridByElement(db, element);
@@ -181,34 +178,34 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
 export const POST: RequestHandler = async ({ params, request, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const element = params.element;
   if (!element || !isValidElement(element)) {
-    return badRequest('Invalid element parameter.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid element parameter.');
   }
 
   const payload = await readJson<GridSlotUpsertBody>(request);
   if (!payload) {
-    return badRequest('Invalid JSON body.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid JSON body.');
   }
 
   if (!payload.slotType || typeof payload.slotIndex !== 'number' || !Number.isInteger(payload.slotIndex)) {
-    return badRequest('"slotType" and integer "slotIndex" are required.');
+    return apiError(400, 'VALIDATION_ERROR', '"slotType" and integer "slotIndex" are required.');
   }
 
   const hasWeaponField = Object.prototype.hasOwnProperty.call(payload, 'weaponId');
   const hasSummonField = Object.prototype.hasOwnProperty.call(payload, 'summonId');
   if (hasWeaponField === hasSummonField) {
-    return badRequest('Provide exactly one of "weaponId" or "summonId".');
+    return apiError(400, 'VALIDATION_ERROR', 'Provide exactly one of "weaponId" or "summonId".');
   }
 
   const db = getDb(env);
   let grid = payload.gridId ? await getGridById(db, payload.gridId, element) : await getGridByElement(db, element);
 
   if (payload.gridId && !grid) {
-    return json({ error: 'Grid not found.' }, { status: 404 });
+    return apiError(404, 'NOT_FOUND', 'Grid not found.');
   }
 
   if (!grid) {
@@ -224,12 +221,12 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   }
 
   if (!grid) {
-    return json({ error: 'Failed to create grid.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'Failed to create grid.');
   }
 
   if (isWeaponSlotType(payload.slotType)) {
     if (!isValidWeaponSlotIndex(payload.slotType, payload.slotIndex)) {
-      return badRequest('Invalid slotIndex for weapon slotType.');
+      return apiError(400, 'VALIDATION_ERROR', 'Invalid slotIndex for weapon slotType.');
     }
     const transcendenceLevel = normalizeTranscendenceLevel(payload);
     if (transcendenceLevel instanceof Response) return transcendenceLevel;
@@ -255,12 +252,12 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     }
 
     if (typeof weaponId !== 'number' || !Number.isInteger(weaponId) || weaponId <= 0) {
-      return badRequest('"weaponId" must be a positive integer or null.');
+      return apiError(400, 'VALIDATION_ERROR', '"weaponId" must be a positive integer or null.');
     }
 
     const weaponExists = await db.select({ id: weapons.id }).from(weapons).where(eq(weapons.id, weaponId)).limit(1);
     if (!weaponExists[0]) {
-      return json({ error: 'Weapon not found.' }, { status: 404 });
+      return apiError(404, 'NOT_FOUND', 'Weapon not found.');
     }
 
     if (existing[0]) {
@@ -282,7 +279,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
 
   if (isSummonSlotType(payload.slotType)) {
     if (!isValidSummonSlotIndex(payload.slotType, payload.slotIndex)) {
-      return badRequest('Invalid slotIndex for summon slotType.');
+      return apiError(400, 'VALIDATION_ERROR', 'Invalid slotIndex for summon slotType.');
     }
     const transcendenceLevel = normalizeTranscendenceLevel(payload);
     if (transcendenceLevel instanceof Response) return transcendenceLevel;
@@ -308,12 +305,12 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     }
 
     if (typeof summonId !== 'number' || !Number.isInteger(summonId) || summonId <= 0) {
-      return badRequest('"summonId" must be a positive integer or null.');
+      return apiError(400, 'VALIDATION_ERROR', '"summonId" must be a positive integer or null.');
     }
 
     const summonExists = await db.select({ id: summons.id }).from(summons).where(eq(summons.id, summonId)).limit(1);
     if (!summonExists[0]) {
-      return json({ error: 'Summon not found.' }, { status: 404 });
+      return apiError(404, 'NOT_FOUND', 'Summon not found.');
     }
 
     if (existing[0]) {
@@ -333,31 +330,31 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     return json({ data: { upserted: true } });
   }
 
-  return badRequest('Invalid slotType.');
+  return apiError(400, 'VALIDATION_ERROR', 'Invalid slotType.');
 };
 
 export const PUT: RequestHandler = async ({ params, request, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const element = params.element;
   if (!element || !isValidElement(element)) {
-    return badRequest('Invalid element parameter.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid element parameter.');
   }
 
   const payload = await readJson<{ id?: number; name?: string; category?: string; highlanderEnabled?: boolean; highlanderReason?: string | null }>(request);
   if (!payload || typeof payload.id !== 'number' || !Number.isInteger(payload.id) || payload.id <= 0) {
-    return badRequest('"id" is required and must be a positive integer.');
+    return apiError(400, 'VALIDATION_ERROR', '"id" is required and must be a positive integer.');
   }
 
   const name = payload.name?.trim();
-  if (payload.name !== undefined && !name) return badRequest('"name" must not be empty.');
+  if (payload.name !== undefined && !name) return apiError(400, 'VALIDATION_ERROR', '"name" must not be empty.');
 
   const db = getDb(env);
   const grid = await getGridById(db, payload.id, element);
-  if (!grid) return json({ error: 'Grid not found.' }, { status: 404 });
+  if (!grid) return apiError(404, 'NOT_FOUND', 'Grid not found.');
 
   const updates: Partial<typeof grids.$inferInsert> = { updatedAt: Date.now() };
   if (payload.name !== undefined) updates.name = name;
@@ -385,12 +382,12 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 export const DELETE: RequestHandler = async ({ params, url, request, platform }) => {
   const env = platform?.env;
   if (!env?.DB) {
-    return json({ error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+    return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const element = params.element;
   if (!element || !isValidElement(element)) {
-    return badRequest('Invalid element parameter.');
+    return apiError(400, 'VALIDATION_ERROR', 'Invalid element parameter.');
   }
 
   const db = getDb(env);
@@ -401,16 +398,16 @@ export const DELETE: RequestHandler = async ({ params, url, request, platform })
   const gridIdParam = url.searchParams.get('grid_id') ?? url.searchParams.get('gridId');
   const gridId = payload?.id ?? (gridIdParam ? Number(gridIdParam) : null);
   if (typeof gridId !== 'number' || !Number.isInteger(gridId) || gridId <= 0) {
-    return badRequest('"id" or "grid_id" is required and must be a positive integer.');
+    return apiError(400, 'VALIDATION_ERROR', '"id" or "grid_id" is required and must be a positive integer.');
   }
 
   const grid = await getGridById(db, gridId, element);
-  if (!grid) return json({ error: 'Grid not found.' }, { status: 404 });
+  if (!grid) return apiError(404, 'NOT_FOUND', 'Grid not found.');
 
   if (grid) {
     const linkedTeams = await db.select({ id: teams.id }).from(teams).where(eq(teams.gridId, grid.id)).limit(1);
     if (linkedTeams[0]) {
-      return json({ error: 'Cannot delete a grid while it is linked to an active team.' }, { status: 409 });
+      return apiError(409, 'GRID_LINKED', 'Cannot delete a grid while it is linked to an active team.');
     }
   }
 

@@ -173,11 +173,12 @@ describe('grid API contracts', () => {
 
 		expect(deleteResponse.status).toBe(409);
 		expect((await deleteResponse.json()) as any).toEqual({
-			error: 'Cannot delete a grid while it is linked to an active team.'
+			error: 'Cannot delete a grid while it is linked to an active team.',
+			code: 'GRID_LINKED'
 		});
 	});
 
-	test.skip('4xx responses from tested endpoints use the standard error shape', async () => {
+	test('4xx responses from tested endpoints use the standard error shape', async () => {
 		const seeded = await seedCoreRoster(activeDb);
 		const gridDetail = await gridDetailHandlers;
 
@@ -278,7 +279,8 @@ describe('team API contracts', () => {
 		} as any);
 		expect(mismatchedGridResponse.status).toBe(400);
 		expect((await mismatchedGridResponse.json()) as any).toEqual({
-			error: 'Linked grid must match the team element.'
+			error: 'Linked grid must match the team element.',
+			code: 'VALIDATION_ERROR'
 		});
 	});
 });
