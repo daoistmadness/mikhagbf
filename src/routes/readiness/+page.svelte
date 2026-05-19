@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { apiFetch } from '$lib/api';
+	import { invalidate } from '$app/navigation';
+	import type { PageData } from './$types';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
+
+	export let data: PageData;
 
 	type ReadinessState = 'Ready' | 'Needs Setup' | 'Incomplete' | 'Warning';
 
@@ -77,21 +79,26 @@
 		};
 	};
 
-	let loading = true;
+	let loading = false;
 	let error: string | null = null;
 	let readiness: ReadinessResponse['data'] | null = null;
 
-	onMount(loadReadiness);
+	$: if (data) {
+		readiness = data.readiness;
+		error = data.error || null;
+	}
 
 	async function loadReadiness() {
 		loading = true;
 		error = null;
 
 		try {
-			const res = await apiFetch<ReadinessResponse>('/api/readiness');
-			readiness = res.data;
+			await invalidate('app:readiness');
+			if (data.error) {
+				throw new Error(data.error);
+			}
 		} catch (err: any) {
-			error = err.message || 'Failed to load readiness dashboard';
+			error = err.message || 'Failed to load readiness checks';
 		} finally {
 			loading = false;
 		}
