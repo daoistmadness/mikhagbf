@@ -150,6 +150,7 @@ Returns a JSON representation of the player's account. The default payload is op
   - `copies`: Array containing `stars`, `quantity`, `transcendence_level`, `awakening_type` (weapons only), `awakening_level` (weapons only), and `notes`.
 - **`grids`**: Object keyed by element (for example `grids.Fire`, `grids.Water`). Lists weapons/summons grouped by slot.
   - Grid weapon and summon slots include `stars` and `transcendence_level`; `transcendence_level` is distinct from uncap stars and ranges from 0 to 5.
+  - Grid weapon slots also include a nullable string `augmentation` field containing the name of any attached Pendulums, Gauph Keys, or Transcendence Keys.
   - `highlander`: Object containing `enabled: boolean` (authoritative) and `reason: string | null`. Evaluates duplicate weapon names and readiness metrics **only** when `enabled` is `true`. If `enabled` is `false`, it returns a clean `{ "enabled": false }` state.
 - **`teams`**: Object keyed by element.
   - `id`: Numeric team ID.

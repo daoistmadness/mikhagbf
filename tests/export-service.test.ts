@@ -76,7 +76,18 @@ describe('export service contract', () => {
 		expect(exportPayload.grid?.name).toBe('QA Fire Grid');
 		expect(exportPayload.grid?.weapons.mainhand[0]).toMatchObject({
 			stars: 5,
-			transcendence_level: 3
+			transcendence_level: 3,
+			augmentation: null
+		});
+		expect(exportPayload.grid?.weapons.basic[0]).toMatchObject({
+			stars: 4,
+			transcendence_level: 0,
+			augmentation: 'Pendulum of Strength'
+		});
+		expect(exportPayload.grid?.weapons.extra[0]).toMatchObject({
+			stars: 4,
+			transcendence_level: 0,
+			augmentation: null
 		});
 		expect(exportPayload.grid?.summons.main[0]).toMatchObject({
 			stars: 5,

@@ -113,6 +113,13 @@
       "when": 1779157944423,
       "tag": "0015_thin_meteorite",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1779162811730,
+      "tag": "0016_narrow_metal_master",
+      "breakpoints": true
     }
   ]
 }

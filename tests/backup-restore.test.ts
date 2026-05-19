@@ -104,6 +104,7 @@ describe('backup export', () => {
 		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('transcendence_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('augmentation');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_summons')?.columns).toContain('transcendence_level');
 	});
 });
@@ -146,7 +147,7 @@ describe('backup restore safety', () => {
 		expect(result.body.error).toContain('schema version');
 
 		const previousVersion = createBackup();
-		(previousVersion.meta as any).schema_version = 3;
+		(previousVersion.meta as any).schema_version = 4;
 		const previousVersionResult = await restoreDatabaseBackup(env, {
 			confirmation: RESTORE_CONFIRMATION,
 			allow_destructive_restore: true,
@@ -229,7 +230,7 @@ describe('backup restore safety', () => {
 		expect(batchCalls[0].some((statement) => statement.sql.includes('INSERT INTO "characters"'))).toBe(true);
 	});
 
-	test('schema version 4 backup round-trips transcendence_level columns', async () => {
+	test('schema version 5 backup round-trips transcendence_level and augmentation columns', async () => {
 		const backup = createBackup({
 			weapon_copies: [
 				{
@@ -265,7 +266,8 @@ describe('backup restore safety', () => {
 					slot_index: 0,
 					weapon_id: 1,
 					stars: 5,
-					transcendence_level: 3
+					transcendence_level: 3,
+					augmentation: 'Pendulum of Strength'
 				}
 			],
 			grid_summons: [
@@ -297,10 +299,12 @@ describe('backup restore safety', () => {
 		expect(weaponCopyInsert?.sql).toContain('"transcendence_level"');
 		expect(summonCopyInsert?.sql).toContain('"transcendence_level"');
 		expect(gridWeaponInsert?.sql).toContain('"transcendence_level"');
+		expect(gridWeaponInsert?.sql).toContain('"augmentation"');
 		expect(gridSummonInsert?.sql).toContain('"transcendence_level"');
 		expect(weaponCopyInsert?.args).toContain(3);
 		expect(summonCopyInsert?.args).toContain(2);
 		expect(gridWeaponInsert?.args).toContain(3);
+		expect(gridWeaponInsert?.args).toContain('Pendulum of Strength');
 		expect(gridSummonInsert?.args).toContain(2);
 	});
 });

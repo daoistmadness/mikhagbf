@@ -29,6 +29,7 @@ type GridSlotUpsertBody = {
   stars?: number;
   transcendenceLevel?: number;
   transcendence_level?: number;
+  augmentation?: string | null;
 };
 
 function isValidElement(value: string): value is Element {
@@ -122,6 +123,7 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
       slotIndex: gridWeapons.slotIndex,
       stars: gridWeapons.stars,
       transcendenceLevel: gridWeapons.transcendenceLevel,
+      augmentation: gridWeapons.augmentation,
       weapon: weapons
     })
     .from(gridWeapons)
@@ -143,9 +145,9 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
     .orderBy(gridSummons.slotIndex);
 
   const groupedWeapons = {
-    mainhand: weaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, weapon: row.weapon })),
-    basic: weaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, weapon: row.weapon })),
-    extra: weaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, weapon: row.weapon }))
+    mainhand: weaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weapon: row.weapon })),
+    basic: weaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weapon: row.weapon })),
+    extra: weaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weapon: row.weapon }))
   };
 
   const groupedSummons = {
@@ -260,8 +262,13 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       return apiError(404, 'NOT_FOUND', 'Weapon not found.');
     }
 
+    if (payload.augmentation !== undefined && payload.augmentation !== null && typeof payload.augmentation !== 'string') {
+      return apiError(400, 'VALIDATION_ERROR', '"augmentation" must be a string or null.');
+    }
+    const augmentation = payload.augmentation ?? null;
+
     if (existing[0]) {
-      await db.update(gridWeapons).set({ weaponId, stars: payload.stars ?? 0, transcendenceLevel }).where(eq(gridWeapons.id, existing[0].id));
+      await db.update(gridWeapons).set({ weaponId, stars: payload.stars ?? 0, transcendenceLevel, augmentation }).where(eq(gridWeapons.id, existing[0].id));
     } else {
       await db.insert(gridWeapons).values({
         gridId: grid.id,
@@ -269,7 +276,8 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
         slotIndex: payload.slotIndex,
         weaponId,
         stars: payload.stars ?? 0,
-        transcendenceLevel
+        transcendenceLevel,
+        augmentation
       });
     }
 

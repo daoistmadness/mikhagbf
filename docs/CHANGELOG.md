@@ -2,10 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.3.2] - 2026-05-19
 
 ### Added
 
+- **Weapon Augmentation Tracking**: Added a nullable `augmentation` text column to `grid_weapons` database table, SvelteKit slot upsert/GET APIs, and export serialization schemas. Allows tracking attached Pendulums, Gauph Keys, and Transcendence Keys.
+- **Backup Schema Version 5 Upgrade**: Promoted database backup format to version `5` containing `augmentation` data while rejecting outdated version 4 backups to prevent data loss.
 - **Transcendence Level Tracking**: Added `transcendence_level` to weapon copies, summon copies, grid weapon slots, and grid summon slots for export, backup, and grid API contracts.
 
 ## [0.3.1] - 2026-05-18

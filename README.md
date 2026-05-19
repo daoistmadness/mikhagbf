@@ -80,7 +80,7 @@ bun run build
 ## Documentation
 
 - [Project Context Pack](./PROJECT_CONTEXT.md) - Compact onboarding and operating rules for AI coding agents.
-- [Architecture Overview](./docs/ARCHITECTURE.md)
+- [Architecture Overview](./ARCHITECTURE.md)
 - [API Reference](./docs/API.md)
 - [Setup Guide](./docs/SETUP.md)
 - [Contributing Standards](./docs/CONTRIBUTING.md)

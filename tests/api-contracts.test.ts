@@ -112,7 +112,8 @@ describe('grid API contracts', () => {
 				slotType: 'basic',
 				slotIndex: 0,
 				weaponId: 2,
-				stars: 4
+				stars: 4,
+				augmentation: 'Pendulum of Strength'
 			}),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -146,9 +147,9 @@ describe('grid API contracts', () => {
 			platform: { env: { DB: {} } }
 		} as any);
 		const detail = (await detailResponse.json()) as any;
-		expect(detail.data.weapons.mainhand[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 3 });
-		expect(detail.data.weapons.basic[0]).toMatchObject({ slotIndex: 0, stars: 4 });
-		expect(detail.data.weapons.extra[0]).toMatchObject({ slotIndex: 0, stars: 4 });
+		expect(detail.data.weapons.mainhand[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 3, augmentation: null });
+		expect(detail.data.weapons.basic[0]).toMatchObject({ slotIndex: 0, stars: 4, augmentation: 'Pendulum of Strength' });
+		expect(detail.data.weapons.extra[0]).toMatchObject({ slotIndex: 0, stars: 4, augmentation: null });
 		expect(detail.data.summons.main[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 2 });
 
 		const deleteResponse = await gridDetail.DELETE({
@@ -191,6 +192,30 @@ describe('grid API contracts', () => {
 
 		expect(deleteResponse.status).toBe(409);
 		expectStandardApiError(await deleteResponse.json());
+	});
+
+	test('rejects setting an invalid non-string augmentation', async () => {
+		const seeded = await seedCoreRoster(activeDb);
+		const gridDetail = await gridDetailHandlers;
+
+		const response = await gridDetail.POST({
+			params: { element: 'Fire' },
+			request: jsonRequest({
+				gridId: seeded.grids.fireGrid.id,
+				slotType: 'basic',
+				slotIndex: 0,
+				weaponId: seeded.weapons.wilnasFinger.id,
+				stars: 4,
+				augmentation: 12345
+			}),
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(response.status).toBe(400);
+		expect((await response.json()) as any).toEqual({
+			error: '"augmentation" must be a string or null.',
+			code: 'VALIDATION_ERROR'
+		});
 	});
 });
 

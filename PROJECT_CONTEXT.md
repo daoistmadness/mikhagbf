@@ -17,7 +17,7 @@ Before making any changes, run the following prompt to gather full project conte
 > 4. Output only the scripts block from `package.json`.
 > 5. Search for a seed or DB init script. Output path and contents if found, otherwise
 >    say explicitly: "No seed script found."
-> 6. Output `docs/ARCHITECTURE.md` if it exists, otherwise say so.
+> 6. Output `ARCHITECTURE.md` if it exists, otherwise say so.
 > 7. Stop and wait for instructions. Do not propose changes, open other files, or run
 >    any commands.
 
@@ -59,7 +59,7 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 ### Grid tables
 
 - **Grids** - `name`, `element`, `category`, `highlander_enabled`, `highlander_reason`.
-- **GridWeapons** - slot types: `mainhand` (index 0 only), `basic` (0-8), `extra` (0-2). Unique per `(grid_id, slot_type, slot_index)`. FK to weapon is RESTRICT (weapon cannot be deleted while in use in a grid).
+- **GridWeapons** - slot types: `mainhand` (index 0 only), `basic` (0-8), `extra` (0-2). Unique per `(grid_id, slot_type, slot_index)`. FK to weapon is RESTRICT (weapon cannot be deleted while in use in a grid). Stores nullable `augmentation` text for attached Pendulums/Keys.
 - **GridSummons** - slot types: `main` (index 0), `friend` (index 0), `sub` (0-3), `sub_aura` (0-1). FK to summon is RESTRICT.
 
 ### Team tables
@@ -314,7 +314,7 @@ bun run db:migrate:prod        # Apply to production D1 (destructive - confirm f
 Every code change must include a documentation impact check. If behavior changes, update the relevant docs in the same patch.
 
 - If API request or response shapes change, update `docs/API.md`.
-- If architecture, storage, sync, export, or deployment behavior changes, update `docs/ARCHITECTURE.md`.
+- If architecture, storage, sync, export, or deployment behavior changes, update `ARCHITECTURE.md`.
 - If setup, scripts, commands, or onboarding changes, update `README.md`.
 - If AI export interpretation or external-agent instructions change, update `AGENTS.md`.
 - If user-facing features, verified baselines, tests, or notable fixes change, update `CHANGELOG.md`.

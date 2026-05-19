@@ -97,7 +97,7 @@ export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
 
 	await db.insert(gridWeapons).values([
 		{ gridId: fireGrid.id, slotType: 'mainhand', slotIndex: 0, weaponId: cane.id, stars: 5, transcendenceLevel: 3 },
-		{ gridId: fireGrid.id, slotType: 'basic', slotIndex: 0, weaponId: wilnasFinger.id, stars: 4 },
+		{ gridId: fireGrid.id, slotType: 'basic', slotIndex: 0, weaponId: wilnasFinger.id, stars: 4, augmentation: 'Pendulum of Strength' },
 		{ gridId: fireGrid.id, slotType: 'extra', slotIndex: 0, weaponId: alAbad.id, stars: 4 }
 	]);
 

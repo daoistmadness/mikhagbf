@@ -1,0 +1,1 @@
+ALTER TABLE `grid_weapons` ADD `augmentation` text;

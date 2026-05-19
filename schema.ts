@@ -172,7 +172,8 @@ export const gridWeapons = sqliteTable('grid_weapons', {
   slotIndex: integer('slot_index').notNull(),
   weaponId: integer('weapon_id').notNull().references(() => weapons.id, { onDelete: 'restrict' }),
   stars: integer('stars').notNull().default(0),
-  transcendenceLevel: integer('transcendence_level').notNull().default(0)
+  transcendenceLevel: integer('transcendence_level').notNull().default(0),
+  augmentation: text('augmentation')
 }, (table) => ({
   slotUnique: uniqueIndex('grid_weapons_grid_id_slot_type_slot_index_unique').on(
     table.gridId,
