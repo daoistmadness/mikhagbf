@@ -126,6 +126,7 @@ function serializeTeam(team: typeof teams.$inferSelect, grid: typeof grids.$infe
     id: team.id,
     element: team.element,
     name: team.name,
+    type: team.type,
     is_complete: isComplete,
     missing_setup: missingSetup,
     linked_grid_id: grid ? grid.id : null,
