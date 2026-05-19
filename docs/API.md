@@ -92,6 +92,20 @@ Chunk failures return:
 - `sampleNames`
 - `details`
 
+### Exceptions
+
+The sync import endpoints (`POST /api/sync/import/characters`, `/weapons`, `/summons`) return a batch result envelope instead of the standard error shape:
+
+```json
+{
+  "success": false,
+  "imported": 0,
+  "errors": ["description of failure"]
+}
+```
+
+These endpoints are intentional exceptions to the standard error convention.
+
 ### Export (`/api/export/roster`)
 
 **GET** `/api/export/roster`
