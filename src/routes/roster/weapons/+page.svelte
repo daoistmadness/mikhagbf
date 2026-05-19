@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { invalidate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
+	import type { PageData } from './$types';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
+
+	export let data: PageData;
 
 	type WeaponCopy = {
 		id: number;
@@ -43,6 +47,13 @@
 	const limit = 50;
 	let sentinel: HTMLElement;
 
+	$: if (data) {
+		weapons = (data.weapons || []) as Weapon[];
+		total = data.total || 0;
+		offset = data.weapons ? data.weapons.length : 0;
+		error = data.error || null;
+	}
+
 	// UI State
 	let expandedIds: number[] = [];
 
@@ -52,6 +63,7 @@
 	let filterSeries = 'All';
 	let searchQuery = '';
 	let showOwnedOnly = false;
+	let firstFilterRun = true;
 
 	// Add Registry Weapon state
 	let showAddRegistry = false;
@@ -149,7 +161,12 @@
 
 	$: {
 		filterElement; filterType; filterSeries; searchQuery; showOwnedOnly;
-		loadWeapons(true);
+
+		if (firstFilterRun) {
+			firstFilterRun = false;
+		} else {
+			loadWeapons(true);
+		}
 	}
 
 	onMount(() => {
