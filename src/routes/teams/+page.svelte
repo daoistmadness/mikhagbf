@@ -309,7 +309,13 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Teams Builder | GBF Roster Manager</title>
+	<meta name="description" content="Build named frontline/backline teams, select Main Character classes, attach weapon grids, and check readiness." />
+</svelte:head>
+
 <div class="space-y-6">
+
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Teams' }]} />
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="min-w-0">

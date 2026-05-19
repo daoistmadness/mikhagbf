@@ -307,7 +307,13 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Summons | GBF Roster Manager</title>
+	<meta name="description" content="Track owned summons, uncap star levels, series categories, and custom notes for Granblue Fantasy teams." />
+</svelte:head>
+
 <div class="space-y-6 text-base-content">
+
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Roster', href: '/roster/characters' }, { label: 'Summons' }]} />
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="space-y-1">

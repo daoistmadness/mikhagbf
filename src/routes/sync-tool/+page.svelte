@@ -953,7 +953,13 @@
   }
 </script>
 
+<svelte:head>
+	<title>Sync Tool | GBF Roster Manager</title>
+	<meta name="description" content="Synchronize your local Granblue Fantasy roster, weapons, and summons registry with raw wiki data cargo queries." />
+</svelte:head>
+
 <div class="mx-auto max-w-6xl space-y-8 py-6 px-4 sm:py-8 text-base-content">
+
   <header class="border-b border-base-200 pb-6">
     <h1 class="text-3xl font-bold tracking-tight">Sync Tool</h1>
     <p class="mt-2 text-base-content/70">Browser-side fetcher for GBF Wiki data to avoid Cloudflare-side server fetch failures.</p>

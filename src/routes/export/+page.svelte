@@ -530,7 +530,13 @@
 	}
 </script>
 
+<svelte:head>
+	<title>AI Export & Prompt Builder | GBF Roster Manager</title>
+	<meta name="description" content="Generate highly compressed, AI-ready JSON account registry payloads optimized for full-auto roster analyst advice." />
+</svelte:head>
+
 <div class="mx-auto max-w-5xl space-y-6 text-base-content">
+
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Export' }]} />
 
 	<section class="space-y-3">

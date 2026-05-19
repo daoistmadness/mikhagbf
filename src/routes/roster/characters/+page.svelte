@@ -250,7 +250,13 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Characters | GBF Roster Manager</title>
+	<meta name="description" content="Manage owned characters, versions, element profiles, and custom tactical notes for Granblue Fantasy." />
+</svelte:head>
+
 <div class="space-y-6 text-base-content">
+
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Roster', href: '/roster/characters' }, { label: 'Characters' }]} />
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 		<div class="space-y-1">

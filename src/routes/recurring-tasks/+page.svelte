@@ -100,7 +100,13 @@
   }
 </script>
 
+<svelte:head>
+	<title>Recurring Tasks | GBF Roster Manager</title>
+	<meta name="description" content="Track daily, weekly, and monthly chores, skyscope goals, event completions, and shop trade limits." />
+</svelte:head>
+
 <div class="mx-auto max-w-6xl space-y-6 text-base-content">
+
   <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Recurring Tasks' }]} />
   <header class="space-y-4">
     <div>

@@ -582,7 +582,13 @@
 	}
 </script>
 
+<svelte:head>
+	<title>{$page.params.element || 'Element'} Grid Builder | GBF Roster Manager</title>
+	<meta name="description" content="Manage your {$page.params.element || 'element'} weapon grid slots, Mainhand weapons, and support summon setups." />
+</svelte:head>
+
 <div class="space-y-6">
+
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Grids', href: '/grids' }, { label: element }]} />
 	<ElementSwitcher active={element as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} hrefForElement={(nextElement) => `/grids/${nextElement}${selectedGridId ? `?grid_id=${selectedGridId}` : ''}`} />
 	<MutationStatus state={mutationState} message={mutationMessage} />

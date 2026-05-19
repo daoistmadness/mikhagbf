@@ -82,7 +82,13 @@
 	};
 </script>
 
+<svelte:head>
+	<title>Grids Overview | GBF Roster Manager</title>
+	<meta name="description" content="View and configure elements, categories, Caim highlander rules, and weapon slots for Granblue Fantasy grids." />
+</svelte:head>
+
 <div class="space-y-6">
+
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Grids' }]} />
 
 	<div class="flex justify-between items-end gap-4 flex-wrap">
