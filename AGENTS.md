@@ -1,10 +1,6 @@
-# [AGENTS.md]
-# [System prompts and instructions for external AI Roster Analysts]
-# [Tech Stack: SvelteKit / Bun / Cloudflare D1 / DaisyUI 5 / Tailwind 4]
-
 # Instructions for AI Agents (AGENTS.md)
 
-This document provides specialized instructions for AI models (Claude 3.5 Sonnet, Gemini 1.5 Pro) that consume the roster and grid data exported by this application.
+This document provides specialized instructions for capable long-context AI models that consume the roster and grid data exported by this application.
 
 ## 1. How to use the Exported JSON
 1.  Navigate to the **Export** page in the application.
@@ -65,4 +61,4 @@ You are an expert Granblue Fantasy tactical advisor specializing in **Full Auto 
 - *"Analyze my Light roster for the 15-hit loop requirement (Yukata Vikala)."*
 
 ---
-*Optimized for: Claude 3.5 Sonnet / Gemini 1.5 Pro / GPT-4o*
+*Optimized for any capable long-context model. Tested with Claude Sonnet and Gemini Pro series.*
