@@ -26,10 +26,20 @@ describe('export service contract', () => {
 			expect.arrayContaining(['Colossus Cane Omega', 'Wilnas Finger', 'Al-Abad'])
 		);
 		expect(exportPayload.weapons.some((weapon: any) => weapon.name === 'Yggdrasil Sword Omega')).toBe(false);
+		const cane = exportPayload.weapons.find((weapon: any) => weapon.name === 'Colossus Cane Omega');
+		expect(cane.copies[0]).toMatchObject({
+			stars: 5,
+			transcendence_level: 3
+		});
 		expect(exportPayload.summons.map((summon: any) => summon.name)).toEqual(
 			expect.arrayContaining(['Colossus Omega', 'Micheal', 'Sun'])
 		);
 		expect(exportPayload.summons.some((summon: any) => summon.name === 'Yggdrasil Omega')).toBe(false);
+		const colossus = exportPayload.summons.find((summon: any) => summon.name === 'Colossus Omega');
+		expect(colossus.copies[0]).toMatchObject({
+			stars: 5,
+			transcendence_level: 2
+		});
 
 		expect(exportPayload.summary.payload_stats).toMatchObject({
 			characters: 5,
@@ -64,6 +74,14 @@ describe('export service contract', () => {
 		expect(exportPayload.characters.every((character: any) => character.element === 'Fire')).toBe(true);
 		expect(exportPayload.team.name).toBe('QA Fire FA');
 		expect(exportPayload.grid?.name).toBe('QA Fire Grid');
+		expect(exportPayload.grid?.weapons.mainhand[0]).toMatchObject({
+			stars: 5,
+			transcendence_level: 3
+		});
+		expect(exportPayload.grid?.summons.main[0]).toMatchObject({
+			stars: 5,
+			transcendence_level: 2
+		});
 		expect(exportPayload.referenced_weapons.map((weapon: any) => weapon.name)).toEqual(
 			expect.arrayContaining(['Colossus Cane Omega', 'Wilnas Finger', 'Al-Abad'])
 		);

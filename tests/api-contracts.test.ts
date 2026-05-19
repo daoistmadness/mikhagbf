@@ -93,7 +93,8 @@ describe('grid API contracts', () => {
 				slotType: 'mainhand',
 				slotIndex: 0,
 				weaponId: 1,
-				stars: 5
+				stars: 5,
+				transcendence_level: 3
 			}),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -126,7 +127,8 @@ describe('grid API contracts', () => {
 				slotType: 'main',
 				slotIndex: 0,
 				summonId: 1,
-				stars: 5
+				stars: 5,
+				transcendence_level: 2
 			}),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -137,10 +139,10 @@ describe('grid API contracts', () => {
 			platform: { env: { DB: {} } }
 		} as any);
 		const detail = (await detailResponse.json()) as any;
-		expect(detail.data.weapons.mainhand[0]).toMatchObject({ slotIndex: 0, stars: 5 });
+		expect(detail.data.weapons.mainhand[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 3 });
 		expect(detail.data.weapons.basic[0]).toMatchObject({ slotIndex: 0, stars: 4 });
 		expect(detail.data.weapons.extra[0]).toMatchObject({ slotIndex: 0, stars: 4 });
-		expect(detail.data.summons.main[0]).toMatchObject({ slotIndex: 0, stars: 5 });
+		expect(detail.data.summons.main[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 2 });
 
 		const deleteResponse = await gridDetail.DELETE({
 			params: { element: 'Fire' },

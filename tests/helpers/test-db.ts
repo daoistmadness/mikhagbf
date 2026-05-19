@@ -62,7 +62,7 @@ export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
 		.returning();
 
 	await db.insert(weaponCopies).values([
-		{ weaponId: cane.id, stars: 5, quantity: 2, awakeningType: 'Attack', awakeningLevel: 4, notes: 'farmable' },
+		{ weaponId: cane.id, stars: 5, quantity: 2, awakeningType: 'Attack', awakeningLevel: 4, transcendenceLevel: 3, notes: 'farmable' },
 		{ weaponId: wilnasFinger.id, stars: 4, quantity: 1, awakeningType: 'None', awakeningLevel: 0 },
 		{ weaponId: alAbad.id, stars: 4, quantity: 1, awakeningType: 'Special', awakeningLevel: 3 }
 	]);
@@ -79,7 +79,7 @@ export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
 		.returning();
 
 	await db.insert(summonCopies).values([
-		{ summonId: colossus.id, stars: 5, quantity: 1 },
+		{ summonId: colossus.id, stars: 5, quantity: 1, transcendenceLevel: 2 },
 		{ summonId: michael.id, stars: 4, quantity: 1 },
 		{ summonId: sun.id, stars: 5, quantity: 1 }
 	]);
@@ -96,13 +96,13 @@ export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
 		.returning();
 
 	await db.insert(gridWeapons).values([
-		{ gridId: fireGrid.id, slotType: 'mainhand', slotIndex: 0, weaponId: cane.id, stars: 5 },
+		{ gridId: fireGrid.id, slotType: 'mainhand', slotIndex: 0, weaponId: cane.id, stars: 5, transcendenceLevel: 3 },
 		{ gridId: fireGrid.id, slotType: 'basic', slotIndex: 0, weaponId: wilnasFinger.id, stars: 4 },
 		{ gridId: fireGrid.id, slotType: 'extra', slotIndex: 0, weaponId: alAbad.id, stars: 4 }
 	]);
 
 	await db.insert(gridSummons).values([
-		{ gridId: fireGrid.id, slotType: 'main', slotIndex: 0, summonId: colossus.id, stars: 5 },
+		{ gridId: fireGrid.id, slotType: 'main', slotIndex: 0, summonId: colossus.id, stars: 5, transcendenceLevel: 2 },
 		{ gridId: fireGrid.id, slotType: 'sub', slotIndex: 0, summonId: michael.id, stars: 4 },
 		{ gridId: fireGrid.id, slotType: 'sub_aura', slotIndex: 0, summonId: sun.id, stars: 5 }
 	]);

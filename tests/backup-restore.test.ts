@@ -101,6 +101,10 @@ describe('backup export', () => {
 		expect(Object.keys(backup.tables).sort()).toEqual(BACKUP_TABLES.map((table) => table.name).sort());
 		expect(backup.summary.table_counts.characters).toBe(1);
 		expect(backup.tables.characters[0]).toEqual(characterRow);
+		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('transcendence_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('transcendence_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('transcendence_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'grid_summons')?.columns).toContain('transcendence_level');
 	});
 });
 
@@ -140,6 +144,16 @@ describe('backup restore safety', () => {
 		});
 		expect(result.status).toBe(400);
 		expect(result.body.error).toContain('schema version');
+
+		const previousVersion = createBackup();
+		(previousVersion.meta as any).schema_version = 3;
+		const previousVersionResult = await restoreDatabaseBackup(env, {
+			confirmation: RESTORE_CONFIRMATION,
+			allow_destructive_restore: true,
+			backup: previousVersion
+		});
+		expect(previousVersionResult.status).toBe(400);
+		expect(previousVersionResult.body.error).toContain('schema version');
 	});
 
 	test('rejects missing required tables and unexpected row columns', async () => {
@@ -213,5 +227,80 @@ describe('backup restore safety', () => {
 		expect(batchCalls).toHaveLength(1);
 		expect(batchCalls[0].some((statement) => statement.sql.includes('DELETE FROM "characters"'))).toBe(true);
 		expect(batchCalls[0].some((statement) => statement.sql.includes('INSERT INTO "characters"'))).toBe(true);
+	});
+
+	test('schema version 4 backup round-trips transcendence_level columns', async () => {
+		const backup = createBackup({
+			weapon_copies: [
+				{
+					id: 1,
+					weapon_id: 1,
+					stars: 5,
+					awakening_type: 'Attack',
+					awakening_level: 4,
+					transcendence_level: 3,
+					quantity: 1,
+					notes: '',
+					created_at: 1,
+					updated_at: 1
+				}
+			],
+			summon_copies: [
+				{
+					id: 1,
+					summon_id: 1,
+					stars: 5,
+					quantity: 1,
+					transcendence_level: 2,
+					notes: '',
+					created_at: 1,
+					updated_at: 1
+				}
+			],
+			grid_weapons: [
+				{
+					id: 1,
+					grid_id: 1,
+					slot_type: 'mainhand',
+					slot_index: 0,
+					weapon_id: 1,
+					stars: 5,
+					transcendence_level: 3
+				}
+			],
+			grid_summons: [
+				{
+					id: 1,
+					grid_id: 1,
+					slot_type: 'main',
+					slot_index: 0,
+					summon_id: 1,
+					stars: 5,
+					transcendence_level: 2
+				}
+			]
+		});
+		const { env, batchCalls } = createFakeD1();
+
+		const result = await restoreDatabaseBackup(env, {
+			confirmation: RESTORE_CONFIRMATION,
+			allow_destructive_restore: true,
+			backup
+		});
+
+		expect(result.status).toBe(200);
+		const weaponCopyInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "weapon_copies"'));
+		const summonCopyInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "summon_copies"'));
+		const gridWeaponInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "grid_weapons"'));
+		const gridSummonInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "grid_summons"'));
+
+		expect(weaponCopyInsert?.sql).toContain('"transcendence_level"');
+		expect(summonCopyInsert?.sql).toContain('"transcendence_level"');
+		expect(gridWeaponInsert?.sql).toContain('"transcendence_level"');
+		expect(gridSummonInsert?.sql).toContain('"transcendence_level"');
+		expect(weaponCopyInsert?.args).toContain(3);
+		expect(summonCopyInsert?.args).toContain(2);
+		expect(gridWeaponInsert?.args).toContain(3);
+		expect(gridSummonInsert?.args).toContain(2);
 	});
 });
