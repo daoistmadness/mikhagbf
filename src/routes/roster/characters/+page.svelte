@@ -25,23 +25,23 @@
 		offset: number;
 	};
 
-	let characters: Character[] = [];
+	let characters: Character[] = (data.characters ?? []) as Character[];
 	let loading = false;
-	let error: string | null = null;
+	let error: string | null = data.error ?? null;
 	let actionError: string | null = null;
 
 	// Pagination state
-	let offset = 0;
-	let total = 0;
+	let offset = characters.length;
+	let total = data.total ?? 0;
 	const limit = 50;
-	let sentinel: HTMLElement;
-
-	$: if (data) {
-		characters = (data.characters || []) as Character[];
-		total = data.total || 0;
-		offset = data.characters ? data.characters.length : 0;
-		error = data.error || null;
-	}
+	let desktopSentinel: HTMLElement | null = null;
+	let mobileSentinel: HTMLElement | null = null;
+	let observer: IntersectionObserver | null = null;
+	let observedDesktopSentinel: HTMLElement | null = null;
+	let observedMobileSentinel: HTMLElement | null = null;
+	let scrollY = 0;
+	let viewportHeight = 0;
+	let mounted = false;
 
 	// Filters
 	let filterElement = 'All';
@@ -102,6 +102,16 @@
 		showOwnedOnly = false;
 	}
 
+	function loadMoreIfNeeded() {
+		if (!mounted || loading || (characters.length >= total && total > 0)) return;
+
+		const documentHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+		const nearBottom = viewportHeight + scrollY >= documentHeight - 200;
+		if (nearBottom) {
+			void loadCharacters();
+		}
+	}
+
 	async function loadCharacters(reset = false) {
 		if (loading) return;
 		if (!reset && characters.length >= total && total > 0) return;
@@ -134,7 +144,7 @@
 			}
 			
 			total = res.total;
-			offset += limit;
+			offset = characters.length;
 		} catch (err: any) {
 			error = err.message || 'Failed to load characters';
 		} finally {
@@ -156,16 +166,35 @@
 		}
 	}
 
+	$: if (observer) {
+		if (desktopSentinel && observedDesktopSentinel !== desktopSentinel) {
+			observer.observe(desktopSentinel);
+			observedDesktopSentinel = desktopSentinel;
+		}
+
+		if (mobileSentinel && observedMobileSentinel !== mobileSentinel) {
+			observer.observe(mobileSentinel);
+			observedMobileSentinel = mobileSentinel;
+		}
+	}
+
+	$: if (mounted) {
+		scrollY;
+		viewportHeight;
+		loadMoreIfNeeded();
+	}
+
 	onMount(() => {
-		const observer = new IntersectionObserver((entries) => {
-			if (entries[0].isIntersecting && !loading) {
-				loadCharacters();
+		mounted = true;
+		observer = new IntersectionObserver((entries) => {
+			if (entries[0].isIntersecting && !loading && (characters.length < total || total === 0)) {
+				void loadCharacters();
 			}
 		}, { threshold: 0.1 });
 
-		if (sentinel) observer.observe(sentinel);
-		
-		return () => observer.disconnect();
+		void tick().then(() => loadMoreIfNeeded());
+
+		return () => observer?.disconnect();
 	});
 
 	async function toggleOwned(char: Character) {
@@ -271,6 +300,8 @@
 	<title>Characters | GBF Roster Manager</title>
 	<meta name="description" content="Manage owned characters, versions, element profiles, and custom tactical notes for Granblue Fantasy." />
 </svelte:head>
+
+<svelte:window bind:scrollY bind:innerHeight={viewportHeight} />
 
 <div class="space-y-6 text-base-content">
 
@@ -499,32 +530,30 @@
 					</tr>
 				{/each}
 
-				<!-- Sentinel for Infinite Scroll -->
-				<tr bind:this={sentinel}>
-					<td colspan="5" class="px-4 py-8 text-center text-base-content/50">
-						{#if loading}
-							<div class="flex items-center justify-center gap-2">
-								<span class="loading loading-spinner loading-sm text-primary"></span>
-								<span>Loading more skyfarers...</span>
-							</div>
-						{:else if characters.length >= total && total > 0}
-							<span>End of the crew.</span>
-						{:else if characters.length === 0 && !loading}
-							<div class="mx-auto max-w-sm space-y-3">
-								<div>
-									<p class="font-semibold text-base-content">No characters match these filters.</p>
-									<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom character.</p>
-								</div>
-								<div class="flex justify-center gap-2">
-									<button class="btn btn-outline btn-sm min-h-10" on:click={clearCharacterFilters}>Clear filters</button>
-									<button class="btn btn-primary btn-sm min-h-10" on:click={openAddModal}>Add custom</button>
-								</div>
-							</div>
-						{/if}
-					</td>
-				</tr>
 			</tbody>
 		</table>
+	</div>
+
+	<div bind:this={desktopSentinel} class="hidden md:block rounded-lg border border-dashed border-base-300 bg-base-100 px-4 py-6 text-center text-sm text-base-content/60">
+		{#if loading}
+			<div class="flex items-center justify-center gap-2">
+				<span class="loading loading-spinner loading-sm text-primary"></span>
+				<span>Loading more skyfarers...</span>
+			</div>
+		{:else if characters.length >= total && total > 0}
+			<span>End of the crew.</span>
+		{:else if characters.length === 0 && !loading}
+			<div class="space-y-3">
+				<div>
+					<p class="font-semibold text-base-content">No characters match these filters.</p>
+					<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom character.</p>
+				</div>
+				<div class="grid grid-cols-2 gap-2">
+					<button class="btn btn-outline btn-sm min-h-10" on:click={clearCharacterFilters}>Clear filters</button>
+					<button class="btn btn-primary btn-sm min-h-10" on:click={openAddModal}>Add custom</button>
+				</div>
+			</div>
+		{/if}
 	</div>
 
 	<div class="space-y-3 md:hidden">
@@ -609,27 +638,27 @@
 			</article>
 		{/each}
 
-		<div bind:this={sentinel} class="rounded-lg border border-dashed border-base-300 bg-base-100 px-4 py-6 text-center text-sm text-base-content/60">
-			{#if loading}
-				<div class="flex items-center justify-center gap-2">
-					<span class="loading loading-spinner loading-sm text-primary"></span>
-					<span>Loading more skyfarers...</span>
+	</div>
+	<div bind:this={mobileSentinel} class="rounded-lg border border-dashed border-base-300 bg-base-100 px-4 py-6 text-center text-sm text-base-content/60">
+		{#if loading}
+			<div class="flex items-center justify-center gap-2">
+				<span class="loading loading-spinner loading-sm text-primary"></span>
+				<span>Loading more skyfarers...</span>
+			</div>
+		{:else if characters.length >= total && total > 0}
+			<span>End of the crew.</span>
+		{:else if characters.length === 0 && !loading}
+			<div class="space-y-3">
+				<div>
+					<p class="font-semibold text-base-content">No characters match these filters.</p>
+					<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom character.</p>
 				</div>
-			{:else if characters.length >= total && total > 0}
-				<span>End of the crew.</span>
-			{:else if characters.length === 0 && !loading}
-				<div class="space-y-3">
-					<div>
-						<p class="font-semibold text-base-content">No characters match these filters.</p>
-						<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom character.</p>
-					</div>
-					<div class="grid grid-cols-2 gap-2">
-						<button class="btn btn-outline btn-sm min-h-10" on:click={clearCharacterFilters}>Clear filters</button>
-						<button class="btn btn-primary btn-sm min-h-10" on:click={openAddModal}>Add custom</button>
-					</div>
+				<div class="grid grid-cols-2 gap-2">
+					<button class="btn btn-outline btn-sm min-h-10" on:click={clearCharacterFilters}>Clear filters</button>
+					<button class="btn btn-primary btn-sm min-h-10" on:click={openAddModal}>Add custom</button>
 				</div>
-			{/if}
-		</div>
+			</div>
+		{/if}
 	</div>
 	{/if}
 </div>
