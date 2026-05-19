@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Readiness SvelteKit Load Migration**: Migrated the Readiness Dashboard (`/readiness`) route from client-side `onMount` data loading to SvelteKit universal `load` (`src/routes/readiness/+page.ts`). Pre-fetches audit data and fix-lists on the server via SvelteKit `fetch` during SSR/navigation, using declarative dependency tracking (`depends('app:readiness')`) and targeted invalidation (`invalidate('app:readiness')`) for manual refresh.
 - **Dashboard SvelteKit Load Migration**: Migrated the main dashboard (`/`) route from client-side `onMount` data loading to SvelteKit universal `load` (`src/routes/+page.ts`). Pre-fetches counts, lists, tasks, and readiness state in parallel via SvelteKit `fetch` during SSR/navigation, using declarative dependency tracking (`depends('app:dashboard')`) and targeted invalidation (`invalidate('app:dashboard')`) for state updates.
 - **Optimized Character-Loading Performance**: Refactored paginated character fetching on the `/teams` list page to eliminate the sequential client-side request waterfall. The new parallelized fetching strategy makes a single initial request to discover the total matching count, and instantly parallelizes all subsequent chunk requests via `Promise.all`, reducing maximum roundtrip latency to at most two cycles.
 
