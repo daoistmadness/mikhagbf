@@ -1,13 +1,16 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
+	import { replaceState, invalidate } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import type { PageData } from './$types';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
 	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
+
+	export let data: PageData;
 
 	const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
 	const teamTypes = ['FA', 'Manual', 'Burst', 'OTK'];
@@ -35,10 +38,17 @@
 	let grids: GridSummary[] = [];
 	let activeElement = 'Earth';
 	let expandedIds: number[] = [];
-	let loading = true;
+	let loading = false;
 	let actionError: string | null = null;
 	let saving = false;
 	let showCreate = false;
+
+	$: if (data) {
+		teams = (data.teams || []) as Team[];
+		characters = (data.characters || []) as Character[];
+		grids = (data.grids || []) as GridSummary[];
+		actionError = data.error || null;
+	}
 	let mutationState: 'idle' | 'saving' | 'success' | 'error' = 'idle';
 	let mutationMessage = '';
 	let mutationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -121,39 +131,18 @@
 		];
 	}
 
-	onMount(loadData);
-
-	async function loadOwnedCharacters() {
-		const firstPageRes = await apiFetch<{ data: Character[]; total: number }>('/api/characters?owned=true&limit=100&offset=0');
-		const collected: Character[] = [...(firstPageRes.data ?? [])];
-		const total = firstPageRes.total ?? collected.length;
-
-		if (total > 100) {
-			const promises: Promise<{ data: Character[]; total: number }>[] = [];
-			for (let offset = 100; offset < total; offset += 100) {
-				promises.push(apiFetch<{ data: Character[]; total: number }>(`/api/characters?owned=true&limit=100&offset=${offset}`));
-			}
-			const results = await Promise.all(promises);
-			for (const res of results) {
-				collected.push(...(res.data ?? []));
-			}
-		}
-		return collected;
-	}
+	onMount(() => {
+		applyRouteParams();
+	});
 
 	async function loadData() {
 		loading = true;
 		actionError = null;
 		try {
-			const [teamRes, charRes, gridRes] = await Promise.all([
-				apiFetch<{ data: Team[] }>('/api/teams'),
-				loadOwnedCharacters(),
-				apiFetch<{ data: GridSummary[] }>('/api/grids')
-			]);
-			teams = teamRes.data ?? [];
-			characters = charRes ?? [];
-			grids = gridRes.data ?? [];
-			applyRouteParams();
+			await invalidate('app:teams');
+			if (data.error) {
+				throw new Error(data.error);
+			}
 		} catch (err: any) {
 			actionError = err.message || 'Failed to load teams';
 		} finally {
