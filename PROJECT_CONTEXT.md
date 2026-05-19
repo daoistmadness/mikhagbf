@@ -70,6 +70,8 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 - Prefer pure helper extraction for business logic when it reduces risk or duplication.
 - Use DaisyUI/Tailwind semantic theme classes such as `bg-base-100`, `bg-base-200`, `text-base-content`, `btn`, `badge`, `alert`, and `border-base-300`.
 - Avoid hardcoded color classes such as `bg-red-500`, `text-slate-700`, `border-blue-400`, and unnecessary `dark:*`.
+- Use `apiError` and `apiOk` from `src/lib/server/api-response.ts` for all new API endpoints. Error responses must use a documented `ErrorCode` value. See `docs/API.md` for the full error shape and code registry.
+- Retrofit existing endpoints to use `apiError` opportunistically when modifying them for other reasons - do not retrofit in isolation.
 - Preserve readability in both `fantasy` and `night` themes.
 
 ## Main Features
