@@ -249,11 +249,19 @@ The local D1 state persists at `./wrangler-state` (gitignored). Delete this dire
 
 ```bash
 bun install
+./start-dev.sh up              # Preferred: starts Vite + Wrangler + D1 together
+```
+
+Alternatively, run services manually:
+
+```bash
 bun run db:migrate:local       # Applies all migrations to local D1
 bun run dev                    # Starts dev server at http://localhost:3000
 ```
 
 After first boot, use `/sync-tool` in the browser to import characters, weapons, and summons from the GBF Wiki. There is no standalone seed script for production data - the sync tool is the intended onboarding path.
+
+`start-dev.sh` also supports `status`, `down`, and `reset` subcommands. See `README.md` for the full reference.
 
 ### Running tests
 
