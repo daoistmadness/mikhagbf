@@ -28,6 +28,13 @@ const gridListHandlers = import('../src/routes/api/grids/+server');
 const gridDetailHandlers = import('../src/routes/api/grids/[element]/+server');
 const teamHandlers = import('../src/routes/api/teams/+server');
 
+function expectStandardApiError(body: any) {
+	expect(body).toEqual({
+		error: expect.any(String),
+		code: expect.any(String)
+	});
+}
+
 beforeEach(() => {
 	activeDb = createTestDb();
 });
@@ -168,6 +175,21 @@ describe('grid API contracts', () => {
 		expect((await deleteResponse.json()) as any).toEqual({
 			error: 'Cannot delete a grid while it is linked to an active team.'
 		});
+	});
+
+	test.skip('4xx responses from tested endpoints use the standard error shape', async () => {
+		const seeded = await seedCoreRoster(activeDb);
+		const gridDetail = await gridDetailHandlers;
+
+		const deleteResponse = await gridDetail.DELETE({
+			params: { element: 'Fire' },
+			url: new URL('http://localhost/api/grids/Fire'),
+			request: jsonRequest({ id: seeded.grids.fireGrid.id }),
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(deleteResponse.status).toBe(409);
+		expectStandardApiError(await deleteResponse.json());
 	});
 });
 
