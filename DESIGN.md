@@ -1,229 +1,598 @@
-# DESIGN.md — Architectural Decisions and Rationale
-
-This document captures the *why* behind key architectural decisions in this codebase.
-Read this before scoping new features or proposing structural changes. Understanding
-the reasoning prevents well-intentioned changes from violating design intent.
-
+---
+version: alpha
+name: Mikhagbf-roster-manager-design-system
+description: A compact GBF account-management interface for rosters, weapons, summons, grids, teams, recurring tasks, backups, and AI-ready exports. The visual language should feel like a tactical command deck: dense but readable, game-aware but not decorative, optimized for fast data entry, comparison, and review. The system uses Tailwind CSS 4 and daisyUI 5 semantic theme tokens, preserving readability in both `fantasy` and `night` themes.
+colors:
+  canvas: "{daisyui.base-100}"
+  surface: "{daisyui.base-200}"
+  surface-elevated: "{daisyui.base-300}"
+  content: "{daisyui.base-content}"
+  muted: "{daisyui.base-content/70}"
+  hairline: "{daisyui.base-300}"
+  primary: "{daisyui.primary}"
+  primary-content: "{daisyui.primary-content}"
+  secondary: "{daisyui.secondary}"
+  secondary-content: "{daisyui.secondary-content}"
+  accent: "{daisyui.accent}"
+  accent-content: "{daisyui.accent-content}"
+  neutral: "{daisyui.neutral}"
+  neutral-content: "{daisyui.neutral-content}"
+  info: "{daisyui.info}"
+  success: "{daisyui.success}"
+  warning: "{daisyui.warning}"
+  error: "{daisyui.error}"
+  fire: "semantic badge only; prefer daisyUI theme-safe class composition"
+  water: "semantic badge only; prefer daisyUI theme-safe class composition"
+  earth: "semantic badge only; prefer daisyUI theme-safe class composition"
+  wind: "semantic badge only; prefer daisyUI theme-safe class composition"
+  light: "semantic badge only; prefer daisyUI theme-safe class composition"
+  dark: "semantic badge only; prefer daisyUI theme-safe class composition"
+typography:
+  display-lg:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "32px"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.01em"
+  display-md:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: "-0.005em"
+  title-lg:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "20px"
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: "0"
+  title-md:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "18px"
+    fontWeight: 600
+    lineHeight: 1.35
+    letterSpacing: "0"
+  title-sm:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: 1.4
+    letterSpacing: "0"
+  body-md:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.55
+    letterSpacing: "0"
+  body-sm:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
+    letterSpacing: "0"
+  caption:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: "0.01em"
+  label:
+    fontFamily: "system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "0.04em"
+rounded:
+  sm: "0.25rem"
+  md: "0.5rem"
+  lg: "1rem"
+  full: "9999px"
+spacing:
+  xs: "0.25rem"
+  sm: "0.5rem"
+  md: "1rem"
+  lg: "1.5rem"
+  xl: "2rem"
+  section: "3rem"
+components:
+  app-shell:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.content}"
+  page-header:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.content}"
+    typography: "{typography.display-md}"
+  panel-card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.content}"
+    rounded: "{rounded.lg}"
+    borderColor: "{colors.hairline}"
+    padding: "{spacing.lg}"
+  dense-card:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.content}"
+    rounded: "{rounded.md}"
+    borderColor: "{colors.hairline}"
+    padding: "{spacing.md}"
+  data-table:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.content}"
+    rounded: "{rounded.lg}"
+  primary-action:
+    class: "btn btn-primary"
+  secondary-action:
+    class: "btn btn-secondary"
+  quiet-action:
+    class: "btn btn-ghost"
+  destructive-action:
+    class: "btn btn-error"
+  status-badge:
+    class: "badge"
+  alert-info:
+    class: "alert alert-info"
+  alert-success:
+    class: "alert alert-success"
+  alert-warning:
+    class: "alert alert-warning"
+  alert-error:
+    class: "alert alert-error"
+  form-input:
+    class: "input input-bordered"
+  form-select:
+    class: "select select-bordered"
+  form-textarea:
+    class: "textarea textarea-bordered"
 ---
 
-## 1. The product is a database and exporter, not an AI chatbot
+# DESIGN.md — Mikhagbf Roster Manager Design System
 
-**Decision**: The application has no in-app AI. It is a structured data store with an
-export endpoint optimized for external AI consumption.
+## Overview
 
-**Why**: An in-app AI chat interface was prototyped and removed in v0.1.0. The core
-problem it solved — giving an AI agent accurate GBF account context — is better solved
-by a clean, structured JSON export than by an embedded chatbot with access to raw DB
-queries. External agents (Claude, Gemini) are more capable, more up-to-date, and easier
-to swap than an embedded model.
+Mikhagbf Roster Manager is a dense, utility-first SvelteKit application for managing Granblue Fantasy account state: characters, weapons, summons, grids, teams, recurring tasks, backups, and AI-ready roster exports.
 
-**Implication**: Do not add AI inference, streaming, or model API calls to this
-application. The AI layer lives outside. This app's job is to make the exported data
-as accurate and complete as possible.
+The interface should feel like a **tactical roster command deck** rather than a marketing site. It should prioritize quick scanning, safe editing, explicit state, and reliable export/backup workflows. Visual personality comes from clean information hierarchy, game-domain labels, compact cards, and carefully placed status badges — not from decorative gradients, hardcoded colors, or oversized effects.
 
----
+The design system is built on **Tailwind CSS 4 + daisyUI 5**. Use daisyUI semantic theme classes so the app remains readable in both `fantasy` and `night` themes.
 
-## 2. Browser-side sync, not server-side
+## Key Characteristics
 
-**Decision**: GBF Wiki data is fetched in the user's browser via `/sync-tool` and
-posted to `/api/sync/import/*`. The server never fetches from the Wiki directly.
+- Data-first layout with compact but readable tables, cards, badges, and forms.
+- Theme-safe styling through daisyUI semantic classes.
+- Clear distinction between registry data, owned copy state, equipped grid state, and exported AI payload state.
+- Strong safety language around destructive backup/restore and delete actions.
+- Element, rarity, completion, ownership, and validation states shown through badges and small supporting text.
+- Minimal animation; transitions should clarify interaction, not add spectacle.
+- No hardcoded color palettes in app code unless explicitly routed through theme tokens.
 
-**Why**: The GBF Wiki runs behind Cloudflare and aggressively blocks server-side
-requests with 403s. Browser-based fetches use the user's own session and IP, bypassing
-WAF blocks. Server-side sync was implemented and removed in v0.1.0 after repeated
-failures.
+## Colors
 
-**Implication**: Do not re-introduce server-side Wiki fetching. If a user reports sync
-failures, the fix is in the browser-side sync tool, not in a new server fetch path.
+### Theme Contract
 
----
+The application must rely on daisyUI semantic colors:
 
-## 3. Registry identity is canonical and variant-aware
+- `bg-base-100` for page background.
+- `bg-base-200` for standard cards/panels.
+- `bg-base-300` for nested panels, table headers, and subtle separators.
+- `text-base-content` for primary text.
+- `border-base-300` for borders and dividers.
+- `btn-primary`, `btn-secondary`, `btn-accent`, `btn-error` for actions.
+- `alert-info`, `alert-success`, `alert-warning`, `alert-error` for notices.
+- `badge`, `badge-primary`, `badge-secondary`, `badge-accent`, `badge-outline` for compact metadata.
 
-**Decision**: `characters.name` is the unique identity key for characters, including
-variant suffixes. `Alexiel (Grand)` and `Alexiel (Summer)` are separate rows, not
-one row with a variant field.
+### Forbidden Color Pattern
 
-**Why**: GBF character variants have meaningfully different kits, elements, and
-tactical roles. Collapsing them to a base name loses information that is critical
-for AI team-building advice. The GBF Wiki Cargo API returns variant names as distinct
-entries — using the Wiki name directly as the identity key keeps the import logic
-simple and idempotent.
+Do not use raw Tailwind color utilities for normal UI:
 
-**Implication**: Never strip or normalize variant suffixes from character names during
-import, export, or display. The name field is the canonical identity — treat it as
-an opaque string.
+- Avoid `bg-red-500`, `text-slate-700`, `border-blue-400`, `dark:*`, and similar hardcoded color choices.
+- Avoid one-off hex colors in Svelte components.
+- Avoid CSS variables that duplicate daisyUI theme tokens without need.
 
----
+### Element Color Treatment
 
-## 4. Copy state lives on copy tables, not grid slots
+GBF element labels may use consistent semantic badge treatments, but they must remain readable in both supported themes.
 
-**Decision**: Inventory depth (`quantity`, `awakening`, `transcendence_level`) lives
-on `weapon_copies` and `summon_copies`. Grid slots (`grid_weapons`, `grid_summons`)
-store only what is equipped in that slot (`stars`, `transcendence_level`, `augmentation`).
+Preferred pattern:
 
-**Why**: A player may own three copies of a Dark Opus weapon with different awakening
-configurations. Grid slots reference which weapon is equipped and at what state —
-they do not duplicate the full inventory record. This separation keeps copy state
-authoritative in one place and allows grid slots to represent a specific equipped
-configuration without mutating inventory.
+```svelte
+<span class="badge badge-outline">Fire</span>
+<span class="badge badge-outline">Water</span>
+<span class="badge badge-outline">Earth</span>
+<span class="badge badge-outline">Wind</span>
+<span class="badge badge-outline">Light</span>
+<span class="badge badge-outline">Dark</span>
+```
 
-**Implication**: Copy state is never inferred or invented from grid slot data. Export
-consumers should read `weapon_copies`/`summon_copies` for inventory depth and
-`grid_weapons`/`grid_summons` for equipped configuration. These are complementary,
-not redundant.
+If stronger element distinction is needed, implement it through a shared helper/component and test readability in `fantasy` and `night`. Do not scatter raw colors across pages.
 
----
+## Typography
 
-## 5. Transcendence is a separate column from stars
+### Font Family
 
-**Decision**: `transcendence_level` (0–5, representing Levels 210–250) is a separate
-integer column from `stars` (0–5, representing uncap depth) on copy tables and grid
-slots.
+Use the system sans-serif stack. Do not import branded or licensed game fonts.
 
-**Why**: In GBF, transcendence is not a "6th star." It is a distinct progression system
-with five stages that unlock different level caps and skill effects. A single `uncap_level`
-column ranging 0–10 would be counter-intuitive to query, impossible to display correctly
-in the UI, and would collapse the five transcendence stages into an arbitrary range.
-Separate columns map cleanly to the game's own distinction between the two systems.
+### Hierarchy
 
-**Implication**: Never merge `stars` and `transcendence_level` into a single column.
-When displaying weapon state in the UI, always show both values independently.
+| Token | Size | Weight | Use |
+|---|---:|---:|---|
+| `{typography.display-lg}` | 32px | 700 | Dashboard/page hero titles |
+| `{typography.display-md}` | 24px | 700 | Page titles |
+| `{typography.title-lg}` | 20px | 700 | Section titles |
+| `{typography.title-md}` | 18px | 600 | Card titles |
+| `{typography.title-sm}` | 16px | 600 | Form group titles |
+| `{typography.body-md}` | 16px | 400 | Default body and form text |
+| `{typography.body-sm}` | 14px | 400 | Table cells, metadata, helper text |
+| `{typography.caption}` | 12px | 400 | Secondary labels and timestamps |
+| `{typography.label}` | 12px | 600 | Badges, field labels, compact nav |
 
----
+### Principles
 
-## 6. Augmentation is free-text, not an enum
+- Prefer readable density over tiny text.
+- Use font weight and spacing before adding decorative separators.
+- Keep form labels visible and explicit.
+- Use short helper text for risky actions, imports, backup/restore, and exports.
 
-**Decision**: `grid_weapons.augmentation` is a nullable text column with no enum
-constraint.
+## Layout
 
-**Why**: The list of valid Pendulums, Gauph Keys, and Transcendence Keys in GBF
-changes with every major content update. An enum would require a schema migration
-every time Cygames adds a new key tier or balance change — a losing maintenance battle.
-Free-text keeps the schema stable while the UI layer handles dropdowns, validation,
-and suggestions. The AI export consumer receives the string as-is and interprets it
-directly.
+### Page Structure
 
-**Implication**: Do not add an enum constraint to `augmentation`. If the UI needs a
-validated list of valid values, maintain that list in a UI-layer constant, not in the
-database schema.
+Use a consistent application shell:
 
----
+1. Top-level navigation.
+2. Page header with title, summary, and primary action.
+3. Optional filters/search panel.
+4. Main content area.
+5. Contextual empty/error/loading state.
 
-## 7. Augmentation lives on grid slots, not copy tables
+### Spacing
 
-**Decision**: `augmentation` is on `grid_weapons` (grid slot level), not on
-`weapon_copies` (inventory level).
+- Use `p-4`, `p-6`, `gap-4`, and `gap-6` as default spacing primitives.
+- Use tighter spacing only in repeated table rows, grid slots, and copy counters.
+- Avoid large marketing-style whitespace; this is an operational tool.
 
-**Why**: In GBF, augmentation keys are equipped per grid slot, not per inventory copy.
-A player may own one Dark Opus weapon and use it in multiple grids with different
-Pendulums equipped depending on the fight. Tracking augmentation on the inventory copy
-would force a single "default" augmentation per weapon, losing the per-grid flexibility
-that is central to endgame optimization.
+### Responsive Behavior
 
-**Implication**: There is no concept of a "default augmentation" on a weapon copy.
-Augmentation is always grid-specific. Do not add `augmentation` to `weapon_copies`.
+- Mobile: stack panels vertically, keep forms single-column, avoid horizontal overflow.
+- Tablet: allow two-column cards and filter/action rows.
+- Desktop: use tables and multi-column grids where comparison matters.
+- Wide desktop: increase content density carefully; do not stretch line lengths excessively.
 
----
+## Elevation & Depth
 
-## 8. Highlander is opt-in, not automatic
+Use simple depth:
 
-**Decision**: Highlander duplicate checks are controlled by a per-grid boolean
-(`grids.highlander_enabled`). When disabled, no duplicate warnings are shown and no
-duplicate data is included in the export.
+| Level | Treatment | Use |
+|---|---|---|
+| Page | `bg-base-100` | App background |
+| Panel | `bg-base-200 border border-base-300` | Cards, forms, filter panels |
+| Nested | `bg-base-300` | Table headers, slot containers, nested metadata |
+| Modal | daisyUI modal/card styles | Confirmations and focused editing |
 
-**Why**: Highlander (unique weapon names across a grid) is a specific team-building
-strategy, not a universal constraint. Most GBF grids run multiple copies of the same
-weapon (e.g. three Colossus Canes for magna grids). Auto-enabling Highlander would
-produce false positive warnings for the majority of grids. The decision to run
-Highlander belongs to the player, not the application.
+Do not use heavy shadows as the primary separation mechanism. Prefer borders, background steps, and spacing.
 
-**Implication**: Never enable Highlander by default on new grids. Never warn about
-duplicate weapons unless `highlander_enabled` is explicitly `true`. The AI export
-must output a clean `{ "highlander": { "enabled": false } }` when disabled — do not
-include duplicate/readiness data in the disabled state.
+## Shapes
 
----
+- Use daisyUI defaults for buttons, inputs, cards, badges, modals, and alerts.
+- Use `rounded-lg` for major panels.
+- Use `rounded-md` for compact nested cards and slot containers.
+- Use `rounded-full` only for pills, badges, avatar-like indicators, and circular icon controls.
+- Do not create a competing radius scale.
 
-## 9. Highlander checks exclude Mainhand
+## Components
 
-**Decision**: Duplicate weapon checks for Highlander only evaluate `basic` and `extra`
-slot weapons. The `mainhand` slot is excluded.
+### App Shell
 
-**Why**: In GBF, the Mainhand weapon is selected for its weapon proficiency bonus to
-the MC, not for its grid contribution. It is common and intended to use the same weapon
-as both Mainhand and a grid slot — for example, a Dark Opus weapon as Mainhand and
-again in a basic slot. Including Mainhand in Highlander checks would produce false
-positive duplicates for standard optimized setups.
+The app shell should be stable and quiet. Navigation must make it easy to move between:
 
-**Implication**: The Highlander evaluation helper must always filter out `slotType ===
-'mainhand'` before running duplicate checks. This is enforced in the pure server helper
-— do not inline duplicate logic that omits this filter.
+- Dashboard/home
+- Characters
+- Weapons
+- Summons
+- Grids
+- Teams
+- Recurring tasks
+- Sync/import
+- Export
+- Backup/restore
 
----
+Use semantic nav styling and active states. Avoid decorative backgrounds.
 
-## 10. Export defaults to owned-only for weapons and summons
+### Page Header
 
-**Decision**: `/api/export/roster` returns the full character registry (with `is_owned`
-flags) but only owned weapons and summons by default. The full weapon/summon registry
-is available via `?include_unowned=true`.
+A page header contains:
 
-**Why**: The full weapon and summon registry is large (~415 KB). For most AI analysis
-queries — team building, grid optimization, progression advice — unowned weapons and
-summons are irrelevant noise that inflates the context window and degrades response
-quality. Owned-only (~90 KB) is the practical default. Characters are always exported
-in full because `is_owned` on character rows is a meaningful signal for roster analysis.
+- Clear title.
+- One-sentence purpose.
+- Primary action, if any.
+- Optional status summary badges.
 
-**Implication**: Do not change the default export behavior. If a feature requires
-unowned weapons or summons, it should explicitly request `?include_unowned=true` and
-document why.
+Example intent:
 
----
+```svelte
+<header class="space-y-2">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-bold">Weapons</h1>
+      <p class="text-sm opacity-70">Manage registry weapons and owned copy state.</p>
+    </div>
+    <button class="btn btn-primary">Add weapon</button>
+  </div>
+</header>
+```
 
-## 11. Registry timestamps are intentionally absent from exports
+### Panel Card
 
-**Decision**: `created_at` and `updated_at` timestamps are stored in the DB but
-excluded from `/api/export/roster` output.
+Default structural container:
 
-**Why**: Timestamps on registry rows (when a weapon was synced from the Wiki) carry
-no tactical value for AI roster analysis. Including them inflates payload size and
-adds noise to every exported object. The export is optimized for AI consumption, not
-for auditing or debugging.
+```svelte
+<section class="card bg-base-200 border border-base-300">
+  <div class="card-body">
+    ...
+  </div>
+</section>
+```
 
-**Implication**: Do not add timestamp fields to any export serializer. If debugging
-sync timing is needed, that is a separate internal tool concern, not an export concern.
+Use this for dashboards, form sections, export options, sync panels, and backup status.
 
----
+### Tables
 
-## 12. Backup and export are separate systems with separate contracts
+Tables are for comparison-heavy data: characters, weapons, summons, teams, and task history.
 
-**Decision**: `/api/backup/*` and `/api/export/roster` serve different purposes and
-must not be conflated.
+Guidelines:
 
-**Why**:
-- **Backup** is a full DB snapshot for restore purposes. It includes raw table rows,
-  schema version, and all columns. It is designed for disaster recovery and environment
-  migration.
-- **Export** is an AI-optimized payload. It is denormalized, filtered, and shaped for
-  external agent consumption. It is not suitable for DB restore.
+- Keep columns predictable.
+- Put names and identifiers left.
+- Put status, ownership, and validation badges near the name.
+- Put row actions right.
+- Use compact but accessible row height.
+- Provide empty states and loading states.
 
-Using an export JSON as a backup input, or a backup JSON as an AI prompt, will produce
-incorrect results in both cases.
+### Badges
 
-**Implication**: Keep backup and export schemas strictly independent. Changes to export
-shape do not require backup version bumps. Changes to DB schema do.
+Use badges for compact metadata:
 
----
+- Element
+- Version/series/type
+- Owned/unowned
+- Stars
+- Transcendence level
+- Awakening type/level
+- Team type: `FA`, `Manual`, `Burst`, `OTK`
+- Completion/validation states
+- Export scope
 
-## 13. D1 compatibility is non-negotiable
+Do not use badges as replacements for important explanatory text.
 
-**Decision**: All database code must be compatible with Cloudflare D1 (SQLite).
+### Forms
 
-**Why**: The application is deployed on Cloudflare Pages with D1 as the only available
-database. There is no Postgres, no Redis, no external DB. D1 constraints (no
-`RETURNING` on batch operations, limited SQLite dialect, serverless execution model)
-are permanent constraints, not temporary ones.
+Forms should be explicit and safe:
 
-**Implication**: Do not use Postgres-specific SQL, Drizzle features that require
-Postgres, or patterns that assume a persistent DB connection. Always test schema
-changes against the local D1 emulator before proposing production migrations.
+- Use visible labels.
+- Use helper text for domain-specific fields.
+- Validate before destructive actions.
+- Preserve user-managed data during sync/import flows.
+- Use confirmation text for destructive backup restore.
+
+Preferred classes:
+
+```svelte
+<input class="input input-bordered w-full" />
+<select class="select select-bordered w-full" />
+<textarea class="textarea textarea-bordered w-full" />
+```
+
+### Grid Builder
+
+The grid builder is one of the most important product surfaces.
+
+Design requirements:
+
+- Mainhand must be visually distinct from basic and extra slots.
+- Basic weapon slots should support quick scanning of duplicates and missing entries.
+- Extra weapon slots should be grouped separately.
+- Summon slots should distinguish main, friend, sub, and sub-aura roles.
+- Highlander state should be visible only when relevant and enabled.
+- Slot cards must show enough copy/equipped metadata to avoid confusion.
+
+### Team Builder
+
+Team builder should emphasize linked setup completeness:
+
+- Team name and type.
+- Linked grid.
+- MC class and MC skills.
+- Character slots 0–4.
+- Essential character flags.
+- Missing setup warnings.
+- Export readiness.
+
+Use warnings for incomplete setup, not generic red error states unless the setup is invalid.
+
+### Recurring Tasks
+
+Recurring task UI should feel checklist-like:
+
+- Daily, weekly, monthly sections.
+- Priority badges.
+- Completion state.
+- Period key/status.
+- Custom notes.
+- Enabled/disabled overrides.
+
+Use `alert-info` for reset-period guidance and `badge-success` or equivalent semantic treatment for completed tasks.
+
+### Sync Tool
+
+Sync/import surfaces must communicate preservation rules clearly:
+
+- Registry rows may update from Wiki sync.
+- User-managed copy state must be preserved.
+- Character ownership and notes must be preserved.
+- Weapon/summon copy tables must not be overwritten by registry imports.
+
+Use progress/status panels rather than dramatic loading screens.
+
+### Export
+
+Export UI should make scope and payload meaning explicit:
+
+- Full export
+- Owned characters
+- Character by element
+- Team by element
+- Element scope
+- Include unowned
+- Include character details
+
+Show payload stats after generation when available. Clarify that this export is for external AI agents, not in-app AI chat.
+
+### Backup and Restore
+
+Backup/restore is a high-risk surface.
+
+Design requirements:
+
+- Export backup should look safe and routine.
+- Import/restore should look destructive and require explicit confirmation.
+- Use `alert-warning` for destructive restore explanation.
+- Use `btn-error` only for final destructive confirmation.
+- Explain schema/table/column validation in user-facing language.
+
+## Interaction States
+
+### Loading
+
+Use skeletons or subtle loading indicators for table and card content. Avoid blocking the entire screen unless the action is truly global.
+
+### Empty
+
+Empty states should explain the next action:
+
+- No characters synced yet → go to sync tool.
+- No weapon copies → add copy state.
+- No grids → create a grid.
+- No teams → create a team after building a grid.
+- No backup found/status unknown → export a backup.
+
+### Error
+
+Errors should use project API error shape when coming from endpoints. Use documented error codes in server responses and show user-facing messages in `alert-error`.
+
+### Success
+
+Success states should be brief and non-disruptive. Use `alert-success`, toast-like feedback, or inline status text.
+
+## Domain Design Rules
+
+### Registry vs Copy State
+
+Always distinguish canonical registry data from user-owned copy state.
+
+- Registry: character/weapon/summon canonical information.
+- Copy state: owned weapon/summon quantities, stars, awakening, transcendence, notes.
+- Equipped state: grid slots and team slots.
+
+Do not design UI that implies registry sync owns user inventory.
+
+### Mainhand Distinction
+
+Mainhand is not a normal basic weapon slot. It must be visually and semantically distinct in grid UI and export interpretation.
+
+### Highlander Behavior
+
+Highlander checks are opt-in and grid-controlled.
+
+- Only run when explicitly enabled.
+- Check basic and extra weapon slots.
+- Ignore mainhand.
+- When disabled, show minimal disabled state, not stale duplicate details.
+
+### AI Export Role
+
+The product is not an in-app chatbot. It is a structured database and exporter for external AI analysis.
+
+Design implications:
+
+- Export pages should emphasize payload clarity and scope selection.
+- Do not add chat UI patterns.
+- Do not imply AI recommendations are generated inside the app.
+
+## Do's and Don'ts
+
+### Do
+
+- Use daisyUI semantic classes.
+- Preserve `fantasy` and `night` theme readability.
+- Prefer compact, clear, operational layouts.
+- Use badges for scannable metadata.
+- Use alerts for import/export/backup clarity.
+- Keep destructive actions visually and textually explicit.
+- Keep grid/team setup completeness visible.
+- Use shared components/helpers for repeated domain labels.
+
+### Don't
+
+- Do not use hardcoded Tailwind color classes for core UI.
+- Do not add unnecessary `dark:*` variants.
+- Do not build a separate theme system beside daisyUI.
+- Do not turn the app into a marketing/landing-page aesthetic.
+- Do not hide destructive restore behind generic buttons.
+- Do not blur registry data, owned copy data, and equipped grid data.
+- Do not introduce an in-app AI chatbot pattern.
+- Do not use copyrighted/game brand assets as UI chrome unless explicitly licensed.
+
+## Responsive Behavior
+
+### Breakpoints
+
+| Name | Width | Key Changes |
+|---|---:|---|
+| Mobile | `< 768px` | Single-column forms/cards; stacked actions; horizontal tables need wrappers |
+| Tablet | `768–1024px` | Two-column cards; compact filters; stacked table alternatives where needed |
+| Desktop | `1024–1440px` | Full tables, grid builders, side-by-side forms |
+| Wide | `> 1440px` | Wider comparison surfaces; avoid excessive text line length |
+
+### Touch Targets
+
+- Buttons and form controls should remain comfortably tappable.
+- Icon-only controls require accessible labels.
+- Slot cards should not rely on tiny click targets.
+
+## Accessibility
+
+- Preserve visible focus states.
+- Use semantic buttons for actions.
+- Use labels for form controls.
+- Use headings in order.
+- Do not rely on color alone for element/status meaning.
+- Ensure badge text remains readable in both themes.
+- Confirm dialogs must clearly state what will happen.
+
+## Iteration Guide
+
+1. Start from daisyUI components before creating custom CSS.
+2. If a pattern repeats three times, extract a Svelte component.
+3. If a domain label repeats, use a shared helper or component.
+4. Keep page-specific styling local unless it becomes a system pattern.
+5. Test both `fantasy` and `night`.
+6. Check mobile layout for every new major surface.
+7. Prefer server/API contract preservation over UI convenience.
+8. For behavior changes, update tests and docs in the same patch.
+
+## Architectural Decisions Preserved
+
+This design system preserves the existing architectural intent:
+
+- The app is a database and exporter, not an AI chatbot.
+- External agents consume structured JSON exports.
+- Cloudflare D1 compatibility remains a hard constraint.
+- User-managed inventory/copy state must not be overwritten by registry sync.
+- Mainhand, Highlander, transcendence, backup/restore, and export semantics remain domain-critical.
+- Schema/API/export contracts should not change due to visual design work.
+
+## Known Gaps
+
+- This document describes design direction and implementation rules; it is not a full component inventory.
+- Element-specific visual treatments need a shared implementation before stronger color coding is allowed.
+- Mobile alternatives for complex grid/team builders may need additional design passes.
+- Screenshots or visual regression tests are recommended after large UI changes.
+- If a future full redesign moves away from daisyUI, this document must be rewritten rather than patched incrementally.

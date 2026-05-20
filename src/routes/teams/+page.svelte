@@ -2,7 +2,7 @@
 
 <script lang="ts">
 	import { replaceState, invalidate } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
 	import type { PageData } from './$types';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
@@ -131,9 +131,29 @@
 		];
 	}
 
-	onMount(() => {
-		applyRouteParams();
-	});
+	$: urlElement = $page.url.searchParams.get('element');
+	$: urlTeamId = Number($page.url.searchParams.get('team_id'));
+
+	$: if (urlElement && elements.includes(urlElement)) {
+		if (activeElement !== urlElement) {
+			activeElement = urlElement;
+			if (!showCreate) form = emptyForm(urlElement);
+		}
+	} else if (urlElement) {
+		if (typeof window !== 'undefined') {
+			setActiveElement('Earth', true);
+		} else {
+			activeElement = 'Earth';
+		}
+	}
+
+	$: if (urlTeamId && urlTeamId > 0 && teams.length > 0) {
+		const team = teams.find((item) => item.id === urlTeamId);
+		if (team && form.id !== team.id) {
+			activeElement = team.element;
+			editTeam(team);
+		}
+	}
 
 	async function loadData() {
 		loading = true;
@@ -150,27 +170,6 @@
 		}
 	}
 
-	function applyRouteParams() {
-		const params = new URLSearchParams(window.location.search);
-		const element = params.get('element');
-		const teamId = Number(params.get('team_id'));
-
-		if (element && elements.includes(element)) {
-			setActiveElement(element, false);
-			if (!showCreate) form = emptyForm(element);
-		} else if (element) {
-			setActiveElement('Earth');
-		}
-
-		if (Number.isInteger(teamId) && teamId > 0) {
-			const team = teams.find((item) => item.id === teamId);
-			if (team) {
-				activeElement = team.element;
-				editTeam(team);
-			}
-		}
-	}
-
 	function toggle(id: number) {
 		expandedIds = expandedIds.includes(id) ? expandedIds.filter((item) => item !== id) : [...expandedIds, id];
 	}
@@ -182,8 +181,13 @@
 	}
 
 	function setActiveElement(element: string, syncUrl = true) {
-		if (!elements.includes(element)) return;
+		console.log('setActiveElement called with:', { element, syncUrl });
+		if (!elements.includes(element)) {
+			console.log('setActiveElement: invalid element, returning');
+			return;
+		}
 		activeElement = element;
+		console.log('setActiveElement set activeElement to:', activeElement);
 		if (!showCreate) form = emptyForm(element);
 		if (syncUrl) syncElementUrl(element);
 	}

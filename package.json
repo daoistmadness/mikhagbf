@@ -42,7 +42,7 @@
 		"svelte": "^5.0.0",
 		"svelte-check": "^4.0.0",
 		"tailwindcss": "^4.3.0",
-		"vite": "^5.0.0",
+		"vite": "8",
 		"wrangler": "^4.90.0"
 	},
 	"dependencies": {

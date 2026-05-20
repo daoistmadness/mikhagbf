@@ -275,10 +275,10 @@ test('Fire teams page persists URL element and summarizes collapsed cards', asyn
 
 test('Fire grid and teams pages render in mobile and manual night theme compatibility smoke', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await page.goto('/grids/Fire', { waitUntil: 'domcontentloaded' });
+	await page.goto('/grids/Fire');
 	await expect(page.getByRole('heading', { name: /Fire Grids/i })).toBeVisible();
 
-	await page.goto('/teams?element=Fire', { waitUntil: 'domcontentloaded' });
+	await page.goto('/teams?element=Fire');
 	await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'night'));
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'night');
 	await expect(page.getByRole('heading', { name: /^Teams$/i })).toBeVisible();
