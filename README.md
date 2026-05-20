@@ -52,7 +52,7 @@ As of the latest sync and onboarding milestone (v0.3.0):
 
 ## Local Development
 
-Ensure you have [Bun](https://bun.sh/) installed in your WSL environment.
+Ensure you have [Bun](https://bun.sh/) and Node.js 20.19+ or 22.12+ (required for Vite 8/Wrangler tooling) installed in your WSL environment.
 
 ```bash
 # Install dependencies
