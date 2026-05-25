@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Agent Feature Review Prompt**: Added `docs/feature-review-prompt.md` as the versioned workflow artifact for automated feature reviews, including mandatory context loading, no-diff handling, minor-only auto-fix limits, and skip-count baselines (`bun run test`: 16 skipped; `bun run test:e2e`: 2 skipped).
+
 ## [0.3.3] - 2026-05-19
 
 ### Added
