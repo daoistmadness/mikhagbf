@@ -4,6 +4,8 @@
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import EmptyState from '$lib/components/EmptyState.svelte';
 
 	export let data: PageData;
 
@@ -99,12 +101,7 @@
 
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Grids' }]} />
 
-	<div class="flex justify-between items-end gap-4 flex-wrap">
-		<div>
-			<h1 class="text-2xl font-bold text-base-content">Grids</h1>
-			<p class="text-sm text-base-content/70 mt-1">Multiple named grids per element for teams, raids, and farming setups.</p>
-		</div>
-	</div>
+	<PageHeader title="Grids" description="Multiple named grids per element for teams, raids, and farming setups." />
 
 	<ElementSwitcher label="Choose grid element" active={createForm.element as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={updateCreateElement} />
 
@@ -185,11 +182,9 @@
 								</div>
 							</a>
 						{:else}
-							<div class="rounded-lg border border-dashed border-base-300 bg-base-100 p-5 text-center text-sm text-base-content/70">
-								<p class="font-semibold text-base-content">No {element} grids yet.</p>
-								<p class="mt-1">Use the form above to start one.</p>
-								<button class="btn btn-outline btn-sm mt-3 min-h-10" on:click={() => updateCreateElement(element)}>Set up {element}</button>
-							</div>
+							<EmptyState title={`No ${element} grids yet.`} description="Use the form above to start one.">
+								<button slot="action" class="btn btn-outline btn-sm min-h-10 font-bold" on:click={() => updateCreateElement(element)}>Set up {element}</button>
+							</EmptyState>
 						{/each}
 					</div>
 				</section>

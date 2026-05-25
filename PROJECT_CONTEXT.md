@@ -369,7 +369,10 @@ Every code change must include a documentation impact check. If behavior changes
 - If API request or response shapes change, update `docs/API.md`.
 - If architecture, storage, sync, export, or deployment behavior changes, update `ARCHITECTURE.md`.
 - If setup, scripts, commands, or onboarding changes, update `README.md`.
-- If AI export interpretation or external-agent instructions change, update `AGENTS.md`.
+- If AI export interpretation or external-agent instructions change, update `AGENTS.md` and `MEMORY.md`.
+- If command references change, update `COMMANDS.md`.
+- If style, naming, module-boundary, or review conventions change, update `CONVENTIONS.md`.
+- If recurring errors or debugging notes change, update `ERRORS.md`.
 - If user-facing features, verified baselines, tests, or notable fixes change, update `CHANGELOG.md`.
 - If project-wide rules, testing baseline, or recent major context changes, update `PROJECT_CONTEXT.md`.
 - If frontend, UI, accessibility, or daisyUI conventions change, update `docs/UI_ENGINEERING_GUIDELINES.md`.
@@ -384,18 +387,17 @@ See `CHANGELOG.md` for full version history.
 ## Future Agent Instructions
 
 1. Read `PROJECT_CONTEXT.md` first.
-2. Read `docs/UI_ENGINEERING_GUIDELINES.md` for frontend and UI rules.
-3. Read `AGENTS.md` Section 4 for coding agent workflow.
-4. Inspect relevant source files before editing.
-5. Preserve API, schema, and export compatibility.
-6. Preserve Highlander opt-in behavior.
-7. Preserve Mainhand distinction from normal grid weapon slots.
-8. Use DaisyUI semantic theme classes.
-9. Ensure accessibility basics on all UI changes.
-10. Add `<title>` and metadata for meaningful routes.
-11. Add or update tests for behavior changes.
-12. Run the relevant verification commands.
-13. Return a concise summary of files changed, behavior changed, tests, and verification results.
+2. Read `AGENTS.md`, `COMMANDS.md`, `CONVENTIONS.md`, and `docs/UI_ENGINEERING_GUIDELINES.md` for coding workflow and repo rules.
+3. Inspect relevant source files before editing.
+4. Preserve API, schema, and export compatibility.
+5. Preserve Highlander opt-in behavior.
+6. Preserve Mainhand distinction from normal grid weapon slots.
+7. Use DaisyUI semantic theme classes.
+8. Ensure accessibility basics on all UI changes.
+9. Add `<title>` and metadata for meaningful routes.
+10. Add or update tests for behavior changes.
+11. Run the relevant verification commands.
+12. Return a concise summary of files changed, behavior changed, tests, and verification results.
 
 ## Preferred Completion Format
 

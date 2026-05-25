@@ -6,6 +6,10 @@
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import EmptyState from '$lib/components/EmptyState.svelte';
+	import ElementBadge from '$lib/components/ElementBadge.svelte';
+	import StarsBadge from '$lib/components/StarsBadge.svelte';
 
 	export let data: PageData;
 
@@ -365,42 +369,29 @@
 <div class="space-y-6 text-base-content">
 
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Roster', href: '/roster/characters' }, { label: 'Summons' }]} />
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-		<div class="space-y-1">
-			<h1 class="text-2xl font-bold">Summons</h1>
-			<p class="text-sm text-base-content/60">Track summon copies and registry rows.</p>
-		</div>
-		<div class="flex flex-wrap items-center gap-3">
-			<span class="text-sm text-base-content/60">Total: {total}</span>
-			<button bind:this={addRegistryButton} on:click={openAddRegistryModal} class="btn btn-primary btn-sm h-10">
-				Add to Registry
-			</button>
-		</div>
-	</div>
+	<PageHeader
+		title="Summons"
+		description="Track summon copies and registry rows."
+	>
+		<span slot="metadata" class="text-sm text-base-content/60">Total: {total}</span>
+		<button slot="actions" bind:this={addRegistryButton} on:click={openAddRegistryModal} class="btn btn-primary btn-sm h-10">
+			Add to Registry
+		</button>
+	</PageHeader>
 
 	<ElementSwitcher active={filterElement === 'All' || filterElement === 'Any' ? 'Fire' : filterElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { filterElement = element; }} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
 
 	{#if total === 0 && !loading && !searchQuery && filterElement === 'All' && filterSeries === 'All'}
-		<div class="card bg-base-100 border border-base-200 shadow-sm">
-			<div class="card-body p-6 text-center max-w-lg mx-auto gap-4 py-12">
-				<div class="flex items-center justify-center h-16 w-16 rounded-full bg-accent/10 text-accent mx-auto shrink-0">
-					<svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-					</svg>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-base-content">Your Summons Catalog is Empty</h2>
-					<p class="mt-2 text-sm text-base-content/70 leading-relaxed">
-						It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing summons allows you to record owned status and copy stars.
-					</p>
-				</div>
-				<div class="flex flex-wrap justify-center gap-3 mt-2">
-					<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
-					<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddRegistryModal}>Add Custom Summon</button>
-				</div>
+		<EmptyState
+			title="Your Summons Catalog is Empty"
+			description="It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing summons allows you to record owned status and copy stars."
+		>
+			<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
+				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddRegistryModal}>Add Custom Summon</button>
 			</div>
-		</div>
+		</EmptyState>
 	{:else}
 		<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
 		<div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
@@ -495,7 +486,7 @@
 						<td class="px-4 py-3 font-medium text-base-content"><div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 transition-transform shrink-0 {expandedIds.includes(sum.id) ? 'rotate-90' : ''}" aria-hidden="true">
 									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
 								</svg>{sum.name}</div></td>
-						<td class="px-4 py-3 text-base-content/80">{sum.element}</td>
+						<td class="px-4 py-3 text-base-content/80"><ElementBadge element={sum.element} /></td>
 						<td class="px-4 py-3 text-base-content/80">{sum.series}</td>
 						<td class="px-4 py-3 text-xs text-base-content/60"><span class="{totalCopies(sum.copies) > 0 ? 'font-medium text-base-content/80' : 'italic text-base-content/50'}">{getSummonSummary(sum.copies)}</span></td>
 					</tr>
@@ -527,7 +518,7 @@
 											{#each sortedCopies(sum.copies) as copy (copy.stars)}
 												<tr class="hover:bg-base-200/40 transition-colors">
 													<td class="px-4 py-3">
-														<span class="badge badge-primary badge-outline font-bold text-[10px] h-5 px-1.5">{copy.stars}★</span>
+														<StarsBadge stars={copy.stars} class="badge-sm min-w-12" />
 													</td>
 													<td class="px-4 py-3">
 														<div class="flex items-center gap-1">
@@ -602,16 +593,16 @@
 		{:else if summons.length >= total && total > 0}
 			<span>End of registry.</span>
 		{:else if summons.length === 0 && !loading}
-			<div class="space-y-3">
-				<div>
-					<p class="font-semibold text-base-content">No summons match these filters.</p>
-					<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom summon.</p>
+			<EmptyState
+				title="No summons match these filters"
+				description="Clear filters or add a custom summon."
+				class="border-none bg-transparent shadow-none"
+			>
+				<div slot="action" class="flex gap-2 max-w-xs mx-auto">
+					<button class="btn btn-outline btn-sm min-h-10 w-full" on:click={clearSummonFilters}>Clear filters</button>
+					<button class="btn btn-primary btn-sm min-h-10 w-full" on:click={openAddRegistryModal}>Add summon</button>
 				</div>
-				<div class="grid grid-cols-2 gap-2">
-					<button class="btn btn-outline btn-sm min-h-10" on:click={clearSummonFilters}>Clear filters</button>
-					<button class="btn btn-primary btn-sm min-h-10" on:click={openAddRegistryModal}>Add summon</button>
-				</div>
-			</div>
+			</EmptyState>
 		{/if}
 	</div>
 	<div class="space-y-3 md:hidden">
@@ -640,7 +631,7 @@
 								<h2 class="truncate text-base font-semibold text-base-content">{sum.name}</h2>
 							</div>
 							<div class="flex flex-wrap gap-2 text-xs text-base-content/70">
-								<span class="badge badge-ghost badge-sm">{sum.element}</span>
+								<ElementBadge element={sum.element} />
 								<span class="badge badge-ghost badge-sm">{sum.series}</span>
 								<span class="badge badge-sm font-medium {totalCopies(sum.copies) > 0 ? 'badge-success badge-outline' : 'badge-ghost'}">{getSummonSummary(sum.copies)}</span>
 							</div>
@@ -666,7 +657,7 @@
 							{#each sortedCopies(sum.copies) as copy (copy.stars)}
 								<div class="card bg-base-200/50 border border-base-300 p-3">
 									<div class="flex flex-wrap items-start justify-between gap-3">
-										<span class="badge badge-primary badge-outline badge-sm font-bold">{copy.stars}★</span>
+										<StarsBadge stars={copy.stars} class="badge-sm" />
 										<button 
 											on:click|stopPropagation={() => deleteCopy(sum.id, copy.stars)} 
 											class="btn btn-ghost btn-sm min-h-10 text-error hover:bg-error/10"
@@ -727,16 +718,16 @@
 		{:else if summons.length >= total && total > 0}
 			<span>End of registry.</span>
 		{:else if summons.length === 0 && !loading}
-			<div class="space-y-3">
-				<div>
-					<p class="font-semibold text-base-content">No summons match these filters.</p>
-					<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom summon.</p>
+			<EmptyState
+				title="No summons match these filters"
+				description="Clear filters or add a custom summon."
+				class="border-none bg-transparent shadow-none"
+			>
+				<div slot="action" class="flex gap-2 max-w-xs mx-auto">
+					<button class="btn btn-outline btn-sm min-h-10 w-full" on:click={clearSummonFilters}>Clear filters</button>
+					<button class="btn btn-primary btn-sm min-h-10 w-full" on:click={openAddRegistryModal}>Add summon</button>
 				</div>
-				<div class="grid grid-cols-2 gap-2">
-					<button class="btn btn-outline btn-sm min-h-10" on:click={clearSummonFilters}>Clear filters</button>
-					<button class="btn btn-primary btn-sm min-h-10" on:click={openAddRegistryModal}>Add summon</button>
-				</div>
-			</div>
+			</EmptyState>
 		{/if}
 	</div>
 	{/if}

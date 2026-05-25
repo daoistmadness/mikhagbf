@@ -7,6 +7,8 @@
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
 	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import EmptyState from '$lib/components/EmptyState.svelte';
 
 	$: element = $page.params.element ?? '';
 
@@ -592,30 +594,27 @@
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Grids', href: '/grids' }, { label: element }]} />
 	<ElementSwitcher active={element as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} hrefForElement={(nextElement) => `/grids/${nextElement}${selectedGridId ? `?grid_id=${selectedGridId}` : ''}`} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-		<div class="min-w-0">
-			<h1 class="flex flex-wrap items-center gap-2 text-2xl font-bold sm:gap-4 text-base-content">
-				{element} Grids
-				{#if !currentGrid}
-					<span class="badge badge-neutral badge-lg bg-base-200 border-base-300 font-medium">Empty Grid</span>
-				{:else if highlanderEnabled}
-					{#if hlState.ready}
-						<span class="badge badge-success badge-lg font-bold">Highlander OK</span>
-					{:else}
-						<span class="badge badge-error badge-lg font-bold">Highlander Error</span>
-					{/if}
+	<PageHeader
+		title="{element} Grids"
+		description={currentGrid?.name ?? `No ${element} grid selected`}
+	>
+		<div slot="metadata" class="flex flex-wrap items-center gap-2">
+			{#if !currentGrid}
+				<span class="badge badge-neutral badge-sm bg-base-200 border-base-300 font-medium">Empty Grid</span>
+			{:else if highlanderEnabled}
+				{#if hlState.ready}
+					<span class="badge badge-success badge-sm font-bold">Highlander OK</span>
+				{:else}
+					<span class="badge badge-error badge-sm font-bold">Highlander Error</span>
 				{/if}
-			</h1>
-			<div class="mt-3 flex flex-wrap gap-2">
-				<span class="badge badge-outline badge-lg font-medium border-base-300 bg-base-100">Weapons {totalWeaponCount}/13</span>
-				<span class="badge badge-outline badge-lg font-medium border-base-300 bg-base-100">Summons {totalSummonCount}/8</span>
-			</div>
-			<p class="text-sm text-base-content/70 mt-1">{currentGrid?.name ?? `No ${element} grid selected`}</p>
+			{/if}
+			<span class="badge badge-outline badge-sm font-medium border-base-300 bg-base-100">Weapons {totalWeaponCount}/13</span>
+			<span class="badge badge-outline badge-sm font-medium border-base-300 bg-base-100">Summons {totalSummonCount}/8</span>
 		</div>
-		<button on:click={exportRoster} class="btn btn-neutral min-h-11 sm:w-auto" aria-label={`Export ${element} grid roster JSON`}>
+		<button slot="actions" on:click={exportRoster} class="btn btn-neutral min-h-11 sm:w-auto font-bold" aria-label={`Export ${element} grid roster JSON`}>
 			Export JSON
 		</button>
-	</div>
+	</PageHeader>
 
 	<div class="card bg-base-100 border border-base-200 shadow-sm">
 		<div class="card-body p-3 sm:p-4">
@@ -811,13 +810,12 @@
 			</div>
 		</div>
 	{:else if !currentGrid}
-		<div class="card bg-base-100 border border-dashed border-base-300 shadow-sm">
-			<div class="card-body items-center p-6 text-center sm:p-8">
-				<h2 class="card-title">No {element} grid selected.</h2>
-				<p class="max-w-md text-sm text-base-content/60">Create a grid before assigning weapon and summon slots.</p>
-				<button class="btn btn-primary btn-sm mt-2 min-h-10" on:click={createGrid}>Create {element} grid</button>
-			</div>
-		</div>
+		<EmptyState
+			title="No {element} grid selected."
+			description="Create a grid before assigning weapon and summon slots."
+		>
+			<button slot="action" class="btn btn-primary btn-sm mt-2 min-h-10 font-bold" on:click={createGrid}>Create {element} grid</button>
+		</EmptyState>
 	{:else}
 		<div class="card bg-base-100 border border-base-200 shadow-sm">
 			<div class="card-body p-3 sm:p-5">

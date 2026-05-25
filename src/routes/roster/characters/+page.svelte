@@ -6,6 +6,9 @@
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import EmptyState from '$lib/components/EmptyState.svelte';
+	import ElementBadge from '$lib/components/ElementBadge.svelte';
 
 	export let data: PageData;
 
@@ -306,46 +309,34 @@
 <div class="space-y-6 text-base-content">
 
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Roster', href: '/roster/characters' }, { label: 'Characters' }]} />
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-		<div class="space-y-1">
-			<h1 class="text-2xl font-bold">Characters</h1>
-			<p class="text-sm text-base-content/60">Mark owned units and keep notes current for exports.</p>
-		</div>
-		<div class="flex flex-wrap items-center gap-3">
-			<span class="text-sm text-base-content/60">Total: {total}</span>
-			<button 
-				bind:this={addButton}
-				on:click={openAddModal}
-				class="btn btn-primary btn-sm h-10"
-			>
-				Add custom
-			</button>
-		</div>
-	</div>
+	<PageHeader
+		title="Characters"
+		description="Mark owned units and keep notes current for exports."
+	>
+		<span slot="metadata" class="text-sm text-base-content/60">Total: {total}</span>
+		<button
+			slot="actions"
+			bind:this={addButton}
+			on:click={openAddModal}
+			class="btn btn-primary btn-sm h-10"
+		>
+			Add custom
+		</button>
+	</PageHeader>
 
 	<ElementSwitcher active={filterElement === 'All' || filterElement === 'Any' ? 'Fire' : filterElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { filterElement = element; }} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
 
 	{#if total === 0 && !loading && !searchQuery && filterElement === 'All' && filterVersion === 'All'}
-		<div class="card bg-base-100 border border-base-200 shadow-sm">
-			<div class="card-body p-6 text-center max-w-lg mx-auto gap-4 py-12">
-				<div class="flex items-center justify-center h-16 w-16 rounded-full bg-primary/10 text-primary mx-auto shrink-0">
-					<svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-					</svg>
-				</div>
-				<div>
-					<h2 class="text-xl font-bold text-base-content">Your Character Catalog is Empty</h2>
-					<p class="mt-2 text-sm text-base-content/70 leading-relaxed">
-						It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing takes less than a minute and populates all characters, elements, and versions.
-					</p>
-				</div>
-				<div class="flex flex-wrap justify-center gap-3 mt-2">
-					<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
-					<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddModal}>Add Custom Character</button>
-				</div>
+		<EmptyState
+			title="Your Character Catalog is Empty"
+			description="It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing takes less than a minute and populates all characters, elements, and versions."
+		>
+			<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
+				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddModal}>Add Custom Character</button>
 			</div>
-		</div>
+		</EmptyState>
 	{:else}
 		<!-- Filters -->
 		<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
@@ -505,7 +496,9 @@
 								tabindex="0"
 							>{char.name}</span>
 						</td>
-						<td class="px-4 py-3 text-base-content/80">{char.element}</td>
+						<td class="px-4 py-3 text-base-content/80">
+							<ElementBadge element={char.element} />
+						</td>
 						<td class="px-4 py-3 text-base-content/80">{char.version}</td>
 						<td class="px-4 py-3 max-w-[300px] truncate hover:whitespace-normal hover:break-words">
 							<span 
@@ -543,16 +536,16 @@
 		{:else if characters.length >= total && total > 0}
 			<span>End of the crew.</span>
 		{:else if characters.length === 0 && !loading}
-			<div class="space-y-3">
-				<div>
-					<p class="font-semibold text-base-content">No characters match these filters.</p>
-					<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom character.</p>
+			<EmptyState
+				title="No characters match these filters"
+				description="Clear filters or add a custom character."
+				class="border-none bg-transparent shadow-none"
+			>
+				<div slot="action" class="flex gap-2 max-w-xs mx-auto">
+					<button class="btn btn-outline btn-sm min-h-10 w-full" on:click={clearCharacterFilters}>Clear filters</button>
+					<button class="btn btn-primary btn-sm min-h-10 w-full" on:click={openAddModal}>Add custom</button>
 				</div>
-				<div class="grid grid-cols-2 gap-2">
-					<button class="btn btn-outline btn-sm min-h-10" on:click={clearCharacterFilters}>Clear filters</button>
-					<button class="btn btn-primary btn-sm min-h-10" on:click={openAddModal}>Add custom</button>
-				</div>
-			</div>
+			</EmptyState>
 		{/if}
 	</div>
 
@@ -608,7 +601,7 @@
 							tabindex="0"
 						>{char.name}</div>
 						<div class="flex flex-wrap gap-1.5 text-[10px] uppercase font-bold tracking-wider">
-							<span class="badge badge-ghost badge-xs px-1.5 h-5">{char.element}</span>
+							<ElementBadge element={char.element} class="px-1.5 h-5" />
 							<span class="badge badge-ghost badge-xs px-1.5 h-5">{char.version}</span>
 							<span class="badge badge-xs px-1.5 h-5 {char.isOwned ? 'badge-success badge-outline' : 'badge-ghost text-base-content/40'}">{char.isOwned ? 'Owned' : 'Not owned'}</span>
 						</div>
@@ -648,16 +641,16 @@
 		{:else if characters.length >= total && total > 0}
 			<span>End of the crew.</span>
 		{:else if characters.length === 0 && !loading}
-			<div class="space-y-3">
-				<div>
-					<p class="font-semibold text-base-content">No characters match these filters.</p>
-					<p class="mt-1 text-sm text-base-content/60">Clear filters or add a custom character.</p>
+			<EmptyState
+				title="No characters match these filters"
+				description="Clear filters or add a custom character."
+				class="border-none bg-transparent shadow-none"
+			>
+				<div slot="action" class="flex gap-2 max-w-xs mx-auto">
+					<button class="btn btn-outline btn-sm min-h-10 w-full" on:click={clearCharacterFilters}>Clear filters</button>
+					<button class="btn btn-primary btn-sm min-h-10 w-full" on:click={openAddModal}>Add custom</button>
 				</div>
-				<div class="grid grid-cols-2 gap-2">
-					<button class="btn btn-outline btn-sm min-h-10" on:click={clearCharacterFilters}>Clear filters</button>
-					<button class="btn btn-primary btn-sm min-h-10" on:click={openAddModal}>Add custom</button>
-				</div>
-			</div>
+			</EmptyState>
 		{/if}
 	</div>
 	{/if}

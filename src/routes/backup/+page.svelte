@@ -5,6 +5,7 @@
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 
@@ -250,20 +251,15 @@
 <div class="max-w-7xl space-y-6">
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Database Backup' }]} />
 
-	<section class="space-y-3">
-		<p class="text-sm font-semibold uppercase tracking-wide text-primary">Power-user database tools</p>
-		<div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-			<div>
-				<h1 class="text-2xl font-bold text-base-content sm:text-3xl">Database Backup</h1>
-				<p class="mt-1 max-w-3xl text-sm leading-relaxed text-base-content/70">
-					Export and restore the literal D1 database for local Wrangler and production portability. Please note that this is a <strong class="text-warning font-semibold">Full database backup</strong>. Executing a restore performs a <strong class="text-error font-semibold">Destructive restore</strong> that will <strong class="text-error font-semibold">Overwrite current database</strong> entirely. This tool is <strong class="text-warning font-semibold">Not the AI roster export</strong>.
-				</p>
-			</div>
-			<button type="button" class="btn btn-outline min-h-11 sm:w-auto" on:click={loadStatus} disabled={loading}>
-				Refresh Counts
-			</button>
-		</div>
-	</section>
+	<PageHeader
+		title="Database Backup"
+		category="Power-user database tools"
+		description="Export and restore the literal D1 database for local Wrangler and production portability. Executing a restore performs a destructive restore that will overwrite current database entirely. This tool is NOT the AI roster export."
+	>
+		<button slot="actions" type="button" class="btn btn-outline min-h-11 sm:w-auto" on:click={loadStatus} disabled={loading}>
+			Refresh Counts
+		</button>
+	</PageHeader>
 
 	<MutationStatus state={mutationStatus} message={mutationMessage} />
 

@@ -9,6 +9,8 @@
 	import ElementSwitcher from '$lib/components/ElementSwitcher.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
 	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import EmptyState from '$lib/components/EmptyState.svelte';
 
 	export let data: PageData;
 
@@ -315,15 +317,11 @@
 <div class="space-y-6">
 
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Teams' }]} />
-	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-		<div class="min-w-0">
-			<h1 class="text-2xl font-bold text-base-content">Teams</h1>
-			<p class="text-sm text-base-content/70 mt-1">Element-locked grid links with flexible tactical character slots.</p>
-		</div>
-		<button on:click={() => startCreate()} class="btn btn-primary min-h-11 sm:w-auto">
+	<PageHeader title="Teams" description="Element-locked grid links with flexible tactical character slots.">
+		<button slot="actions" on:click={() => startCreate()} class="btn btn-primary min-h-11 sm:w-auto">
 			New Team
 		</button>
-	</div>
+	</PageHeader>
 
 	<ElementSwitcher active={activeElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => setActiveElement(element)} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
@@ -457,13 +455,9 @@
 			{/each}
 		</div>
 	{:else if filteredTeams.length === 0}
-		<div class="card bg-base-100 border border-dashed border-base-300 shadow-sm">
-			<div class="card-body items-center p-6 text-center sm:p-8">
-				<h2 class="card-title">No {activeElement} teams yet.</h2>
-				<p class="max-w-md text-sm text-base-content/60">Start one to link roster, MC setup, and grid state.</p>
-				<button class="btn btn-primary btn-sm mt-2 min-h-10" on:click={() => startCreate(activeElement)}>New {activeElement} team</button>
-			</div>
-		</div>
+		<EmptyState title={`No ${activeElement} teams yet.`} description="Start one to link roster, MC setup, and grid state.">
+			<button slot="action" class="btn btn-primary btn-sm mt-2 min-h-10" on:click={() => startCreate(activeElement)}>New {activeElement} team</button>
+		</EmptyState>
 	{:else}
 		<div class="space-y-3">
 			{#each filteredTeams as team (team.id)}

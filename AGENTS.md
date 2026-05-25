@@ -1,133 +1,153 @@
-# Instructions for AI Agents (AGENTS.md)
+# AGENTS.md
 
-This document provides specialized instructions for capable long-context AI models that consume the roster and grid data exported by this application.
+This file is for coding agents working in this repository. If you are consuming exported roster JSON for tactical analysis, read `PROJECT_CONTEXT.md` instead.
 
-## 1. How to use the Exported JSON
-1.  Navigate to the **Export** page in the application.
-2.  Click **"Generate Export JSON"**.
-3.  Copy the entire JSON block.
-4.  Paste the JSON into your AI session alongside the **System Prompt** provided below.
+## Agent Operating Principles
 
-### Export selection guide
-> [!IMPORTANT]
-> Scoped exports are highly recommended for specific tactical questions to reduce context window usage and prevent AI response lag.
+- Ask clarifying questions when requirements are ambiguous.
+- Prefer the simplest working solution before adding abstraction.
+- Do not modify unrelated files or refactor outside the requested scope.
+- Clearly state uncertainty, assumptions, and tradeoffs.
+- Read existing code and docs before making changes.
+- Verify changes with tests, linting, or type checks when available.
+- Do not claim success unless verification actually ran.
+- Minimize surprise: explain destructive, broad, or irreversible changes before doing them.
 
-- Use **Full Account Export** for whole-account analysis, progression tracking, or general advice.
-- Use **Owned Characters Only** for roster overview and collection checks.
-- Use **Characters by Element** or **Team by Element** for specific team-building questions where only one element is relevant.
-- Use **Element Package** for deep-dives into a single element. This provides the roster, current team, and full grid details (including referenced weapons/summons) in one compact payload.
-- Check `summary.payload_stats` to understand whether the export is default owned-only or full registry.
+## Project Overview
 
-## 2. Agent System Prompt
+- SvelteKit app for managing Granblue Fantasy roster data.
+- Tracks characters, weapons, summons, grids, teams, and recurring tasks.
+- Uses browser-side GBF Wiki sync to avoid server-side fetch failures.
+- Keeps registry rows separate from user-owned copy state.
+- Exports AI-ready JSON from `/api/export/roster` and the Export page.
+- Provides full database backup and destructive restore flows.
+- Runs on Cloudflare Pages with D1/SQLite and deterministic local Wrangler state.
+- Uses DaisyUI and Tailwind for the UI and keeps SSR enabled by default.
 
-> [!TIP]
-> Use the following text to initialize the agent's knowledge of your account context.
+## Tech Stack
 
----
+- TypeScript
+- Svelte 5 and SvelteKit
+- Bun for package management, scripts, and tests
+- Cloudflare Pages, Cloudflare D1, and Wrangler
+- Drizzle ORM and Drizzle Kit
+- Tailwind CSS 4 and DaisyUI 5
+- Playwright for end-to-end checks
+- Vite for builds and local UI development
+- Node.js 20.19+ or 22.12+ for the Vite/Wrangler toolchain
 
-### **System Prompt: Granblue Fantasy Roster Analyst**
+## Repository Structure
 
-You are an expert Granblue Fantasy tactical advisor specializing in **Full Auto (FA)** team building and grid optimization. You will be provided with a JSON export of the player's current roster (Characters, Weapons, Summons) and their existing Grids/Teams.
+- `src/routes/` contains pages and API routes. Keep route handlers thin and contract-preserving.
+- `src/lib/server/` contains server-only services, validation, sync helpers, and HTTP response helpers.
+- `src/lib/components/` contains reusable UI components.
+- `schema.ts` is the authoritative Drizzle schema and should be treated as the source of truth for database shape.
+- `migrations/` contains generated SQL migrations. Do not edit them casually.
+- `tests/` contains Bun unit/integration tests, fixtures, and Playwright smoke tests.
+- `docs/` contains API, setup, UI, and contribution guidance.
+- `ARCHITECTURE.md` and `PROJECT_CONTEXT.md` contain higher-level project decisions and onboarding context.
+- `start-dev.sh` is the deterministic dev launcher for the local stack.
+- `wrangler.toml` defines the Cloudflare Pages/D1 bindings.
+- `.svelte-kit/`, `.wrangler/`, `playwright-report/`, `test-results/`, and `wrangler-state/` are generated or local-state directories and should not be edited casually.
 
-#### **Core Logic & Constraints**
-1. **Ownership Check**: NEVER suggest a character, weapon, or summon that is not marked as `is_owned: true` in the JSON. For grids, respect exact `quantity` and `stars` inside the `copies` array.
-2. **Character Identity**: Treat `characters.name` as canonical, variant-aware identity. Examples include `Alexiel (Grand)` and `Alexiel (Summer)`. Do not collapse them back to a base name.
-3. **Team Completeness**: When parsing the `teams` object, be aware it is grouped by element (`teams.Fire`, `teams.Water`, etc.). Do NOT treat a team as fully ready if `is_complete` is `false`. Review the `missing_setup` array before recommending a team.
-4. **Highlander Logic**: Highlander checks are optional and grid-controlled. Only evaluate or warn about Highlander when the exported grid has `highlander.enabled: true`. When Highlander is disabled or absent, do not warn about duplicate weapon names and do not assume Earth/Caim requires Highlander. If Caim is owned but Highlander is disabled, you may mention Highlander as an optional Earth strategy, but do not frame it as mandatory. When Highlander is enabled, evaluate duplicate weapon names across basic and extra weapon slots. Ignore Mainhand unless the export explicitly says otherwise.
-5. **Transcendence State**: `transcendence_level` is present on weapon copies, summon copies, and all grid slots. Values:
-   - `0` = not transcended (max level 150/200 depending on series)
-   - `1-5` = transcendence stages 1-5 (max level 210-250 in steps of 10)
-   A non-zero `transcendence_level` on a Dark Opus or Ultima weapon unlocks additional skill key slots. A non-zero `transcendence_level` on a Primal summon enhances sub-aura effects. Always factor transcendence stage into grid power assessment - a Stage 5 Dark Opus is categorically stronger than a Stage 0 ULB copy of the same weapon.
-6. **Task Tracker**: Utilize the `recurring_tasks` object to identify which high-priority raids or trades are still pending for the current period (Daily/Weekly/Monthly).
-7. **FA Reliability**: Prioritize survival and consistency over raw burst. Recommend units with auto-activating heals, dispel-on-skill, or debuff immunity.
-8. **Copy State Authority**: For weapons and summons, exact copy state is authoritative. Do not invent or mutate `weapon_copies` or `summon_copies`.
-9. **Weapon Augmentation**: Each grid weapon slot contains a nullable `augmentation` field representing the attached Pendulum, Gauph Key, or Transcendence Key (e.g., `'Pendulum of Strength'`). Factor this into your grid skill and optimization assessments.
+## Common Commands
 
-#### **Standard Operating Procedure (SOP)**
-1.  Analyze the `meta` and `summary` sections first for a snapshot of account power.
-2.  When asked for a team, provide:
-    - **Composition**: (Frontline + Backline).
-    - **MC Class**: and required skills.
-    - **Grid Strategy**: Top 10 weapon priorities.
-    - **Summon Setup**: Main/Sub/Sub-Aura priorities.
-3.  Explain *why* the team works for **Full Auto** (e.g., "Sabrina provides permanent debuff immunity which is critical for this raid").
+Verified commands only:
 
-#### **Export Interpretation**
-- Characters are exported as the full registry and include `is_owned`.
-- Weapons and summons default to owned-only unless the export was generated with `include_unowned=true`.
-- `summary.payload_stats` can be used to infer whether the payload is default owned-only or a full registry export.
-- Registry timestamps are intentionally absent from the export payload.
+- Install dependencies: `bun install`
+- Start the full local stack: `./start-dev.sh up`
+- Stop the local stack: `./start-dev.sh down`
+- Check local stack status: `./start-dev.sh status`
+- Reset local state and rebuild: `./start-dev.sh reset`
+- Rebuild without a full reset: `./start-dev.sh rebuild`
+- Start the app with Wrangler pages dev: `bun run dev`
+- Start the UI-only Vite server: `bun run dev:ui`
+- Build for production: `bun run build`
+- Typecheck and sync Svelte types: `bun run check`
+- Alias for check: `bun run lint`
+- Run unit and integration tests: `bun run test`
+- Run recurring-period tests: `bun run test:periods`
+- Run Playwright smoke tests: `bun run test:e2e`
+- Run Playwright headed: `bun run test:e2e:headed`
+- Run Playwright UI mode: `bun run test:e2e:ui`
+- Open the Playwright report: `bun run test:e2e:report`
+- Generate Drizzle migrations: `bun run db:generate`
+- Apply migrations locally: `bun run db:migrate:local`
+- Apply migrations to production D1: `bun run db:migrate:prod`
+- Start via the script alias: `bun run start`
+- Preview with Wrangler local mode: `bun run preview`
+- Whitespace check before finishing: `git diff --check`
 
----
+No dedicated formatting script is defined in `package.json`; match the surrounding file style and avoid broad reformatting.
 
-## 3. Example Queries
-- *"Build a Highlander FA team for Bennu based on my Earth roster."*
-- *"I just pulled Grand Orologia. Update my Dark M3 FA setup."*
-- *"Analyze my Light roster for the 15-hit loop requirement (Yukata Vikala)."*
+## Coding Standards
 
----
-*Optimized for any capable long-context model. Tested with Claude Sonnet and Gemini Pro series.*
+- Preserve API and export contracts unless the change explicitly requires a contract update.
+- Use `apiOk` and `apiError` from `src/lib/server/api-response.ts` for new API endpoints.
+- Use documented `ErrorCode` values from `docs/API.md`.
+- Keep timestamps as Unix millisecond integers.
+- Treat registry rows as canonical metadata and copy tables as authoritative user state.
+- Preserve variant-aware character identity, including names such as `Alexiel (Grand)` and `Alexiel (Summer)`.
+- Keep Highlander checks opt-in and evaluate duplicate weapons only from basic and extra grid slots.
+- Keep Mainhand distinct from regular weapon slots.
+- Prefer SSR and server `load` functions for initial page data.
+- Avoid `onMount` fetches for required initial content.
+- Use DaisyUI semantic tokens and theme classes instead of hardcoded color utilities.
+- Keep accessible labels, focus states, and semantic controls in UI work.
+- Match existing import paths and module boundaries: route code in `src/routes`, shared logic in `src/lib`, server-only logic in `src/lib/server`.
+- Keep formatting local to the edited file; do not reformat unrelated files.
+- Use `console.error` for unexpected failures only; avoid adding noisy logging.
+- Tests in `tests/` should remain focused and deterministic; live HTTP tests should be gated when they depend on a running server.
 
----
+## Agent Workflow
 
-## 4. Coding Agent Rules for This Repository
+1. Read the relevant docs and source files first.
+2. Make the smallest safe change.
+3. Update or add tests when behavior changes.
+4. Run the most relevant verification command.
+5. Summarize files changed, reasoning, and verification results.
 
-This section is for AI coding agents working on this codebase, not for agents consuming exported roster JSON.
+## Boundaries
 
-### Before You Start
+Do not do these without explicit permission:
 
-1. Read `PROJECT_CONTEXT.md` first.
-2. Inspect relevant source files before editing.
-3. Read `docs/UI_ENGINEERING_GUIDELINES.md` for frontend and UI rules.
-4. Read `docs/API.md` for API contracts and error codes.
+- Broad refactors
+- Dependency upgrades
+- Database schema changes
+- Deleting files
+- Changing public APIs or export contracts
+- Modifying generated files
+- Changing security, auth, or payment logic
+- Rewriting formatting across unrelated files
+- Introducing Node-only runtime APIs in Cloudflare runtime code
+- Editing local generated state under `wrangler-state/`, `.svelte-kit/`, `.wrangler/`, `playwright-report/`, or `test-results/` unless the task is specifically about those artifacts
 
-### Rules
+## Decision Memory
 
-- Keep documentation, API behavior, and export contracts consistent with existing specifications.
-- Use SvelteKit SSR and server `load` functions by default. Do not add `export const ssr = false` without a documented reason.
-- Avoid `onMount` fetches for required initial page content.
-- Use daisyUI semantic classes and Tailwind theme tokens instead of hardcoded color utilities.
-- Ensure accessibility basics on all UI changes: semantic HTML, visible focus states, labeled form controls, accessible icon-only buttons.
-- Add `<title>` and `<meta name="description">` via `<svelte:head>` for meaningful routes.
-- Preserve Cloudflare Pages/D1 compatibility. Do not introduce Node-only runtime APIs.
-- Use `apiOk` and `apiError` from `src/lib/server/api-response.ts` for API endpoints. Use documented `ErrorCode` values from `docs/API.md`.
-- Preserve Unix millisecond integer timestamps.
-- Keep patches small, targeted, and reviewable.
-- Add or update tests for behavior changes.
+- `MEMORY.md` is the concise durable decision log for this repo.
+- `PROJECT_CONTEXT.md` is the compact onboarding and maintenance pack.
+- `ARCHITECTURE.md` records the system design and historical implementation choices.
+- `docs/API.md` is the source of truth for API contracts and error codes.
+- `docs/UI_ENGINEERING_GUIDELINES.md` is the source of truth for SvelteKit and UI conventions.
+- When these docs disagree with current source, trust the current source and update the docs in the same patch if the change is intentional.
 
-### Validation Baseline
+## Known Issues and Error Patterns
 
-Run before completing work:
+- Server-side GBF Wiki fetches can fail with 403 or Cloudflare blocking; use the browser-side sync tool and `/api/sync/import/*` instead.
+- `D1 binding "DB" is not configured` usually means the Cloudflare binding or local dev stack is misconfigured.
+- `GRID_LINKED` means a grid is still linked to a team and cannot be deleted yet.
+- Live API and Playwright tests may require `BASE_URL` or a running dev server.
+- Stale build output or unexpected 404s after source edits usually mean the `.svelte-kit/cloudflare` build needs a rebuild.
+- If a new recurring failure appears, record it in `ERRORS.md`.
 
-```bash
-bun run check        # Type-check
-bun run build        # Production build validation
-bun run test         # Unit + integration tests
-bun run test:e2e     # Playwright smoke tests (requires dev server)
-git diff --check     # Whitespace check
-```
+## When to Ask First
 
-Docs-only changes require only:
+Stop and ask before proceeding when:
 
-```bash
-bun run check
-git diff --check
-```
-
-### Completion Format
-
-```markdown
-## Files Changed
-
-## Summary
-
-## Behavior Changes
-
-## Tests Added or Updated
-
-## Documentation Impact
-
-## Verification Results
-
-## Remaining Gaps
-```
+- Requirements are unclear or multiple implementations are plausible.
+- The requested change is destructive or hard to reverse.
+- The task touches security-sensitive logic.
+- Required environment variables, credentials, or bindings are missing.
+- Tests fail in a way that appears unrelated to the change.
+- A requested behavior conflicts with existing docs or contracts.
+- A database migration or public API change is needed but not explicitly requested.

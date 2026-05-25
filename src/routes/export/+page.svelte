@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	const exportScopes = [
 		{ value: 'full', label: 'Full Account Export', needsElement: false, description: 'Best for whole-account planning. Largest payload.' },
@@ -539,16 +540,13 @@
 
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Export' }]} />
 
-	<section class="space-y-3">
-		<div class="flex flex-wrap items-center gap-3">
-			<p class="text-sm font-semibold uppercase tracking-wide text-primary">Export</p>
-			<span class="badge badge-info badge-sm">AI-first workflow</span>
-		</div>
-		<h1 class="text-2xl font-bold text-base-content sm:text-3xl">Export and prompt builder</h1>
-		<p class="max-w-3xl text-sm text-base-content/70">
-			Generate a scoped roster payload, review the JSON, and turn it into a copy-paste prompt for external analysis.
-		</p>
-	</section>
+	<PageHeader
+		title="Export and prompt builder"
+		category="Export"
+		description="Generate a scoped roster payload, review the JSON, and turn it into a copy-paste prompt for external analysis."
+	>
+		<span slot="metadata" class="badge badge-info badge-sm">AI-first workflow</span>
+	</PageHeader>
 
 	<div class="steps steps-horizontal w-full min-w-0 overflow-x-auto rounded-box bg-base-100 p-2 text-[10px] shadow-sm sm:p-4 sm:text-xs">
 		<div class="step step-primary">Scope</div>
