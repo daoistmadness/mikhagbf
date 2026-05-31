@@ -50,6 +50,7 @@ export const weaponSeries = [
 ] as const;
 
 export const awakeningTypes = ['None', 'Attack', 'Defense', 'Special'] as const;
+export const teamCharacterSlotRoles = ['Standard', 'Sacrifice', 'Swap Target'] as const;
 
 export const summonSeries = [
   'Omega',
@@ -171,9 +172,12 @@ export const gridWeapons = sqliteTable('grid_weapons', {
   slotType: text('slot_type', { enum: gridWeaponSlotTypes }).notNull(),
   slotIndex: integer('slot_index').notNull(),
   weaponId: integer('weapon_id').notNull().references(() => weapons.id, { onDelete: 'restrict' }),
+  weaponCopyId: integer('weapon_copy_id').references(() => weaponCopies.id, { onDelete: 'set null' }),
   stars: integer('stars').notNull().default(0),
   transcendenceLevel: integer('transcendence_level').notNull().default(0),
-  augmentation: text('augmentation')
+  augmentation: text('augmentation'),
+  keySkill2: text('key_skill_2'),
+  keySkill3: text('key_skill_3')
 }, (table) => ({
   slotUnique: uniqueIndex('grid_weapons_grid_id_slot_type_slot_index_unique').on(
     table.gridId,
@@ -194,6 +198,7 @@ export const gridSummons = sqliteTable('grid_summons', {
   slotType: text('slot_type', { enum: gridSummonSlotTypes }).notNull(),
   slotIndex: integer('slot_index').notNull(),
   summonId: integer('summon_id').notNull().references(() => summons.id, { onDelete: 'restrict' }),
+  summonCopyId: integer('summon_copy_id').references(() => summonCopies.id, { onDelete: 'set null' }),
   stars: integer('stars').notNull().default(0),
   transcendenceLevel: integer('transcendence_level').notNull().default(0)
 }, (table) => ({
@@ -232,7 +237,8 @@ export const teamCharacters = sqliteTable('team_characters', {
   teamId: integer('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
   characterId: integer('character_id').notNull().references(() => characters.id, { onDelete: 'restrict' }),
   slotIndex: integer('slot_index').notNull(),
-  isEssential: integer('is_essential', { mode: 'boolean' }).notNull().default(false)
+  isEssential: integer('is_essential', { mode: 'boolean' }).notNull().default(false),
+  slotRole: text('slot_role', { enum: teamCharacterSlotRoles }).notNull().default('Standard')
 }, (table) => ({
   slotUnique: uniqueIndex('team_characters_team_id_slot_index_unique').on(table.teamId, table.slotIndex),
   characterUnique: uniqueIndex('team_characters_team_id_character_id_unique').on(table.teamId, table.characterId),
@@ -284,3 +290,62 @@ export const recurringTaskCustomizations = sqliteTable('recurring_task_customiza
 }, (table) => ({
   templateUnique: uniqueIndex('recurring_task_customizations_template_id_unique').on(table.templateId)
 }));
+
+export const accountProfile = sqliteTable('account_profile', {
+  id: integer('id').primaryKey().default(1),
+  rank: integer('rank'),
+  defaultMcClass: text('default_mc_class'),
+  masterLevel: integer('master_level'),
+  hardModeUnlocked: integer('hard_mode_unlocked').notNull().default(0),
+  notes: text('notes'),
+  updatedAt: integer('updated_at')
+});
+
+export const VALID_TIERS = ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4', 'Nightmare'] as const;
+
+export const uniteAndFight = sqliteTable('unite_and_fight', {
+  id: integer('id').primaryKey().default(1).notNull(),
+  tier: text('tier'),
+  updatedAt: integer('updated_at')
+});
+
+export const eternals = sqliteTable('eternals', {
+  id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
+  name: text('name').notNull().unique(),
+  obtained: integer('obtained').notNull().default(0),
+  uncapStage: integer('uncap_stage').notNull().default(0),
+  domainWeapon: integer('domain_weapon').notNull().default(0),
+  domainWeaponFlb: integer('domain_weapon_flb').notNull().default(0),
+  transcendenceStage: integer('transcendence_stage').notNull().default(0),
+  updatedAt: integer('updated_at')
+});
+
+export const evokers = sqliteTable('evokers', {
+  id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
+  name: text('name').notNull().unique(),
+  obtained: integer('obtained').notNull().default(0),
+  uncapStage: integer('uncap_stage').notNull().default(0),
+  domainSummon: integer('domain_summon').notNull().default(0),
+  providenceKeyStage: integer('providence_key_stage').notNull().default(0),
+  updatedAt: integer('updated_at')
+});
+
+// Six Replicard Sandbox zones — seeded by migration 0020, one row per element.
+export const sandboxZones = sqliteTable('sandbox_zones', {
+  id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
+  name: text('name').notNull().unique(),
+  element: text('element', { enum: elements }),
+  unlocked: integer('unlocked').notNull().default(0),
+  bossCleared: integer('boss_cleared').notNull().default(0),
+  hostMaterialsFarmed: integer('host_materials_farmed').notNull().default(0),
+  updatedAt: integer('updated_at')
+});
+
+// Main-story islands with Proud difficulty free quests — seeded by migration 0020.
+// List is ordered by in-game story progression. Adjust seed rows if needed.
+export const proudQuests = sqliteTable('proud_quests', {
+  id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
+  name: text('name').notNull().unique(),
+  cleared: integer('cleared').notNull().default(0),
+  updatedAt: integer('updated_at')
+});

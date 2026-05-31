@@ -9,8 +9,10 @@ import {
   gridSummons,
   gridWeaponSlotTypes,
   gridWeapons,
+  summonCopies,
   summons,
   teams,
+  weaponCopies,
   weapons
 } from '../../../../../schema';
 
@@ -25,11 +27,15 @@ type GridSlotUpsertBody = {
   slotType?: WeaponSlotType | SummonSlotType;
   slotIndex?: number;
   weaponId?: number | null;
+  weaponCopyId?: number | null;
   summonId?: number | null;
+  summonCopyId?: number | null;
   stars?: number;
   transcendenceLevel?: number;
   transcendence_level?: number;
   augmentation?: string | null;
+  keySkill2?: string | null;
+  keySkill3?: string | null;
 };
 
 function isValidElement(value: string): value is Element {
@@ -62,6 +68,21 @@ function normalizeTranscendenceLevel(payload: GridSlotUpsertBody): number | Resp
     return apiError(400, 'VALIDATION_ERROR', '"transcendence_level" must be an integer between 0 and 5.');
   }
   return value;
+}
+
+function normalizeNullableId(value: unknown, fieldName: string): number | null | Response {
+  if (value === undefined || value === null) return null;
+  if (!Number.isInteger(value) || Number(value) <= 0) {
+    return apiError(400, 'VALIDATION_ERROR', `"${fieldName}" must be a positive integer or null.`);
+  }
+  return Number(value);
+}
+
+function normalizeOptionalText(value: unknown, fieldName: string): string | null | Response {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return apiError(400, 'VALIDATION_ERROR', `"${fieldName}" must be a string or null.`);
+  const trimmed = value.trim();
+  return trimmed || null;
 }
 
 async function readJson<T>(request: Request): Promise<T | null> {
@@ -124,6 +145,9 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
       stars: gridWeapons.stars,
       transcendenceLevel: gridWeapons.transcendenceLevel,
       augmentation: gridWeapons.augmentation,
+      weaponCopyId: gridWeapons.weaponCopyId,
+      keySkill2: gridWeapons.keySkill2,
+      keySkill3: gridWeapons.keySkill3,
       weapon: weapons
     })
     .from(gridWeapons)
@@ -137,6 +161,7 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
       slotIndex: gridSummons.slotIndex,
       stars: gridSummons.stars,
       transcendenceLevel: gridSummons.transcendenceLevel,
+      summonCopyId: gridSummons.summonCopyId,
       summon: summons
     })
     .from(gridSummons)
@@ -145,18 +170,18 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
     .orderBy(gridSummons.slotIndex);
 
   const groupedWeapons = {
-    mainhand: weaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weapon: row.weapon })),
-    basic: weaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weapon: row.weapon })),
-    extra: weaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weapon: row.weapon }))
+    mainhand: weaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weaponCopyId: row.weaponCopyId, keySkill2: row.keySkill2, keySkill3: row.keySkill3, weapon: row.weapon })),
+    basic: weaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weaponCopyId: row.weaponCopyId, keySkill2: row.keySkill2, keySkill3: row.keySkill3, weapon: row.weapon })),
+    extra: weaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, augmentation: row.augmentation, weaponCopyId: row.weaponCopyId, keySkill2: row.keySkill2, keySkill3: row.keySkill3, weapon: row.weapon }))
   };
 
   const groupedSummons = {
-    main: summonRows.filter((row) => row.slotType === 'main').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon })),
-    friend: summonRows.filter((row) => row.slotType === 'friend').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon })),
-    sub: summonRows.filter((row) => row.slotType === 'sub').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon })),
+    main: summonRows.filter((row) => row.slotType === 'main').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summonCopyId: row.summonCopyId, summon: row.summon })),
+    friend: summonRows.filter((row) => row.slotType === 'friend').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summonCopyId: row.summonCopyId, summon: row.summon })),
+    sub: summonRows.filter((row) => row.slotType === 'sub').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summonCopyId: row.summonCopyId, summon: row.summon })),
     sub_aura: summonRows
       .filter((row) => row.slotType === 'sub_aura')
-      .map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summon: row.summon }))
+      .map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendenceLevel: row.transcendenceLevel, summonCopyId: row.summonCopyId, summon: row.summon }))
   };
 
   return json({
@@ -262,22 +287,39 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       return apiError(404, 'NOT_FOUND', 'Weapon not found.');
     }
 
-    if (payload.augmentation !== undefined && payload.augmentation !== null && typeof payload.augmentation !== 'string') {
-      return apiError(400, 'VALIDATION_ERROR', '"augmentation" must be a string or null.');
+    const normalizedWeaponCopyId = normalizeNullableId(payload.weaponCopyId, 'weaponCopyId');
+    if (normalizedWeaponCopyId instanceof Response) return normalizedWeaponCopyId;
+    let weaponCopyId = normalizedWeaponCopyId;
+    if (weaponCopyId !== null) {
+      const copyRows = await db.select().from(weaponCopies).where(eq(weaponCopies.id, weaponCopyId)).limit(1);
+      const copy = copyRows[0];
+      if (!copy) return apiError(404, 'NOT_FOUND', 'Weapon copy not found.');
+      if (copy.weaponId !== weaponId) return apiError(400, 'VALIDATION_ERROR', 'Weapon copy must belong to the selected weapon.');
+      if ((payload.stars ?? copy.stars) !== copy.stars) return apiError(400, 'VALIDATION_ERROR', 'Weapon copy stars must match the slot stars.');
+      if (transcendenceLevel !== copy.transcendenceLevel) return apiError(400, 'VALIDATION_ERROR', 'Weapon copy transcendence level must match the slot transcendence level.');
     }
-    const augmentation = payload.augmentation ?? null;
+
+    const augmentation = normalizeOptionalText(payload.augmentation, 'augmentation');
+    if (augmentation instanceof Response) return augmentation;
+    const keySkill2 = normalizeOptionalText(payload.keySkill2, 'keySkill2');
+    if (keySkill2 instanceof Response) return keySkill2;
+    const keySkill3 = normalizeOptionalText(payload.keySkill3, 'keySkill3');
+    if (keySkill3 instanceof Response) return keySkill3;
 
     if (existing[0]) {
-      await db.update(gridWeapons).set({ weaponId, stars: payload.stars ?? 0, transcendenceLevel, augmentation }).where(eq(gridWeapons.id, existing[0].id));
+      await db.update(gridWeapons).set({ weaponId, weaponCopyId, stars: payload.stars ?? 0, transcendenceLevel, augmentation, keySkill2, keySkill3 }).where(eq(gridWeapons.id, existing[0].id));
     } else {
       await db.insert(gridWeapons).values({
         gridId: grid.id,
         slotType: payload.slotType,
         slotIndex: payload.slotIndex,
         weaponId,
+        weaponCopyId,
         stars: payload.stars ?? 0,
         transcendenceLevel,
-        augmentation
+        augmentation,
+        keySkill2,
+        keySkill3
       });
     }
 
@@ -321,14 +363,27 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       return apiError(404, 'NOT_FOUND', 'Summon not found.');
     }
 
+    const normalizedSummonCopyId = normalizeNullableId(payload.summonCopyId, 'summonCopyId');
+    if (normalizedSummonCopyId instanceof Response) return normalizedSummonCopyId;
+    let summonCopyId = normalizedSummonCopyId;
+    if (summonCopyId !== null) {
+      const copyRows = await db.select().from(summonCopies).where(eq(summonCopies.id, summonCopyId)).limit(1);
+      const copy = copyRows[0];
+      if (!copy) return apiError(404, 'NOT_FOUND', 'Summon copy not found.');
+      if (copy.summonId !== summonId) return apiError(400, 'VALIDATION_ERROR', 'Summon copy must belong to the selected summon.');
+      if ((payload.stars ?? copy.stars) !== copy.stars) return apiError(400, 'VALIDATION_ERROR', 'Summon copy stars must match the slot stars.');
+      if (transcendenceLevel !== copy.transcendenceLevel) return apiError(400, 'VALIDATION_ERROR', 'Summon copy transcendence level must match the slot transcendence level.');
+    }
+
     if (existing[0]) {
-      await db.update(gridSummons).set({ summonId, stars: payload.stars ?? 0, transcendenceLevel }).where(eq(gridSummons.id, existing[0].id));
+      await db.update(gridSummons).set({ summonId, summonCopyId, stars: payload.stars ?? 0, transcendenceLevel }).where(eq(gridSummons.id, existing[0].id));
     } else {
       await db.insert(gridSummons).values({
         gridId: grid.id,
         slotType: payload.slotType,
         slotIndex: payload.slotIndex,
         summonId,
+        summonCopyId,
         stars: payload.stars ?? 0,
         transcendenceLevel
       });

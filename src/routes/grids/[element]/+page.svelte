@@ -9,21 +9,24 @@
 	import SearchableSelect, { type SearchableSelectOption } from '$lib/components/SearchableSelect.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
+	import { simulateInvestment, type VirtualUpgrade } from '$lib/investment-simulator';
+	import { sieteRaidProfile } from '$lib/raid-db';
+	import type { ExportGridLike } from '$lib/grid-diagnostics';
 
 	$: element = $page.params.element ?? '';
 
-	type WeaponCopy = { stars: number; quantity: number; awakeningType?: string; awakeningLevel?: number };
-	type Weapon = { id: number; name: string; element: string; copies: WeaponCopy[]; isHighlanderEligible: boolean };
+	type WeaponCopy = { id: number; stars: number; quantity: number; awakeningType?: string; awakeningLevel?: number; transcendenceLevel?: number };
+	type Weapon = { id: number; name: string; element: string; series: string; copies: WeaponCopy[]; isHighlanderEligible: boolean };
 	
-	type SummonCopy = { stars: number; quantity: number };
-	type Summon = { id: number; name: string; element: string; copies: SummonCopy[] };
+	type SummonCopy = { id: number; stars: number; quantity: number; transcendenceLevel?: number };
+	type Summon = { id: number; name: string; element: string; series: string; copies: SummonCopy[] };
 
-	type GridSlot = { id: number; stars: number } | null;
+	type GridSlot = { id: number; stars: number; copyId?: number | null; transcendenceLevel?: number; keySkill2?: string | null; keySkill3?: string | null } | null;
 	type WeaponSlotType = 'mainhand' | 'basic' | 'extra';
 	type SummonSlotType = 'main' | 'friend' | 'sub' | 'sub_aura';
 
-	type GridWeaponSlotResponse = { slotIndex: number; stars: number; weapon: { id: number } };
-	type GridSummonSlotResponse = { slotIndex: number; stars: number; summon: { id: number } };
+	type GridWeaponSlotResponse = { slotIndex: number; stars: number; transcendenceLevel?: number; weaponCopyId?: number | null; keySkill2?: string | null; keySkill3?: string | null; weapon: { id: number; name?: string } };
+	type GridSummonSlotResponse = { slotIndex: number; stars: number; transcendenceLevel?: number; summonCopyId?: number | null; summon: { id: number } };
 
 	type GridData = {
 		grid: { id: number; name: string; element: string; category: string; highlanderEnabled: boolean; highlanderReason: string | null; createdAt: number; updatedAt: number };
@@ -176,14 +179,14 @@
 				const gw = gridRes.data.weapons;
 				const gs = gridRes.data.summons;
 				
-				gw?.mainhand?.forEach(w => { if (w.slotIndex === 0) newState.weapons.mainhand[0] = { id: w.weapon.id, stars: w.stars }; });
-				gw?.basic?.forEach(w => { if (w.slotIndex >= 0 && w.slotIndex < 9) newState.weapons.basic[w.slotIndex] = { id: w.weapon.id, stars: w.stars }; });
-				gw?.extra?.forEach(w => { if (w.slotIndex >= 0 && w.slotIndex < 3) newState.weapons.extra[w.slotIndex] = { id: w.weapon.id, stars: w.stars }; });
+				gw?.mainhand?.forEach(w => { if (w.slotIndex === 0) newState.weapons.mainhand[0] = { id: w.weapon.id, stars: w.stars, copyId: w.weaponCopyId ?? null, transcendenceLevel: w.transcendenceLevel ?? 0, keySkill2: w.keySkill2 ?? null, keySkill3: w.keySkill3 ?? null }; });
+				gw?.basic?.forEach(w => { if (w.slotIndex >= 0 && w.slotIndex < 9) newState.weapons.basic[w.slotIndex] = { id: w.weapon.id, stars: w.stars, copyId: w.weaponCopyId ?? null, transcendenceLevel: w.transcendenceLevel ?? 0, keySkill2: w.keySkill2 ?? null, keySkill3: w.keySkill3 ?? null }; });
+				gw?.extra?.forEach(w => { if (w.slotIndex >= 0 && w.slotIndex < 3) newState.weapons.extra[w.slotIndex] = { id: w.weapon.id, stars: w.stars, copyId: w.weaponCopyId ?? null, transcendenceLevel: w.transcendenceLevel ?? 0, keySkill2: w.keySkill2 ?? null, keySkill3: w.keySkill3 ?? null }; });
 				
-				gs?.main?.forEach(s => { if (s.slotIndex === 0) newState.summons.main[0] = { id: s.summon.id, stars: s.stars }; });
-				gs?.friend?.forEach(s => { if (s.slotIndex === 0) newState.summons.friend[0] = { id: s.summon.id, stars: s.stars }; });
-				gs?.sub?.forEach(s => { if (s.slotIndex >= 0 && s.slotIndex < 4) newState.summons.sub[s.slotIndex] = { id: s.summon.id, stars: s.stars }; });
-				gs?.sub_aura?.forEach(s => { if (s.slotIndex >= 0 && s.slotIndex < 2) newState.summons.sub_aura[s.slotIndex] = { id: s.summon.id, stars: s.stars }; });
+				gs?.main?.forEach(s => { if (s.slotIndex === 0) newState.summons.main[0] = { id: s.summon.id, stars: s.stars, copyId: s.summonCopyId ?? null, transcendenceLevel: s.transcendenceLevel ?? 0 }; });
+				gs?.friend?.forEach(s => { if (s.slotIndex === 0) newState.summons.friend[0] = { id: s.summon.id, stars: s.stars, copyId: s.summonCopyId ?? null, transcendenceLevel: s.transcendenceLevel ?? 0 }; });
+				gs?.sub?.forEach(s => { if (s.slotIndex >= 0 && s.slotIndex < 4) newState.summons.sub[s.slotIndex] = { id: s.summon.id, stars: s.stars, copyId: s.summonCopyId ?? null, transcendenceLevel: s.transcendenceLevel ?? 0 }; });
+				gs?.sub_aura?.forEach(s => { if (s.slotIndex >= 0 && s.slotIndex < 2) newState.summons.sub_aura[s.slotIndex] = { id: s.summon.id, stars: s.stars, copyId: s.summonCopyId ?? null, transcendenceLevel: s.transcendenceLevel ?? 0 }; });
 			} else {
 				currentGrid = null;
 				gridName = `${el} Grid`;
@@ -192,6 +195,7 @@
 				highlanderReason = '';
 			}
 			gridState = newState;
+			initVirtualUpgrades();
 		} catch (err: any) {
 			error = err.message || 'Failed to load grid data';
 		} finally {
@@ -323,7 +327,11 @@
 					slotType, 
 					slotIndex, 
 					weaponId: selection?.id ?? null,
-					stars: selection?.stars ?? 0
+					weaponCopyId: selection?.copyId ?? null,
+					stars: selection?.stars ?? 0,
+					transcendenceLevel: selection?.transcendenceLevel ?? 0,
+					keySkill2: selection?.keySkill2 ?? null,
+					keySkill3: selection?.keySkill3 ?? null
 				})
 			});
 			setMutationState('success', 'Weapon slot saved.');
@@ -356,7 +364,9 @@
 					slotType, 
 					slotIndex, 
 					summonId: selection?.id ?? null,
-					stars: selection?.stars ?? 0
+					summonCopyId: selection?.copyId ?? null,
+					stars: selection?.stars ?? 0,
+					transcendenceLevel: selection?.transcendenceLevel ?? 0
 				})
 			});
 			setMutationState('success', 'Summon slot saved.');
@@ -387,23 +397,46 @@
 			return;
 		}
 
-		const [id, stars] = String(selectedValue).split('-').map(Number);
-		const selection = { id, stars };
-
 		if (type === 'weapon') {
+			const selection = weaponSelectionFromValue(selectedValue);
 			const weaponSlotType = slotType as WeaponSlotType;
 			updateWeaponSlot(weaponSlotType, slotIndex, selection, gridState.weapons[weaponSlotType][slotIndex]);
 		} else {
+			const selection = summonSelectionFromValue(selectedValue);
 			const summonSlotType = slotType as SummonSlotType;
 			updateSummonSlot(summonSlotType, slotIndex, selection, gridState.summons[summonSlotType][slotIndex]);
 		}
 	}
 
+	function weaponSelectionFromValue(selectedValue: string | number): GridSlot {
+		const [id, copyId] = String(selectedValue).split('-').map(Number);
+		const weapon = weaponPool.find((item) => item.id === id);
+		const copy = weapon?.copies.find((item) => item.id === copyId);
+		return {
+			id,
+			copyId: copy?.id ?? null,
+			stars: copy?.stars ?? 0,
+			transcendenceLevel: copy?.transcendenceLevel ?? 0
+		};
+	}
+
+	function summonSelectionFromValue(selectedValue: string | number): GridSlot {
+		const [id, copyId] = String(selectedValue).split('-').map(Number);
+		const summon = summonPool.find((item) => item.id === id);
+		const copy = summon?.copies.find((item) => item.id === copyId);
+		return {
+			id,
+			copyId: copy?.id ?? null,
+			stars: copy?.stars ?? 0,
+			transcendenceLevel: copy?.transcendenceLevel ?? 0
+		};
+	}
+
 	// Flatten pools for dropdowns
 	$: flatWeaponOptions = weaponPool.flatMap(w => 
 		w.copies.map(c => ({
-			key: `${w.id}-${c.stars}`,
-			label: `${w.name} (${c.stars}★)`,
+			key: `${w.id}-${c.id}`,
+			label: `${w.name} (${c.stars}★${c.transcendenceLevel ? ` · Trans ${c.transcendenceLevel}` : ''})`,
 			element: w.element,
 			stars: c.stars,
 			description: `${w.element} weapon · ${c.quantity ? `×${c.quantity}` : 'copy tracked'}${c.awakeningType && c.awakeningType !== 'None' ? ` · ${c.awakeningType} Awakening ${c.awakeningLevel ?? 0}` : ''}`
@@ -417,8 +450,8 @@
 
 	$: flatSummonOptions = summonPool.flatMap(s => 
 		s.copies.map(c => ({
-			key: `${s.id}-${c.stars}`,
-			label: `${s.name} (${c.stars}★)`,
+			key: `${s.id}-${c.id}`,
+			label: `${s.name} (${c.stars}★${c.transcendenceLevel ? ` · Trans ${c.transcendenceLevel}` : ''})`,
 			element: s.element,
 			stars: c.stars,
 			description: `${s.element} summon · ×${c.quantity}`
@@ -492,16 +525,47 @@
 	function selectedWeaponCopySummary(slot: GridSlot) {
 		if (!slot) return 'Empty';
 		const weapon = weaponPool.find((item) => item.id === slot.id);
-		const matchingCopies = weapon?.copies.filter((item) => item.stars === slot.stars) ?? [];
+		const matchingCopies = weapon?.copies.filter((item) => slot.copyId ? item.id === slot.copyId : item.stars === slot.stars) ?? [];
 		const copy = matchingCopies[0];
 		if (!copy) return `${slot.stars} stars`;
 		const details = [
 			`${copy.stars} stars`,
+			copy.transcendenceLevel ? `trans ${copy.transcendenceLevel}` : '',
 			copy.quantity ? `${copy.quantity} copy${copy.quantity === 1 ? '' : 'ies'}` : 'copy tracked',
-			copy.awakeningType && copy.awakeningType !== 'None' ? `${copy.awakeningType} awakening ${copy.awakeningLevel ?? 0}` : ''
+			copy.awakeningType && copy.awakeningType !== 'None' ? `${copy.awakeningType} awakening ${copy.awakeningLevel ?? 0}` : '',
+			slot.keySkill2 ? `key 2: ${slot.keySkill2}` : '',
+			slot.keySkill3 ? `key 3: ${slot.keySkill3}` : ''
 		].filter(Boolean).join(' · ');
 		if (matchingCopies.length > 1) return `Multiple matching copies · Copy info may vary · ${details}`;
 		return details;
+	}
+
+	function selectedWeaponValue(slot: GridSlot) {
+		if (!slot) return null;
+		if (slot.copyId) return `${slot.id}-${slot.copyId}`;
+		const weapon = weaponPool.find((item) => item.id === slot.id);
+		const copy = weapon?.copies.find((item) => item.stars === slot.stars && (slot.transcendenceLevel ?? 0) === (item.transcendenceLevel ?? 0));
+		return copy ? `${slot.id}-${copy.id}` : null;
+	}
+
+	function selectedSummonValue(slot: GridSlot) {
+		if (!slot) return null;
+		if (slot.copyId) return `${slot.id}-${slot.copyId}`;
+		const summon = summonPool.find((item) => item.id === slot.id);
+		const copy = summon?.copies.find((item) => item.stars === slot.stars && (slot.transcendenceLevel ?? 0) === (item.transcendenceLevel ?? 0));
+		return copy ? `${slot.id}-${copy.id}` : null;
+	}
+
+	function showsStructuredKeys(slot: GridSlot) {
+		if (!slot) return false;
+		const weapon = weaponPool.find((item) => item.id === slot.id);
+		return /dark opus|draconic/i.test(weapon?.name ?? '');
+	}
+
+	async function updateWeaponKey(slotType: WeaponSlotType, slotIndex: number) {
+		const slot = gridState.weapons[slotType][slotIndex];
+		if (!slot) return;
+		await updateWeaponSlot(slotType, slotIndex, { ...slot }, { ...slot });
 	}
 
 	function weaponControlId(slotType: WeaponSlotType, slotIndex: number) {
@@ -582,6 +646,183 @@
 			}, 1800);
 		}
 	}
+
+	// Track 3 Simulator UI State
+	let ownedDamascus = 0;
+	let ownedGoldBricks = 0;
+	let ownedSunlightStones = 0;
+	let showSimulator = false;
+
+	let virtualUpgrades: Record<string, {
+		targetStars: number;
+		targetTransLevel: number;
+		keySkill2: string;
+		keySkill3: string;
+		bindCopy: boolean;
+	}> = {};
+
+	function initVirtualUpgrades() {
+		const newUpgrades: typeof virtualUpgrades = {};
+
+		const allWeaponSlots = [
+			...gridState.weapons.mainhand.map((s, idx) => ({ slotType: 'mainhand', slotIndex: idx, slot: s })),
+			...gridState.weapons.basic.map((s, idx) => ({ slotType: 'basic', slotIndex: idx, slot: s })),
+			...gridState.weapons.extra.map((s, idx) => ({ slotType: 'extra', slotIndex: idx, slot: s }))
+		];
+
+		const allSummonSlots = [
+			...gridState.summons.main.map((s, idx) => ({ slotType: 'main', slotIndex: idx, slot: s })),
+			...gridState.summons.friend.map((s, idx) => ({ slotType: 'friend', slotIndex: idx, slot: s })),
+			...gridState.summons.sub.map((s, idx) => ({ slotType: 'sub', slotIndex: idx, slot: s })),
+			...gridState.summons.sub_aura.map((s, idx) => ({ slotType: 'sub_aura', slotIndex: idx, slot: s }))
+		];
+
+		for (const entry of allWeaponSlots) {
+			if (!entry.slot) continue;
+			const key = `${entry.slotType}-${entry.slotIndex}`;
+			newUpgrades[key] = {
+				targetStars: entry.slot.stars,
+				targetTransLevel: entry.slot.transcendenceLevel ?? 0,
+				keySkill2: entry.slot.keySkill2 ?? '',
+				keySkill3: entry.slot.keySkill3 ?? '',
+				bindCopy: Boolean(entry.slot.copyId)
+			};
+		}
+
+		for (const entry of allSummonSlots) {
+			if (!entry.slot) continue;
+			const key = `${entry.slotType}-${entry.slotIndex}`;
+			newUpgrades[key] = {
+				targetStars: entry.slot.stars,
+				targetTransLevel: entry.slot.transcendenceLevel ?? 0,
+				keySkill2: '',
+				keySkill3: '',
+				bindCopy: Boolean(entry.slot.copyId)
+			};
+		}
+
+		virtualUpgrades = newUpgrades;
+	}
+
+	function buildSimulatorGridPayload(): ExportGridLike {
+		const weapons: ExportGridLike['weapons'] = {
+			mainhand: gridState.weapons.mainhand.map((slot, idx) => {
+				if (!slot) return { slotIndex: idx };
+				const wep = weaponPool.find(w => w.id === slot.id);
+				return {
+					slotIndex: idx,
+					stars: slot.stars,
+					transcendenceLevel: slot.transcendenceLevel,
+					weaponCopyId: slot.copyId,
+					keySkill2: slot.keySkill2,
+					keySkill3: slot.keySkill3,
+					weapon: wep ? { id: wep.id, name: wep.name, element: wep.element, series: wep.series } : null
+				};
+			}),
+			basic: gridState.weapons.basic.map((slot, idx) => {
+				if (!slot) return { slotIndex: idx };
+				const wep = weaponPool.find(w => w.id === slot.id);
+				return {
+					slotIndex: idx,
+					stars: slot.stars,
+					transcendenceLevel: slot.transcendenceLevel,
+					weaponCopyId: slot.copyId,
+					keySkill2: slot.keySkill2,
+					keySkill3: slot.keySkill3,
+					weapon: wep ? { id: wep.id, name: wep.name, element: wep.element, series: wep.series } : null
+				};
+			}),
+			extra: gridState.weapons.extra.map((slot, idx) => {
+				if (!slot) return { slotIndex: idx };
+				const wep = weaponPool.find(w => w.id === slot.id);
+				return {
+					slotIndex: idx,
+					stars: slot.stars,
+					transcendenceLevel: slot.transcendenceLevel,
+					weaponCopyId: slot.copyId,
+					keySkill2: slot.keySkill2,
+					keySkill3: slot.keySkill3,
+					weapon: wep ? { id: wep.id, name: wep.name, element: wep.element, series: wep.series } : null
+				};
+			})
+		};
+
+		const summons: ExportGridLike['summons'] = {
+			main: gridState.summons.main.map((slot, idx) => {
+				if (!slot) return { slotIndex: idx };
+				const sum = summonPool.find(s => s.id === slot.id);
+				return {
+					slotIndex: idx,
+					stars: slot.stars,
+					transcendenceLevel: slot.transcendenceLevel,
+					summonCopyId: slot.copyId,
+					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
+				};
+			}),
+			friend: gridState.summons.friend.map((slot, idx) => {
+				if (!slot) return { slotIndex: idx };
+				const sum = summonPool.find(s => s.id === slot.id);
+				return {
+					slotIndex: idx,
+					stars: slot.stars,
+					transcendenceLevel: slot.transcendenceLevel,
+					summonCopyId: slot.copyId,
+					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
+				};
+			}),
+			sub: gridState.summons.sub.map((slot, idx) => {
+				if (!slot) return { slotIndex: idx };
+				const sum = summonPool.find(s => s.id === slot.id);
+				return {
+					slotIndex: idx,
+					stars: slot.stars,
+					transcendenceLevel: slot.transcendenceLevel,
+					summonCopyId: slot.copyId,
+					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
+				};
+			}),
+			sub_aura: gridState.summons.sub_aura.map((slot, idx) => {
+				if (!slot) return { slotIndex: idx };
+				const sum = summonPool.find(s => s.id === slot.id);
+				return {
+					slotIndex: idx,
+					stars: slot.stars,
+					transcendenceLevel: slot.transcendenceLevel,
+					summonCopyId: slot.copyId,
+					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
+				};
+			})
+		};
+
+		return {
+			element,
+			weapons,
+			summons
+		};
+	}
+
+	$: simulatedImpact = (() => {
+		if (!currentGrid) return null;
+
+		const upgradesPayload: VirtualUpgrade[] = Object.entries(virtualUpgrades).map(([key, up]) => {
+			const [slotType, slotIndexStr] = key.split('-');
+			const slotIndex = Number(slotIndexStr);
+			return {
+				slotType: slotType as any,
+				slotIndex,
+				targetStars: up.targetStars,
+				targetTransLevel: up.targetTransLevel,
+				keySkill2: up.keySkill2 || null,
+				keySkill3: up.keySkill3 || null,
+				bindCopy: up.bindCopy
+			};
+		});
+
+		const payloadGrid = buildSimulatorGridPayload();
+		const teamPayload = { element };
+
+		return simulateInvestment(teamPayload, payloadGrid, upgradesPayload, sieteRaidProfile);
+	})();
 </script>
 
 <svelte:head>
@@ -780,6 +1021,239 @@
 				{/if}
 			</div>
 		</div>
+
+		<!-- Damascus & Gold Brick Investment Simulator -->
+		<div class="card bg-base-100 border border-base-200 shadow-sm mt-3" id="brick-simulator-card">
+			<div class="card-body p-3 sm:p-4">
+				<div class="flex items-center justify-between gap-3 cursor-pointer" on:click={() => showSimulator = !showSimulator} on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showSimulator = !showSimulator; } }} tabindex="0" role="button" aria-expanded={showSimulator}>
+					<h3 class="text-sm font-bold uppercase tracking-wider text-base-content/70 flex items-center gap-2">
+						<span>💎 Damascus & Gold Brick Investment Simulator</span>
+						{#if showSimulator}
+							<span class="badge badge-sm badge-neutral">Active</span>
+						{/if}
+					</h3>
+					<span class="text-xs font-bold text-primary hover:underline select-none">
+						{showSimulator ? 'Collapse ▴' : 'Expand Simulator ▾'}
+					</span>
+				</div>
+
+				{#if showSimulator}
+					<div class="mt-4 border-t border-base-200 pt-4 space-y-4">
+						<div class="alert alert-info py-2 px-3 text-xs leading-5">
+							<p><strong>Sandbox Simulator Mode:</strong> Modify slotted weapon/summon uncaps, pendulum keys, or copy bindings below to dynamically view shifts in rare resource costs and grid diagnostics. Changes are sandboxed and do <strong>not</strong> write to your database.</p>
+						</div>
+
+						<!-- Owned resources inputs -->
+						<div class="grid grid-cols-3 gap-2 sm:gap-3 bg-base-200/40 p-3 rounded-lg">
+							<div>
+								<label for="sim-owned-damascus" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/60 mb-1">Damascus Bars Owned</label>
+								<input id="sim-owned-damascus" type="number" min="0" bind:value={ownedDamascus} class="input input-bordered input-sm w-full h-8" />
+							</div>
+							<div>
+								<label for="sim-owned-bricks" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/60 mb-1">Gold Bricks Owned</label>
+								<input id="sim-owned-bricks" type="number" min="0" bind:value={ownedGoldBricks} class="input input-bordered input-sm w-full h-8" />
+							</div>
+							<div>
+								<label for="sim-owned-stones" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/60 mb-1">Sunlight Stones Owned</label>
+								<input id="sim-owned-stones" type="number" min="0" bind:value={ownedSunlightStones} class="input input-bordered input-sm w-full h-8" />
+							</div>
+						</div>
+
+						<!-- Simulation Results Bill -->
+						{#if simulatedImpact}
+							{@const dmaDeficit = Math.max(0, simulatedImpact.damascusBarsCost - ownedDamascus)}
+							{@const brickDeficit = Math.max(0, simulatedImpact.goldBricksCost - ownedGoldBricks)}
+							{@const stoneDeficit = Math.max(0, simulatedImpact.sunlightStonesCost - ownedSunlightStones)}
+							<div class="grid grid-cols-1 md:grid-cols-2 gap-4 border border-base-200 rounded-lg p-3 bg-base-100">
+								<div>
+									<h4 class="text-xs font-bold uppercase tracking-wide text-base-content/50 mb-2">Simulated Rare Resource Bill</h4>
+									<div class="space-y-2">
+										<div class="flex items-center justify-between text-xs">
+											<span class="font-medium">Damascus Bars Required:</span>
+											<div class="flex items-center gap-1.5">
+												<span class="font-bold">{simulatedImpact.damascusBarsCost}</span>
+												{#if dmaDeficit > 0}
+													<span class="badge badge-xs badge-error font-bold">- {dmaDeficit} deficit</span>
+												{:else}
+													<span class="badge badge-xs badge-success font-semibold">OK</span>
+												{/if}
+											</div>
+										</div>
+										<div class="flex items-center justify-between text-xs">
+											<span class="font-medium">Gold Bricks Required:</span>
+											<div class="flex items-center gap-1.5">
+												<span class="font-bold">{simulatedImpact.goldBricksCost}</span>
+												{#if brickDeficit > 0}
+													<span class="badge badge-xs badge-error font-bold">- {brickDeficit} deficit</span>
+												{:else}
+													<span class="badge badge-xs badge-success font-semibold">OK</span>
+												{/if}
+											</div>
+										</div>
+										<div class="flex items-center justify-between text-xs">
+											<span class="font-medium">Sunlight Stones Required:</span>
+											<div class="flex items-center gap-1.5">
+												<span class="font-bold">{simulatedImpact.sunlightStonesCost}</span>
+												{#if stoneDeficit > 0}
+													<span class="badge badge-xs badge-error font-bold">- {stoneDeficit} deficit</span>
+												{:else}
+													<span class="badge badge-xs badge-success font-semibold">OK</span>
+												{/if}
+											</div>
+										</div>
+									</div>
+								</div>
+
+								<div class="border-l border-base-200 pl-0 md:pl-4">
+									<h4 class="text-xs font-bold uppercase tracking-wide text-base-content/50 mb-2">Grid Diagnostic Shift</h4>
+									<div class="flex items-center justify-between gap-2 text-xs">
+										<span class="font-medium">Readiness Status Shift:</span>
+										{#if simulatedImpact.readinessShift === 'UNRESTRICTED'}
+											<span class="badge badge-success font-bold text-xs uppercase tracking-wide py-2">UNRESTRICTED (Valid Grid!)</span>
+										{:else if simulatedImpact.readinessShift === 'IMPROVED'}
+											<span class="badge badge-success badge-outline font-bold text-xs py-2">IMPROVED</span>
+										{:else if simulatedImpact.readinessShift === 'DEGRADED'}
+											<span class="badge badge-error font-bold text-xs py-2">DEGRADED</span>
+										{:else}
+											<span class="badge badge-ghost font-medium text-xs py-2">NO CHANGE</span>
+										{/if}
+									</div>
+									<div class="mt-3 grid grid-cols-2 gap-2 text-[10px] uppercase font-bold text-base-content/50">
+										<div class="bg-base-200/30 p-1.5 rounded text-center">
+											<p>Original</p>
+											<p class="text-xs text-base-content font-bold mt-0.5">{simulatedImpact.beforeDiagnostics.diagnostics.length} issues</p>
+										</div>
+										<div class="bg-base-200/30 p-1.5 rounded text-center">
+											<p>Simulated</p>
+											<p class="text-xs text-base-content font-bold mt-0.5">{simulatedImpact.afterDiagnostics.diagnostics.length} issues</p>
+										</div>
+									</div>
+								</div>
+							</div>
+						{/if}
+
+						<!-- List of virtual upgrades modifiers for slotted items -->
+						<div class="space-y-3">
+							<h4 class="text-xs font-bold uppercase tracking-wide text-base-content/50">Adjust Slot Configurations</h4>
+							<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto pr-1">
+								<!-- Slotted Weapons modifiers -->
+								{#each [
+									...gridState.weapons.mainhand.map((s, idx) => ({ slotType: 'mainhand', slotIndex: idx, slot: s, label: 'Mainhand' })),
+									...gridState.weapons.basic.map((s, idx) => ({ slotType: 'basic', slotIndex: idx, slot: s, label: `Basic ${idx + 1}` })),
+									...gridState.weapons.extra.map((s, idx) => ({ slotType: 'extra', slotIndex: idx, slot: s, label: `Extra ${idx + 1}` }))
+								] as entry}
+									{@const key = `${entry.slotType}-${entry.slotIndex}`}
+									{@const weapon = weaponPool.find(w => w.id === entry.slot?.id)}
+									{#if entry.slot && weapon}
+										<div class="border border-base-200 rounded-lg p-2.5 bg-base-200/20 text-xs">
+											<div class="flex items-center justify-between gap-2 mb-2 font-bold">
+												<span class="truncate">{entry.label} - {weapon.name}</span>
+												<span class="badge badge-xs badge-neutral shrink-0">{weapon.series}</span>
+											</div>
+											{#if virtualUpgrades[key]}
+												<div class="space-y-2">
+													<div class="grid grid-cols-2 gap-2">
+														<div>
+															<label class="block text-[9px] uppercase font-bold text-base-content/50 mb-0.5" for="sim-{key}-stars">Stars</label>
+															<select id="sim-{key}-stars" bind:value={virtualUpgrades[key].targetStars} class="select select-bordered select-xs w-full">
+																<option value={0}>0★</option>
+																<option value={1}>1★</option>
+																<option value={2}>2★</option>
+																<option value={3}>3★</option>
+																<option value={4}>4★</option>
+																<option value={5}>5★</option>
+															</select>
+														</div>
+														<div>
+															<label class="block text-[9px] uppercase font-bold text-base-content/50 mb-0.5" for="sim-{key}-trans">Trans. Lvl</label>
+															<select id="sim-{key}-trans" bind:value={virtualUpgrades[key].targetTransLevel} disabled={weapon.series !== 'Dark Opus'} class="select select-bordered select-xs w-full">
+																<option value={0}>Lvl 0</option>
+																<option value={1}>Lvl 1</option>
+																<option value={2}>Lvl 2</option>
+																<option value={3}>Lvl 3</option>
+																<option value={4}>Lvl 4</option>
+																<option value={5}>Lvl 5</option>
+															</select>
+														</div>
+													</div>
+													{#if weapon.series === 'Dark Opus'}
+														<div class="grid grid-cols-2 gap-2">
+															<div>
+																<label class="block text-[9px] uppercase font-bold text-base-content/50 mb-0.5" for="sim-{key}-key2">Key 2</label>
+																<input id="sim-{key}-key2" bind:value={virtualUpgrades[key].keySkill2} class="input input-bordered input-xs w-full" placeholder="e.g. Skill Cap" />
+															</div>
+															<div>
+																<label class="block text-[9px] uppercase font-bold text-base-content/50 mb-0.5" for="sim-{key}-key3">Key 3</label>
+																<input id="sim-{key}-key3" bind:value={virtualUpgrades[key].keySkill3} class="input input-bordered input-xs w-full" placeholder="e.g. Stamina" />
+															</div>
+														</div>
+													{/if}
+													<label class="label cursor-pointer gap-2 py-0 justify-start mt-1">
+														<input type="checkbox" bind:checked={virtualUpgrades[key].bindCopy} class="checkbox checkbox-xs checkbox-primary" aria-label={`Virtually bind copy for ${entry.label}`} />
+														<span class="label-text text-[11px] font-semibold">Bind Copy (Mock Copy)</span>
+													</label>
+												</div>
+											{/if}
+										</div>
+									{/if}
+								{/each}
+
+								<!-- Slotted Summons modifiers -->
+								{#each [
+									...gridState.summons.main.map((s, idx) => ({ slotType: 'main', slotIndex: idx, slot: s, label: 'Main' })),
+									...gridState.summons.friend.map((s, idx) => ({ slotType: 'friend', slotIndex: idx, slot: s, label: 'Friend' })),
+									...gridState.summons.sub.map((s, idx) => ({ slotType: 'sub', slotIndex: idx, slot: s, label: `Sub ${idx + 1}` })),
+									...gridState.summons.sub_aura.map((s, idx) => ({ slotType: 'sub_aura', slotIndex: idx, slot: s, label: `Sub Aura ${idx + 1}` }))
+								] as entry}
+									{@const key = `${entry.slotType}-${entry.slotIndex}`}
+									{@const summon = summonPool.find(s => s.id === entry.slot?.id)}
+									{#if entry.slot && summon}
+										<div class="border border-base-200 rounded-lg p-2.5 bg-base-200/20 text-xs">
+											<div class="flex items-center justify-between gap-2 mb-2 font-bold">
+												<span class="truncate">{entry.label} - {summon.name}</span>
+												<span class="badge badge-xs badge-neutral shrink-0">{summon.series}</span>
+											</div>
+											{#if virtualUpgrades[key]}
+												<div class="space-y-2">
+													<div class="grid grid-cols-2 gap-2">
+														<div>
+															<label class="block text-[9px] uppercase font-bold text-base-content/50 mb-0.5" for="sim-{key}-stars">Stars</label>
+															<select id="sim-{key}-stars" bind:value={virtualUpgrades[key].targetStars} class="select select-bordered select-xs w-full">
+																<option value={0}>0★</option>
+																<option value={1}>1★</option>
+																<option value={2}>2★</option>
+																<option value={3}>3★</option>
+																<option value={4}>4★</option>
+																<option value={5}>5★</option>
+															</select>
+														</div>
+														<div>
+															<label class="block text-[9px] uppercase font-bold text-base-content/50 mb-0.5" for="sim-{key}-trans">Trans. Lvl</label>
+															<select id="sim-{key}-trans" bind:value={virtualUpgrades[key].targetTransLevel} class="select select-bordered select-xs w-full">
+																<option value={0}>Lvl 0</option>
+																<option value={1}>Lvl 1</option>
+																<option value={2}>Lvl 2</option>
+																<option value={3}>Lvl 3</option>
+																<option value={4}>Lvl 4</option>
+																<option value={5}>Lvl 5</option>
+															</select>
+														</div>
+													</div>
+													<label class="label cursor-pointer gap-2 py-0 justify-start mt-1">
+														<input type="checkbox" bind:checked={virtualUpgrades[key].bindCopy} class="checkbox checkbox-xs checkbox-primary" aria-label={`Virtually bind copy for ${entry.label}`} />
+														<span class="label-text text-[11px] font-semibold">Bind Copy (Mock Copy)</span>
+													</label>
+												</div>
+											{/if}
+										</div>
+									{/if}
+								{/each}
+							</div>
+						</div>
+					</div>
+				{/if}
+			</div>
+		</div>
 	{/if}
 
 	{#if loading}
@@ -870,7 +1344,7 @@
 								</div>
 								<SearchableSelect
 									id="weapon-mainhand"
-									value={gridState.weapons.mainhand[0] ? `${gridState.weapons.mainhand[0].id}-${gridState.weapons.mainhand[0].stars}` : null}
+									value={selectedWeaponValue(gridState.weapons.mainhand[0])}
 									options={weaponSelectOptions}
 									placeholder="Pick mainhand..."
 									searchPlaceholder="Search name, element, stars..."
@@ -878,6 +1352,12 @@
 									ariaLabel="Mainhand weapon"
 									onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'mainhand', 0)}
 								/>
+								{#if showsStructuredKeys(gridState.weapons.mainhand[0])}
+									<div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+										<input bind:value={gridState.weapons.mainhand[0]!.keySkill2} on:change={() => updateWeaponKey('mainhand', 0)} class="input input-bordered input-xs w-full" placeholder="Opus: Cap Up key" aria-label="Mainhand key skill 2" />
+										<input bind:value={gridState.weapons.mainhand[0]!.keySkill3} on:change={() => updateWeaponKey('mainhand', 0)} class="input input-bordered input-xs w-full" placeholder="Opus: Blessing key" aria-label="Mainhand key skill 3" />
+									</div>
+								{/if}
 							</div>
 						</div>
 						<div>
@@ -902,7 +1382,7 @@
 										</div>
 										<SearchableSelect
 											id="weapon-basic-{i}"
-											value={gridState.weapons.basic[i] ? `${gridState.weapons.basic[i]?.id}-${gridState.weapons.basic[i]?.stars}` : null}
+											value={selectedWeaponValue(slot)}
 											options={weaponSelectOptions}
 											placeholder="Pick weapon copy..."
 											searchPlaceholder="Search name, element, stars..."
@@ -910,6 +1390,12 @@
 											ariaLabel={`Basic weapon slot ${i + 1}`}
 											onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'basic', i)}
 										/>
+										{#if showsStructuredKeys(slot)}
+											<div class="mt-2 grid grid-cols-1 gap-2">
+												<input bind:value={slot!.keySkill2} on:change={() => updateWeaponKey('basic', i)} class="input input-bordered input-xs w-full" placeholder="Opus: Cap Up key" aria-label={`Basic weapon slot ${i + 1} key skill 2`} />
+												<input bind:value={slot!.keySkill3} on:change={() => updateWeaponKey('basic', i)} class="input input-bordered input-xs w-full" placeholder="Opus: Blessing key" aria-label={`Basic weapon slot ${i + 1} key skill 3`} />
+											</div>
+										{/if}
 										<div class="mt-2 grid grid-cols-4 gap-1">
 											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot} on:click={() => clearWeaponSlot('basic', i)}>Clear</button>
 											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot || nextEmptyIndex(gridState.weapons.basic, i) === -1} on:click={() => copyWeaponToNextEmpty('basic', i)}>Copy</button>
@@ -942,7 +1428,7 @@
 										</div>
 										<SearchableSelect
 											id="weapon-extra-{i}"
-											value={slot ? `${slot.id}-${slot.stars}` : null}
+											value={selectedWeaponValue(slot)}
 											options={weaponSelectOptions}
 											placeholder="Pick extra weapon..."
 											searchPlaceholder="Search name, element, stars..."
@@ -950,6 +1436,12 @@
 											ariaLabel={`Extra weapon slot ${i + 1}`}
 											onSelect={(selected) => handleSelectionValue(selected, 'weapon', 'extra', i)}
 										/>
+										{#if showsStructuredKeys(slot)}
+											<div class="mt-2 grid grid-cols-1 gap-2">
+												<input bind:value={slot!.keySkill2} on:change={() => updateWeaponKey('extra', i)} class="input input-bordered input-xs w-full" placeholder="Opus: Cap Up key" aria-label={`Extra weapon slot ${i + 1} key skill 2`} />
+												<input bind:value={slot!.keySkill3} on:change={() => updateWeaponKey('extra', i)} class="input input-bordered input-xs w-full" placeholder="Opus: Blessing key" aria-label={`Extra weapon slot ${i + 1} key skill 3`} />
+											</div>
+										{/if}
 										<div class="mt-2 grid grid-cols-4 gap-1">
 											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot} on:click={() => clearWeaponSlot('extra', i)}>Clear</button>
 											<button class="btn btn-ghost btn-xs min-h-8" disabled={!slot || nextEmptyIndex(gridState.weapons.extra, i) === -1} on:click={() => copyWeaponToNextEmpty('extra', i)}>Copy</button>
@@ -988,7 +1480,7 @@
 									</div>
 									<SearchableSelect
 										id="summon-main"
-										value={gridState.summons.main[0] ? `${gridState.summons.main[0].id}-${gridState.summons.main[0].stars}` : null}
+										value={selectedSummonValue(gridState.summons.main[0])}
 										options={summonSelectOptions}
 										placeholder="Pick main summon..."
 										searchPlaceholder="Search name, element, stars..."
@@ -1010,7 +1502,7 @@
 									</div>
 									<SearchableSelect
 										id="summon-friend"
-										value={gridState.summons.friend[0] ? `${gridState.summons.friend[0].id}-${gridState.summons.friend[0].stars}` : null}
+										value={selectedSummonValue(gridState.summons.friend[0])}
 										options={summonSelectOptions}
 										placeholder="Pick friend summon..."
 										searchPlaceholder="Search name, element, stars..."
@@ -1039,7 +1531,7 @@
 									</div>
 									<SearchableSelect
 										id="summon-sub-{i}"
-										value={slot ? `${slot.id}-${slot.stars}` : null}
+										value={selectedSummonValue(slot)}
 										options={summonSelectOptions}
 										placeholder="Pick sub summon..."
 										searchPlaceholder="Search name, element, stars..."
@@ -1075,7 +1567,7 @@
 									</div>
 									<SearchableSelect
 										id="summon-aura-{i}"
-										value={slot ? `${slot.id}-${slot.stars}` : null}
+										value={selectedSummonValue(slot)}
 										options={summonSelectOptions}
 										placeholder="Pick aura summon..."
 										searchPlaceholder="Search name, element, stars..."

@@ -60,13 +60,13 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 ### Grid tables
 
 - **Grids** - `name`, `element`, `category`, `highlander_enabled`, `highlander_reason`.
-- **GridWeapons** - slot types: `mainhand` (index 0 only), `basic` (0-8), `extra` (0-2). Unique per `(grid_id, slot_type, slot_index)`. FK to weapon is RESTRICT (weapon cannot be deleted while in use in a grid). Stores nullable `augmentation` text for attached Pendulums/Keys.
-- **GridSummons** - slot types: `main` (index 0), `friend` (index 0), `sub` (0-3), `sub_aura` (0-1). FK to summon is RESTRICT.
+- **GridWeapons** - slot types: `mainhand` (index 0 only), `basic` (0-8), `extra` (0-2). Unique per `(grid_id, slot_type, slot_index)`. FK to weapon is RESTRICT (weapon cannot be deleted while in use in a grid). Optional `weapon_copy_id` binds a slot to an exact owned copy and is SET NULL if the copy is removed. Stores nullable `augmentation` text for backward compatibility plus structured `key_skill_2` and `key_skill_3` fields for Opus/Draconic/Ultima keys.
+- **GridSummons** - slot types: `main` (index 0), `friend` (index 0), `sub` (0-3), `sub_aura` (0-1). FK to summon is RESTRICT. Optional `summon_copy_id` binds a slot to an exact owned copy and is SET NULL if the copy is removed.
 
 ### Team tables
 
 - **Teams** - `name` unique. Links to one Grid via `grid_id` (RESTRICT). Stores `mc_class`, `mc_skills` (JSON string array), `mc_notes`, `mainhand_note`, `type` (FA/Manual/Burst/OTK).
-- **TeamCharacters** - join table. `slot_index` 0-4 per team, one character per slot per team (both unique). `is_essential` flag per slot. FK to character is RESTRICT.
+- **TeamCharacters** - join table. `slot_index` 0-4 per team, one character per slot per team (both unique). `is_essential` flag and `slot_role` (`Standard`, `Sacrifice`, `Swap Target`) per slot. FK to character is RESTRICT.
 
 ### Recurring task tables
 
@@ -157,6 +157,8 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 - Recurring tasks for daily, weekly, and monthly account chores.
 - Browser-side GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`.
 - AI roster export via `/api/export/roster`.
+- Conservative omen simulation helpers under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`.
+- Client-side material planning helpers under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`.
 - Full database backup and destructive restore via `/backup` and `/api/backup/*`.
 
 ## Important Domain Rules
@@ -167,6 +169,8 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 - Weapon imports preserve `weapon_copies`.
 - Summon imports preserve `summon_copies`.
 - Copy state is authoritative. Do not invent or mutate copy data in exports.
+- Omen simulation must not invent damage, HP, summon aura, weapon skill, or base stat constants. Return conditional/unprovable when the current schema cannot prove a threshold.
+- Material planning must not invent upgrade costs. Add exact curated recipes only, and return unsupported-step messages when a requested upgrade span is not covered by verified recipe data.
 - Mainhand is distinct from regular weapon grid slots.
 - Highlander checks are optional and grid-controlled.
 - Highlander checks only run when explicitly enabled.
@@ -271,9 +275,10 @@ These endpoints accept browser-fetched GBF Wiki Cargo rows, chunk input conserva
 GET /api/backup/status
 GET /api/backup/export
 POST /api/backup/import
+POST /api/backup/reset
 ```
 
-Backup/restore is separate from AI roster export. Restore is destructive and requires explicit confirmation plus schema/table/column validation.
+Backup/restore is separate from AI roster export. Restore is destructive and requires explicit confirmation plus schema/table/column validation. `/api/backup/reset` provides explicit-confirmation admin utilities for clearing copy-state data and seeding the deterministic Wind Omega simulator fixture without deleting canonical registry tables.
 
 ## Testing Baseline
 

@@ -6,7 +6,21 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **AI Prompt Advisor**: Implemented a brand new premium page route at `/advisor` wrapping SvelteKit roster payloads into 8 domain-aware prompt templates (FA Team Build, Grid Review, Spark Planning, Raid Strategy, Routine Optimization, Element Gap Analysis, Eternal/Evoker Progression, and Custom Freeform) optimized with structured wrappers for Claude, Gemini, and GPT-4o/5.
 - **Agent Feature Review Prompt**: Added `docs/feature-review-prompt.md` as the versioned workflow artifact for automated feature reviews, including mandatory context loading, no-diff handling, minor-only auto-fix limits, and skip-count baselines (`bun run test`: 16 skipped; `bun run test:e2e`: 2 skipped).
+- **Exact Grid Copy Bindings**: Added nullable grid slot bindings to exact weapon/summon inventory copies, structured Opus/Draconic key fields, and team character slot roles for sacrifice/swap setups.
+- **2026 Daily Chores**: Added default recurring templates for Magna II Pro skips, Revans progression hosts, and Replicard Sandbox AAP/luster farming.
+- **Readiness Aura Validation**: Added warnings for unbound/mismatched grid copy bindings and high-count Omega/Primal weapon grids running under the opposite main summon aura.
+- **Conservative Siete Omen Simulator Core**: Added curated Siete HL raid profile, deterministic grid diagnostics, and simulator results that return `CONDITIONAL` instead of inventing damage or HP math when schema data is missing.
+- **Material & Farming Planner Core**: Added a verified recipe catalog and client-side planner engine for Dark Opus, Sette di Spade, and Omega Rebirth upgrade steps, including recurring-task sync status and unsupported-step reporting instead of invented costs.
+- **Weapon Copy Upgrade Planner UI**: Added an inline Plan panel to owned weapon copies on `/roster/weapons`, allowing target star/transcendence selection and chore-linked material checklist previews.
+- **Backup Reset & Dummy Seed Utilities**: Added `/api/backup/reset` plus Backup page controls for explicitly clearing account copy-state data or reseeding the deterministic Wind Omega simulator fixture.
+
+### Changed
+
+- **Navigation & Dashboard updates**: Re-routed Step 4 of the home onboarding timeline and quick actions to point to the new premium Advisor route, while keeping a secondary link to the raw JSON export for power users.
+- **AI Export Schema 1.5.0**: Export payloads now include `weapon_copy_id`, `summon_copy_id`, `key_skill_2`, `key_skill_3`, and `slot_role` while preserving existing fields.
+- **Backup Schema Version 6**: Full database backups now include copy binding, structured key, and team slot role columns.
 
 ## [0.3.3] - 2026-05-19
 

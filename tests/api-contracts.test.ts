@@ -27,6 +27,7 @@ mock.module('$sveltejs/kit', () => ({
 const gridListHandlers = import('../src/routes/api/grids/+server');
 const gridDetailHandlers = import('../src/routes/api/grids/[element]/+server');
 const teamHandlers = import('../src/routes/api/teams/+server');
+const exportHandlers = import('../src/routes/api/export/roster/+server');
 
 function expectStandardApiError(body: any) {
 	expect(body).toEqual({
@@ -113,7 +114,9 @@ describe('grid API contracts', () => {
 				slotIndex: 0,
 				weaponId: 2,
 				stars: 4,
-				augmentation: 'Pendulum of Strength'
+				augmentation: 'Pendulum of Strength',
+				keySkill2: 'Skill Cap',
+				keySkill3: 'Stamina'
 			}),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -148,9 +151,9 @@ describe('grid API contracts', () => {
 		} as any);
 		const detail = (await detailResponse.json()) as any;
 		expect(detail.data.weapons.mainhand[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 3, augmentation: null });
-		expect(detail.data.weapons.basic[0]).toMatchObject({ slotIndex: 0, stars: 4, augmentation: 'Pendulum of Strength' });
+		expect(detail.data.weapons.basic[0]).toMatchObject({ slotIndex: 0, stars: 4, augmentation: 'Pendulum of Strength', weaponCopyId: null, keySkill2: 'Skill Cap', keySkill3: 'Stamina' });
 		expect(detail.data.weapons.extra[0]).toMatchObject({ slotIndex: 0, stars: 4, augmentation: null });
-		expect(detail.data.summons.main[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 2 });
+		expect(detail.data.summons.main[0]).toMatchObject({ slotIndex: 0, stars: 5, transcendenceLevel: 2, summonCopyId: null });
 
 		const deleteResponse = await gridDetail.DELETE({
 			params: { element: 'Fire' },
@@ -236,8 +239,8 @@ describe('team API contracts', () => {
 				mainhand_note: '  Kaneshige  ',
 				characters: [
 					{ characterId: seeded.characters.percival.id, slotIndex: 0, isEssential: true },
-					{ characterId: seeded.characters.zeta.id, slotIndex: 1 },
-					{ characterId: seeded.characters.anila.id, slotIndex: 3 }
+					{ characterId: seeded.characters.zeta.id, slotIndex: 1, slotRole: 'Sacrifice' },
+					{ characterId: seeded.characters.anila.id, slotIndex: 3, slotRole: 'Swap Target' }
 				]
 			}),
 			platform: { env: { DB: {} } }
@@ -254,6 +257,12 @@ describe('team API contracts', () => {
 			mainhandNote: 'Kaneshige'
 		});
 		expect(created.data.characters).toHaveLength(3);
+		expect(created.data.characters).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ slotIndex: 1, slotRole: 'Sacrifice' }),
+				expect.objectContaining({ slotIndex: 3, slotRole: 'Swap Target' })
+			])
+		);
 
 		const updateResponse = await teams.PUT({
 			request: jsonRequest({
@@ -307,5 +316,34 @@ describe('team API contracts', () => {
 			error: 'Linked grid must match the team element.',
 			code: 'VALIDATION_ERROR'
 		});
+	});
+});
+
+describe('export API contracts', () => {
+	test('returns full export payload with account profile as second key', async () => {
+		await seedCoreRoster(activeDb);
+		const exportRoute = await exportHandlers;
+
+		const response = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster'),
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(response.status).toBe(200);
+		const body = await response.json() as any;
+		expect(body.meta.schema_version).toBe('1.5.0');
+		expect(body.profile).toBeDefined();
+		expect(body.unite_and_fight).toBeDefined();
+
+		// Verify key ordering for progression blocks before readiness_summary.
+		const keys = Object.keys(body);
+		expect(keys[0]).toBe('meta');
+		expect(keys[1]).toBe('profile');
+		expect(keys[2]).toBe('unite_and_fight');
+		expect(keys[3]).toBe('eternals');
+		expect(keys[4]).toBe('evokers');
+		expect(keys[5]).toBe('sandbox_zones');
+		expect(keys[6]).toBe('proud_quests');
+		expect(keys[7]).toBe('readiness_summary');
 	});
 });

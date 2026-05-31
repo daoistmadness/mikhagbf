@@ -1,6 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import type { AppDb } from '$lib/db';
 import {
+  accountProfile,
   characters,
   elements,
   grids,
@@ -10,17 +11,23 @@ import {
   summons,
   teamCharacters,
   teams,
+  uniteAndFight,
   weaponCopies,
-  weapons
+  weapons,
+  eternals,
+  evokers,
+  sandboxZones,
+  proudQuests
 } from '../../../../schema';
 import { getRecurringTasks } from '$lib/server/recurring-tasks';
 import { evaluateHighlanderGrid } from '$lib/server/services/highlander';
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
+const EXPORT_SCHEMA_VERSION = '1.5.0';
 
-type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; augmentation: string | null; weaponId: number; weapon: typeof weapons.$inferSelect };
-type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; summon: typeof summons.$inferSelect };
+type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; augmentation: string | null; weaponCopyId: number | null; keySkill2: string | null; keySkill3: string | null; weaponId: number; weapon: typeof weapons.$inferSelect };
+type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; summonCopyId: number | null; summon: typeof summons.$inferSelect };
 type AiExportCheck = {
   key: string;
   label: string;
@@ -61,20 +68,43 @@ function serializeCharacter(character: typeof characters.$inferSelect, includeCh
 
 function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeaponRow[], gridSummonRows: GridSummonRow[]) {
   const weaponsBySlot = {
-    mainhand: gridWeaponRows.filter((row) => row.slotType === 'mainhand').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendence_level: row.transcendenceLevel, augmentation: row.augmentation ?? null, weapon: row.weapon })),
-    basic: gridWeaponRows.filter((row) => row.slotType === 'basic').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendence_level: row.transcendenceLevel, augmentation: row.augmentation ?? null, weapon: row.weapon })),
-    extra: gridWeaponRows.filter((row) => row.slotType === 'extra').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendence_level: row.transcendenceLevel, augmentation: row.augmentation ?? null, weapon: row.weapon }))
+    mainhand: gridWeaponRows.filter((row) => row.slotType === 'mainhand').map(serializeGridWeaponSlot),
+    basic: gridWeaponRows.filter((row) => row.slotType === 'basic').map(serializeGridWeaponSlot),
+    extra: gridWeaponRows.filter((row) => row.slotType === 'extra').map(serializeGridWeaponSlot)
   };
   const summonsBySlot = {
-    main: gridSummonRows.filter((row) => row.slotType === 'main').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendence_level: row.transcendenceLevel, summon: row.summon })),
-    friend: gridSummonRows.filter((row) => row.slotType === 'friend').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendence_level: row.transcendenceLevel, summon: row.summon })),
-    sub: gridSummonRows.filter((row) => row.slotType === 'sub').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendence_level: row.transcendenceLevel, summon: row.summon })),
-    sub_aura: gridSummonRows.filter((row) => row.slotType === 'sub_aura').map((row) => ({ slotIndex: row.slotIndex, stars: row.stars, transcendence_level: row.transcendenceLevel, summon: row.summon }))
+    main: gridSummonRows.filter((row) => row.slotType === 'main').map(serializeGridSummonSlot),
+    friend: gridSummonRows.filter((row) => row.slotType === 'friend').map(serializeGridSummonSlot),
+    sub: gridSummonRows.filter((row) => row.slotType === 'sub').map(serializeGridSummonSlot),
+    sub_aura: gridSummonRows.filter((row) => row.slotType === 'sub_aura').map(serializeGridSummonSlot)
   };
 
   const highlander = evaluateHighlanderGrid(grid.highlanderEnabled, gridWeaponRows, grid.highlanderReason);
 
   return { id: grid.id, name: grid.name, element: grid.element, category: grid.category, created_at: grid.createdAt, updated_at: grid.updatedAt, highlander, weapons: weaponsBySlot, summons: summonsBySlot };
+}
+
+function serializeGridWeaponSlot(row: GridWeaponRow) {
+  return {
+    slotIndex: row.slotIndex,
+    stars: row.stars,
+    transcendence_level: row.transcendenceLevel,
+    augmentation: row.augmentation ?? null,
+    weapon_copy_id: row.weaponCopyId ?? null,
+    key_skill_2: row.keySkill2 ?? null,
+    key_skill_3: row.keySkill3 ?? null,
+    weapon: row.weapon
+  };
+}
+
+function serializeGridSummonSlot(row: GridSummonRow) {
+  return {
+    slotIndex: row.slotIndex,
+    stars: row.stars,
+    transcendence_level: row.transcendenceLevel,
+    summon_copy_id: row.summonCopyId ?? null,
+    summon: row.summon
+  };
 }
 
 function aggregateWeapons(rows: { weapon: typeof weapons.$inferSelect; copy: typeof weaponCopies.$inferSelect | null }[]) {
@@ -115,7 +145,7 @@ function aggregateSummons(rows: { summon: typeof summons.$inferSelect; copy: typ
   return Array.from(map.values()).map((summon) => ({ ...summon, copies: summon.copies.sort((a: any, b: any) => b.stars - a.stars) }));
 }
 
-function serializeTeam(team: typeof teams.$inferSelect, grid: typeof grids.$inferSelect | null, charactersRows: { slotIndex: number | null; isEssential: boolean; character: typeof characters.$inferSelect | null }[], gridWeaponRows: GridWeaponRow[], gridSummonRows: GridSummonRow[]) {
+function serializeTeam(team: typeof teams.$inferSelect, grid: typeof grids.$inferSelect | null, charactersRows: { slotIndex: number | null; isEssential: boolean; slotRole?: string | null; character: typeof characters.$inferSelect | null }[], gridWeaponRows: GridWeaponRow[], gridSummonRows: GridSummonRow[]) {
   const isComplete = Boolean(team.mcClass && team.mcSkills?.length && grid);
   const missingSetup: string[] = [];
   if (!team.mcClass) missingSetup.push('Missing MC Class');
@@ -139,19 +169,20 @@ function serializeTeam(team: typeof teams.$inferSelect, grid: typeof grids.$infe
     characters: charactersRows
       .filter((row) => row.character && row.slotIndex !== null)
       .map((row) =>
-        serializeTeamCharacter({ slotIndex: row.slotIndex!, isEssential: row.isEssential, character: row.character! })
+        serializeTeamCharacter({ slotIndex: row.slotIndex!, isEssential: row.isEssential, slotRole: row.slotRole, character: row.character! })
       )
   };
 }
 
-function serializeTeamCharacter(row: { slotIndex: number; isEssential: boolean; character: typeof characters.$inferSelect }) {
+function serializeTeamCharacter(row: { slotIndex: number; isEssential: boolean; slotRole?: string | null; character: typeof characters.$inferSelect }) {
   return {
     slot_index: row.slotIndex,
     position: row.slotIndex < 3 ? 'frontline' : row.slotIndex < 5 ? 'backline' : 'sub',
     character_id: row.character.id,
     character_name: row.character.name,
     element: row.character.element,
-    is_essential: row.isEssential
+    is_essential: row.isEssential,
+    slot_role: row.slotRole ?? 'Standard'
   };
 }
 
@@ -161,33 +192,107 @@ async function buildTeamExport(db: AppDb, element: CombatElement) {
   const teamCharacterRows = await db.select({ teamCharacter: teamCharacters, character: characters }).from(teamCharacters).innerJoin(characters, eq(teamCharacters.characterId, characters.id)).where(eq(teamCharacters.teamId, teamRow.id)).orderBy(teamCharacters.slotIndex);
   const gridRow = teamRow.gridId ? await db.select().from(grids).where(eq(grids.id, teamRow.gridId)).limit(1).then((rows) => rows[0] ?? null) : null;
   const [gridWeaponRows, gridSummonRows] = gridRow ? await Promise.all([
-    db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, gridRow.id)).orderBy(gridWeapons.slotType, gridWeapons.slotIndex),
-    db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).where(eq(gridSummons.gridId, gridRow.id)).orderBy(gridSummons.slotType, gridSummons.slotIndex)
+    db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponCopyId: gridWeapons.weaponCopyId, keySkill2: gridWeapons.keySkill2, keySkill3: gridWeapons.keySkill3, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, gridRow.id)).orderBy(gridWeapons.slotType, gridWeapons.slotIndex),
+    db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summonCopyId: gridSummons.summonCopyId, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).where(eq(gridSummons.gridId, gridRow.id)).orderBy(gridSummons.slotType, gridSummons.slotIndex)
   ]) : [[], []];
-  const serializedTeam = serializeTeam(teamRow, gridRow, teamCharacterRows as any, gridWeaponRows as GridWeaponRow[], gridSummonRows as GridSummonRow[]);
+  const serializedTeam = serializeTeam(
+    teamRow,
+    gridRow,
+    teamCharacterRows.map((row) => ({
+      slotIndex: row.teamCharacter.slotIndex,
+      isEssential: row.teamCharacter.isEssential,
+      slotRole: row.teamCharacter.slotRole,
+      character: row.character
+    })),
+    gridWeaponRows as GridWeaponRow[],
+    gridSummonRows as GridSummonRow[]
+  );
   return {
     ...serializedTeam,
     linked_grid: gridRow ? serializeGrid(gridRow, gridWeaponRows as GridWeaponRow[], gridSummonRows as GridSummonRow[]) : null
   };
 }
 
+function deriveProfileCounts(snapshot: {
+  characters: any[];
+  allWeaponsForOwnershipCounts: any[];
+  allSummonsForOwnershipCounts: any[];
+  grids: any[];
+  teams: any[];
+}) {
+  const isGridPopulated = (grid: any) => {
+    return (
+      grid.weapons.mainhand.length > 0 ||
+      grid.weapons.basic.length > 0 ||
+      grid.weapons.extra.length > 0 ||
+      grid.summons.main.length > 0 ||
+      grid.summons.friend.length > 0 ||
+      grid.summons.sub.length > 0 ||
+      grid.summons.sub_aura.length > 0
+    );
+  };
+
+  return {
+    total_owned_characters: snapshot.characters.filter((c) => c.is_owned).length,
+    total_owned_weapons: snapshot.allWeaponsForOwnershipCounts.filter((w) => w.is_owned).length,
+    total_owned_summons: snapshot.allSummonsForOwnershipCounts.filter((s) => s.is_owned).length,
+    grids_configured: snapshot.grids.filter(isGridPopulated).length,
+    grids_empty: snapshot.grids.filter((g) => !isGridPopulated(g)).length,
+    teams_complete: snapshot.teams.filter((t) => t.is_complete).length,
+    teams_incomplete: snapshot.teams.filter((t) => !t.is_complete).length
+  };
+}
+
+function buildExportProfile(
+  profileRow: typeof accountProfile.$inferSelect | null,
+  snapshot: {
+    characters: any[];
+    allWeaponsForOwnershipCounts: any[];
+    allSummonsForOwnershipCounts: any[];
+    grids: any[];
+    teams: any[];
+  }
+) {
+  return {
+    rank: profileRow?.rank ?? null,
+    default_mc_class: profileRow?.defaultMcClass ?? null,
+    master_level: profileRow?.masterLevel ?? null,
+    hard_mode_unlocked: Boolean(profileRow?.hardModeUnlocked ?? 0),
+    notes: profileRow?.notes ?? null,
+    derived: deriveProfileCounts(snapshot)
+  };
+}
+
 export async function buildRosterExport(db: AppDb, includeUnowned: boolean = false, includeCharacterDetails = false) {
-  const [allCharacters, weaponRows, summonRows] = await Promise.all([db.select().from(characters), db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, eq(weapons.id, weaponCopies.weaponId)), db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, eq(summons.id, summonCopies.summonId))]);
+  const [allCharacters, weaponRows, summonRows, profileRow, uniteRow, eternalsRows, evokersRows, sandboxZoneRows, proudQuestRows] = await Promise.all([
+    db.select().from(characters),
+    db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, eq(weapons.id, weaponCopies.weaponId)),
+    db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, eq(summons.id, summonCopies.summonId)),
+    db.select().from(accountProfile).limit(1).then((rows) => rows[0] ?? null),
+    db.select().from(uniteAndFight).limit(1).then((rows) => rows[0] ?? null),
+    db.select().from(eternals).orderBy(asc(eternals.id)).all(),
+    db.select().from(evokers).orderBy(asc(evokers.id)).all(),
+    db.select().from(sandboxZones).orderBy(asc(sandboxZones.id)).all(),
+    db.select().from(proudQuests).orderBy(asc(proudQuests.id)).all()
+  ]);
   const recurringTasks = await getRecurringTasks(db, { frequency: 'all', includeDisabled: false });
   const recurringByFrequency = { daily: recurringTasks.filter((task) => task.frequency === 'daily'), weekly: recurringTasks.filter((task) => task.frequency === 'weekly'), monthly: recurringTasks.filter((task) => task.frequency === 'monthly') };
-  let weaponsData = aggregateWeapons(weaponRows);
-  const totalWeaponsRegistry = weaponsData.length;
+
+  const allWeaponsAggregated = aggregateWeapons(weaponRows);
+  const totalWeaponsRegistry = allWeaponsAggregated.length;
+  let weaponsData = allWeaponsAggregated;
   if (!includeUnowned) weaponsData = weaponsData.filter((w) => w.is_owned);
   
-  let summonsData = aggregateSummons(summonRows);
-  const totalSummonsRegistry = summonsData.length;
+  const allSummonsAggregated = aggregateSummons(summonRows);
+  const totalSummonsRegistry = allSummonsAggregated.length;
+  let summonsData = allSummonsAggregated;
   if (!includeUnowned) summonsData = summonsData.filter((s) => s.is_owned);
 
   const [gridRows, allGridWeaponRows, allGridSummonRows, teamRows] = await Promise.all([
     db.select().from(grids).orderBy(asc(grids.element), asc(grids.name)),
-    db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).orderBy(gridWeapons.gridId, gridWeapons.slotType, gridWeapons.slotIndex),
-    db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).orderBy(gridSummons.gridId, gridSummons.slotType, gridSummons.slotIndex),
-    db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential }).from(teams).leftJoin(grids, eq(teams.gridId, grids.id)).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).orderBy(teams.element, teams.name, teamCharacters.slotIndex)
+    db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponCopyId: gridWeapons.weaponCopyId, keySkill2: gridWeapons.keySkill2, keySkill3: gridWeapons.keySkill3, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).orderBy(gridWeapons.gridId, gridWeapons.slotType, gridWeapons.slotIndex),
+    db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summonCopyId: gridSummons.summonCopyId, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).orderBy(gridSummons.gridId, gridSummons.slotType, gridSummons.slotIndex),
+    db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential, slotRole: teamCharacters.slotRole }).from(teams).leftJoin(grids, eq(teams.gridId, grids.id)).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).orderBy(teams.element, teams.name, teamCharacters.slotIndex)
   ]);
   const gridWeaponsByGridId = groupByGridId(allGridWeaponRows); const gridSummonsByGridId = groupByGridId(allGridSummonRows);
   const serializedGrids = gridRows.map((grid) => serializeGrid(grid, gridWeaponsByGridId.get(grid.id) ?? [], gridSummonsByGridId.get(grid.id) ?? []));
@@ -200,7 +305,7 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
     if (!teamsMap.has(row.team.id)) teamsMap.set(row.team.id, serializeTeam(row.team, row.grid, [], gridWeaponsByGridId.get(row.grid?.id ?? -1) ?? [], gridSummonsByGridId.get(row.grid?.id ?? -1) ?? []));
     if (row.character && row.slotIndex !== null) {
       teamsMap.get(row.team.id).characters.push(
-        serializeTeamCharacter({ slotIndex: row.slotIndex, isEssential: Boolean(row.isEssential), character: row.character })
+        serializeTeamCharacter({ slotIndex: row.slotIndex, isEssential: Boolean(row.isEssential), slotRole: row.slotRole, character: row.character })
       );
     }
   }
@@ -238,28 +343,65 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
     monthly_total: recurringByFrequency.monthly.length
   };
 
+  const serializedTeams = Array.from(teamsMap.values());
+  const profile = buildExportProfile(profileRow, {
+    characters: formattedCharacters,
+    allWeaponsForOwnershipCounts: allWeaponsAggregated,
+    allSummonsForOwnershipCounts: allSummonsAggregated,
+    grids: serializedGrids,
+    teams: serializedTeams
+  });
+
+  const formattedEternals = eternalsRows.map((row) => ({
+    name: row.name,
+    obtained: Boolean(row.obtained),
+    uncap_stage: row.uncapStage,
+    domain_weapon: Boolean(row.domainWeapon),
+    domain_weapon_flb: Boolean(row.domainWeaponFlb),
+    transcendence_stage: row.transcendenceStage
+  }));
+
+  const formattedEvokers = evokersRows.map((row) => ({
+    name: row.name,
+    obtained: Boolean(row.obtained),
+    uncap_stage: row.uncapStage,
+    domain_summon: Boolean(row.domainSummon),
+    providence_key_stage: row.providenceKeyStage
+  }));
+
+  const formattedSandboxZones = sandboxZoneRows.map((row) => ({
+    name: row.name,
+    element: row.element,
+    unlocked: Boolean(row.unlocked),
+    boss_cleared: Boolean(row.bossCleared),
+    host_materials_farmed: Boolean(row.hostMaterialsFarmed)
+  }));
+
+  const formattedProudQuests = proudQuestRows.map((row) => ({
+    name: row.name,
+    cleared: Boolean(row.cleared)
+  }));
+
   const buildPayload = (estimatedJsonBytes: number) => ({
     meta: {
-      schema_version: '1.0.0',
+      schema_version: EXPORT_SCHEMA_VERSION,
       export_type: 'full',
       generated_at: generatedAt,
       notes: 'Complete roster export'
     },
-    characters: formattedCharacters,
-    weapons: weaponsData,
-    summons: summonsData,
-    grids: gridsByElement,
-    teams: teamsByElement,
+    profile,
+    unite_and_fight: {
+      tier: uniteRow?.tier ?? null
+    },
+    eternals: formattedEternals,
+    evokers: formattedEvokers,
+    sandbox_zones: formattedSandboxZones,
+    proud_quests: formattedProudQuests,
     readiness_summary: {
       overall_status: aiExportChecks.every((check) => check.ready) && incompleteTeamsCount === 0 && emptyGridsCount === 0 ? 'ok' : 'warning',
       incomplete_teams_count: incompleteTeamsCount,
       empty_grids_count: emptyGridsCount,
       ai_export_checks: aiExportChecks
-    },
-    recurring_tasks: {
-      generated_at: generatedAt,
-      ...recurringByFrequency,
-      summary: recurringSummary
     },
     summary: {
       highlander_ready: highlanderReady,
@@ -273,6 +415,16 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
         total_summons_registry: totalSummonsRegistry,
         estimated_json_bytes: estimatedJsonBytes
       }
+    },
+    characters: formattedCharacters,
+    weapons: weaponsData,
+    summons: summonsData,
+    grids: gridsByElement,
+    teams: teamsByElement,
+    recurring_tasks: {
+      generated_at: generatedAt,
+      ...recurringByFrequency,
+      summary: recurringSummary
     }
   });
 
@@ -310,7 +462,7 @@ export async function buildOwnedCharactersExport(db: AppDb, includeCharacterDeta
 
   return {
     meta: {
-      schema_version: '1.0.0',
+      schema_version: EXPORT_SCHEMA_VERSION,
       generated_at: Date.now(),
       export_type: 'owned_characters',
       scope: 'owned-characters'
@@ -329,7 +481,7 @@ export async function buildElementCharactersExport(db: AppDb, element: CombatEle
 
   return {
     meta: {
-      schema_version: '1.0.0',
+      schema_version: EXPORT_SCHEMA_VERSION,
       generated_at: Date.now(),
       export_type: 'element_characters',
       scope: 'characters',
@@ -348,7 +500,7 @@ export async function buildElementTeamExport(db: AppDb, element: CombatElement) 
   const team = await buildTeamExport(db, element);
   return {
     meta: {
-      schema_version: '1.0.0',
+      schema_version: EXPORT_SCHEMA_VERSION,
       generated_at: Date.now(),
       export_type: 'element_team',
       scope: 'team',
@@ -390,6 +542,9 @@ export async function buildElementPackageExport(db: AppDb, element: CombatElemen
             stars: gridWeapons.stars,
             transcendenceLevel: gridWeapons.transcendenceLevel,
             augmentation: gridWeapons.augmentation,
+            weaponCopyId: gridWeapons.weaponCopyId,
+            keySkill2: gridWeapons.keySkill2,
+            keySkill3: gridWeapons.keySkill3,
             weaponId: gridWeapons.weaponId,
             weapon: weapons
           })
@@ -404,6 +559,7 @@ export async function buildElementPackageExport(db: AppDb, element: CombatElemen
             slotIndex: gridSummons.slotIndex,
             stars: gridSummons.stars,
             transcendenceLevel: gridSummons.transcendenceLevel,
+            summonCopyId: gridSummons.summonCopyId,
             summon: summons
           })
           .from(gridSummons)
@@ -433,7 +589,7 @@ export async function buildElementPackageExport(db: AppDb, element: CombatElemen
 
   return {
     meta: {
-      schema_version: '1.0.0',
+      schema_version: EXPORT_SCHEMA_VERSION,
       generated_at: Date.now(),
       export_type: 'element_package',
       scope: 'element',

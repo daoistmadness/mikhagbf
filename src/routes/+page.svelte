@@ -43,10 +43,11 @@
 
 	const quickActions = [
 		{ href: '/sync-tool', label: 'Sync', description: 'Refresh the catalog and local registry.' },
-		{ href: '/export', label: 'Export', description: 'Build an AI-ready roster payload.' },
+		{ href: '/advisor', label: 'AI Advisor', description: 'Get tailored roster advice from AI.' },
 		{ href: '/grids', label: 'New Grid', description: 'Open or create a grid by element.' },
 		{ href: '/roster/characters', label: 'Manage Roster', description: 'Update owned units and notes.' },
-		{ href: '/recurring-tasks', label: 'Recurring Tasks', description: 'Track daily, weekly, and monthly chores.' }
+		{ href: '/recurring-tasks', label: 'Recurring Tasks', description: 'Track daily, weekly, and monthly chores.' },
+		{ href: '/export', label: 'Raw Export', description: 'Build an AI-ready roster payload.' }
 	];
 
 	function setStatus(next: typeof status, message = '') {
@@ -194,13 +195,13 @@
 					<div>
 						<div class="flex items-center gap-2">
 							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">4</span>
-							<p class="font-bold text-sm text-base-content">Roster Analyst Export</p>
+							<p class="font-bold text-sm text-base-content">AI Advisor</p>
 						</div>
 						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
-							Generate highly compressed element packages or whole roster JSON bundles to build precise context prompts for AI roster analyst bots.
+							Select a tactical question, generate a context-aware prompt, and paste it into your preferred AI for instant roster advice.
 						</p>
 					</div>
-					<a href="/export" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Advisor Export →</a>
+					<a href="/advisor" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Go to Advisor →</a>
 				</div>
 			</div>
 		</div>
@@ -293,7 +294,7 @@
 							<div class="rounded-lg border border-dashed border-base-300 bg-base-200/20 px-4 py-5 text-sm text-base-content/70">
 								<p class="font-semibold text-base-content">No setup blockers found.</p>
 								<p class="mt-1">Generate an AI-ready export when you need advice.</p>
-								<a href="/export" class="btn btn-primary btn-sm mt-3 min-h-10">Go to Export</a>
+								<a href="/advisor" class="btn btn-primary btn-sm mt-3 min-h-10">AI Advisor</a>
 							</div>
 						{/each}
 					</div>

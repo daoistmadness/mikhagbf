@@ -105,7 +105,12 @@ describe('backup export', () => {
 		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('augmentation');
+		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('weapon_copy_id');
+		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('key_skill_2');
+		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('key_skill_3');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_summons')?.columns).toContain('transcendence_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'grid_summons')?.columns).toContain('summon_copy_id');
+		expect(BACKUP_TABLES.find((table) => table.name === 'team_characters')?.columns).toContain('slot_role');
 	});
 });
 
@@ -230,7 +235,7 @@ describe('backup restore safety', () => {
 		expect(batchCalls[0].some((statement) => statement.sql.includes('INSERT INTO "characters"'))).toBe(true);
 	});
 
-	test('schema version 5 backup round-trips transcendence_level and augmentation columns', async () => {
+	test('schema version 6 backup round-trips copy bindings, key fields, transcendence_level, and augmentation columns', async () => {
 		const backup = createBackup({
 			weapon_copies: [
 				{
@@ -265,9 +270,12 @@ describe('backup restore safety', () => {
 					slot_type: 'mainhand',
 					slot_index: 0,
 					weapon_id: 1,
+					weapon_copy_id: 1,
 					stars: 5,
 					transcendence_level: 3,
-					augmentation: 'Pendulum of Strength'
+					augmentation: 'Pendulum of Strength',
+					key_skill_2: 'Skill Cap',
+					key_skill_3: 'Stamina'
 				}
 			],
 			grid_summons: [
@@ -277,6 +285,7 @@ describe('backup restore safety', () => {
 					slot_type: 'main',
 					slot_index: 0,
 					summon_id: 1,
+					summon_copy_id: 1,
 					stars: 5,
 					transcendence_level: 2
 				}
@@ -300,11 +309,17 @@ describe('backup restore safety', () => {
 		expect(summonCopyInsert?.sql).toContain('"transcendence_level"');
 		expect(gridWeaponInsert?.sql).toContain('"transcendence_level"');
 		expect(gridWeaponInsert?.sql).toContain('"augmentation"');
+		expect(gridWeaponInsert?.sql).toContain('"weapon_copy_id"');
+		expect(gridWeaponInsert?.sql).toContain('"key_skill_2"');
+		expect(gridWeaponInsert?.sql).toContain('"key_skill_3"');
 		expect(gridSummonInsert?.sql).toContain('"transcendence_level"');
+		expect(gridSummonInsert?.sql).toContain('"summon_copy_id"');
 		expect(weaponCopyInsert?.args).toContain(3);
 		expect(summonCopyInsert?.args).toContain(2);
 		expect(gridWeaponInsert?.args).toContain(3);
 		expect(gridWeaponInsert?.args).toContain('Pendulum of Strength');
+		expect(gridWeaponInsert?.args).toContain('Skill Cap');
+		expect(gridWeaponInsert?.args).toContain('Stamina');
 		expect(gridSummonInsert?.args).toContain(2);
 	});
 });

@@ -2,15 +2,17 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { apiError } from '$lib/server/api-response';
-import { characters, elements, grids, gridWeapons, teamCharacters, teams, teamTypes, weapons } from '../../../../schema';
+import { characters, elements, grids, gridWeapons, teamCharacterSlotRoles, teamCharacters, teams, teamTypes, weapons } from '../../../../schema';
 
 type Element = (typeof elements)[number];
 type TeamType = (typeof teamTypes)[number];
+type TeamCharacterSlotRole = (typeof teamCharacterSlotRoles)[number];
 
 type TeamCharacterPayload = {
   characterId?: number | null;
   slotIndex?: number;
   isEssential?: boolean;
+  slotRole?: string;
 };
 
 type TeamPayload = {
@@ -33,6 +35,12 @@ function isValidElement(value: unknown): value is Element {
 
 function isValidTeamType(value: unknown): value is TeamType {
   return typeof value === 'string' && teamTypes.includes(value as TeamType);
+}
+
+function normalizeSlotRole(value: unknown): TeamCharacterSlotRole | null {
+  if (value === undefined || value === null || value === '') return 'Standard';
+  if (typeof value !== 'string' || !teamCharacterSlotRoles.includes(value as any)) return null;
+  return value as TeamCharacterSlotRole;
 }
 
 async function readJson<T>(request: Request): Promise<T | null> {
@@ -66,14 +74,20 @@ async function replaceTeamCharacters(
 ): Promise<Response | null> {
   if (!slots) return null;
 
-  const normalized = slots
-    .filter((slot) => slot.characterId !== null && slot.characterId !== undefined)
-    .map((slot) => ({
+  const normalized = [] as (typeof teamCharacters.$inferInsert)[];
+  for (const slot of slots) {
+    if (slot.characterId === null || slot.characterId === undefined) continue;
+    const slotRole = normalizeSlotRole(slot.slotRole);
+    normalized.push({
       teamId,
       characterId: Number(slot.characterId),
       slotIndex: Number(slot.slotIndex),
-      isEssential: Boolean(slot.isEssential)
-    }));
+      isEssential: Boolean(slot.isEssential),
+      slotRole: slotRole ?? undefined
+    });
+  }
+  const invalidSlotRole = normalized.some((slot) => slot.slotRole === undefined);
+  if (invalidSlotRole) return apiError(400, 'VALIDATION_ERROR', '"slotRole" must be Standard, Sacrifice, or Swap Target.');
 
   const seenSlots = new Set<number>();
   const seenCharacters = new Set<number>();
@@ -112,7 +126,8 @@ async function getTeams(db: ReturnType<typeof getDb>, element?: string | null) {
       grid: grids,
       character: characters,
       slotIndex: teamCharacters.slotIndex,
-      isEssential: teamCharacters.isEssential
+      isEssential: teamCharacters.isEssential,
+      slotRole: teamCharacters.slotRole
     })
     .from(teams)
     .leftJoin(grids, eq(teams.gridId, grids.id))
@@ -154,6 +169,7 @@ async function getTeams(db: ReturnType<typeof getDb>, element?: string | null) {
       teamMap.get(row.team.id).characters.push({
         slotIndex: row.slotIndex,
         isEssential: row.isEssential,
+        slotRole: row.slotRole ?? 'Standard',
         character: row.character
       });
     }

@@ -8,6 +8,8 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
+	const CLEAR_COPY_STATE_CONFIRMATION = 'DELETE ALL ACCOUNT COPY STATE';
+	const SEED_DUMMY_DATA_CONFIRMATION = 'SEED DUMMY TEST DATA';
 
 	type TableStatus = {
 		name: string;
@@ -63,6 +65,13 @@
 	let destructiveAccepted = false;
 	let lastRestore: RestoreResponse | null = null;
 	let fileInput: HTMLInputElement;
+	let resetConfirmationText = '';
+	let resetAccepted = false;
+	let resetting = false;
+	let seedConfirmationText = '';
+	let seedAccepted = false;
+	let seeding = false;
+	let lastResetAction: 'clear' | 'seed' | null = null;
 
 	$: sortedTables = backupStatus?.tables ?? [];
 	$: selectedBackupCounts = selectedBackup?.summary?.table_counts ?? null;
@@ -75,6 +84,16 @@
 		confirmationText === RESTORE_CONFIRMATION &&
 		destructiveAccepted &&
 		!importing;
+	$: canResetCopyState =
+		resetAccepted &&
+		resetConfirmationText === CLEAR_COPY_STATE_CONFIRMATION &&
+		!resetting &&
+		!seeding;
+	$: canSeedDummyData =
+		seedAccepted &&
+		seedConfirmationText === SEED_DUMMY_DATA_CONFIRMATION &&
+		!resetting &&
+		!seeding;
 
 	onMount(loadStatus);
 
@@ -191,6 +210,46 @@
 		}
 	}
 
+	async function runResetAction(action: 'clear' | 'seed') {
+		const confirmation = action === 'clear' ? resetConfirmationText : seedConfirmationText;
+		if (action === 'clear' && !canResetCopyState) return;
+		if (action === 'seed' && !canSeedDummyData) return;
+
+		if (action === 'clear') {
+			resetting = true;
+			setMutationStatus('saving', 'Clearing account copy-state data.');
+		} else {
+			seeding = true;
+			setMutationStatus('saving', 'Seeding Wind Omega dummy test data.');
+		}
+		lastResetAction = null;
+
+		try {
+			await apiFetch('/api/backup/reset', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ action, confirmation })
+			});
+
+			lastResetAction = action;
+			if (action === 'clear') {
+				resetConfirmationText = '';
+				resetAccepted = false;
+				setMutationStatus('success', 'Account copy-state data cleared.');
+			} else {
+				seedConfirmationText = '';
+				seedAccepted = false;
+				setMutationStatus('success', 'Wind Omega dummy test data seeded.');
+			}
+			await loadStatus();
+		} catch (err: any) {
+			setMutationStatus('error', err.message || 'Database reset operation failed.');
+		} finally {
+			resetting = false;
+			seeding = false;
+		}
+	}
+
 	function clearSelectedBackup() {
 		selectedBackup = null;
 		selectedBackupText = '';
@@ -230,7 +289,7 @@
 		if (backup?.meta?.backup_type !== 'mikhagbf_d1_full_backup') {
 			return 'This file is not a Mikhagbf full database backup.';
 		}
-		if (backup?.meta?.schema_version !== 4) {
+		if (backup?.meta?.schema_version !== 6) {
 			return 'This backup schema version is not supported by this app.';
 		}
 		if (!backup.tables || typeof backup.tables !== 'object') {
@@ -455,12 +514,113 @@
 		</div>
 	</section>
 
+	<section class="grid gap-6 lg:grid-cols-2">
+		<div class="card border border-error/30 bg-base-100 shadow-sm">
+			<div class="card-body gap-4 p-5">
+				<div>
+					<h2 class="card-title text-lg text-error">Clear Copy-State Data</h2>
+					<p class="mt-1 text-sm leading-relaxed text-base-content/70">
+						Deletes owned weapon and summon copies, grids, teams, grid slots, team slots, recurring task progress, recurring task customizations, and profile/progression state. Character, weapon, summon, and recurring task registries are preserved.
+					</p>
+				</div>
+
+				<div class="alert alert-error items-start text-sm">
+					<p>
+						This does not create a backup. Export a full database backup first if you may need to recover current copy-state data.
+					</p>
+				</div>
+
+				<label class="form-control">
+					<span class="label pb-1 text-sm font-semibold">Confirmation phrase</span>
+					<input
+						type="text"
+						class="input input-bordered min-h-11 font-mono text-sm"
+						placeholder={CLEAR_COPY_STATE_CONFIRMATION}
+						bind:value={resetConfirmationText}
+						disabled={resetting || seeding}
+					/>
+				</label>
+
+				<label class="flex min-h-11 items-start gap-3 rounded-md border border-error/20 bg-error/5 p-3 text-sm">
+					<input
+						type="checkbox"
+						class="checkbox checkbox-error mt-0.5"
+						bind:checked={resetAccepted}
+						disabled={resetting || seeding}
+					/>
+					<span class="text-error-content font-medium">
+						I understand this clears account copy-state data and resets profile/progression flags without deleting canonical registry rows.
+					</span>
+				</label>
+
+				<button type="button" class="btn btn-error min-h-11 w-full" on:click={() => runResetAction('clear')} disabled={!canResetCopyState}>
+					{resetting ? 'Clearing...' : 'Clear Copy-State Data'}
+				</button>
+			</div>
+		</div>
+
+		<div class="card border border-primary/30 bg-base-100 shadow-sm">
+			<div class="card-body gap-4 p-5">
+				<div>
+					<h2 class="card-title text-lg text-primary">Seed Wind Omega Test Grid</h2>
+					<p class="mt-1 text-sm leading-relaxed text-base-content/70">
+						First clears account copy-state data, then creates the deterministic Wind Omega fixture for simulator testing: Yamato setup, Yurius, Narmaya (Grand), Seofon, Estarriola, Katzelia, Opus 250, Joyeuse, Seven-Star Sword, and Tiamat Omega 250.
+					</p>
+				</div>
+
+				<div class="alert alert-info items-start text-sm">
+					<p>
+						This fixture is for local testing and tactical-engine QA. It intentionally overwrites current copy-state data before inserting the dummy grid and team.
+					</p>
+				</div>
+
+				<label class="form-control">
+					<span class="label pb-1 text-sm font-semibold">Confirmation phrase</span>
+					<input
+						type="text"
+						class="input input-bordered min-h-11 font-mono text-sm"
+						placeholder={SEED_DUMMY_DATA_CONFIRMATION}
+						bind:value={seedConfirmationText}
+						disabled={resetting || seeding}
+					/>
+				</label>
+
+				<label class="flex min-h-11 items-start gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
+					<input
+						type="checkbox"
+						class="checkbox checkbox-primary mt-0.5"
+						bind:checked={seedAccepted}
+						disabled={resetting || seeding}
+					/>
+					<span class="font-medium">
+						I understand this replaces current account copy-state data with deterministic dummy simulator data.
+					</span>
+				</label>
+
+				<button type="button" class="btn btn-primary min-h-11 w-full" on:click={() => runResetAction('seed')} disabled={!canSeedDummyData}>
+					{seeding ? 'Seeding...' : 'Seed Dummy Test Data'}
+				</button>
+			</div>
+		</div>
+	</section>
+
 	{#if lastRestore}
 		<section class="alert alert-success items-start text-sm" role="status">
 			<div>
 				<p class="font-bold">Restore completed.</p>
 				<p>
 					Restored {formatNumber(lastRestore.total_rows)} rows from backup generated {formatDate(lastRestore.backup_generated_at)}.
+				</p>
+			</div>
+		</section>
+	{/if}
+
+	{#if lastResetAction}
+		<section class="alert alert-success items-start text-sm" role="status">
+			<div>
+				<p class="font-bold">{lastResetAction === 'clear' ? 'Copy-state data cleared.' : 'Dummy test data seeded.'}</p>
+				<p>
+					Current table counts have been refreshed.
 				</p>
 			</div>
 		</section>

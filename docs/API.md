@@ -49,11 +49,43 @@ Validation failures may include an optional `issues` array with structured valid
 - `GET /api/grids?element=[element]` - List grids for an element (includes `highlanderEnabled` and `highlanderReason`).
 - `GET /api/grids/[element]?grid_id=[id]` - Get details of a specific grid (includes `highlanderEnabled` and `highlanderReason`).
 - `POST /api/grids` - Create a new grid (accepts optional `highlanderEnabled` and `highlanderReason`).
-- `POST /api/grids/[element]` - Upsert or clear a grid weapon/summon slot. Slot payloads accept `stars` and optional `transcendence_level`.
+- `POST /api/grids/[element]` - Upsert or clear a grid weapon/summon slot. Slot payloads accept `stars` and optional `transcendence_level`. Weapon slots also accept optional `weaponCopyId`, `keySkill2`, and `keySkill3`; summon slots accept optional `summonCopyId`.
 - `PUT /api/grids/[element]` - Update grid metadata (accepts `highlanderEnabled` and `highlanderReason`).
 - `DELETE /api/grids/[element]` - Delete a grid.
 - `GET /api/teams` - List teams.
-- `POST /api/teams` - Save/Update team (binds characters to grid).
+- `POST /api/teams` - Save/Update team (binds characters to grid). Character slot payloads accept optional `slotRole` values: `Standard`, `Sacrifice`, or `Swap Target`.
+
+### Account Profile
+
+- `GET /api/profile` — Returns the current stored account profile. Always returns `200`. If no profile row exists, returns a default shape with null stored fields and `hard_mode_unlocked: false`.
+- `PUT /api/profile` — Upserts stored profile fields. All fields are optional; omitted fields are not overwritten on an existing row. Returns the full updated profile shape on success.
+
+Fields: `rank` (integer or null, min 1), `default_mc_class` (string or null, max 64), `master_level` (integer 0–30 or null), `hard_mode_unlocked` (boolean), `notes` (string or null, max 500). `updated_at` is server-managed (Unix ms) and is never accepted from the client.
+
+### Unite & Fight
+
+- `GET /api/unite-and-fight` — Returns the current stored Unite & Fight tier. Always returns `200`. If no row exists, returns `{ "tier": null, "updated_at": null }`.
+- `PUT /api/unite-and-fight` — Upserts the Unite & Fight tier. Returns the full updated shape on success.
+
+Fields: `tier` (string or null). Valid tier values are `'Tier 1'`, `'Tier 2'`, `'Tier 3'`, `'Tier 4'`, or `'Nightmare'`. Passing `null` clears the tier. `updated_at` is server-managed (Unix ms) and is never accepted from the client.
+
+### Eternals
+
+- `GET /api/eternals` — Returns all 12 Eternal progression rows ordered by canonical seed order. Always returns `200`. Rows are pre-seeded by migration; if somehow absent, returns an empty array.
+- `PUT /api/eternals/:name` — Upserts progression fields for a single Eternal by name. `:name` must match a canonical Eternal name exactly (URL-encoded). Returns the full updated row on success.
+
+Fields (all optional on `PUT`): `obtained` (boolean), `uncap_stage` (integer 0–5), `domain_weapon` (boolean), `domain_weapon_flb` (boolean), `transcendence_stage` (integer; valid values: `0`, `515`, `520`, `525`, `530`, `535`). `updated_at` is server-managed (Unix ms) and is never accepted from the client.
+
+Singleton enforcement: rows are seeded at migration time keyed by name. Updates use `onConflictDoUpdate` on the primary key.
+
+### Evokers
+
+- `GET /api/evokers` — Returns all 10 Evoker progression rows ordered by canonical seed order. Always returns `200`. Rows are pre-seeded by migration; if somehow absent, returns an empty array.
+- `PUT /api/evokers/:name` — Upserts progression fields for a single Evoker by name. `:name` must match a canonical Evoker name exactly (URL-encoded). Returns the full updated row on success.
+
+Fields (all optional on `PUT`): `obtained` (boolean), `uncap_stage` (integer 0–5), `domain_summon` (boolean), `providence_key_stage` (integer 0–6). `updated_at` is server-managed (Unix ms) and is never accepted from the client.
+
+Singleton enforcement: rows are seeded at migration time keyed by name. Updates use `onConflictDoUpdate` on the primary key.
 
 ## 2. Services
 
@@ -135,11 +167,16 @@ Returns a JSON representation of the player's account. The default payload is op
 - **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
 - **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
 
-**Schema Version:** `1.0.0`
+**Schema Version:** `1.5.0`
 
 #### Key Object Structures
 
 - **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, and important `notes` regarding interpreting the payload.
+- **`profile`**: Stored account context plus derived account-size/progression counts for downstream AI advisors. This key appears after `meta` and before `readiness_summary`. Stored fields include `rank`, `default_mc_class`, `master_level`, `hard_mode_unlocked`, and `notes`. `profile.derived` values are computed from the same export snapshot as the rest of the payload, so they are internally consistent with the exported data but should not be treated as separate live database counts.
+- **`unite_and_fight`**: Stored Unite & Fight tier representation for downstream AI advisors. This key appears after `profile` and before `eternals`. Structure: `{ "tier": string | null }`. The `updated_at` timestamp is intentionally omitted from the export payload.
+- **`eternals`**: Array of 12 Eternal progression objects in canonical seed order. Boolean fields (`obtained`, `domain_weapon`, `domain_weapon_flb`) are serialized as booleans; `transcendence_stage` is an integer. `id` and `updated_at` are intentionally omitted. This key appears after `unite_and_fight` and before `evokers`.
+- **`evokers`**: Array of 10 Evoker progression objects in canonical seed order. Boolean fields (`obtained`, `domain_summon`) are serialized as booleans; `uncap_stage` and `providence_key_stage` are integers. `id` and `updated_at` are intentionally omitted. This key appears after `eternals` and before `sandbox_zones`.
+- **`sandbox_zones` / `proud_quests`**: Progression trackers for Replicard Sandbox and Proud free quest clear state. These keys appear after `evokers` and before `readiness_summary`.
 - **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, a derived `overall_status`, and AI export checks generated from the exported account state.
 - **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`.
 - **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case.
@@ -151,6 +188,8 @@ Returns a JSON representation of the player's account. The default payload is op
 - **`grids`**: Object keyed by element (for example `grids.Fire`, `grids.Water`). Lists weapons/summons grouped by slot.
   - Grid weapon and summon slots include `stars` and `transcendence_level`; `transcendence_level` is distinct from uncap stars and ranges from 0 to 5.
   - Grid weapon slots also include a nullable string `augmentation` field containing the name of any attached Pendulums, Gauph Keys, or Transcendence Keys.
+  - Grid weapon slots include `weapon_copy_id`, `key_skill_2`, and `key_skill_3`. Copy IDs bind slots to exact inventory copies when available; key fields are structured Dark Opus, Draconic, or Ultima key metadata.
+  - Grid summon slots include `summon_copy_id` when the slot is bound to an exact inventory copy.
   - `highlander`: Object containing `enabled: boolean` (authoritative) and `reason: string | null`. Evaluates duplicate weapon names and readiness metrics **only** when `enabled` is `true`. If `enabled` is `false`, it returns a clean `{ "enabled": false }` state.
 - **`teams`**: Object keyed by element.
   - `id`: Numeric team ID.
@@ -159,9 +198,9 @@ Returns a JSON representation of the player's account. The default payload is op
   - `missing_setup`: Array of strings explaining why `is_complete` is false.
   - `linked_grid_id`: ID of the linked grid, if any.
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
-  - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, and `is_essential`.
+  - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, `is_essential`, and `slot_role`.
 - **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
-- **Deprecated summary buckets**: The export no longer emits special category arrays such as `grand_characters`, `eternals`, `evokers`, `providence_summons`, or `revans_weapons`. These were placeholder fields and are intentionally not part of the authoritative export contract.
+- **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `1.5.0`; they appear as first-class progression arrays before `readiness_summary`.
 
 ### Database Backup (`/backup`)
 
@@ -172,8 +211,29 @@ This backup system is separate from `/api/export/roster`. The roster export is o
 - `GET /api/backup/status` - Returns current table counts and backup schema metadata.
 - `GET /api/backup/export` - Downloads a full JSON backup containing all managed database tables.
 - `POST /api/backup/import` - Restores a full database backup into the current environment.
+- `POST /api/backup/reset` - Clears account copy-state data or clears and seeds deterministic Wind Omega test data.
 
 Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, and explicit restore confirmation. It is not a merge/import tool.
+
+`POST /api/backup/reset` accepts:
+
+```json
+{
+  "action": "clear",
+  "confirmation": "DELETE ALL ACCOUNT COPY STATE"
+}
+```
+
+or:
+
+```json
+{
+  "action": "seed",
+  "confirmation": "SEED DUMMY TEST DATA"
+}
+```
+
+`clear` deletes copy-state/user setup tables (`weapon_copies`, `summon_copies`, grids, teams, recurring task status/customization rows) and resets profile/progression flags while preserving canonical character, weapon, summon, and recurring task template registries. `seed` performs the same clear first, then inserts the deterministic Wind Omega test fixture for local simulator QA.
 
 ### Recurring Tasks
 - `GET /api/recurring-tasks`
@@ -181,6 +241,8 @@ Restore is destructive: `/api/backup/import` performs a full database overwrite 
 - `POST /api/recurring-tasks/[template_id]/uncomplete`
 - `POST /api/recurring-tasks/[template_id]/skip`
 - `PUT /api/recurring-tasks/[template_id]/customize`
+
+Default recurring templates include 2026-era daily high-rank chores for Magna II Pro skips, Revans progression hosts, and Replicard Sandbox AAP/luster farming.
 
 ## 3. Data Standards
 

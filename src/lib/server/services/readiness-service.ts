@@ -27,6 +27,31 @@ function isHighlanderRelevant(name: string, category: string) {
   return /caim|highlander/i.test(`${name} ${category}`);
 }
 
+function auraMismatchWarning(
+  gridName: string,
+  weaponSlots: typeof gridWeapons.$inferSelect[],
+  summonSlots: typeof gridSummons.$inferSelect[],
+  weaponsById: Map<number, typeof weapons.$inferSelect>,
+  summonsById: Map<number, typeof summons.$inferSelect>
+) {
+  const boostableSlots = weaponSlots.filter((slot) => slot.slotType === 'basic' || slot.slotType === 'extra');
+  const seriesCounts = { Omega: 0, Primal: 0 };
+  for (const slot of boostableSlots) {
+    const series = weaponsById.get(slot.weaponId)?.series;
+    if (series === 'Omega' || series === 'Primal') seriesCounts[series]++;
+  }
+
+  const mainSummon = summonSlots.find((slot) => slot.slotType === 'main');
+  const mainSeries = mainSummon ? summonsById.get(mainSummon.summonId)?.series : null;
+  if (mainSeries !== 'Omega' && mainSeries !== 'Primal') return null;
+
+  const mismatchedSeries = mainSeries === 'Omega' ? 'Primal' : 'Omega';
+  const mismatchCount = seriesCounts[mismatchedSeries];
+  if (mismatchCount < 3) return null;
+
+  return `${gridName} aura mismatch: ${mismatchCount} ${mismatchedSeries} weapons receive no boost from ${mainSeries} main summon.`;
+}
+
 function stateFromWarnings(warnings: any[], setupWarnings: any[], hasGrid: boolean, hasTeam: boolean): ReadinessState {
   if (warnings.length > 0) return 'Warning';
   if (!hasGrid || !hasTeam) return 'Incomplete';
@@ -65,6 +90,8 @@ export async function buildReadinessReport(db: AppDb) {
   const gridsById = new Map(gridRows.map((grid) => [grid.id, grid]));
   const weaponCopySet = new Set(weaponCopyRows.map((copy) => copyKey(copy.weaponId, copy.stars, copy.transcendenceLevel)));
   const summonCopySet = new Set(summonCopyRows.map((copy) => copyKey(copy.summonId, copy.stars, copy.transcendenceLevel)));
+  const weaponCopiesById = new Map(weaponCopyRows.map((copy) => [copy.id, copy]));
+  const summonCopiesById = new Map(summonCopyRows.map((copy) => [copy.id, copy]));
 
   const weaponCopyCountsByElement = new Map<string, number>();
   for (const copy of weaponCopyRows) {
@@ -135,21 +162,43 @@ export async function buildReadinessReport(db: AppDb) {
         if (!weaponsById.get(slot.weaponId)?.isHighlanderEligible) hasIneligibleHighlanderWeapon = true;
       }
 
-      const missingWeaponCopies = weaponSlots
-        .filter((slot) => !weaponCopySet.has(copyKey(slot.weaponId, slot.stars, slot.transcendenceLevel)))
+      const unboundWeaponCopies = weaponSlots
+        .filter((slot) => !slot.weaponCopyId)
         .map((slot) => weaponsById.get(slot.weaponId)?.name ?? `Weapon ${slot.weaponId}`);
+      const mismatchedWeaponCopies = weaponSlots
+        .filter((slot) => {
+          if (!slot.weaponCopyId) return false;
+          const copy = weaponCopiesById.get(slot.weaponCopyId);
+          return !copy || copy.weaponId !== slot.weaponId || copy.stars !== slot.stars || copy.transcendenceLevel !== slot.transcendenceLevel;
+        })
+        .map((slot) => weaponsById.get(slot.weaponId)?.name ?? `Weapon ${slot.weaponId}`);
+      const missingWeaponCopies = weaponSlots
+        .filter((slot) => !slot.weaponCopyId && !weaponCopySet.has(copyKey(slot.weaponId, slot.stars, slot.transcendenceLevel)))
+        .map((slot) => weaponsById.get(slot.weaponId)?.name ?? `Weapon ${slot.weaponId}`);
+      const mismatchedSummonCopies = summonSlots
+        .filter((slot) => {
+          if (!slot.summonCopyId) return false;
+          const copy = summonCopiesById.get(slot.summonCopyId);
+          return !copy || copy.summonId !== slot.summonId || copy.stars !== slot.stars || copy.transcendenceLevel !== slot.transcendenceLevel;
+        })
+        .map((slot) => summonsById.get(slot.summonId)?.name ?? `Summon ${slot.summonId}`);
       const missingSummonCopies = summonSlots
-        .filter((slot) => !summonCopySet.has(copyKey(slot.summonId, slot.stars, slot.transcendenceLevel)))
+        .filter((slot) => !slot.summonCopyId && !summonCopySet.has(copyKey(slot.summonId, slot.stars, slot.transcendenceLevel)))
         .map((slot) => summonsById.get(slot.summonId)?.name ?? `Summon ${slot.summonId}`);
       const duplicateNames = Array.from(duplicateIds).map((id) => weaponsById.get(id)?.name ?? `Weapon ${id}`);
       const highlanderRelevant = isHighlanderRelevant(grid.name, grid.category);
       const highlanderValid = highlanderSlots.length > 0 && duplicateIds.size === 0 && !hasIneligibleHighlanderWeapon;
       const gridWarnings: string[] = [];
+      const auraWarning = auraMismatchWarning(grid.name, weaponSlots, summonSlots, weaponsById, summonsById);
 
       if (weaponSlots.length === 0) gridWarnings.push(`${grid.name} has no weapons assigned.`);
       if (summonSlots.length === 0) gridWarnings.push(`${grid.name} has no summons assigned.`);
+      if (unboundWeaponCopies.length > 0) gridWarnings.push(`${grid.name} uses weapon slots without linked inventory copies: ${unboundWeaponCopies.join(', ')}.`);
+      if (mismatchedWeaponCopies.length > 0) gridWarnings.push(`${grid.name} uses weapon copy bindings that no longer match the slot state: ${mismatchedWeaponCopies.join(', ')}.`);
       if (missingWeaponCopies.length > 0) gridWarnings.push(`${grid.name} uses weapon copy states that are not recorded: ${missingWeaponCopies.join(', ')}.`);
+      if (mismatchedSummonCopies.length > 0) gridWarnings.push(`${grid.name} uses summon copy bindings that no longer match the slot state: ${mismatchedSummonCopies.join(', ')}.`);
       if (missingSummonCopies.length > 0) gridWarnings.push(`${grid.name} uses summon copy states that are not recorded: ${missingSummonCopies.join(', ')}.`);
+      if (auraWarning) gridWarnings.push(auraWarning);
       if (highlanderRelevant && !highlanderValid) {
         if (duplicateNames.length > 0) gridWarnings.push(`${grid.name} has duplicate Highlander weapons: ${duplicateNames.join(', ')}.`);
         if (hasIneligibleHighlanderWeapon) gridWarnings.push(`${grid.name} includes weapons not marked Highlander eligible.`);
@@ -158,7 +207,7 @@ export async function buildReadinessReport(db: AppDb) {
 
       const gridEditHref = `/grids/${grid.element}?grid_id=${grid.id}`;
       for (const warning of gridWarnings) {
-        if (warning.includes('not recorded') || warning.includes('duplicate') || warning.includes('not marked')) warnings.push({ message: warning, fixHref: gridEditHref });
+        if (warning.includes('not recorded') || warning.includes('linked inventory') || warning.includes('bindings') || warning.includes('duplicate') || warning.includes('not marked') || warning.includes('aura mismatch')) warnings.push({ message: warning, fixHref: gridEditHref });
         else setupWarnings.push({ message: warning, fixHref: gridEditHref });
       }
 
@@ -173,6 +222,7 @@ export async function buildReadinessReport(db: AppDb) {
         highlanderRelevant,
         highlanderValid,
         duplicateHighlanderWeapons: duplicateNames,
+        unboundWeaponCopyStates: unboundWeaponCopies,
         missingWeaponCopyStates: missingWeaponCopies,
         missingSummonCopyStates: missingSummonCopies,
         warnings: gridWarnings

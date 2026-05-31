@@ -1,0 +1,28 @@
+import { type RequestHandler } from '@sveltejs/kit';
+import { getDb } from '$lib/db';
+import { apiError, apiOk } from '$lib/server/api-response';
+import { evokers } from '../../../../schema';
+
+type EvokerSelect = typeof evokers.$inferSelect;
+
+export function _serializeEvokerRow(row: EvokerSelect) {
+	return {
+		name: row.name,
+		obtained: Boolean(row.obtained),
+		uncap_stage: row.uncapStage,
+		domain_summon: Boolean(row.domainSummon),
+		providence_key_stage: row.providenceKeyStage,
+		updated_at: row.updatedAt
+	};
+}
+
+export const GET: RequestHandler = async ({ platform }) => {
+	const env = platform?.env;
+	if (!env?.DB) {
+		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
+	}
+
+	const db = getDb(env);
+	const rows = await db.select().from(evokers).orderBy(evokers.id).all();
+	return apiOk(rows.map(_serializeEvokerRow));
+};

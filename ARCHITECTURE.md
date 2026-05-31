@@ -87,10 +87,34 @@ The application focuses on being a compact source of truth for downstream agents
 - registry timestamps are intentionally omitted from exported objects
 - `summary.payload_stats` provides export size and count guidance
 - teams expose `is_complete`, `missing_setup`, structured `mc`, and explicit character positions
+- grid slots can expose exact inventory copy bindings plus structured Opus/Draconic key fields
+- team character slots expose tactical role tags for Evoker sacrifice and swap setups
+
+### 3.6.1 Readiness Validation
+
+The readiness engine checks whether grid slot copy bindings still match owned inventory copy state. It also surfaces high-level Magna/Omega versus Primal aura mismatches when a grid's basic/extra weapon pool is dominated by one boost series but the main summon is the opposite series.
+
+### 3.6.2 Conservative Omen Simulation
+
+The Track 1 omen simulator lives under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`. It uses curated raid profiles and deterministic roster/export diagnostics only. It must not invent weapon coefficients, summon aura values, base attack values, HP totals, or damage caps from names or series labels. When current schema data cannot prove a damage or survival threshold, the simulator returns a conditional/unprovable result instead of a numeric pass.
+
+Siete HL is modeled as a Wind raid for Fire attackers with a universal 77,777,777 damage omen cancel and a 10% Carro Magnifico survival check for 77,777 plain damage to all allies.
+
+### 3.6.3 Material & Farming Planner
+
+The Track 2 farming planner lives under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`. It is a client-side calculation engine: it reads weapon copy state already loaded by roster/grid views, compares it against a curated recipe catalog, and cross-references linked material drops against recurring task slugs. It does not add tables or persist generated plans.
+
+Recipe entries must be exact enough to verify against source pages. Unsupported upgrade spans return explicit unsupported-step messages instead of fabricated material totals. The initial catalog covers verified Dark Opus 5★, Dark Opus Stage 5 transcendence, Sette di Spade 4★, and Omega Rebirth 4★ material steps.
 
 ### 3.7 Consolidated Task Tracking
 
 To reduce architectural complexity, the legacy `routine` system has been retired in favor of the **Recurring Tasks** system. This system is period-aware (Daily/Weekly/Monthly) and optimized for both UI tracking and AI agent consumption.
+
+The default daily set includes modern high-rank chores for Magna II Pro skips, Revans progression hosts, and Replicard Sandbox AAP/luster farming.
+
+### 3.7.1 Backup Reset & Test Seed Utilities
+
+The backup area includes explicit-confirmation admin flows for clearing account copy-state data and seeding a deterministic Wind Omega simulator fixture. These flows live behind `POST /api/backup/reset` and preserve canonical character, weapon, summon, and recurring task template registries. Clear operations delete owned copy state, grids, teams, task completion/customization rows, and reset profile/progression flags. Seed operations run the same clear first, then insert the Wind Omega test grid, team, owned character flags, copy rows, and summon copy used for local simulator QA.
 
 ### 3.8 DaisyUI Modernization & Design System
 

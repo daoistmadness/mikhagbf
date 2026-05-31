@@ -1,0 +1,29 @@
+import { type RequestHandler } from '@sveltejs/kit';
+import { getDb } from '$lib/db';
+import { apiError, apiOk } from '$lib/server/api-response';
+import { eternals } from '../../../../schema';
+
+type EternalSelect = typeof eternals.$inferSelect;
+
+export function _serializeEternalRow(row: EternalSelect) {
+	return {
+		name: row.name,
+		obtained: Boolean(row.obtained),
+		uncap_stage: row.uncapStage,
+		domain_weapon: Boolean(row.domainWeapon),
+		domain_weapon_flb: Boolean(row.domainWeaponFlb),
+		transcendence_stage: row.transcendenceStage,
+		updated_at: row.updatedAt
+	};
+}
+
+export const GET: RequestHandler = async ({ platform }) => {
+	const env = platform?.env;
+	if (!env?.DB) {
+		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
+	}
+
+	const db = getDb(env);
+	const rows = await db.select().from(eternals).orderBy(eternals.id).all();
+	return apiOk(rows.map(_serializeEternalRow));
+};

@@ -32,6 +32,11 @@ const PRIMARY_ROUTES = [
 		stableText: 'Run Audit'
 	},
 	{
+		path: '/advisor',
+		heading: /AI Roster Advisor/i,
+		stableText: 'Select a Tactical Question'
+	},
+	{
 		path: '/export',
 		heading: /Export and prompt builder/i,
 		stableText: 'Generate Export JSON'
@@ -40,6 +45,11 @@ const PRIMARY_ROUTES = [
 		path: '/backup',
 		heading: /^Database Backup$/i,
 		stableText: 'Restore Full Database Backup'
+	},
+	{
+		path: '/profile',
+		heading: /^Account Profile$/i,
+		stableText: 'Edit Account Details'
 	}
 ] as const;
 
@@ -127,7 +137,8 @@ test('app shell loads with stable navigation', async ({ page }) => {
 	await expect(page.locator('aside').getByRole('link', { name: 'Characters', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Grids', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Teams', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'AI Export', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'AI Advisor', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Raw Export', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Database Backup', exact: true })).toBeVisible();
 });
 
@@ -317,4 +328,95 @@ test('roster pages expose stable filter controls', async ({ page }) => {
 			await expectStableControl(page, control);
 		}
 	}
+});
+
+test('Profile settings page supports GET on mount, auto-save on blur, and checkbox save on change', async ({ page }) => {
+	await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+	await expect(page).toHaveTitle(/Profile/i);
+	await expect(page.getByRole('heading', { name: /Account Profile/i })).toBeVisible();
+
+	// Verify that the editable fields are present by selecting them
+	const rankInput = page.locator('#profile-rank');
+	const classInput = page.locator('#profile-class');
+	const masterLevelInput = page.locator('#profile-master-level');
+	const hardModeCheckbox = page.locator('#profile-hard-mode');
+	const notesTextarea = page.locator('#profile-notes');
+
+	await expect(rankInput).toBeVisible();
+	await expect(classInput).toBeVisible();
+	await expect(masterLevelInput).toBeVisible();
+	await expect(hardModeCheckbox).toBeVisible();
+	await expect(notesTextarea).toBeVisible();
+
+	// Verify that derived counts section is present
+	await expect(page.getByText('Owned characters', { exact: true })).toBeVisible();
+	await expect(page.getByText('Owned weapons', { exact: true })).toBeVisible();
+	await expect(page.getByText('Owned summons', { exact: true })).toBeVisible();
+
+	// Case B: Auto-save on blur
+	const currentRank = await rankInput.inputValue();
+	const nextRank = currentRank === '220' ? '221' : '220';
+	await rankInput.fill(nextRank);
+	await rankInput.blur();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+	// Case C: Checkbox saves on change
+	const isChecked = await hardModeCheckbox.isChecked();
+	if (isChecked) {
+		await hardModeCheckbox.uncheck();
+	} else {
+		await hardModeCheckbox.check();
+	}
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+	// Case L: Selector element is visible
+	const tierSelect = page.locator('#profile-unite-tier');
+	await expect(tierSelect).toBeVisible();
+
+	// Case M: Changing tier triggers auto-save on change
+	const currentTier = await tierSelect.inputValue();
+	const nextTier = currentTier === 'Nightmare' ? 'Tier 1' : 'Nightmare';
+	await tierSelect.selectOption(nextTier);
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+});
+
+test('Profile settings page renders Eternals and Evokers collapsible progression tables', async ({ page }) => {
+	await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /Account Profile/i })).toBeVisible();
+
+	// Verify the Eternals collapsible section summary is present
+	const eternalsSection = page.getByText('Eternals Progression', { exact: true });
+	await expect(eternalsSection).toBeVisible();
+
+	// Open the Eternals collapsible by clicking the summary
+	await eternalsSection.click();
+
+	// Seox is always the first Eternal seeded by migration — verify it renders
+	await expect(page.getByText('Seox', { exact: true })).toBeVisible();
+
+	// Seox obtained checkbox must be present and interactable
+	const seoxObtained = page.locator('#eternal-obtained-Seox');
+	await expect(seoxObtained).toBeVisible();
+
+	// Seox transcendence select must be present
+	const seoxTrans = page.locator('#eternal-trans-Seox');
+	await expect(seoxTrans).toBeVisible();
+
+	// Verify the Evokers collapsible section summary is present
+	const evokersSection = page.getByText('Evokers Progression', { exact: true });
+	await expect(evokersSection).toBeVisible();
+
+	// Open the Evokers collapsible
+	await evokersSection.click();
+
+	// Caim is always the first Evoker seeded by migration — verify it renders
+	await expect(page.getByText('Caim', { exact: true })).toBeVisible();
+
+	// Caim obtained checkbox must be present and interactable
+	const caimObtained = page.locator('#evoker-obtained-Caim');
+	await expect(caimObtained).toBeVisible();
+
+	// Caim domain summon checkbox must be present
+	const caimSummon = page.locator('#evoker-summon-Caim');
+	await expect(caimSummon).toBeVisible();
 });

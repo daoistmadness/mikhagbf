@@ -69,7 +69,7 @@
 
 	$: payloadStats = parsedPayload ? {
 		type: parsedPayload.meta?.export_type || '',
-		schema: parsedPayload.meta?.schema_version || '1.0.0',
+		schema: parsedPayload.meta?.schema_version || '1.5.0',
 		time: parsedPayload.meta?.generated_at ? new Date(parsedPayload.meta.generated_at).toLocaleString() : '',
 		sizeKb: exportJson ? (exportJson.length / 1024).toFixed(1) : '0.0',
 		charCount: parsedPayload.summary?.payload_stats?.characters ?? 

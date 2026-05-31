@@ -1,7 +1,7 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
-	import { replaceState, invalidate } from '$app/navigation';
+	import { invalidate } from '$app/navigation';
 	import { page } from '$app/stores';
 	import type { PageData } from './$types';
 	import { apiFetch } from '$lib/api';
@@ -16,10 +16,11 @@
 
 	const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
 	const teamTypes = ['FA', 'Manual', 'Burst', 'OTK'];
+	const slotRoles = ['Standard', 'Sacrifice', 'Swap Target'];
 
 	type Character = { id: number; name: string; element: string; version: string; isOwned: boolean };
 	type GridSummary = { id: number; name: string; element: string; category: string; highlanderReady: boolean; teamCount: number };
-	type TeamCharacter = { slotIndex: number; isEssential: boolean; character: Character };
+	type TeamCharacter = { slotIndex: number; isEssential: boolean; slotRole?: string; character: Character };
 	type Team = {
 		id: number;
 		name: string;
@@ -69,7 +70,7 @@
 			mainhandNote: '',
 			gridId: null as number | null,
 			notes: '',
-			slots: Array.from({ length: 5 }, (_, slotIndex) => ({ slotIndex, characterId: null as number | null, isEssential: false }))
+			slots: Array.from({ length: 5 }, (_, slotIndex) => ({ slotIndex, characterId: null as number | null, isEssential: false, slotRole: 'Standard' }))
 		};
 	}
 
@@ -183,13 +184,10 @@
 	}
 
 	function setActiveElement(element: string, syncUrl = true) {
-		console.log('setActiveElement called with:', { element, syncUrl });
 		if (!elements.includes(element)) {
-			console.log('setActiveElement: invalid element, returning');
 			return;
 		}
 		activeElement = element;
-		console.log('setActiveElement set activeElement to:', activeElement);
 		if (!showCreate) form = emptyForm(element);
 		if (syncUrl) syncElementUrl(element);
 	}
@@ -198,7 +196,7 @@
 		const url = new URL(window.location.href);
 		url.searchParams.set('element', element);
 		url.searchParams.delete('team_id');
-		replaceState(`${url.pathname}?${url.searchParams.toString()}`, {});
+		window.history.replaceState(window.history.state, '', `${url.pathname}?${url.searchParams.toString()}`);
 	}
 
 	function updateFormElement(element: string) {
@@ -225,7 +223,8 @@
 			form.slots[slot.slotIndex] = {
 				slotIndex: slot.slotIndex,
 				characterId: slot.character.id,
-				isEssential: slot.isEssential
+				isEssential: slot.isEssential,
+				slotRole: slot.slotRole ?? 'Standard'
 			};
 		}
 		showCreate = true;
@@ -413,6 +412,12 @@
 								clearable
 								ariaLabel={`Team slot ${slotLabel(index)}`}
 							/>
+							<label for="team-slot-role-{index}" class="mt-2 block text-xs text-base-content/60">Role</label>
+							<select id="team-slot-role-{index}" bind:value={slot.slotRole} class="select select-bordered select-xs mt-1 w-full">
+								{#each slotRoles as role (role)}
+									<option value={role}>{role}</option>
+								{/each}
+							</select>
 						</div>
 					{/each}
 				</div>
@@ -456,7 +461,7 @@
 		</div>
 	{:else if filteredTeams.length === 0}
 		<EmptyState title={`No ${activeElement} teams yet.`} description="Start one to link roster, MC setup, and grid state.">
-			<button slot="action" class="btn btn-primary btn-sm mt-2 min-h-10" on:click={() => startCreate(activeElement)}>New {activeElement} team</button>
+			<button slot="action" class="btn btn-primary btn-sm mt-2 min-h-10" on:click={() => startCreate(activeElement)}>Create team</button>
 		</EmptyState>
 	{:else}
 		<div class="space-y-3">
@@ -505,7 +510,7 @@
 										<p class="text-xs font-bold mb-1 {index <= 2 ? 'text-primary' : 'text-base-content/70'}">{slotLabel(index)}</p>
 										<p class="text-sm font-semibold text-base-content">{assignedCharacterName(team, index)}</p>
 										{#if assigned}
-											<p class="text-xs text-base-content/70">{assigned.character.element}{assigned.isEssential ? ' • Essential' : ''}</p>
+											<p class="text-xs text-base-content/70">{assigned.character.element}{assigned.isEssential ? ' • Essential' : ''}{assigned.slotRole && assigned.slotRole !== 'Standard' ? ` • ${assigned.slotRole}` : ''}</p>
 										{/if}
 									</div>
 								{/each}

@@ -10,6 +10,7 @@
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import ElementBadge from '$lib/components/ElementBadge.svelte';
 	import StarsBadge from '$lib/components/StarsBadge.svelte';
+	import { calculateFarmingPlan, type FarmingPlan } from '$lib/farming-planner';
 
 	export let data: PageData;
 
@@ -20,6 +21,7 @@
 		quantity: number;
 		awakeningType: string;
 		awakeningLevel: number;
+		transcendenceLevel?: number;
 		notes: string;
 	};
 
@@ -41,6 +43,7 @@
 	};
 
 	let weapons: Weapon[] = (data.weapons ?? []) as Weapon[];
+	let recurringTasks: any[] = data.recurringTasks ?? [];
 	let loading = false;
 	let error: string | null = data.error ?? null;
 	let actionError: string | null = null;
@@ -60,6 +63,8 @@
 
 	// UI State
 	let expandedIds: number[] = [];
+	let activePlanKey: string | null = null;
+	let planTargets: Record<string, { stars: number; transcendence: number }> = {};
 
 	// Filters
 	let filterElement = 'All';
@@ -89,6 +94,7 @@
 	const seriesList = ['All', 'Omega', 'Primal', 'Dark Opus', 'Ultima', 'Bahamut', 'Revans', 'Exo', 'CCW', 'Other'];
 	const awakeningTypes = ['None', 'Attack', 'Defense', 'Special'];
 	const starLevels = [0, 1, 2, 3, 4, 5];
+	const transcendenceLevels = [0, 1, 2, 3, 4, 5];
 
 	function setMutationState(state: typeof mutationState, message = '') {
 		mutationState = state;
@@ -244,6 +250,55 @@
 
 	function findCopy(copies: WeaponCopy[], stars: number) {
 		return copies.find((copy) => copy.stars === stars);
+	}
+
+	function planKey(weapon: Weapon, copy: WeaponCopy) {
+		return `${weapon.id}:${copy.stars}`;
+	}
+
+	function defaultTarget(weapon: Weapon, copy: WeaponCopy) {
+		if (weapon.series === 'Dark Opus') {
+			return copy.stars < 5
+				? { stars: 5, transcendence: copy.transcendenceLevel ?? 0 }
+				: { stars: 5, transcendence: Math.max(copy.transcendenceLevel ?? 0, 5) };
+		}
+		if (weapon.series === 'Revans' || weapon.series === 'Omega') {
+			return { stars: Math.max(copy.stars, 4), transcendence: copy.transcendenceLevel ?? 0 };
+		}
+		return { stars: copy.stars, transcendence: copy.transcendenceLevel ?? 0 };
+	}
+
+	function getPlanTarget(weapon: Weapon, copy: WeaponCopy) {
+		const key = planKey(weapon, copy);
+		if (!planTargets[key]) planTargets[key] = defaultTarget(weapon, copy);
+		return planTargets[key];
+	}
+
+	function updatePlanTarget(weapon: Weapon, copy: WeaponCopy, changes: Partial<{ stars: number; transcendence: number }>) {
+		const key = planKey(weapon, copy);
+		planTargets = {
+			...planTargets,
+			[key]: { ...getPlanTarget(weapon, copy), ...changes }
+		};
+	}
+
+	function getFarmingPlan(weapon: Weapon, copy: WeaponCopy): FarmingPlan {
+		const target = getPlanTarget(weapon, copy);
+		return calculateFarmingPlan(
+			{ ...copy, weapon },
+			target.stars,
+			target.transcendence,
+			recurringTasks
+		);
+	}
+
+	function taskStatusLabel(status: string) {
+		if (status === 'enabled_completed') return 'task complete';
+		if (status === 'enabled_incomplete') return 'task active';
+		if (status === 'enabled_skipped') return 'task skipped';
+		if (status === 'disabled') return 'task disabled';
+		if (status === 'absent') return 'task missing';
+		return 'no linked task';
 	}
 
 	// Registry Actions
@@ -552,7 +607,7 @@
 												<th class="w-40 px-4 py-2">Copies Owned</th>
 												<th class="w-56 px-4 py-2">Awakening</th>
 												<th class="px-4 py-2">Notes</th>
-												<th class="w-20 px-4 py-2">Actions</th>
+												<th class="w-36 px-4 py-2">Actions</th>
 											</tr>
 										</thead>
 										<tbody class="divide-y divide-base-200">
@@ -570,8 +625,72 @@
 													</td>
 													<td class="px-4 py-3"><div class="flex items-center gap-1"><select value={copy.awakeningType} on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningType: e.currentTarget.value })} class="select select-bordered select-xs w-28 bg-base-100">{#each awakeningTypes as type (type)}<option value={type}>{type}</option>{/each}</select><input type="number" min="0" max="9" value={copy.awakeningLevel} disabled={copy.awakeningType === 'None'} on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningLevel: Number(e.currentTarget.value) })} class="input input-bordered input-xs w-12 text-center" /></div></td>
 													<td class="px-4 py-3"><input type="text" value={copy.notes} on:blur|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, notes: e.currentTarget.value })} placeholder="Notes..." class="input input-bordered input-xs w-full bg-base-100/50 focus:bg-base-100" /></td>
-													<td class="px-4 py-3 text-right"><button on:click|stopPropagation={() => deleteCopy(wep.id, copy.stars)} class="btn btn-ghost btn-xs text-error hover:bg-error/10">Delete</button></td>
+													<td class="px-4 py-3 text-right">
+														<div class="flex justify-end gap-1">
+															<button on:click|stopPropagation={() => activePlanKey = activePlanKey === planKey(wep, copy) ? null : planKey(wep, copy)} class="btn btn-ghost btn-xs text-primary hover:bg-primary/10">Plan</button>
+															<button on:click|stopPropagation={() => deleteCopy(wep.id, copy.stars)} class="btn btn-ghost btn-xs text-error hover:bg-error/10">Delete</button>
+														</div>
+													</td>
 												</tr>
+												{#if activePlanKey === planKey(wep, copy)}
+													{@const plan = getFarmingPlan(wep, copy)}
+													{@const target = getPlanTarget(wep, copy)}
+													<tr class="bg-base-200/40">
+														<td colspan="5" class="px-4 py-3">
+															<div class="rounded-md border border-base-300 bg-base-100 p-3">
+																<div class="flex flex-wrap items-end justify-between gap-3">
+																	<div>
+																		<p class="text-sm font-bold text-base-content">Upgrade plan</p>
+																		<p class="text-xs text-base-content/60">Current {copy.stars}★ / Transcendence {copy.transcendenceLevel ?? 0}</p>
+																	</div>
+																	<div class="flex flex-wrap gap-2">
+																		<label class="form-control w-28">
+																			<span class="label-text text-xs">Target stars</span>
+																			<select value={target.stars} on:change|stopPropagation={(e) => updatePlanTarget(wep, copy, { stars: Number(e.currentTarget.value) })} class="select select-bordered select-xs bg-base-100">
+																				{#each starLevels.filter((stars) => stars >= copy.stars) as stars (stars)}
+																					<option value={stars}>{stars}★</option>
+																				{/each}
+																			</select>
+																		</label>
+																		<label class="form-control w-36">
+																			<span class="label-text text-xs">Transcendence</span>
+																			<select value={target.transcendence} on:change|stopPropagation={(e) => updatePlanTarget(wep, copy, { transcendence: Number(e.currentTarget.value) })} class="select select-bordered select-xs bg-base-100">
+																				{#each transcendenceLevels.filter((level) => level >= (copy.transcendenceLevel ?? 0)) as level (level)}
+																					<option value={level}>Stage {level}</option>
+																				{/each}
+																			</select>
+																		</label>
+																	</div>
+																</div>
+																{#if plan.materialsNeeded.length > 0}
+																	<ul class="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+																		{#each plan.materialsNeeded as material (material.item)}
+																			<li class="rounded border border-base-200 bg-base-200/40 p-2">
+																				<div class="flex items-start justify-between gap-2">
+																					<span class="font-semibold text-base-content">{material.totalRequired.toLocaleString()}x {material.item}</span>
+																					<span class="badge badge-xs {material.taskStatus === 'enabled_incomplete' || material.taskStatus === 'enabled_completed' ? 'badge-success' : material.taskStatus === 'disabled' || material.taskStatus === 'absent' ? 'badge-warning' : 'badge-ghost'}">{taskStatusLabel(material.taskStatus)}</span>
+																				</div>
+																				<p class="mt-1 text-base-content/60">{material.source}</p>
+																			</li>
+																		{/each}
+																	</ul>
+																{:else}
+																	<p class="mt-3 rounded border border-base-200 bg-base-200/40 p-2 text-xs text-base-content/60">No verified material delta is available for this target.</p>
+																{/if}
+																{#if plan.unsupportedSteps.length > 0}
+																	<div class="mt-3 alert alert-warning py-2 text-xs">
+																		<div>
+																			<p class="font-bold">Unsupported verified recipe step</p>
+																			{#each plan.unsupportedSteps as step (step)}
+																				<p>{step}</p>
+																			{/each}
+																		</div>
+																	</div>
+																{/if}
+															</div>
+														</td>
+													</tr>
+												{/if}
 											{/each}
 											{#if wep.copies.length === 0}
 												<tr class="bg-base-200/30"><td colspan="5" class="px-4 py-4 text-center text-base-content/60">No copies recorded. Add a dropped 0★ copy below.</td></tr>
@@ -664,10 +783,16 @@
 								<div class="card bg-base-200/50 border border-base-300 p-3">
 									<div class="flex flex-wrap items-start justify-between gap-3">
 										<StarsBadge stars={copy.stars} class="badge-sm" />
-										<button 
-											on:click|stopPropagation={() => deleteCopy(wep.id, copy.stars)} 
-											class="btn btn-ghost btn-sm min-h-10 text-error hover:bg-error/10"
-										>Delete</button>
+										<div class="flex gap-1">
+											<button
+												on:click|stopPropagation={() => activePlanKey = activePlanKey === planKey(wep, copy) ? null : planKey(wep, copy)}
+												class="btn btn-ghost btn-sm min-h-10 text-primary hover:bg-primary/10"
+											>Plan</button>
+											<button
+												on:click|stopPropagation={() => deleteCopy(wep.id, copy.stars)}
+												class="btn btn-ghost btn-sm min-h-10 text-error hover:bg-error/10"
+											>Delete</button>
+										</div>
 									</div>
 									<div class="mt-3 grid gap-3">
 										<div class="flex items-center gap-2">
@@ -703,6 +828,55 @@
 											class="input input-bordered input-sm w-full bg-base-100/50 focus:bg-base-100" 
 										/>
 									</div>
+									{#if activePlanKey === planKey(wep, copy)}
+										{@const plan = getFarmingPlan(wep, copy)}
+										{@const target = getPlanTarget(wep, copy)}
+										<div class="mt-3 rounded-md border border-base-300 bg-base-100 p-3">
+											<div class="grid grid-cols-2 gap-2">
+												<label class="form-control">
+													<span class="label-text text-xs">Target stars</span>
+													<select value={target.stars} on:change|stopPropagation={(e) => updatePlanTarget(wep, copy, { stars: Number(e.currentTarget.value) })} class="select select-bordered select-sm bg-base-100">
+														{#each starLevels.filter((stars) => stars >= copy.stars) as stars (stars)}
+															<option value={stars}>{stars}★</option>
+														{/each}
+													</select>
+												</label>
+												<label class="form-control">
+													<span class="label-text text-xs">Transcendence</span>
+													<select value={target.transcendence} on:change|stopPropagation={(e) => updatePlanTarget(wep, copy, { transcendence: Number(e.currentTarget.value) })} class="select select-bordered select-sm bg-base-100">
+														{#each transcendenceLevels.filter((level) => level >= (copy.transcendenceLevel ?? 0)) as level (level)}
+															<option value={level}>Stage {level}</option>
+														{/each}
+													</select>
+												</label>
+											</div>
+											{#if plan.materialsNeeded.length > 0}
+												<ul class="mt-3 space-y-2 text-xs">
+													{#each plan.materialsNeeded as material (material.item)}
+														<li class="rounded border border-base-200 bg-base-200/40 p-2">
+															<div class="flex items-start justify-between gap-2">
+																<span class="font-semibold text-base-content">{material.totalRequired.toLocaleString()}x {material.item}</span>
+																<span class="badge badge-xs {material.taskStatus === 'enabled_incomplete' || material.taskStatus === 'enabled_completed' ? 'badge-success' : material.taskStatus === 'disabled' || material.taskStatus === 'absent' ? 'badge-warning' : 'badge-ghost'}">{taskStatusLabel(material.taskStatus)}</span>
+															</div>
+															<p class="mt-1 text-base-content/60">{material.source}</p>
+														</li>
+													{/each}
+												</ul>
+											{:else}
+												<p class="mt-3 rounded border border-base-200 bg-base-200/40 p-2 text-xs text-base-content/60">No verified material delta is available for this target.</p>
+											{/if}
+											{#if plan.unsupportedSteps.length > 0}
+												<div class="mt-3 alert alert-warning py-2 text-xs">
+													<div>
+														<p class="font-bold">Unsupported verified recipe step</p>
+														{#each plan.unsupportedSteps as step (step)}
+															<p>{step}</p>
+														{/each}
+													</div>
+												</div>
+											{/if}
+										</div>
+									{/if}
 								</div>
 							{/each}
 							{#if wep.copies.length === 0}

@@ -12,7 +12,8 @@
 			label: 'Dashboard',
 			links: [
 				{ href: '/', label: 'Home' },
-				{ href: '/readiness', label: 'Readiness' }
+				{ href: '/readiness', label: 'Readiness' },
+				{ href: '/profile', label: 'Profile' }
 			]
 		},
 		{
@@ -43,7 +44,10 @@
 		},
 		{
 			label: 'AI',
-			links: [{ href: '/export', label: 'AI Export' }]
+			links: [
+				{ href: '/advisor', label: 'AI Advisor' },
+				{ href: '/export', label: 'Raw Export' }
+			]
 		}
 	];
 
@@ -75,7 +79,7 @@
 		{ href: '/roster/characters', label: 'Roster' },
 		{ href: '/grids', label: 'Grids' },
 		{ href: '/recurring-tasks', label: 'Tasks' },
-		{ href: '/export', label: 'Export' }
+		{ href: '/advisor', label: 'Advisor' }
 	];
 </script>
 
@@ -97,7 +101,7 @@
 					</div>
 				</div>
 				<div class="navbar-end">
-					<a href="/export" class="btn btn-primary btn-sm min-h-10">Export</a>
+					<a href="/advisor" class="btn btn-primary btn-sm min-h-10">Advisor</a>
 				</div>
 			</div>
 		</header>

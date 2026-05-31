@@ -1,6 +1,8 @@
 export const BACKUP_TYPE = 'mikhagbf_d1_full_backup';
-export const BACKUP_SCHEMA_VERSION = 5;
+export const BACKUP_SCHEMA_VERSION = 6;
 export const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
+export const CLEAR_COPY_STATE_CONFIRMATION = 'DELETE ALL ACCOUNT COPY STATE';
+export const SEED_DUMMY_DATA_CONFIRMATION = 'SEED DUMMY TEST DATA';
 
 type TableDefinition = {
 	name: string;
@@ -73,11 +75,23 @@ export const BACKUP_TABLES = [
 	},
 	{
 		name: 'grid_weapons',
-		columns: ['id', 'grid_id', 'slot_type', 'slot_index', 'weapon_id', 'stars', 'transcendence_level', 'augmentation']
+		columns: [
+			'id',
+			'grid_id',
+			'slot_type',
+			'slot_index',
+			'weapon_id',
+			'weapon_copy_id',
+			'stars',
+			'transcendence_level',
+			'augmentation',
+			'key_skill_2',
+			'key_skill_3'
+		]
 	},
 	{
 		name: 'grid_summons',
-		columns: ['id', 'grid_id', 'slot_type', 'slot_index', 'summon_id', 'stars', 'transcendence_level']
+		columns: ['id', 'grid_id', 'slot_type', 'slot_index', 'summon_id', 'summon_copy_id', 'stars', 'transcendence_level']
 	},
 	{
 		name: 'teams',
@@ -98,7 +112,7 @@ export const BACKUP_TABLES = [
 	},
 	{
 		name: 'team_characters',
-		columns: ['team_id', 'character_id', 'slot_index', 'is_essential']
+		columns: ['team_id', 'character_id', 'slot_index', 'is_essential', 'slot_role']
 	},
 	{
 		name: 'recurring_task_templates',
@@ -185,6 +199,13 @@ type BackupTableName = (typeof BACKUP_TABLES)[number]['name'];
 type BackupScalar = string | number | boolean | null;
 type BackupRow = Record<string, BackupScalar>;
 type BackupTables = Record<BackupTableName, BackupRow[]>;
+
+export type ResetAction = 'clear' | 'seed';
+
+export type ResetRequest = {
+	action?: unknown;
+	confirmation?: unknown;
+};
 
 export type BackupPayload = {
 	meta: {
@@ -443,6 +464,235 @@ function buildInsertStatements(env: { DB: D1Database }, backup: BackupPayload) {
 	}
 
 	return statements;
+}
+
+const COPY_STATE_DELETE_ORDER = [
+	'team_characters',
+	'grid_summons',
+	'grid_weapons',
+	'recurring_task_statuses',
+	'recurring_task_customizations',
+	'teams',
+	'grids',
+	'weapon_copies',
+	'summon_copies',
+	'account_profile'
+] as const;
+
+const COPY_STATE_SEQUENCE_TABLES = [
+	'weapon_copies',
+	'summon_copies',
+	'grids',
+	'grid_weapons',
+	'grid_summons',
+	'teams',
+	'recurring_task_statuses',
+	'recurring_task_customizations',
+	'account_profile'
+] as const;
+
+function buildResetCopyStateStatements(env: { DB: D1Database }) {
+	const now = Date.now();
+	const statements: D1PreparedStatement[] = COPY_STATE_DELETE_ORDER.map((tableName) =>
+		env.DB.prepare(`DELETE FROM ${quotedIdentifier(tableName)}`)
+	);
+
+	statements.push(
+		env.DB.prepare('UPDATE "characters" SET "is_owned" = 0, "wiki_details" = NULL, "updated_at" = ?').bind(now),
+		env.DB.prepare('UPDATE "unite_and_fight" SET "tier" = NULL, "updated_at" = ?').bind(now),
+		env.DB.prepare(
+			'UPDATE "eternals" SET "obtained" = 0, "uncap_stage" = 0, "domain_weapon" = 0, "domain_weapon_flb" = 0, "transcendence_stage" = 0, "updated_at" = ?'
+		).bind(now),
+		env.DB.prepare(
+			'UPDATE "evokers" SET "obtained" = 0, "uncap_stage" = 0, "domain_summon" = 0, "providence_key_stage" = 0, "updated_at" = ?'
+		).bind(now),
+		env.DB.prepare(
+			'UPDATE "sandbox_zones" SET "unlocked" = 0, "boss_cleared" = 0, "host_materials_farmed" = 0, "updated_at" = ?'
+		).bind(now),
+		env.DB.prepare('UPDATE "proud_quests" SET "cleared" = 0, "updated_at" = ?').bind(now),
+		env.DB.prepare(`DELETE FROM sqlite_sequence WHERE name IN (${COPY_STATE_SEQUENCE_TABLES.map(() => '?').join(', ')})`).bind(
+			...COPY_STATE_SEQUENCE_TABLES
+		)
+	);
+
+	return statements;
+}
+
+function buildSeedDummyDataStatements(env: { DB: D1Database }) {
+	const now = Date.now();
+	const wikiDetails = {
+		yurius: JSON.stringify({
+			charge_attack: { description: 'Deals massive Wind damage.' },
+			skills: [
+				{
+					name: 'Research',
+					description: 'Apply cumulative ATK down, cumulative DEF down, poison, blind, delay, slow, and random debuffs. Consumes 10% charge bar.'
+				}
+			]
+		}),
+		narmaya: JSON.stringify({
+			charge_attack: { description: 'Deals massive Wind damage.' },
+			skills: [
+				{
+					name: 'Butterfly Effect',
+					description: 'Deals 8-hit skill damage. Attacks 3 times. Grant triple strike.'
+				}
+			]
+		}),
+		seofon: JSON.stringify({
+			charge_attack: { description: 'Deals massive Wind damage.' },
+			skills: [
+				{
+					name: 'Cuore di Leone',
+					description: "Instantly fully charges all allies' charge attacks. Boost CA specs."
+				}
+			]
+		}),
+		estarriola: JSON.stringify({
+			charge_attack: { description: 'Deals massive Wind damage.' },
+			skills: [],
+			support_skills: [
+				{
+					name: "Hermit's Slumber",
+					description: 'At end of turn when enemy acts: Auto-dispel 1 enemy buff. Heal all allies.'
+				}
+			]
+		}),
+		katzelia: JSON.stringify({
+			charge_attack: { description: 'Deals massive Wind damage.' },
+			skills: [
+				{
+					name: 'Earth Shield',
+					description: 'Grant wind defense, mitigation, and debuff immunity.'
+				}
+			]
+		})
+	};
+
+	return [
+		env.DB.prepare(
+			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
+		).bind(37, 'Seofon', 'Wind', 'Eternal', now, now),
+		env.DB.prepare(
+			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
+		).bind(163, 'Estarriola', 'Wind', 'Evoker', now, now),
+		env.DB.prepare(
+			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
+		).bind(166, 'Katzelia', 'Wind', 'Evoker', now, now),
+		env.DB.prepare(
+			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
+		).bind(199, 'Yurius', 'Wind', 'Standard', now, now),
+		env.DB.prepare(
+			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
+		).bind(335, 'Narmaya (Grand)', 'Wind', 'Grand', now, now),
+		env.DB.prepare(
+			`INSERT INTO "weapons" ("id", "name", "element", "type", "series", "is_highlander_eligible", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "type" = excluded."type", "series" = excluded."series", "updated_at" = excluded."updated_at"`
+		).bind(844, 'Staff of Repudiation', 'Water', 'Staff', 'Dark Opus', now, now),
+		env.DB.prepare(
+			`INSERT INTO "weapons" ("id", "name", "element", "type", "series", "is_highlander_eligible", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "type" = excluded."type", "series" = excluded."series", "updated_at" = excluded."updated_at"`
+		).bind(7, 'Joyeuse', 'Wind', 'Sword', 'Other', now, now),
+		env.DB.prepare(
+			`INSERT INTO "weapons" ("id", "name", "element", "type", "series", "is_highlander_eligible", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "type" = excluded."type", "series" = excluded."series", "updated_at" = excluded."updated_at"`
+		).bind(20, 'Seven-Star Sword Ventus', 'Wind', 'Sword', 'Other', now, now),
+		env.DB.prepare(
+			`INSERT INTO "summons" ("id", "name", "element", "series", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, ?, ?)
+			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "series" = excluded."series", "updated_at" = excluded."updated_at"`
+		).bind(20, 'Tiamat Omega', 'Wind', 'Omega', now, now),
+		env.DB.prepare(
+			'UPDATE "characters" SET "is_owned" = 1, "wiki_details" = CASE "id" WHEN 199 THEN ? WHEN 335 THEN ? WHEN 37 THEN ? WHEN 163 THEN ? WHEN 166 THEN ? ELSE "wiki_details" END, "updated_at" = ? WHERE "id" IN (37, 163, 166, 199, 335)'
+		).bind(wikiDetails.yurius, wikiDetails.narmaya, wikiDetails.seofon, wikiDetails.estarriola, wikiDetails.katzelia, now),
+		env.DB.prepare(
+			'INSERT INTO "weapon_copies" ("id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(1, 844, 5, 5, 1, 'Attack', 9, 'Wind Opus Staff 250', now, now),
+		env.DB.prepare(
+			'INSERT INTO "weapon_copies" ("id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(2, 7, 3, 0, 1, 'None', 0, 'Joyeuse', now, now),
+		env.DB.prepare(
+			'INSERT INTO "weapon_copies" ("id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(3, 20, 3, 0, 1, 'None', 0, 'Seven-Star Sword', now, now),
+		env.DB.prepare(
+			'INSERT INTO "summon_copies" ("id", "summon_id", "stars", "transcendence_level", "quantity", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(1, 20, 5, 5, 1, 'Tiamat Omega 250', now, now),
+		env.DB.prepare(
+			'INSERT INTO "grids" ("id", "name", "element", "category", "highlander_enabled", "highlander_reason", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(1, 'Wind Omega Test Grid', 'Wind', 'FA', 0, '', now, now),
+		env.DB.prepare(
+			'INSERT INTO "grid_weapons" ("grid_id", "slot_type", "slot_index", "weapon_id", "weapon_copy_id", "stars", "transcendence_level", "augmentation", "key_skill_2", "key_skill_3") VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)'
+		).bind(1, 'mainhand', 0, 7, 2, 3, 0, null, null),
+		env.DB.prepare(
+			'INSERT INTO "grid_weapons" ("grid_id", "slot_type", "slot_index", "weapon_id", "weapon_copy_id", "stars", "transcendence_level", "augmentation", "key_skill_2", "key_skill_3") VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)'
+		).bind(1, 'basic', 0, 844, 1, 5, 5, 'α Pendulum (Gamma Cap Up)', 'Stamina'),
+		env.DB.prepare(
+			'INSERT INTO "grid_weapons" ("grid_id", "slot_type", "slot_index", "weapon_id", "weapon_copy_id", "stars", "transcendence_level", "augmentation", "key_skill_2", "key_skill_3") VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)'
+		).bind(1, 'basic', 1, 20, 3, 3, 0, null, null),
+		env.DB.prepare(
+			'INSERT INTO "grid_summons" ("grid_id", "slot_type", "slot_index", "summon_id", "summon_copy_id", "stars", "transcendence_level") VALUES (?, ?, ?, ?, ?, ?, ?)'
+		).bind(1, 'main', 0, 20, 1, 5, 5),
+		env.DB.prepare(
+			'INSERT INTO "grid_summons" ("grid_id", "slot_type", "slot_index", "summon_id", "summon_copy_id", "stars", "transcendence_level") VALUES (?, ?, ?, ?, ?, ?, ?)'
+		).bind(1, 'friend', 0, 20, null, 5, 0),
+		env.DB.prepare(
+			'INSERT INTO "teams" ("id", "name", "element", "type", "mc_class", "mc_skills", "mc_notes", "mainhand_note", "grid_id", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(1, 'Wind FA Siete Team', 'Wind', 'FA', 'Yamato', '["Twin Blade Burst", "Abyssal Blade", "Iaido"]', 'Simulated Yamato setup', 'Joyeuse mainhand', 1, 'Siete HL Omen Check Team', now, now),
+		env.DB.prepare(
+			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
+		).bind(1, 199, 0, 1, 'Standard'),
+		env.DB.prepare(
+			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
+		).bind(1, 335, 1, 1, 'Standard'),
+		env.DB.prepare(
+			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
+		).bind(1, 37, 2, 1, 'Standard'),
+		env.DB.prepare(
+			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
+		).bind(1, 163, 3, 0, 'Swap Target'),
+		env.DB.prepare(
+			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
+		).bind(1, 166, 4, 0, 'Standard')
+	];
+}
+
+export async function resetDatabaseCopyState(env: { DB: D1Database }) {
+	await env.DB.batch(buildResetCopyStateStatements(env));
+	return {
+		success: true,
+		action: 'clear' as const,
+		completed_at: new Date().toISOString()
+	};
+}
+
+export async function seedDatabaseDummyData(env: { DB: D1Database }) {
+	const statements = [...buildResetCopyStateStatements(env), ...buildSeedDummyDataStatements(env)];
+	await env.DB.batch(statements);
+	return {
+		success: true,
+		action: 'seed' as const,
+		completed_at: new Date().toISOString(),
+		seeded: {
+			grid: 'Wind Omega Test Grid',
+			team: 'Wind FA Siete Team',
+			owned_characters: ['Yurius', 'Narmaya (Grand)', 'Seofon', 'Estarriola', 'Katzelia'],
+			weapon_copies: ['Staff of Repudiation', 'Joyeuse', 'Seven-Star Sword Ventus'],
+			summon_copies: ['Tiamat Omega']
+		}
+	};
 }
 
 export async function restoreDatabaseBackup(env: { DB: D1Database }, body: RestoreRequest) {
