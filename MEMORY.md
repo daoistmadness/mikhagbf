@@ -8,6 +8,8 @@ Concise durable project decisions for future agents.
 - Browser-side wiki sync is intentional because server-side GBF Wiki fetches can be blocked.
 - `characters.name` is canonical and variant-aware.
 - Registry rows and copy rows are separate concerns; copy state is authoritative.
+- **Character ownership is stored in `character_ownership` (user_id, character_id) — not on the `characters` table.** Do not add `is_owned` or `notes` to `characters`.
+- All user-owned tables must be scoped by `event.locals.user.id`. Never query user-owned data without this scope.
 - Highlander evaluation is opt-in, grid-controlled, and excludes Mainhand.
 - Unix millisecond integers are the project timestamp standard.
 - `/api/export/roster` is optimized for AI consumption and defaults to owned-only weapons and summons.
@@ -15,6 +17,12 @@ Concise durable project decisions for future agents.
 - Recurring Tasks replaced the older routine system.
 - Cloudflare Pages/D1 compatibility is a hard constraint.
 - UI work should preserve SSR and DaisyUI semantic tokens.
+- Authentication is Token + PIN — no email, no username, no PII. Tokens are 20-digit random numerics, shown once, non-recoverable.
+- Sessions are 30-day cookie-based with sliding refresh. Expired sessions are lazily pruned on login, not via cron.
+- New user accounts are seeded with `account_profile`, `unite_and_fight`, all 12 Eternals, all 10 Evokers, all Sandbox Zones, and all Proud Quest rows on PIN set via `registration-service.ts`.
+- Public share links use 16-character random alphanumeric slugs stored on the `users` table. Disabled or unknown slugs return `404` to prevent enumeration.
+- Rate limiting uses D1 counters keyed by IP — no external state needed. Login: 10 attempts/15 min. Share: 10 req/1 min. Expired counters are lazily pruned.
+- bcryptjs cost factor is 8 (reduced from 10) to stay within Cloudflare Workers CPU limits. See `docs/SECURITY.md` for the PBKDF2 migration path if needed.
 
 ## Current Source Docs
 

@@ -50,12 +50,19 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 
 ### Registry tables (populated via Wiki sync)
 
-- **Characters** - canonical registry row per variant name (`name` unique). Columns: `element`, `version`, `is_owned`, `notes`, `wiki_details`.
+- **Characters** - canonical registry row per variant name (`name` unique). Columns: `element`, `version`, `wiki_details`. Ownership and notes are stored per-user in `character_ownership`.
 - **Weapons** - `name` unique. Columns: `element`, `type`, `series`, `is_highlander_eligible`.
 - **Summons** - `name` unique. Columns: `element`, `series`.
 
+### Auth tables
+
+- **Users** - `token_hash` (bcrypt), `pin_hash` (bcrypt), `pin_set` bool, `public_slug`, `public_export`. No email or username stored.
+- **Sessions** - UUID session rows with `user_id`, `expires_at`. 30-day TTL with sliding refresh after 24h. Expired sessions are lazily pruned on every new session creation for the same user.
+- **RateLimitCounters** - IP-keyed counters with `attempts` and `window_start` for login and share rate limiting. Expired counters are lazily deleted on each rate limit check.
+
 ### Copy tables (user-managed, never overwritten by sync)
 
+- **CharacterOwnership** - per-user join table for `(user_id, character_id)` pairs. Tracks `is_owned`, `notes`. Cascades on user and character delete.
 - **WeaponCopies** - user-owned rows unique per `(user_id, weapon_id, stars)`. Tracks `quantity`, `awakening_type`, `awakening_level`, `transcendence_level`, `notes`. Cascades on user delete and weapon delete.
 - **SummonCopies** - user-owned rows unique per `(user_id, summon_id, stars)`. Tracks `quantity`, `transcendence_level`, `notes`. Cascades on user delete and summon delete.
 
@@ -80,8 +87,8 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 
 - **AccountProfile** - one row per user keyed by `user_id`.
 - **UniteAndFight** - one row per user keyed by `user_id`.
-- **Eternals / Evokers** - per-user seeded progression rows unique per `(user_id, name)`.
-- **SandboxZones / ProudQuests** - per-user progression rows unique per `(user_id, name)`.
+- **Eternals / Evokers** - per-user seeded progression rows unique per `(user_id, name)`. Seeded automatically on registration.
+- **SandboxZones / ProudQuests** - per-user progression rows unique per `(user_id, name)`. Seeded automatically on registration.
 
 ### Key constraints to preserve
 
@@ -159,16 +166,19 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 
 ## Main Features
 
-- Roster management for characters, weapons, and summons.
+- **Authentication**: Token + PIN login with no PII collected. Tokens are 20-digit random numerics, shown once on registration and non-recoverable. Sessions are 30-day cookie-based with sliding refresh.
+- Roster management for characters, weapons, and summons via `character_ownership` join table.
 - Weapon/summon copy state management.
 - Grid builder with Mainhand, basic weapon, extra weapon, and summon slots.
 - Team builder with linked grids, MC class, MC skills, notes, and character slots.
 - Recurring tasks for daily, weekly, and monthly account chores.
 - Browser-side GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`.
-- AI roster export via `/api/export/roster`.
+- AI roster export via `/api/export/roster` (full or per-scope).
+- **Public share export** via `/share/[slug]` — optional, user-controlled, unauthenticated endpoint.
 - Conservative omen simulation helpers under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`.
 - Client-side material planning helpers under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`.
 - Full database backup and destructive restore via `/backup` and `/api/backup/*`.
+- **Per-user reset utilities**: Reset to clean slate or create a Rank 120 Wind Omega starter account via `/setup` and `/api/setup/*`.
 
 ## Important Domain Rules
 
@@ -189,6 +199,43 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 ## Key API Contracts
 
 Most endpoints return JSON and expect `application/json`.
+
+### Auth
+
+```text
+POST /api/auth/register
+POST /api/auth/set-pin
+POST /api/auth/login
+POST /api/auth/logout
+```
+
+Login is rate-limited to 10 attempts per IP per 15 minutes. Blocked requests return `429 RATE_LIMITED`. Successful logins reset the counter. Session cookies are `HttpOnly`, `Secure`, `SameSite=Strict`, 30-day TTL.
+
+### Public Export Settings
+
+```text
+GET  /api/settings/public-export/status
+POST /api/settings/public-export/enable
+POST /api/settings/public-export/disable
+POST /api/settings/public-export/regenerate
+```
+
+### Public Share
+
+```text
+GET /share/[slug]
+```
+
+No auth required. Returns the full roster export for the matching user. Rate-limited to 10 requests per IP per minute (returns plain `429`). Returns `404` for unknown or disabled slugs.
+
+### Setup Utilities
+
+```text
+POST /api/setup/clear-account
+POST /api/setup/create-simple-account
+```
+
+Both require an explicit `confirmation` string in the request body. Scoped strictly to the authenticated user's data.
 
 ### Grids
 
@@ -303,6 +350,13 @@ git diff --check
 
 Current automated coverage includes:
 
+- auth service tests (token generation, PIN hashing, session lifecycle)
+- rate limiter tests (login and share limits, lazy counter cleanup, IP isolation)
+- session cleanup tests (lazy expiry prune, user isolation)
+- registration seeding tests (per-user seed after PIN set)
+- public export tests (slug generation, enable/disable, enumeration prevention)
+- multi-tenant isolation tests
+- setup reset tests (clear account, create simple account)
 - export service tests
 - API route-handler contract tests
 - sync/import preservation tests
@@ -311,6 +365,10 @@ Current automated coverage includes:
 - Playwright smoke tests for core UI flows
 
 Live HTTP Bun tests may be opt-in with `BASE_URL`, while core API contract coverage runs against an isolated in-memory SQLite/Drizzle test database.
+
+Test skip counts:
+- `bun run test`: 16 skipped (live HTTP tests that require a running server)
+- `bun run test:e2e`: 2 skipped (auth-dependent Playwright flows)
 
 Docs-only changes normally require only:
 
@@ -396,7 +454,17 @@ Every code change must include a documentation impact check. If behavior changes
 
 See `CHANGELOG.md` for full version history.
 
-**Behaviorally significant for agents**: Highlander duplicate evaluation is extracted into a pure server helper (`src/lib/server/highlander.ts` or equivalent) - do not inline duplicate logic in new endpoints.
+**v0.4.0 (2026-06-01) — Public Release Hardening (Phases 1–6)**:
+- Full Token + PIN authentication with no PII (Phases 1–2).
+- Per-user registration seeding: `account_profile`, `unite_and_fight`, Eternals, Evokers, Sandbox zones (Phase 3).
+- Public shareable export links via random slug (Phase 4).
+- Per-user reset utilities: clear slate and Wind Omega starter seed (Phase 5).
+- D1-backed IP rate limiting for login and public share; lazy session and counter cleanup; bcryptjs cost 8 (Phase 6).
+
+**Behaviorally significant for agents**:
+- `characters.is_owned` and `characters.notes` no longer exist. Query `character_ownership` joined on `user_id` and `character_id` instead.
+- All user data endpoints require `event.locals.user.id`. Never query user-owned tables without scoping by this field.
+- Highlander duplicate evaluation is extracted into a pure server helper — do not inline duplicate logic in new endpoints.
 
 ## Future Agent Instructions
 

@@ -4,28 +4,61 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+## [0.4.0] - 2026-06-01
 
-- **Setup & Reset Utilities**: Added `/setup` page and utilities (Phase 5). This provides authenticated users with two destructive but safe database actions: "Reset to Clean Slate" (purging all copy-state while preserving registries) and "Create Simple Account" (which reseeds a Rank 120 Wind Omega starter profile).
-- **Public Export Links**: Added public roster export link generation (`/share/[slug]`) and management via the Profile page.
-- **Token + PIN Auth Foundation**: Added bcrypt-backed access-token registration, PIN setup, login/logout endpoints, session cookies, route protection hooks, and `/welcome`/`/login` pages for the public multi-tenant release path.
-- **Agent Feature Review Prompt**: Added `docs/feature-review-prompt.md` as the versioned workflow artifact for automated feature reviews, including mandatory context loading, no-diff handling, minor-only auto-fix limits, and skip-count baselines (`bun run test`: 16 skipped; `bun run test:e2e`: 2 skipped).
-- **Exact Grid Copy Bindings**: Added nullable grid slot bindings to exact weapon/summon inventory copies, structured Opus/Draconic key fields, and team character slot roles for sacrifice/swap setups.
-- **2026 Daily Chores**: Added default recurring templates for Magna II Pro skips, Revans progression hosts, and Replicard Sandbox AAP/luster farming.
-- **Readiness Aura Validation**: Added warnings for unbound/mismatched grid copy bindings and high-count Omega/Primal weapon grids running under the opposite main summon aura.
-- **Conservative Siete Omen Simulator Core**: Added curated Siete HL raid profile, deterministic grid diagnostics, and simulator results that return `CONDITIONAL` instead of inventing damage or HP math when schema data is missing.
-- **Material & Farming Planner Core**: Added a verified recipe catalog and client-side planner engine for Dark Opus, Sette di Spade, and Omega Rebirth upgrade steps, including recurring-task sync status and unsupported-step reporting instead of invented costs.
-- **Weapon Copy Upgrade Planner UI**: Added an inline Plan panel to owned weapon copies on `/roster/weapons`, allowing target star/transcendence selection and chore-linked material checklist previews.
-- **Backup Reset & Dummy Seed Utilities**: Added `/api/backup/reset` plus Backup page controls for explicitly clearing account copy-state data or reseeding the deterministic Wind Omega simulator fixture.
+### Phase 6 — Security Hardening
 
-### Changed
+- **Login Rate Limiting**: D1-backed IP rate limiter capping authentication attempts to 10 per 15-minute window. Blocked attempts return `429 RATE_LIMITED`. Counters are reset on successful login.
+- **Public Share Rate Limiting**: `/share/[slug]` is rate-limited to 10 requests per IP per minute to prevent bulk export scraping. Returns plain `429` without a JSON error body to avoid hinting at rate limit internals.
+- **Lazy Session Cleanup**: Expired sessions for the authenticating user are pruned inside `createSession()` on every new login without requiring a cron job or external scheduler.
+- **Lazy Counter Cleanup**: Expired rate limit counters for all window types are pruned during every `checkRateLimit` call.
+- **bcryptjs Cost Factor Reduction**: Reduced from 10 to 8 rounds to prevent CPU timeout on Cloudflare Workers free-tier isolates while maintaining strong PIN security (~60ms per hash).
+- **Token Loss UX — Welcome Page**: Added a DaisyUI warning alert, a "Copy to clipboard" button next to the displayed token, and a "I have saved my token" checkbox gate that disables the PIN submission button until confirmed.
+- **Token Loss UX — Login Page**: Added a clear note below the login form explaining that tokens cannot be recovered if lost.
+- **`RATE_LIMITED` Error Code**: Registered `RATE_LIMITED` in the `ErrorCode` union in `api-response.ts` and documented it in `docs/API.md`.
+- **`docs/SECURITY.md`**: New document covering authentication model, rate limits, hashing decisions, PBKDF2 migration path, public slug entropy, and known deferred gaps.
+- **Architecture Update**: `ARCHITECTURE.md` section 3.9 documents D1-backed rate limiting, lazy cleanup, and bcrypt cost-factor rationale.
 
-- **Multi-Tenant Schema Phase 2**: Added `user_id` scoping to user-owned account, copy, grid, team, recurring-task, and progression tables. Singleton profile tables now use `user_id` as the primary key, and Eternals/Evokers uniqueness is per user.
-- **AI Export Schema 2.0.0**: Export queries now scope roster, grid, team, copy, recurring task, and progression data to the authenticated user while preserving the existing top-level export shape.
-- **Backup Schema Version 7**: Backups are now per-user account backups. Registry tables are excluded, `meta.user_id` is required, and single-tenant backups are intentionally incompatible.
-- **Navigation & Dashboard updates**: Re-routed Step 4 of the home onboarding timeline and quick actions to point to the new premium Advisor route, while keeping a secondary link to the raw JSON export for power users.
-- **AI Export Schema 1.5.0**: Export payloads now include `weapon_copy_id`, `summon_copy_id`, `key_skill_2`, `key_skill_3`, and `slot_role` while preserving existing fields.
-- **Backup Schema Version 6**: Full database backups now include copy binding, structured key, and team slot role columns.
+### Phase 5 — Scoped Database Reset and Starter Seeding
+
+- **Reset to Clean Slate** (`POST /api/setup/clear-account`): Purges all user-owned copy-state, grids, teams, and progression data. Preserves global registries and other users.
+- **Create Simple Account** (`POST /api/setup/create-simple-account`): Purges user data then seeds a Rank 120 Wind Omega starter setup with weapons, summons, a grid, a team, and two character ownerships.
+- **`/setup` page**: Authenticated UI for the two destructive reset actions with confirmation inputs and result messaging.
+- **`resetUserData` service** and **`createSimpleAccountForUser` service** in `backup-service.ts` providing the scoped purge and seed logic.
+
+### Phase 4 — Shareable Public Roster Export
+
+- **`public_slug` and `public_export` columns** on the `users` table.
+- **Slug generation utility** (`src/lib/server/slug.ts`): Cryptographically random 16-character alphanumeric slug (~83 bits entropy).
+- **Public Export Settings API** (`GET/POST /api/settings/public-export/*`): Status, enable, disable, and regenerate endpoints.
+- **`GET /share/[slug]`**: Public, unauthenticated equivalent of the roster export. Resolves slug without exposing user ID. Returns 404 for unknown or disabled slugs to prevent enumeration.
+- **Profile page settings card**: UI controls to enable/disable/regenerate the public export link and copy the share URL to clipboard.
+- **`hooks.server.ts` update**: `/share/*` routes are explicitly excluded from auth enforcement.
+
+### Phase 3 — Per-User Data Initialization on Registration
+
+- **Account seeding on PIN set**: After a new user sets their PIN, the registration service automatically seeds `account_profile`, `unite_and_fight`, all 12 `eternals` rows, all 10 `evokers` rows, and all 6 `sandbox_zones` / Proud quest rows.
+- **`src/lib/server/services/registration-service.ts`**: Centralizes the post-registration seed logic.
+- **Defensive null-row handling**: Profile and Unite & Fight services return safe defaults when no row exists rather than crashing.
+
+### Phase 2 — Multi-Tenant Schema
+
+- **`character_ownership` table**: Replaced `characters.is_owned` / `characters.notes` with a dedicated per-user join table (`user_id`, `character_id`, `is_owned`, `notes`). Registry rows are now purely shared.
+- **`user_id` scoping** on all user-owned tables: `weapon_copies`, `summon_copies`, `grids`, `teams`, `recurring_task_statuses`, `recurring_task_customizations`, `account_profile`, `unite_and_fight`, `eternals`, `evokers`, `sandbox_zones`, `proud_quests`.
+- **AI export scoping**: All export queries use `event.locals.user.id`. Public `/share/[slug]` uses slug-resolved `user_id`.
+- **Backup schema version 7**: Per-user account backups. Registry tables excluded, `meta.user_id` required. Single-tenant backups are intentionally incompatible.
+
+### Phase 1 — Token + PIN Authentication Foundation
+
+- **`users` table**: `token_hash` (bcrypt), `pin_hash` (bcrypt), `pin_set` bool.
+- **`sessions` table**: UUID session rows with `expires_at`, user cascades.
+- **Auth service** (`src/lib/server/auth.ts`): Token generation, PIN hashing, session creation, session validation with sliding refresh.
+- **API endpoints**: `POST /api/auth/register`, `POST /api/auth/set-pin`, `POST /api/auth/login`, `POST /api/auth/logout`.
+- **`hooks.server.ts`**: Route protection enforcing auth on all routes except `/welcome`, `/login`, `/share/*`, and Cloudflare health paths.
+- **`/welcome` page**: Token-reveal registration flow with copy button and save checkbox.
+- **`/login` page**: Token + PIN login form with lost-token warning note.
+- **`rate_limit_counters` table**: D1-backed counter table for IP rate limiting (added in Phase 6).
+
 
 ## [0.3.3] - 2026-05-19
 
