@@ -23,16 +23,27 @@ All endpoints return errors in the following shape:
 | Code | Typical HTTP status | When used |
 |---|---|---|
 | `NOT_FOUND` | 404 | Requested resource does not exist |
+| `UNAUTHORIZED` | 401 | Missing, expired, or invalid authentication |
 | `VALIDATION_ERROR` | 400 | Request body or parameters failed validation |
 | `CONFLICT` | 409 | Generic resource conflict |
 | `GRID_LINKED` | 409 | Grid deletion blocked by a linked active team |
 | `INTERNAL_ERROR` | 500 | Unhandled server error |
+| `RATE_LIMITED` | 429 | Too many requests within the rate limit window |
 
 New endpoints must use `apiError` from `src/lib/server/api-response.ts` and must use a code from the table above. To add a new code, update both the `ErrorCode` type and this table in the same patch.
 
 Validation failures may include an optional `issues` array with structured validation details.
 
 ## 1. Resource CRUD
+
+### Auth
+
+- `POST /api/auth/register` — Creates a token-only account and returns `{ token, message }`. The token is a 20-digit numeric string and is shown once. A short-lived pending-registration cookie is set so the next step can set the PIN.
+- `POST /api/auth/set-pin` — Accepts `{ "pin": "1234" }` for a pending registration. PINs must be 4–8 digits. On success, issues the `auth_session` cookie and clears the pending-registration cookie.
+- `POST /api/auth/login` — Accepts `{ "token": "20 digits", "pin": "4 to 8 digits" }`. Wrong token and wrong PIN both return `401 UNAUTHORIZED` with the same message.
+- `POST /api/auth/logout` — Deletes the current session row when present and clears the `auth_session` cookie.
+
+Session cookies are `HttpOnly`, `Secure`, `SameSite=Strict`, and scoped to `/`. Sessions expire after 30 days and are refreshed after a day of use.
 
 ### Characters, Weapons, & Summons
 
@@ -61,6 +72,13 @@ Validation failures may include an optional `issues` array with structured valid
 - `PUT /api/profile` — Upserts stored profile fields. All fields are optional; omitted fields are not overwritten on an existing row. Returns the full updated profile shape on success.
 
 Fields: `rank` (integer or null, min 1), `default_mc_class` (string or null, max 64), `master_level` (integer 0–30 or null), `hard_mode_unlocked` (boolean), `notes` (string or null, max 500). `updated_at` is server-managed (Unix ms) and is never accepted from the client.
+
+### Public Export Settings
+
+- `GET /api/settings/public-export/status` — Returns `{ enabled, slug, url }`.
+- `POST /api/settings/public-export/enable` — Generates a slug if missing, enables export, returns the status shape.
+- `POST /api/settings/public-export/disable` — Disables export, retains slug, returns the status shape.
+- `POST /api/settings/public-export/regenerate` — Generates a new slug, enables export, returns the status shape. Note: Rate-limiting for these endpoints is deferred.
 
 ### Unite & Fight
 
@@ -156,6 +174,9 @@ The following endpoints are retired tombstones and return `410 Gone` with `{ suc
 **GET** `/api/export/roster`
 Returns a JSON representation of the player's account. The default payload is optimized for AI consumption and keeps the registry compact.
 
+**GET** `/share/[slug]`
+Public, unauthenticated, read-only equivalent of the roster export. Accessed via a generated 16-character slug if the user has enabled public export. Enforces the `full` scope but accepts `include_unowned` and `include_character_details` parameters. Returns 404 for unknown slugs or if public export is disabled.
+
 #### Query Parameters
 
 - **`scope`**: (Optional) The granularity of the export. Defaults to `full`.
@@ -167,7 +188,7 @@ Returns a JSON representation of the player's account. The default payload is op
 - **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
 - **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
 
-**Schema Version:** `1.5.0`
+**Schema Version:** `2.0.0`
 
 #### Key Object Structures
 
@@ -200,38 +221,41 @@ Returns a JSON representation of the player's account. The default payload is op
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
   - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, `is_essential`, and `slot_role`.
 - **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
-- **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `1.5.0`; they appear as first-class progression arrays before `readiness_summary`.
+- **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `2.0.0`; they appear as first-class progression arrays before `readiness_summary`.
 
 ### Database Backup (`/backup`)
 
-The `/backup` page is a power-user database portability tool for moving the literal D1/SQLite database between local Wrangler and production Cloudflare D1 environments.
+The `/backup` page is a power-user database portability tool for moving the current user's D1/SQLite account state between local Wrangler and production Cloudflare D1 environments.
 
-This backup system is separate from `/api/export/roster`. The roster export is optimized for AI analysis, while database backup/export preserves raw table rows for full database restore.
+This backup system is separate from `/api/export/roster`. The roster export is optimized for AI analysis, while database backup/export preserves raw user-owned table rows for account restore. Shared registry tables (`characters`, `weapons`, `summons`, and `recurring_task_templates`) are not included in user backups and can be re-synced.
 
-- `GET /api/backup/status` - Returns current table counts and backup schema metadata.
-- `GET /api/backup/export` - Downloads a full JSON backup containing all managed database tables.
-- `POST /api/backup/import` - Restores a full database backup into the current environment.
-- `POST /api/backup/reset` - Clears account copy-state data or clears and seeds deterministic Wind Omega test data.
+- `GET /api/backup/status` - Returns current user's scoped table counts and backup schema metadata.
+- `GET /api/backup/export` - Downloads a JSON backup containing current user's managed account tables only.
+- `POST /api/backup/import` - Restores a user backup into the current account after validating the backup user metadata.
+- `POST /api/backup/reset` - Clears current user's copy-state data or clears and seeds deterministic Wind Omega test data.
+
+Backups from the single-tenant database format are not compatible with the multi-tenant backup format. The backup payload now has `backup_type: "mikhagbf_user_backup"` and includes `meta.user_id`; imports reject backups created for a different user.
 
 Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, and explicit restore confirmation. It is not a merge/import tool.
 
-`POST /api/backup/reset` accepts:
+### `POST /api/backup/reset`
+- **Request:** `{"action": "clear" | "seed", "confirmation": "DELETE ALL ACCOUNT COPY STATE" | "SEED DUMMY TEST DATA"}`
+- **Response:** `200 OK`
+- **Notes:** Destructive. Single-tenant testing utility. Do not expose this route casually.
 
-```json
-{
-  "action": "clear",
-  "confirmation": "DELETE ALL ACCOUNT COPY STATE"
-}
-```
+## Setup Utilities
 
-or:
+Setup utilities offer irreversible and destructive operations scoped per-user. They do not operate on standard CRUD patterns.
 
-```json
-{
-  "action": "seed",
-  "confirmation": "SEED DUMMY TEST DATA"
-}
-```
+### `POST /api/setup/clear-account`
+- **Request:** `{"confirmation": "RESET TO CLEAN SLATE"}`
+- **Response:** `200 OK` `{"success": true, "message": "Account data cleared."}`
+- **Notes:** Purges the current user's copy-state, grids, teams, and progression data safely. Global registry remains untouched.
+
+### `POST /api/setup/create-simple-account`
+- **Request:** `{"confirmation": "CREATE SIMPLE ACCOUNT"}`
+- **Response:** `200 OK` `{"success": true, "message": "Starter account initialized."}`
+- **Notes:** Clears account and seeds a Rank 120 Wind Omega preset.
 
 `clear` deletes copy-state/user setup tables (`weapon_copies`, `summon_copies`, grids, teams, recurring task status/customization rows) and resets profile/progression flags while preserving canonical character, weapon, summon, and recurring task template registries. `seed` performs the same clear first, then inserts the deterministic Wind Omega test fixture for local simulator QA.
 

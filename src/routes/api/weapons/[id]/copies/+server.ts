@@ -17,7 +17,7 @@ function normalizeTranscendenceLevel(body: Record<string, unknown>) {
   return Number(value);
 }
 
-export const GET: RequestHandler = async ({ params, platform }) => {
+export const GET: RequestHandler = async ({ params, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -29,16 +29,17 @@ export const GET: RequestHandler = async ({ params, platform }) => {
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const copies = await db
     .select()
     .from(weaponCopies)
-    .where(eq(weaponCopies.weaponId, id))
+    .where(and(eq(weaponCopies.userId, userId), eq(weaponCopies.weaponId, id)))
     .orderBy(weaponCopies.stars);
 
   return json({ data: copies });
 };
 
-export const POST: RequestHandler = async ({ params, request, platform }) => {
+export const POST: RequestHandler = async ({ params, request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -64,12 +65,13 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
 
   // If quantity is 0 or less, treat as a deletion
   if (typeof quantity === 'number' && quantity <= 0) {
     await db
       .delete(weaponCopies)
-      .where(and(eq(weaponCopies.weaponId, weaponId), eq(weaponCopies.stars, stars)));
+      .where(and(eq(weaponCopies.userId, userId), eq(weaponCopies.weaponId, weaponId), eq(weaponCopies.stars, stars)));
     return json({ message: 'Copy removed', data: null });
   }
 
@@ -89,7 +91,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   const existingRows = await db
     .select()
     .from(weaponCopies)
-    .where(and(eq(weaponCopies.weaponId, weaponId), eq(weaponCopies.stars, stars)))
+    .where(and(eq(weaponCopies.userId, userId), eq(weaponCopies.weaponId, weaponId), eq(weaponCopies.stars, stars)))
     .limit(1);
   const existing = existingRows[0];
   const nextAwakeningType = awakeningType ?? existing?.awakeningType ?? 'None';
@@ -102,6 +104,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   const result = await db
     .insert(weaponCopies)
     .values({
+      userId,
       weaponId,
       stars,
       quantity: nextQuantity,
@@ -112,7 +115,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       updatedAt: now
     })
     .onConflictDoUpdate({
-      target: [weaponCopies.weaponId, weaponCopies.stars],
+      target: [weaponCopies.userId, weaponCopies.weaponId, weaponCopies.stars],
       set: {
         quantity: nextQuantity,
         awakeningType: nextAwakeningType,

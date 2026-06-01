@@ -3,19 +3,39 @@ import { join } from 'node:path';
 import { Database } from 'bun:sqlite';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 import {
+	characterOwnership,
 	characters,
+	eternals,
+	evokers,
 	grids,
 	gridSummons,
 	gridWeapons,
+	proudQuests,
+	sandboxZones,
 	summonCopies,
 	summons,
 	teamCharacters,
 	teams,
+	users,
 	weaponCopies,
 	weapons
 } from '../../schema';
 
+import { ETERNAL_NAMES, EVOKER_NAMES } from '../../src/lib/server/progression-constants';
+
 export type TestDb = ReturnType<typeof createTestDb>;
+export const TEST_USER_ID = 'test-user-00000000-0000-4000-8000-000000000001';
+export const OTHER_USER_ID = 'test-user-00000000-0000-4000-8000-000000000002';
+
+const SANDBOX_ZONE_ROWS = [
+	{ name: 'Zone Mundus', element: 'Fire' as const },
+	{ name: 'Zone Replicard', element: 'Water' as const },
+	{ name: 'Zone Eletio', element: 'Earth' as const },
+	{ name: 'Zone Faym', element: 'Wind' as const },
+	{ name: 'Zone Liber', element: 'Light' as const },
+	{ name: 'Zone Corruption', element: 'Dark' as const }
+];
+const PROUD_QUEST_NAMES = ['Fire Proud', 'Water Proud', 'Earth Proud', 'Wind Proud', 'Light Proud', 'Dark Proud'];
 
 export function createTestDb() {
 	const sqlite = new Database(':memory:');
@@ -37,18 +57,49 @@ export function createTestDb() {
 	return drizzle(sqlite);
 }
 
-export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
+export async function seedTestUser(db: ReturnType<typeof drizzle>, userId = TEST_USER_ID) {
+	const now = Date.now();
+	await db
+		.insert(users)
+		.values({
+			id: userId,
+			tokenHash: `token-hash-${userId}`,
+			pinHash: `pin-hash-${userId}`,
+			pinSet: true,
+			createdAt: now,
+			updatedAt: now
+		})
+		.onConflictDoNothing();
+}
+
+export async function seedProgressionRows(db: ReturnType<typeof drizzle>, userId = TEST_USER_ID) {
+	await seedTestUser(db, userId);
+	await db.insert(eternals).values(ETERNAL_NAMES.map((name) => ({ userId, name }))).onConflictDoNothing();
+	await db.insert(evokers).values(EVOKER_NAMES.map((name) => ({ userId, name }))).onConflictDoNothing();
+	await db.insert(sandboxZones).values(SANDBOX_ZONE_ROWS.map((row) => ({ userId, ...row }))).onConflictDoNothing();
+	await db.insert(proudQuests).values(PROUD_QUEST_NAMES.map((name) => ({ userId, name }))).onConflictDoNothing();
+}
+
+export async function seedCoreRoster(db: ReturnType<typeof drizzle>, userId = TEST_USER_ID) {
+	await seedProgressionRows(db, userId);
+
 	const characterRows: (typeof characters.$inferInsert)[] = [
-		{ name: 'Percival', element: 'Fire', version: 'Standard', isOwned: true, notes: 'owned attacker' },
-		{ name: 'Zeta', element: 'Fire', version: 'Standard', isOwned: true },
-		{ name: 'Anila', element: 'Fire', version: 'Standard', isOwned: false },
-		{ name: 'Alexiel (Grand)', element: 'Earth', version: 'Grand', isOwned: true },
-		{ name: 'Alexiel (Summer)', element: 'Earth', version: 'Summer', isOwned: false }
+		{ name: 'Percival', element: 'Fire', version: 'Standard' },
+		{ name: 'Zeta', element: 'Fire', version: 'Standard' },
+		{ name: 'Anila', element: 'Fire', version: 'Standard' },
+		{ name: 'Alexiel (Grand)', element: 'Earth', version: 'Grand' },
+		{ name: 'Alexiel (Summer)', element: 'Earth', version: 'Summer' }
 	];
 	const [percival, zeta, anila, alexielGrand, alexielSummer] = await db
 		.insert(characters)
 		.values(characterRows)
 		.returning();
+
+	await db.insert(characterOwnership).values([
+		{ userId, characterId: percival.id, isOwned: true, notes: 'owned attacker' },
+		{ userId, characterId: zeta.id, isOwned: true },
+		{ userId, characterId: alexielGrand.id, isOwned: true }
+	]);
 
 	const weaponRows: (typeof weapons.$inferInsert)[] = [
 		{ name: 'Colossus Cane Omega', element: 'Fire', type: 'Staff', series: 'Omega', isHighlanderEligible: true },
@@ -62,9 +113,9 @@ export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
 		.returning();
 
 	await db.insert(weaponCopies).values([
-		{ weaponId: cane.id, stars: 5, quantity: 2, awakeningType: 'Attack', awakeningLevel: 4, transcendenceLevel: 3, notes: 'farmable' },
-		{ weaponId: wilnasFinger.id, stars: 4, quantity: 1, awakeningType: 'None', awakeningLevel: 0 },
-		{ weaponId: alAbad.id, stars: 4, quantity: 1, awakeningType: 'Special', awakeningLevel: 3 }
+		{ userId, weaponId: cane.id, stars: 5, quantity: 2, awakeningType: 'Attack', awakeningLevel: 4, transcendenceLevel: 3, notes: 'farmable' },
+		{ userId, weaponId: wilnasFinger.id, stars: 4, quantity: 1, awakeningType: 'None', awakeningLevel: 0 },
+		{ userId, weaponId: alAbad.id, stars: 4, quantity: 1, awakeningType: 'Special', awakeningLevel: 3 }
 	]);
 
 	const summonRows: (typeof summons.$inferInsert)[] = [
@@ -79,14 +130,15 @@ export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
 		.returning();
 
 	await db.insert(summonCopies).values([
-		{ summonId: colossus.id, stars: 5, quantity: 1, transcendenceLevel: 2 },
-		{ summonId: michael.id, stars: 4, quantity: 1 },
-		{ summonId: sun.id, stars: 5, quantity: 1 }
+		{ userId, summonId: colossus.id, stars: 5, quantity: 1, transcendenceLevel: 2 },
+		{ userId, summonId: michael.id, stars: 4, quantity: 1 },
+		{ userId, summonId: sun.id, stars: 5, quantity: 1 }
 	]);
 
 	const [fireGrid] = await db
 		.insert(grids)
 		.values({
+			userId,
 			name: 'QA Fire Grid',
 			element: 'Fire',
 			category: 'FA',
@@ -110,6 +162,7 @@ export async function seedCoreRoster(db: ReturnType<typeof drizzle>) {
 	const [fireTeam] = await db
 		.insert(teams)
 		.values({
+			userId,
 			name: 'QA Fire FA',
 			element: 'Fire',
 			type: 'FA',

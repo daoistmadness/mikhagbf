@@ -74,6 +74,10 @@
 		return $page.url.pathname === href || (href !== '/' && $page.url.pathname.startsWith(`${href}/`));
 	}
 
+	function isAuthShell(pathname: string) {
+		return pathname === '/login' || pathname === '/welcome' || pathname.startsWith('/share/');
+	}
+
 	const bottomNav = [
 		{ href: '/', label: 'Home' },
 		{ href: '/roster/characters', label: 'Roster' },
@@ -85,6 +89,9 @@
 
 <svelte:window on:keydown={handleKeydown} />
 
+{#if isAuthShell($page.url.pathname)}
+	<slot />
+{:else}
 <div class="drawer lg:drawer-open">
 	<input id="app-nav-drawer" bind:checked={navOpen} type="checkbox" class="drawer-toggle" />
 
@@ -160,3 +167,4 @@
 		</div>
 	</aside>
 </div>
+{/if}

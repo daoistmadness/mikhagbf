@@ -46,6 +46,8 @@ The product model is a structured database and exporter for external AI analysis
 
 Core entities and relationships at a glance. Do not infer schema details beyond what is listed here - inspect `schema.ts` for authoritative column definitions.
 
+User-owned account state is scoped by `user_id` and must always be queried with the authenticated `event.locals.user.id`. Shared registry tables remain global. Tables that hang directly off a scoped parent, such as `grid_weapons`, `grid_summons`, and `team_characters`, inherit isolation through their parent FK and should be accessed through the parent grid/team.
+
 ### Registry tables (populated via Wiki sync)
 
 - **Characters** - canonical registry row per variant name (`name` unique). Columns: `element`, `version`, `is_owned`, `notes`, `wiki_details`.
@@ -54,25 +56,32 @@ Core entities and relationships at a glance. Do not infer schema details beyond 
 
 ### Copy tables (user-managed, never overwritten by sync)
 
-- **WeaponCopies** - one row per `(weapon_id, stars)`. Tracks `quantity`, `awakening_type`, `awakening_level`, `transcendence_level`, `notes`. Cascades on weapon delete.
-- **SummonCopies** - one row per `(summon_id, stars)`. Tracks `quantity`, `transcendence_level`, `notes`. Cascades on summon delete.
+- **WeaponCopies** - user-owned rows unique per `(user_id, weapon_id, stars)`. Tracks `quantity`, `awakening_type`, `awakening_level`, `transcendence_level`, `notes`. Cascades on user delete and weapon delete.
+- **SummonCopies** - user-owned rows unique per `(user_id, summon_id, stars)`. Tracks `quantity`, `transcendence_level`, `notes`. Cascades on user delete and summon delete.
 
 ### Grid tables
 
-- **Grids** - `name`, `element`, `category`, `highlander_enabled`, `highlander_reason`.
+- **Grids** - user-owned rows with `name`, `element`, `category`, `highlander_enabled`, `highlander_reason`.
 - **GridWeapons** - slot types: `mainhand` (index 0 only), `basic` (0-8), `extra` (0-2). Unique per `(grid_id, slot_type, slot_index)`. FK to weapon is RESTRICT (weapon cannot be deleted while in use in a grid). Optional `weapon_copy_id` binds a slot to an exact owned copy and is SET NULL if the copy is removed. Stores nullable `augmentation` text for backward compatibility plus structured `key_skill_2` and `key_skill_3` fields for Opus/Draconic/Ultima keys.
 - **GridSummons** - slot types: `main` (index 0), `friend` (index 0), `sub` (0-3), `sub_aura` (0-1). FK to summon is RESTRICT. Optional `summon_copy_id` binds a slot to an exact owned copy and is SET NULL if the copy is removed.
 
 ### Team tables
 
-- **Teams** - `name` unique. Links to one Grid via `grid_id` (RESTRICT). Stores `mc_class`, `mc_skills` (JSON string array), `mc_notes`, `mainhand_note`, `type` (FA/Manual/Burst/OTK).
+- **Teams** - user-owned rows unique per `(user_id, name)`. Links to one Grid via `grid_id` (RESTRICT). Stores `mc_class`, `mc_skills` (JSON string array), `mc_notes`, `mainhand_note`, `type` (FA/Manual/Burst/OTK).
 - **TeamCharacters** - join table. `slot_index` 0-4 per team, one character per slot per team (both unique). `is_essential` flag and `slot_role` (`Standard`, `Sacrifice`, `Swap Target`) per slot. FK to character is RESTRICT.
 
 ### Recurring task tables
 
 - **RecurringTaskTemplates** - one row per task slug. `frequency` (daily/weekly/monthly), `category`, `priority`, `min_rank`, `is_default`.
-- **RecurringTaskStatuses** - tracks completion per `(template_id, period_key)`.
-- **RecurringTaskCustomizations** - per-template user overrides: `is_enabled`, `custom_priority`, `custom_notes`.
+- **RecurringTaskStatuses** - user-owned completion rows per `(user_id, template_id, period_key)`.
+- **RecurringTaskCustomizations** - user-owned per-template overrides: `is_enabled`, `custom_priority`, `custom_notes`.
+
+### Account and progression tables
+
+- **AccountProfile** - one row per user keyed by `user_id`.
+- **UniteAndFight** - one row per user keyed by `user_id`.
+- **Eternals / Evokers** - per-user seeded progression rows unique per `(user_id, name)`.
+- **SandboxZones / ProudQuests** - per-user progression rows unique per `(user_id, name)`.
 
 ### Key constraints to preserve
 

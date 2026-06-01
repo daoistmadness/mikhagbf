@@ -8,7 +8,7 @@ import {
 	type ResetRequest
 } from '$lib/server/services/backup-service';
 
-export const POST: RequestHandler = async ({ request, platform }) => {
+export const POST: RequestHandler = async ({ request, platform, locals }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
 		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -32,10 +32,18 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	}
 
 	try {
-		const result = body.action === 'clear'
-			? await resetDatabaseCopyState(env)
-			: await seedDatabaseDummyData(env);
-		return apiOk(result);
+		const userId = locals.user!.id;
+		if (body.action === 'clear') {
+			await resetDatabaseCopyState(env, userId);
+			return apiOk({
+				success: true,
+				action: 'clear' as const,
+				completed_at: new Date().toISOString()
+			});
+		} else {
+			const result = await seedDatabaseDummyData(env, userId);
+			return apiOk(result);
+		}
 	} catch (error) {
 		console.error('[backup/reset] operation failed', error);
 		return apiError(

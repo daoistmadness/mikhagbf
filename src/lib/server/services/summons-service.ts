@@ -25,7 +25,7 @@ function isValidSeries(value: unknown): value is SummonSeries {
   return typeof value === 'string' && summonSeries.includes(value as SummonSeries);
 }
 
-export async function listSummons(db: AppDb, params: ListSummonsParams): Promise<ServiceResult<{ data: any[]; total: number; limit: number; offset: number }>> {
+export async function listSummons(db: AppDb, userId: string, params: ListSummonsParams): Promise<ServiceResult<{ data: any[]; total: number; limit: number; offset: number }>> {
   const limit = Math.min(params.limit ?? 50, 100);
   const offset = Math.max(params.offset ?? 0, 0);
   const filters = [] as any[];
@@ -46,7 +46,7 @@ export async function listSummons(db: AppDb, params: ListSummonsParams): Promise
       exists(
         db.select()
           .from(summonCopies)
-          .where(eq(summonCopies.summonId, summons.id))
+          .where(and(eq(summonCopies.userId, userId), eq(summonCopies.summonId, summons.id)))
       )
     );
   }
@@ -75,7 +75,7 @@ export async function listSummons(db: AppDb, params: ListSummonsParams): Promise
       copy: summonCopies
     })
     .from(summons)
-    .leftJoin(summonCopies, eq(summons.id, summonCopies.summonId))
+    .leftJoin(summonCopies, and(eq(summons.id, summonCopies.summonId), eq(summonCopies.userId, userId)))
     .where(inArray(summons.id, ids))
     .orderBy(desc(summons.updatedAt), desc(summons.id));
 

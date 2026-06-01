@@ -90,17 +90,32 @@ The application focuses on being a compact source of truth for downstream agents
 - grid slots can expose exact inventory copy bindings plus structured Opus/Draconic key fields
 - team character slots expose tactical role tags for Evoker sacrifice and swap setups
 
-### 3.6.1 Readiness Validation
+All user-owned export queries are scoped by the authenticated `event.locals.user.id` or identified via `publicSlug` matching (when public export is enabled) in the `/share/[slug]` route. The export contract shape is unchanged in schema version `2.0.0`, but profile, copy state, grids, teams, recurring tasks, and progression arrays are isolated per user.
+
+### 3.6.1 Multi-Tenant Data Isolation
+
+The public release data model treats `users.id` as the owner key for account state. User-owned root tables carry `user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE`; deleting a user cascades their account data.
+
+Shared registry tables are global and do not carry `user_id`:
+
+- `characters`
+- `weapons`
+- `summons`
+- `recurring_task_templates`
+
+User-owned root tables include account profile, Unite & Fight, weapon/summon copies, grids, teams, recurring task statuses/customizations, Eternals, Evokers, Sandbox zones, and Proud quests. `account_profile` and `unite_and_fight` are keyed directly by `user_id` instead of the old singleton `id = 1` pattern. Tables such as `grid_weapons`, `grid_summons`, and `team_characters` inherit isolation through their parent grid/team and must be queried through that parent scope.
+
+### 3.6.2 Readiness Validation
 
 The readiness engine checks whether grid slot copy bindings still match owned inventory copy state. It also surfaces high-level Magna/Omega versus Primal aura mismatches when a grid's basic/extra weapon pool is dominated by one boost series but the main summon is the opposite series.
 
-### 3.6.2 Conservative Omen Simulation
+### 3.6.3 Conservative Omen Simulation
 
 The Track 1 omen simulator lives under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`. It uses curated raid profiles and deterministic roster/export diagnostics only. It must not invent weapon coefficients, summon aura values, base attack values, HP totals, or damage caps from names or series labels. When current schema data cannot prove a damage or survival threshold, the simulator returns a conditional/unprovable result instead of a numeric pass.
 
 Siete HL is modeled as a Wind raid for Fire attackers with a universal 77,777,777 damage omen cancel and a 10% Carro Magnifico survival check for 77,777 plain damage to all allies.
 
-### 3.6.3 Material & Farming Planner
+### 3.6.4 Material & Farming Planner
 
 The Track 2 farming planner lives under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`. It is a client-side calculation engine: it reads weapon copy state already loaded by roster/grid views, compares it against a curated recipe catalog, and cross-references linked material drops against recurring task slugs. It does not add tables or persist generated plans.
 
@@ -114,7 +129,9 @@ The default daily set includes modern high-rank chores for Magna II Pro skips, R
 
 ### 3.7.1 Backup Reset & Test Seed Utilities
 
-The backup area includes explicit-confirmation admin flows for clearing account copy-state data and seeding a deterministic Wind Omega simulator fixture. These flows live behind `POST /api/backup/reset` and preserve canonical character, weapon, summon, and recurring task template registries. Clear operations delete owned copy state, grids, teams, task completion/customization rows, and reset profile/progression flags. Seed operations run the same clear first, then insert the Wind Omega test grid, team, owned character flags, copy rows, and summon copy used for local simulator QA.
+The backup area includes explicit-confirmation admin flows for clearing current-user copy-state data and seeding a deterministic Wind Omega simulator fixture. These flows live behind `POST /api/backup/reset` and preserve canonical character, weapon, summon, and recurring task template registries. Clear operations delete only the authenticated user's copy state, grids, teams, task completion/customization rows, and reset their profile/progression flags. Seed operations run the same scoped clear first, then insert the Wind Omega test grid, team, owned character flags, copy rows, and summon copy used for local simulator QA.
+
+Database backup export/import is also per-user. Backup payloads use `backup_type: "mikhagbf_user_backup"`, include `meta.user_id`, exclude shared registry tables, and reject imports whose backup user metadata does not match the authenticated user.
 
 ### 3.8 DaisyUI Modernization & Design System
 
@@ -123,6 +140,14 @@ In v0.2.0, the application underwent a complete visual modernization. All hardco
 - **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions) to ensure full compatibility with dark mode (`night` theme).
 - **Component Consistency**: Tables, Buttons, Badges, and Form inputs follow DaisyUI semantic patterns across all pages (Characters, Summons, Weapons, Teams, Grids).
 - **Protected Logic**: Styling changes were strictly decoupled from inventory mutation logic (Awakening, Copy management) and infinite-scroll sentinels.
+
+### 3.9 Security and Rate Limiting
+
+To prepare the application for public release, a robust, decentralized security and performance architecture was implemented:
+
+- **D1-Backed Rate Limiting**: Both `/api/auth/login` and `/share/[slug]` utilize a D1 database-backed rate limiter keyed by client IP addresses (sourced from SvelteKit's `getClientAddress()`). Login attempts are restricted to 10 failures per 15 minutes, while public share links are rate-limited to 10 requests per minute to prevent scrapers.
+- **Lazy Session & Counter Cleanup**: Instead of setting up active, external cron scheduling (which adds infrastructure complexity), expired session records and rate limit counters are lazily pruned during session creation.
+- **Isolate Performance Optimization**: The `bcryptjs` cost factor was reduced from 10 to 8 to avoid Cloudflare Workers CPU limit timeout errors on the free/paid isolate tiers, ensuring login processing times remain under ~60ms while retaining robust PIN cryptosecurity.
 
 ## 4. Current Verified Baseline
 

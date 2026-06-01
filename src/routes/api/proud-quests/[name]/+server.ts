@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '$lib/db';
 import { apiError, apiOk } from '$lib/server/api-response';
 import * as v from 'valibot';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { proudQuests } from '../../../../../schema';
 import { _serializeProudQuestRow } from '../+server';
 
@@ -24,7 +24,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
 	}
 }
 
-export const PUT: RequestHandler = async ({ params, request, platform }) => {
+export const PUT: RequestHandler = async ({ params, request, platform, locals }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
 		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -36,8 +36,9 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	}
 
 	const db = getDb(env);
+	const userId = locals.user!.id;
 
-	const existing = await db.select().from(proudQuests).where(eq(proudQuests.name, name)).get();
+	const existing = await db.select().from(proudQuests).where(and(eq(proudQuests.userId, userId), eq(proudQuests.name, name))).get();
 	if (!existing) {
 		return apiError(404, 'NOT_FOUND', `Proud quest "${name}" not found.`);
 	}
@@ -53,6 +54,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	const now = Date.now();
 
 	const insertValues = {
+		userId,
 		name,
 		cleared: fields.cleared !== undefined ? (fields.cleared ? 1 : 0) : existing.cleared,
 		updatedAt: now
@@ -65,10 +67,10 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 		.insert(proudQuests)
 		.values(insertValues)
 		.onConflictDoUpdate({
-			target: proudQuests.name,
+			target: [proudQuests.userId, proudQuests.name],
 			set: updateValues
 		});
 
-	const updated = await db.select().from(proudQuests).where(eq(proudQuests.name, name)).get();
+	const updated = await db.select().from(proudQuests).where(and(eq(proudQuests.userId, userId), eq(proudQuests.name, name))).get();
 	return apiOk(_serializeProudQuestRow(updated!));
 };

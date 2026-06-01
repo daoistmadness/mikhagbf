@@ -28,24 +28,26 @@ async function readJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-export const GET: RequestHandler = async ({ platform }) => {
+export const GET: RequestHandler = async ({ platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const db = getDb(env);
-  const row = await db.select().from(uniteAndFight).where(eq(uniteAndFight.id, 1)).get();
+  const userId = locals.user!.id;
+  const row = await db.select().from(uniteAndFight).where(eq(uniteAndFight.userId, userId)).get();
   return apiOk(serializeUniteRow(row ?? null));
 };
 
-export const PUT: RequestHandler = async ({ request, platform }) => {
+export const PUT: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const body = await readJson(request);
   const result = v.safeParse(UniteAndFightUpdateSchema, body);
 
@@ -58,18 +60,18 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   await db
     .insert(uniteAndFight)
     .values({
-      id: 1,
+      userId,
       tier: fields.tier,
       updatedAt: Date.now(),
     })
     .onConflictDoUpdate({
-      target: uniteAndFight.id,
+      target: uniteAndFight.userId,
       set: {
         tier: fields.tier,
         updatedAt: Date.now(),
       },
     });
 
-  const updated = await db.select().from(uniteAndFight).where(eq(uniteAndFight.id, 1)).get();
+  const updated = await db.select().from(uniteAndFight).where(eq(uniteAndFight.userId, userId)).get();
   return apiOk(serializeUniteRow(updated ?? null));
 };

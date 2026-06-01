@@ -91,11 +91,15 @@ export async function seedRecurringTaskTemplates(db: AppDb) {
 }
 
 export async function getRecurringTasks(db: AppDb, options?: {
+  userId: string;
   frequency?: RecurringFrequency | 'all';
   includeDisabled?: boolean;
   periodKey?: string;
   now?: Date;
 }) {
+  const userId = options?.userId;
+  if (!userId) throw new Error('userId is required for recurring tasks.');
+
   await seedRecurringTaskTemplates(db);
   const templates = await db.select().from(recurringTaskTemplates).orderBy(asc(recurringTaskTemplates.sortOrder), asc(recurringTaskTemplates.title));
   const templateIds = templates.map((template) => template.id);
@@ -104,13 +108,17 @@ export async function getRecurringTasks(db: AppDb, options?: {
     ? [options.periodKey]
     : Array.from(new Set(templates.map((template) => getPeriodKey(template.frequency, now))));
   const [customizations, relevantStatuses] = templateIds.length === 0 ? [[], []] : await Promise.all([
-    db.select().from(recurringTaskCustomizations).where(inArray(recurringTaskCustomizations.templateId, templateIds)),
+    db.select().from(recurringTaskCustomizations).where(and(
+      eq(recurringTaskCustomizations.userId, userId),
+      inArray(recurringTaskCustomizations.templateId, templateIds)
+    )),
     relevantPeriodKeys.length === 0
       ? Promise.resolve([])
       : db.select().from(recurringTaskStatuses).where(and(
-          inArray(recurringTaskStatuses.templateId, templateIds),
-          inArray(recurringTaskStatuses.periodKey, relevantPeriodKeys)
-        ))
+        eq(recurringTaskStatuses.userId, userId),
+        inArray(recurringTaskStatuses.templateId, templateIds),
+        inArray(recurringTaskStatuses.periodKey, relevantPeriodKeys)
+      ))
   ]);
   const customizationByTemplate = new Map(customizations.map((row) => [row.templateId, row]));
   const statusByTemplateAndPeriod = new Map(
@@ -150,7 +158,7 @@ export async function getRecurringTasks(db: AppDb, options?: {
     .filter((task) => options?.includeDisabled || task.is_enabled);
 }
 
-export async function upsertRecurringStatus(db: AppDb, templateId: number, periodKey: string, values: {
+export async function upsertRecurringStatus(db: AppDb, userId: string, templateId: number, periodKey: string, values: {
   isCompleted?: boolean;
   completedAt?: number | null;
   skipped?: boolean;
@@ -158,6 +166,7 @@ export async function upsertRecurringStatus(db: AppDb, templateId: number, perio
 }) {
   const now = Date.now();
   const existing = await db.select().from(recurringTaskStatuses).where(and(
+    eq(recurringTaskStatuses.userId, userId),
     eq(recurringTaskStatuses.templateId, templateId),
     eq(recurringTaskStatuses.periodKey, periodKey)
   )).limit(1);
@@ -168,6 +177,7 @@ export async function upsertRecurringStatus(db: AppDb, templateId: number, perio
   }
 
   const [row] = await db.insert(recurringTaskStatuses).values({
+    userId,
     templateId,
     periodKey,
     isCompleted: values.isCompleted ?? false,

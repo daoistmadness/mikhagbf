@@ -1,0 +1,63 @@
+import { eq } from 'drizzle-orm';
+import type { AppDb } from '$lib/db';
+import { users } from '../../../../schema';
+import { generateUniqueSlug } from '../slug';
+
+export type PublicExportStatus = {
+	enabled: boolean;
+	slug: string | null;
+	url: string | null;
+};
+
+export function buildPublicExportUrl(origin: string, slug: string | null): string | null {
+	if (!slug) return null;
+	return `${origin}/share/${slug}`;
+}
+
+export async function getPublicExportStatus(db: AppDb, userId: string, origin: string): Promise<PublicExportStatus> {
+	const user = await db.select({ publicSlug: users.publicSlug, publicExport: users.publicExport }).from(users).where(eq(users.id, userId)).get();
+	if (!user) {
+		return { enabled: false, slug: null, url: null };
+	}
+
+	const enabled = Boolean(user.publicExport);
+	return {
+		enabled,
+		slug: user.publicSlug,
+		url: buildPublicExportUrl(origin, user.publicSlug)
+	};
+}
+
+export async function enablePublicExport(db: AppDb, userId: string, origin: string): Promise<PublicExportStatus> {
+	let user = await db.select({ publicSlug: users.publicSlug }).from(users).where(eq(users.id, userId)).get();
+	if (!user) throw new Error('User not found');
+
+	let { publicSlug } = user;
+	if (!publicSlug) {
+		publicSlug = await generateUniqueSlug(db);
+	}
+
+	await db.update(users).set({ publicSlug, publicExport: true, updatedAt: Date.now() }).where(eq(users.id, userId));
+
+	return {
+		enabled: true,
+		slug: publicSlug,
+		url: buildPublicExportUrl(origin, publicSlug)
+	};
+}
+
+export async function disablePublicExport(db: AppDb, userId: string, origin: string): Promise<PublicExportStatus> {
+	await db.update(users).set({ publicExport: false, updatedAt: Date.now() }).where(eq(users.id, userId));
+	return getPublicExportStatus(db, userId, origin);
+}
+
+export async function regeneratePublicExportLink(db: AppDb, userId: string, origin: string): Promise<PublicExportStatus> {
+	const publicSlug = await generateUniqueSlug(db);
+	await db.update(users).set({ publicSlug, publicExport: true, updatedAt: Date.now() }).where(eq(users.id, userId));
+	
+	return {
+		enabled: true,
+		slug: publicSlug,
+		url: buildPublicExportUrl(origin, publicSlug)
+	};
+}

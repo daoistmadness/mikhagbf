@@ -56,11 +56,11 @@ function normalizeSkills(value: unknown): string[] {
   return value.slice(0, 4).map((skill) => String(skill ?? '').trim());
 }
 
-async function assertMatchingGrid(db: ReturnType<typeof getDb>, gridId: number | null | undefined, element: Element): Promise<Response | null> {
+async function assertMatchingGrid(db: ReturnType<typeof getDb>, userId: string, gridId: number | null | undefined, element: Element): Promise<Response | null> {
   if (gridId === null || gridId === undefined) return apiError(400, 'VALIDATION_ERROR', 'A team must link to a grid.');
   if (!Number.isInteger(gridId) || gridId <= 0) return apiError(400, 'VALIDATION_ERROR', '"grid_id" must be a positive integer.');
 
-  const gridRows = await db.select().from(grids).where(eq(grids.id, gridId)).limit(1);
+  const gridRows = await db.select().from(grids).where(and(eq(grids.userId, userId), eq(grids.id, gridId))).limit(1);
   const grid = gridRows[0];
   if (!grid) return apiError(404, 'NOT_FOUND', 'Grid not found.');
   if (grid.element !== element) return apiError(400, 'VALIDATION_ERROR', 'Linked grid must match the team element.');
@@ -119,7 +119,7 @@ async function replaceTeamCharacters(
   return null;
 }
 
-async function getTeams(db: ReturnType<typeof getDb>, element?: string | null) {
+async function getTeams(db: ReturnType<typeof getDb>, userId: string, element?: string | null) {
   const rows = await db
     .select({
       team: teams,
@@ -130,10 +130,10 @@ async function getTeams(db: ReturnType<typeof getDb>, element?: string | null) {
       slotRole: teamCharacters.slotRole
     })
     .from(teams)
-    .leftJoin(grids, eq(teams.gridId, grids.id))
+    .leftJoin(grids, and(eq(teams.gridId, grids.id), eq(grids.userId, userId)))
     .leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId))
     .leftJoin(characters, eq(teamCharacters.characterId, characters.id))
-    .where(element && element !== 'All' ? eq(teams.element, element as Element) : undefined)
+    .where(element && element !== 'All' ? and(eq(teams.userId, userId), eq(teams.element, element as Element)) : eq(teams.userId, userId))
     .orderBy(asc(teams.element), asc(teams.name), asc(teamCharacters.slotIndex));
 
   const teamMap = new Map<number, any>();
@@ -178,17 +178,18 @@ async function getTeams(db: ReturnType<typeof getDb>, element?: string | null) {
   return Array.from(teamMap.values());
 }
 
-export const GET: RequestHandler = async ({ url, platform }) => {
+export const GET: RequestHandler = async ({ url, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
   const element = url.searchParams.get('element');
   if (element && element !== 'All' && !isValidElement(element)) return apiError(400, 'VALIDATION_ERROR', 'Invalid element filter.');
 
-  return json({ data: await getTeams(getDb(env), element) });
+  const userId = locals.user!.id;
+  return json({ data: await getTeams(getDb(env), userId, element) });
 };
 
-export const POST: RequestHandler = async ({ request, platform }) => {
+export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
@@ -201,12 +202,14 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   if (!isValidTeamType(payload.type)) return apiError(400, 'VALIDATION_ERROR', '"type" must be FA, Manual, Burst, or OTK.');
 
   const db = getDb(env);
-  const gridValidation = await assertMatchingGrid(db, payload.grid_id, payload.element);
+  const userId = locals.user!.id;
+  const gridValidation = await assertMatchingGrid(db, userId, payload.grid_id, payload.element);
   if (gridValidation) return gridValidation;
 
   const inserted = await db
     .insert(teams)
     .values({
+      userId,
       name,
       element: payload.element,
       type: payload.type,
@@ -223,10 +226,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   const characterValidation = await replaceTeamCharacters(db, inserted[0].id, payload.characters);
   if (characterValidation) return characterValidation;
 
-  return json({ data: (await getTeams(db)).find((team) => team.id === inserted[0].id) }, { status: 201 });
+  return json({ data: (await getTeams(db, userId)).find((team) => team.id === inserted[0].id) }, { status: 201 });
 };
 
-export const PUT: RequestHandler = async ({ request, platform }) => {
+export const PUT: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
@@ -236,7 +239,8 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   }
 
   const db = getDb(env);
-  const existingRows = await db.select().from(teams).where(eq(teams.id, payload.id)).limit(1);
+  const userId = locals.user!.id;
+  const existingRows = await db.select().from(teams).where(and(eq(teams.userId, userId), eq(teams.id, payload.id))).limit(1);
   const existing = existingRows[0];
   if (!existing) return apiError(404, 'NOT_FOUND', 'Team not found.');
 
@@ -247,7 +251,7 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   }
 
   const nextGridId = payload.grid_id !== undefined ? payload.grid_id : existing.gridId;
-  const gridValidation = await assertMatchingGrid(db, nextGridId, nextElement);
+  const gridValidation = await assertMatchingGrid(db, userId, nextGridId, nextElement);
   if (gridValidation) return gridValidation;
 
   const updates: Partial<typeof teams.$inferInsert> = { updatedAt: Date.now() };
@@ -269,10 +273,10 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   const characterValidation = await replaceTeamCharacters(db, payload.id, payload.characters);
   if (characterValidation) return characterValidation;
 
-  return json({ data: (await getTeams(db)).find((team) => team.id === payload.id) });
+  return json({ data: (await getTeams(db, userId)).find((team) => team.id === payload.id) });
 };
 
-export const DELETE: RequestHandler = async ({ request, platform }) => {
+export const DELETE: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
@@ -282,7 +286,8 @@ export const DELETE: RequestHandler = async ({ request, platform }) => {
   }
 
   const db = getDb(env);
-  const deleted = await db.delete(teams).where(eq(teams.id, payload.id)).returning({ id: teams.id });
+  const userId = locals.user!.id;
+  const deleted = await db.delete(teams).where(and(eq(teams.userId, userId), eq(teams.id, payload.id))).returning({ id: teams.id });
   if (deleted.length === 0) return apiError(404, 'NOT_FOUND', 'Team not found.');
 
   return json({ data: { id: deleted[0].id } });

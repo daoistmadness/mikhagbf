@@ -1,6 +1,7 @@
-import { asc } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { AppDb } from '$lib/db';
 import {
+  characterOwnership,
   characters,
   elements,
   grids,
@@ -59,31 +60,32 @@ function stateFromWarnings(warnings: any[], setupWarnings: any[], hasGrid: boole
   return 'Ready';
 }
 
-export async function buildReadinessReport(db: AppDb) {
+export async function buildReadinessReport(db: AppDb, userId: string) {
   const [
-    characterRows,
+    ownedCharacters,
     weaponRows,
     weaponCopyRows,
     summonRows,
     summonCopyRows,
     gridRows,
-    gridWeaponRows,
-    gridSummonRows,
-    teamRows,
-    teamCharacterRows
+    teamRows
   ] = await Promise.all([
-    db.select().from(characters),
+    db.select().from(characterOwnership).where(and(eq(characterOwnership.userId, userId), eq(characterOwnership.isOwned, true))),
     db.select().from(weapons),
-    db.select().from(weaponCopies),
+    db.select().from(weaponCopies).where(eq(weaponCopies.userId, userId)),
     db.select().from(summons),
-    db.select().from(summonCopies),
-    db.select().from(grids).orderBy(asc(grids.element), asc(grids.name)),
-    db.select().from(gridWeapons),
-    db.select().from(gridSummons),
-    db.select().from(teams).orderBy(asc(teams.element), asc(teams.name)),
-    db.select().from(teamCharacters)
+    db.select().from(summonCopies).where(eq(summonCopies.userId, userId)),
+    db.select().from(grids).where(eq(grids.userId, userId)).orderBy(asc(grids.element), asc(grids.name)),
+    db.select().from(teams).where(eq(teams.userId, userId)).orderBy(asc(teams.element), asc(teams.name))
   ]);
-  const recurringTasks = await getRecurringTasks(db, { frequency: 'all', includeDisabled: false });
+  const gridIds = gridRows.map((grid) => grid.id);
+  const teamIds = teamRows.map((team) => team.id);
+  const [gridWeaponRows, gridSummonRows, teamCharacterRows] = await Promise.all([
+    gridIds.length > 0 ? db.select().from(gridWeapons).where(inArray(gridWeapons.gridId, gridIds)) : Promise.resolve([]),
+    gridIds.length > 0 ? db.select().from(gridSummons).where(inArray(gridSummons.gridId, gridIds)) : Promise.resolve([]),
+    teamIds.length > 0 ? db.select().from(teamCharacters).where(inArray(teamCharacters.teamId, teamIds)) : Promise.resolve([])
+  ]);
+  const recurringTasks = await getRecurringTasks(db, { userId, frequency: 'all', includeDisabled: false });
 
   const weaponsById = new Map(weaponRows.map((weapon) => [weapon.id, weapon]));
   const summonsById = new Map(summonRows.map((summon) => [summon.id, summon]));
@@ -329,7 +331,7 @@ export async function buildReadinessReport(db: AppDb) {
   };
 
   const aiExportChecks = [
-    { key: 'ownedCharacters', label: 'Has owned characters', ready: characterRows.some((character) => character.isOwned), fixHref: '/roster/characters' },
+    { key: 'ownedCharacters', label: 'Has owned characters', ready: ownedCharacters.length > 0, fixHref: '/roster/characters' },
     { key: 'weaponCopyStates', label: 'Has weapon copy states', ready: weaponCopyRows.length > 0, fixHref: '/roster/weapons' },
     { key: 'summonCopyStates', label: 'Has summon copy states', ready: summonCopyRows.length > 0, fixHref: '/roster/summons' },
     { key: 'grids', label: 'Has at least one grid', ready: gridRows.length > 0, fixHref: '/grids' },

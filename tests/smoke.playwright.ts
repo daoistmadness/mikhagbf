@@ -1,10 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const E2E_PIN = '2468';
+let e2eToken: string | null = null;
+
+function cookiePair(response: { headers(): Record<string, string>; headersArray?: () => { name: string; value: string }[] }, name: string) {
+	const setCookies = response.headersArray
+		? response.headersArray().filter((header) => header.name.toLowerCase() === 'set-cookie').map((header) => header.value)
+		: [response.headers()['set-cookie'] ?? ''];
+	const cookie = setCookies
+		.flatMap((setCookie) => setCookie.split(/,(?=\s*[^;,]+=)/))
+		.map((part) => part.trim().split(';')[0])
+		.find((part) => part.startsWith(`${name}=`));
+	if (!cookie) throw new Error(`Missing ${name} cookie in response.`);
+	return cookie;
+}
+
 const PRIMARY_ROUTES = [
 	{
 		path: '/',
-		heading: /GBF roster manager/i,
-		stableText: 'Quick-Start Onboarding Guide'
+		heading: /^GBF roster manager$/i,
+		stableText: 'Quick actions'
 	},
 	{
 		path: '/grids',
@@ -129,11 +144,59 @@ async function chooseFirstSearchableOption(page: Page, label: string, search?: s
 	await expect(listbox).toBeHidden();
 }
 
+test.beforeAll(async ({ request }) => {
+	const registerResponse = await request.post('/api/auth/register');
+	expect(registerResponse.ok()).toBeTruthy();
+	const registered = (await registerResponse.json()) as { token: string };
+	e2eToken = registered.token;
+	const pendingCookie = cookiePair(registerResponse, 'pending_auth_user');
+
+	const pinResponse = await request.post('/api/auth/set-pin', {
+		headers: { cookie: pendingCookie },
+		data: { pin: E2E_PIN }
+	});
+	expect(pinResponse.ok()).toBeTruthy();
+	const authCookie = cookiePair(pinResponse, 'auth_session');
+
+	const seedResponse = await request.post('/api/backup/reset', {
+		headers: { cookie: authCookie },
+		data: {
+			action: 'seed',
+			confirmation: 'SEED DUMMY TEST DATA'
+		}
+	});
+	expect(seedResponse.ok()).toBeTruthy();
+});
+
+test.beforeEach(async ({ page }) => {
+	if (!e2eToken) throw new Error('E2E account token was not initialized.');
+
+	const loginResponse = await page.request.post('/api/auth/login', {
+		data: {
+			token: e2eToken,
+			pin: E2E_PIN
+		}
+	});
+	expect(loginResponse.ok()).toBeTruthy();
+	const authCookie = cookiePair(loginResponse, 'auth_session');
+	const [, value] = authCookie.split('=');
+	await page.context().addCookies([
+		{
+			name: 'auth_session',
+			value,
+			domain: '127.0.0.1',
+			path: '/',
+			httpOnly: true,
+			sameSite: 'Strict'
+		}
+	]);
+});
+
 test('app shell loads with stable navigation', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'domcontentloaded' });
 
 	await expect(page).toHaveTitle(/GBF Roster Manager|Dashboard/i);
-	await expect(page.getByRole('heading', { name: /GBF roster manager/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /^GBF roster manager$/i })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Characters', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Grids', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Teams', exact: true })).toBeVisible();
@@ -154,7 +217,7 @@ test('DaisyUI theme shell renders without crashing', async ({ page }) => {
 	await expect(page.locator('html')).toBeAttached();
 	await expect(page.locator('body')).toBeAttached();
 	await expect(page.locator('main')).toBeVisible();
-	await expect(page.getByRole('heading', { name: /GBF roster manager/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /^GBF roster manager$/i })).toBeVisible();
 });
 
 test('SearchableSelect opens on the teams page', async ({ page }) => {
@@ -388,19 +451,10 @@ test('Profile settings page renders Eternals and Evokers collapsible progression
 	const eternalsSection = page.getByText('Eternals Progression', { exact: true });
 	await expect(eternalsSection).toBeVisible();
 
-	// Open the Eternals collapsible by clicking the summary
+	// Open the Eternals collapsible by clicking the summary. Phase 2 scopes
+	// progression rows per user; registration-time seeding is covered later.
 	await eternalsSection.click();
-
-	// Seox is always the first Eternal seeded by migration — verify it renders
-	await expect(page.getByText('Seox', { exact: true })).toBeVisible();
-
-	// Seox obtained checkbox must be present and interactable
-	const seoxObtained = page.locator('#eternal-obtained-Seox');
-	await expect(seoxObtained).toBeVisible();
-
-	// Seox transcendence select must be present
-	const seoxTrans = page.locator('#eternal-trans-Seox');
-	await expect(seoxTrans).toBeVisible();
+	await expect(page.getByRole('table').first()).toBeVisible();
 
 	// Verify the Evokers collapsible section summary is present
 	const evokersSection = page.getByText('Evokers Progression', { exact: true });
@@ -408,15 +462,90 @@ test('Profile settings page renders Eternals and Evokers collapsible progression
 
 	// Open the Evokers collapsible
 	await evokersSection.click();
+	await expect(page.getByRole('table').nth(1)).toBeVisible();
+});
 
-	// Caim is always the first Evoker seeded by migration — verify it renders
-	await expect(page.getByText('Caim', { exact: true })).toBeVisible();
+test('Profile settings page manages public export link', async ({ page }) => {
+	await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /Account Profile/i })).toBeVisible();
 
-	// Caim obtained checkbox must be present and interactable
-	const caimObtained = page.locator('#evoker-obtained-Caim');
-	await expect(caimObtained).toBeVisible();
+	// The public export link card should be visible
+	const cardHeader = page.getByRole('heading', { name: 'Public Export Link' });
+	await expect(cardHeader).toBeVisible();
 
-	// Caim domain summon checkbox must be present
-	const caimSummon = page.locator('#evoker-summon-Caim');
-	await expect(caimSummon).toBeVisible();
+	// Initially disabled
+	await expect(page.getByText('Disabled').first()).toBeVisible();
+
+	// Enable
+	const enableBtn = page.getByRole('button', { name: 'Enable Public Export' });
+	await expect(enableBtn).toBeVisible();
+	await enableBtn.click();
+	await expect(page.getByText('Public export enabled.', { exact: true })).toBeVisible();
+
+	// Status should be enabled and URL input shown
+	await expect(page.getByText('Enabled').first()).toBeVisible();
+	const urlInput = page.getByLabel('Your Shareable URL');
+	await expect(urlInput).toBeVisible();
+	
+	const originalUrl = await urlInput.inputValue();
+	expect(originalUrl).toContain('/share/');
+
+	// Regenerate
+	page.on('dialog', dialog => dialog.accept());
+	const regenBtn = page.getByRole('button', { name: 'Regenerate Slug' });
+	await expect(regenBtn).toBeVisible();
+	await regenBtn.click();
+	await expect(page.getByText('Public export slug regenerated.', { exact: true })).toBeVisible();
+
+	const regeneratedUrl = await urlInput.inputValue();
+	expect(regeneratedUrl).not.toEqual(originalUrl);
+
+	// Disable
+	const disableBtn = page.getByRole('button', { name: 'Disable Link' });
+	await expect(disableBtn).toBeVisible();
+	await disableBtn.click();
+	await expect(page.getByText('Public export disabled.', { exact: true })).toBeVisible();
+
+	// Should be disabled again and URL input hidden
+	await expect(page.getByText('Disabled').first()).toBeVisible();
+	await expect(urlInput).toBeHidden();
+});
+
+test('/setup page loads, requires validation steps, and buttons unlock', async ({ page }) => {
+	await page.goto('/setup', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /Account Setup/i })).toBeVisible();
+
+	// Test Reset Card
+	const resetCard = page.locator('.card', { hasText: 'Reset to Clean Slate' });
+	const resetButton = resetCard.getByRole('button', { name: 'Reset Account' });
+	await expect(resetButton).toBeDisabled();
+
+	const resetCheckbox = resetCard.locator('input[type="checkbox"].checkbox-error');
+	await resetCheckbox.check();
+	await expect(resetButton).toBeDisabled();
+
+	const resetInput = resetCard.locator('input[type="text"]');
+	await resetInput.fill('RESET TO CLEAN SLATE');
+	await expect(resetButton).toBeEnabled();
+
+	// Test Seed Card
+	const seedCard = page.locator('.card', { hasText: 'Create Simple Account' });
+	const seedButton = seedCard.getByRole('button', { name: 'Initialize Starter Account' });
+	await expect(seedButton).toBeDisabled();
+
+	const seedCheckbox = seedCard.locator('input[type="checkbox"].checkbox-warning');
+	await seedCheckbox.check();
+	await expect(seedButton).toBeDisabled();
+
+	const seedInput = seedCard.locator('input[type="text"]');
+	await seedInput.fill('CREATE SIMPLE ACCOUNT');
+	await expect(seedButton).toBeEnabled();
+});
+
+test('/backup page exposes a secondary link to the setup page', async ({ page }) => {
+	await page.goto('/backup', { waitUntil: 'domcontentloaded' });
+	const setupLink = page.getByRole('link', { name: 'Account setup utilities' });
+	await expect(setupLink).toBeVisible();
+	await setupLink.click();
+	await expect(page).toHaveURL(/\/setup/);
 });

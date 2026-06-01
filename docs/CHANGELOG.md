@@ -6,7 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- **AI Prompt Advisor**: Implemented a brand new premium page route at `/advisor` wrapping SvelteKit roster payloads into 8 domain-aware prompt templates (FA Team Build, Grid Review, Spark Planning, Raid Strategy, Routine Optimization, Element Gap Analysis, Eternal/Evoker Progression, and Custom Freeform) optimized with structured wrappers for Claude, Gemini, and GPT-4o/5.
+- **Setup & Reset Utilities**: Added `/setup` page and utilities (Phase 5). This provides authenticated users with two destructive but safe database actions: "Reset to Clean Slate" (purging all copy-state while preserving registries) and "Create Simple Account" (which reseeds a Rank 120 Wind Omega starter profile).
+- **Public Export Links**: Added public roster export link generation (`/share/[slug]`) and management via the Profile page.
+- **Token + PIN Auth Foundation**: Added bcrypt-backed access-token registration, PIN setup, login/logout endpoints, session cookies, route protection hooks, and `/welcome`/`/login` pages for the public multi-tenant release path.
 - **Agent Feature Review Prompt**: Added `docs/feature-review-prompt.md` as the versioned workflow artifact for automated feature reviews, including mandatory context loading, no-diff handling, minor-only auto-fix limits, and skip-count baselines (`bun run test`: 16 skipped; `bun run test:e2e`: 2 skipped).
 - **Exact Grid Copy Bindings**: Added nullable grid slot bindings to exact weapon/summon inventory copies, structured Opus/Draconic key fields, and team character slot roles for sacrifice/swap setups.
 - **2026 Daily Chores**: Added default recurring templates for Magna II Pro skips, Revans progression hosts, and Replicard Sandbox AAP/luster farming.
@@ -18,6 +20,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Multi-Tenant Schema Phase 2**: Added `user_id` scoping to user-owned account, copy, grid, team, recurring-task, and progression tables. Singleton profile tables now use `user_id` as the primary key, and Eternals/Evokers uniqueness is per user.
+- **AI Export Schema 2.0.0**: Export queries now scope roster, grid, team, copy, recurring task, and progression data to the authenticated user while preserving the existing top-level export shape.
+- **Backup Schema Version 7**: Backups are now per-user account backups. Registry tables are excluded, `meta.user_id` is required, and single-tenant backups are intentionally incompatible.
 - **Navigation & Dashboard updates**: Re-routed Step 4 of the home onboarding timeline and quick actions to point to the new premium Advisor route, while keeping a secondary link to the raw JSON export for power users.
 - **AI Export Schema 1.5.0**: Export payloads now include `weapon_copy_id`, `summon_copy_id`, `key_skill_2`, `key_skill_3`, and `slot_role` while preserving existing fields.
 - **Backup Schema Version 6**: Full database backups now include copy binding, structured key, and team slot role columns.

@@ -4,7 +4,7 @@ import { getDb } from '$lib/db';
 import { apiError } from '$lib/server/api-response';
 import { summonCopies } from '../../../../../../../schema';
 
-export const DELETE: RequestHandler = async ({ params, platform }) => {
+export const DELETE: RequestHandler = async ({ params, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -18,9 +18,10 @@ export const DELETE: RequestHandler = async ({ params, platform }) => {
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const deleted = await db
     .delete(summonCopies)
-    .where(and(eq(summonCopies.summonId, summonId), eq(summonCopies.stars, stars)))
+    .where(and(eq(summonCopies.userId, userId), eq(summonCopies.summonId, summonId), eq(summonCopies.stars, stars)))
     .returning();
 
   if (deleted.length === 0) {

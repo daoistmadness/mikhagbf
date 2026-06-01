@@ -22,7 +22,7 @@ function isElement(value: string | null): value is Element {
   return !!value && elements.includes(value as Element);
 }
 
-export const GET: RequestHandler = async ({ platform, url }) => {
+export const GET: RequestHandler = async ({ platform, url, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -38,15 +38,16 @@ export const GET: RequestHandler = async ({ platform, url }) => {
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const includeUnowned = url.searchParams.get('include_unowned') === 'true';
   const includeCharacterDetails = url.searchParams.get('include_character_details') === 'true';
 
-  if (scope === 'full') return json(await buildRosterExport(db, includeUnowned, includeCharacterDetails));
-  if (scope === 'owned-characters') return json(await buildOwnedCharactersExport(db, includeCharacterDetails));
+  if (scope === 'full') return json(await buildRosterExport(db, userId, includeUnowned, includeCharacterDetails));
+  if (scope === 'owned-characters') return json(await buildOwnedCharactersExport(db, userId, includeCharacterDetails));
   
   // Scopes below require element, which has been validated above
   const el = element as Element;
-  if (scope === 'characters') return json(await buildElementCharactersExport(db, el, includeCharacterDetails));
-  if (scope === 'team') return json(await buildElementTeamExport(db, el));
-  return json(await buildElementPackageExport(db, el, includeUnowned, includeCharacterDetails));
+  if (scope === 'characters') return json(await buildElementCharactersExport(db, userId, el, includeCharacterDetails));
+  if (scope === 'team') return json(await buildElementTeamExport(db, userId, el));
+  return json(await buildElementPackageExport(db, userId, el, includeUnowned, includeCharacterDetails));
 };

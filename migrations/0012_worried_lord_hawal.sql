@@ -1,1 +1,0 @@
-DROP TABLE `routine_tasks`;

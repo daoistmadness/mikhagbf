@@ -36,24 +36,26 @@ async function readJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-export const GET: RequestHandler = async ({ platform }) => {
+export const GET: RequestHandler = async ({ platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const db = getDb(env);
-  const row = await db.select().from(accountProfile).where(eq(accountProfile.id, 1)).get();
+  const userId = locals.user!.id;
+  const row = await db.select().from(accountProfile).where(eq(accountProfile.userId, userId)).get();
   return apiOk(serializeProfileRow(row ?? null));
 };
 
-export const PUT: RequestHandler = async ({ request, platform }) => {
+export const PUT: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const body = await readJson(request);
   const result = v.safeParse(ProfileUpdateSchema, body);
 
@@ -66,7 +68,7 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   await db
     .insert(accountProfile)
     .values({
-      id: 1,
+      userId,
       rank:               fields.rank ?? null,
       defaultMcClass:     fields.default_mc_class ?? null,
       masterLevel:        fields.master_level ?? null,
@@ -77,7 +79,7 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
       updatedAt:          Date.now(),
     })
     .onConflictDoUpdate({
-      target: accountProfile.id,
+      target: accountProfile.userId,
       set: {
         ...(fields.rank              !== undefined && { rank: fields.rank }),
         ...(fields.default_mc_class  !== undefined && { defaultMcClass: fields.default_mc_class }),
@@ -90,6 +92,6 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
       },
     });
 
-  const updated = await db.select().from(accountProfile).where(eq(accountProfile.id, 1)).get();
+  const updated = await db.select().from(accountProfile).where(eq(accountProfile.userId, userId)).get();
   return apiOk(serializeProfileRow(updated ?? null));
 };

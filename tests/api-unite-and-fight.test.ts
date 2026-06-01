@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { createTestDb } from './helpers/test-db';
+import { createTestDb, seedTestUser, TEST_USER_ID } from './helpers/test-db';
 import { uniteAndFight } from '../schema';
 import { count, eq } from 'drizzle-orm';
 
@@ -20,6 +20,8 @@ mock.module('$sveltejs/kit', () => ({
 
 const uniteHandlers = import('../src/routes/api/unite-and-fight/+server');
 
+const eventLocals = { user: { id: TEST_USER_ID } };
+
 function jsonRequest(body: unknown, method = 'PUT') {
 	return new Request('http://localhost', {
 		method,
@@ -28,14 +30,16 @@ function jsonRequest(body: unknown, method = 'PUT') {
 	});
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	activeDb = createTestDb();
+	await seedTestUser(activeDb);
 });
 
 describe('unite-and-fight API endpoint contracts', () => {
 	test('Case A: GET with no row returns default shape', async () => {
 		const handlers = await uniteHandlers;
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -52,12 +56,13 @@ describe('unite-and-fight API endpoint contracts', () => {
 		const now = Date.now();
 
 		await activeDb.insert(uniteAndFight).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			tier: 'Nightmare',
 			updatedAt: now
 		});
 
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -72,6 +77,7 @@ describe('unite-and-fight API endpoint contracts', () => {
 	test('Case C: PUT creates a row (first write) and populates updated_at', async () => {
 		const handlers = await uniteHandlers;
 		const response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({
 				tier: 'Tier 1'
 			}),
@@ -85,6 +91,7 @@ describe('unite-and-fight API endpoint contracts', () => {
 
 		// Subsequent GET returns the exact same shape
 		const getResponse = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		const getBody = await getResponse.json() as any;
@@ -96,12 +103,13 @@ describe('unite-and-fight API endpoint contracts', () => {
 		const initialNow = Date.now() - 5000;
 
 		await activeDb.insert(uniteAndFight).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			tier: 'Tier 3',
 			updatedAt: initialNow
 		});
 
 		const response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({
 				tier: null
 			}),
@@ -118,13 +126,14 @@ describe('unite-and-fight API endpoint contracts', () => {
 		const handlers = await uniteHandlers;
 
 		await activeDb.insert(uniteAndFight).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			tier: 'Nightmare',
 			updatedAt: 12345
 		});
 
 		// 1. Invalid tier string
 		let response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ tier: 'Tier 99' }),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -135,13 +144,14 @@ describe('unite-and-fight API endpoint contracts', () => {
 
 		// 2. Invalid type
 		response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ tier: 123 }),
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(response.status).toBe(400);
 
 		// Verify database row was completely untouched
-		const row = await activeDb.select().from(uniteAndFight).where(eq(uniteAndFight.id, 1)).get();
+		const row = await activeDb.select().from(uniteAndFight).where(eq(uniteAndFight.userId, TEST_USER_ID)).get();
 		expect(row?.tier).toBe('Nightmare');
 		expect(row?.updatedAt).toBe(12345);
 	});
@@ -151,16 +161,19 @@ describe('unite-and-fight API endpoint contracts', () => {
 
 		// Issue multiple updates with different tiers
 		await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ tier: 'Tier 1' }),
 			platform: { env: { DB: {} } }
 		} as any);
 
 		await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ tier: 'Tier 2' }),
 			platform: { env: { DB: {} } }
 		} as any);
 
 		await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ tier: 'Nightmare' }),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -171,6 +184,7 @@ describe('unite-and-fight API endpoint contracts', () => {
 
 		// Verify GET returns the last successfully upserted value
 		const getResponse = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		const getBody = await getResponse.json() as any;

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { createTestDb, seedCoreRoster } from './helpers/test-db';
+import { createTestDb, seedCoreRoster, TEST_USER_ID } from './helpers/test-db';
 
 let activeDb: ReturnType<typeof createTestDb>;
 
@@ -28,6 +28,7 @@ const gridListHandlers = import('../src/routes/api/grids/+server');
 const gridDetailHandlers = import('../src/routes/api/grids/[element]/+server');
 const teamHandlers = import('../src/routes/api/teams/+server');
 const exportHandlers = import('../src/routes/api/export/roster/+server');
+const eventLocals = { user: { id: TEST_USER_ID } };
 
 function expectStandardApiError(body: any) {
 	expect(body).toEqual({
@@ -54,6 +55,7 @@ describe('grid API contracts', () => {
 				highlanderEnabled: true,
 				highlanderReason: '  Testing duplicates  '
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(createResponse.status).toBe(201);
@@ -68,6 +70,7 @@ describe('grid API contracts', () => {
 
 		const listResponse = await gridList.GET({
 			url: new URL('http://localhost/api/grids?element=Fire'),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		const listBody = (await listResponse.json()) as any;
@@ -82,6 +85,7 @@ describe('grid API contracts', () => {
 				highlanderEnabled: false,
 				highlanderReason: '   '
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(updateResponse.status).toBe(200);
@@ -104,6 +108,7 @@ describe('grid API contracts', () => {
 				stars: 5,
 				transcendence_level: 3
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		await gridDetail.POST({
@@ -118,6 +123,7 @@ describe('grid API contracts', () => {
 				keySkill2: 'Skill Cap',
 				keySkill3: 'Stamina'
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		await gridDetail.POST({
@@ -129,6 +135,7 @@ describe('grid API contracts', () => {
 				weaponId: 3,
 				stars: 4
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		await gridDetail.POST({
@@ -141,12 +148,14 @@ describe('grid API contracts', () => {
 				stars: 5,
 				transcendence_level: 2
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
 		const detailResponse = await gridDetail.GET({
 			params: { element: 'Fire' },
 			url: new URL(`http://localhost/api/grids/Fire?grid_id=${created.data.id}`),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		const detail = (await detailResponse.json()) as any;
@@ -159,6 +168,7 @@ describe('grid API contracts', () => {
 			params: { element: 'Fire' },
 			url: new URL('http://localhost/api/grids/Fire'),
 			request: jsonRequest({ id: created.data.id }),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(deleteResponse.status).toBe(200);
@@ -172,6 +182,7 @@ describe('grid API contracts', () => {
 			params: { element: 'Fire' },
 			url: new URL('http://localhost/api/grids/Fire'),
 			request: jsonRequest({ id: seeded.grids.fireGrid.id }),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -190,6 +201,7 @@ describe('grid API contracts', () => {
 			params: { element: 'Fire' },
 			url: new URL('http://localhost/api/grids/Fire'),
 			request: jsonRequest({ id: seeded.grids.fireGrid.id }),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -211,6 +223,7 @@ describe('grid API contracts', () => {
 				stars: 4,
 				augmentation: 12345
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -243,6 +256,7 @@ describe('team API contracts', () => {
 					{ characterId: seeded.characters.anila.id, slotIndex: 3, slotRole: 'Swap Target' }
 				]
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(createResponse.status).toBe(201);
@@ -275,6 +289,7 @@ describe('team API contracts', () => {
 				mc_skills: ['  Tactical Shield  ', '  ', ' Limit Burst '],
 				characters: [{ characterId: seeded.characters.percival.id, slotIndex: 0, isEssential: true }]
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(updateResponse.status).toBe(200);
@@ -298,6 +313,7 @@ describe('team API contracts', () => {
 				type: 'FA',
 				grid_id: 999999
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(missingGridResponse.status).toBe(404);
@@ -309,6 +325,7 @@ describe('team API contracts', () => {
 				type: 'FA',
 				grid_id: seeded.grids.fireGrid.id
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(mismatchedGridResponse.status).toBe(400);
@@ -326,12 +343,13 @@ describe('export API contracts', () => {
 
 		const response = await exportRoute.GET({
 			url: new URL('http://localhost/api/export/roster'),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
 		expect(response.status).toBe(200);
 		const body = await response.json() as any;
-		expect(body.meta.schema_version).toBe('1.5.0');
+		expect(body.meta.schema_version).toBe('2.0.0');
 		expect(body.profile).toBeDefined();
 		expect(body.unite_and_fight).toBeDefined();
 

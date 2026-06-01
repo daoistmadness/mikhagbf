@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { createTestDb, seedCoreRoster } from './helpers/test-db';
-import { characters, summonCopies, summons, weaponCopies, weapons } from '../schema';
+import { characterOwnership, characters, summonCopies, summons, weaponCopies, weapons } from '../schema';
 import { chunkArray, createImportFailureResponse } from '../src/lib/server/sync/import-utils';
 
 let activeDb: ReturnType<typeof createTestDb>;
@@ -53,7 +53,18 @@ describe('sync import preservation', () => {
 		} as any);
 
 		expect(response.status).toBe(200);
-		const rows = await activeDb.select().from(characters).orderBy(characters.name);
+		const rows = await activeDb
+			.select({
+				id: characters.id,
+				name: characters.name,
+				element: characters.element,
+				version: characters.version,
+				isOwned: characterOwnership.isOwned,
+				notes: characterOwnership.notes
+			})
+			.from(characters)
+			.leftJoin(characterOwnership, eq(characterOwnership.characterId, characters.id))
+			.orderBy(characters.name);
 		const percival = rows.find((row) => row.name === 'Percival');
 		expect(percival).toMatchObject({ element: 'Water', isOwned: true, notes: 'owned attacker' });
 		expect(rows.map((row) => row.name)).toEqual(

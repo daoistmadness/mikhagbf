@@ -14,13 +14,14 @@ async function readJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-export const GET: RequestHandler = async ({ url, platform }) => {
+export const GET: RequestHandler = async ({ url, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
   return respond(await listCharacters(getDb(env), {
+    userId: locals.user!.id,
     limit: Number(url.searchParams.get('limit')) || 50,
     offset: Number(url.searchParams.get('offset')) || 0,
     element: url.searchParams.get('element'),
@@ -30,7 +31,7 @@ export const GET: RequestHandler = async ({ url, platform }) => {
   }));
 };
 
-export const POST: RequestHandler = async ({ request, platform }) => {
+export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
@@ -38,10 +39,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   const result = v.safeParse(characterCreateSchema, body);
   if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
-  return respond(await createCharacter(getDb(env), result.output));
+  return respond(await createCharacter(getDb(env), locals.user!.id, result.output));
 };
 
-export const PUT: RequestHandler = async ({ request, platform }) => {
+export const PUT: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
@@ -49,7 +50,7 @@ export const PUT: RequestHandler = async ({ request, platform }) => {
   const result = v.safeParse(characterUpdateSchema, body);
   if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
 
-  return respond(await updateCharacter(getDb(env), result.output));
+  return respond(await updateCharacter(getDb(env), locals.user!.id, result.output));
 };
 
 export const DELETE: RequestHandler = async ({ request, platform }) => {

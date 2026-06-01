@@ -31,7 +31,7 @@ function isValidSeries(value: unknown): value is WeaponSeries {
   return typeof value === 'string' && weaponSeries.includes(value as WeaponSeries);
 }
 
-export async function listWeapons(db: AppDb, params: ListWeaponsParams): Promise<ServiceResult<{ data: any[]; total: number; limit: number; offset: number }>> {
+export async function listWeapons(db: AppDb, userId: string, params: ListWeaponsParams): Promise<ServiceResult<{ data: any[]; total: number; limit: number; offset: number }>> {
   const limit = Math.min(params.limit ?? 50, 100);
   const offset = Math.max(params.offset ?? 0, 0);
   const filters = [] as any[];
@@ -57,7 +57,7 @@ export async function listWeapons(db: AppDb, params: ListWeaponsParams): Promise
         db
           .select()
           .from(weaponCopies)
-          .where(eq(weaponCopies.weaponId, weapons.id))
+          .where(and(eq(weaponCopies.userId, userId), eq(weaponCopies.weaponId, weapons.id)))
       )
     );
   }
@@ -86,7 +86,7 @@ export async function listWeapons(db: AppDb, params: ListWeaponsParams): Promise
       copy: weaponCopies
     })
     .from(weapons)
-    .leftJoin(weaponCopies, eq(weapons.id, weaponCopies.weaponId))
+    .leftJoin(weaponCopies, and(eq(weapons.id, weaponCopies.weaponId), eq(weaponCopies.userId, userId)))
     .where(inArray(weapons.id, ids))
     .orderBy(desc(weapons.updatedAt), desc(weapons.id));
 

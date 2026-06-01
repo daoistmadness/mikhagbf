@@ -3,9 +3,11 @@ import { json } from '@sveltejs/kit';
 export type ErrorCode =
   | 'GRID_LINKED'
   | 'NOT_FOUND'
+  | 'UNAUTHORIZED'
   | 'VALIDATION_ERROR'
   | 'CONFLICT'
-  | 'INTERNAL_ERROR';
+  | 'INTERNAL_ERROR'
+  | 'RATE_LIMITED';
 
 export interface ApiErrorBody {
   error: string;

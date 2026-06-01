@@ -1,6 +1,7 @@
 import { type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { apiError, apiOk } from '$lib/server/api-response';
+import { eq } from 'drizzle-orm';
 import { evokers } from '../../../../schema';
 
 type EvokerSelect = typeof evokers.$inferSelect;
@@ -16,13 +17,14 @@ export function _serializeEvokerRow(row: EvokerSelect) {
 	};
 }
 
-export const GET: RequestHandler = async ({ platform }) => {
+export const GET: RequestHandler = async ({ platform, locals }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
 		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 	}
 
 	const db = getDb(env);
-	const rows = await db.select().from(evokers).orderBy(evokers.id).all();
+	const userId = locals.user!.id;
+	const rows = await db.select().from(evokers).where(eq(evokers.userId, userId)).orderBy(evokers.id).all();
 	return apiOk(rows.map(_serializeEvokerRow));
 };

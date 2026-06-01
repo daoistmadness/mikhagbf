@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { createTestDb } from './helpers/test-db';
+import { createTestDb, seedProgressionRows, TEST_USER_ID } from './helpers/test-db';
 import { evokers } from '../schema';
 import { eq } from 'drizzle-orm';
 
@@ -20,6 +20,7 @@ mock.module('$sveltejs/kit', () => ({
 
 const evokersHandlers = import('../src/routes/api/evokers/+server');
 const evokersParamHandlers = import('../src/routes/api/evokers/[name]/+server');
+const eventLocals = { user: { id: TEST_USER_ID } };
 
 function jsonRequest(body: unknown, method = 'PUT') {
 	return new Request('http://localhost', {
@@ -29,14 +30,16 @@ function jsonRequest(body: unknown, method = 'PUT') {
 	});
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	activeDb = createTestDb();
+	await seedProgressionRows(activeDb);
 });
 
 describe('api-evokers endpoint contracts', () => {
 	test('Case A: GET returns all 10 Evokers in canonical order', async () => {
 		const handlers = await evokersHandlers;
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -62,6 +65,7 @@ describe('api-evokers endpoint contracts', () => {
 		}).where(eq(evokers.name, 'Caim'));
 
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -84,6 +88,7 @@ describe('api-evokers endpoint contracts', () => {
 				domain_summon: true,
 				providence_key_stage: 3
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -121,6 +126,7 @@ describe('api-evokers endpoint contracts', () => {
 				uncap_stage: 5,
 				providence_key_stage: 3
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -142,6 +148,7 @@ describe('api-evokers endpoint contracts', () => {
 			request: jsonRequest({
 				providence_key_stage: 4 // invalid (max 3)
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -158,6 +165,7 @@ describe('api-evokers endpoint contracts', () => {
 			request: jsonRequest({
 				obtained: true
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { createTestDb, seedCoreRoster } from './helpers/test-db';
+import { createTestDb, seedCoreRoster, TEST_USER_ID } from './helpers/test-db';
 import { buildElementPackageExport, buildRosterExport } from '../src/lib/server/services/export-service';
 import { grids, gridWeapons, weaponCopies } from '../schema';
 
@@ -9,9 +9,9 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		await seedCoreRoster(db);
 
-		const exportPayload = await buildRosterExport(db as any);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('1.5.0');
+		expect(exportPayload.meta.schema_version).toBe('2.0.0');
 		expect(exportPayload.meta.export_type).toBe('full');
 		expect(typeof exportPayload.meta.generated_at).toBe('number');
 		expect(exportPayload.meta.notes).toContain('Complete roster export');
@@ -56,7 +56,7 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		await seedCoreRoster(db);
 
-		const exportPayload = await buildRosterExport(db as any, true);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID, true);
 
 		expect(exportPayload.characters).toHaveLength(5);
 		expect(exportPayload.weapons.map((weapon: any) => weapon.name)).toContain('Yggdrasil Sword Omega');
@@ -67,7 +67,7 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		await seedCoreRoster(db);
 
-		const exportPayload = await buildElementPackageExport(db as any, 'Fire');
+		const exportPayload = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire');
 
 		expect(exportPayload.meta.export_type).toBe('element_package');
 		expect(exportPayload.meta.element).toBe('Fire');
@@ -117,7 +117,7 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		await seedCoreRoster(db);
 
-		const exportPayload = await buildRosterExport(db as any);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 		const [team] = exportPayload.teams.Fire;
 
 		expect(team).toMatchObject({
@@ -158,7 +158,7 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		const seeded = await seedCoreRoster(db);
 
-		let exportPayload = await buildRosterExport(db as any);
+		let exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 		let grid = exportPayload.grids.Fire.find((candidate: any) => candidate.id === seeded.grids.fireGrid.id);
 		expect(grid.highlander).toEqual({ enabled: false });
 
@@ -171,7 +171,7 @@ describe('export service contract', () => {
 			.set({ weaponId: seeded.weapons.wilnasFinger.id })
 			.where(eq(gridWeapons.slotType, 'mainhand'));
 
-		exportPayload = await buildRosterExport(db as any);
+		exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 		grid = exportPayload.grids.Fire.find((candidate: any) => candidate.id === seeded.grids.fireGrid.id);
 		expect(grid.highlander).toMatchObject({
 			enabled: true,
@@ -182,6 +182,7 @@ describe('export service contract', () => {
 		});
 
 		await db.insert(weaponCopies).values({
+			userId: TEST_USER_ID,
 			weaponId: seeded.weapons.wilnasFinger.id,
 			stars: 3,
 			quantity: 1
@@ -194,7 +195,7 @@ describe('export service contract', () => {
 			stars: 3
 		});
 
-		exportPayload = await buildRosterExport(db as any);
+		exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 		grid = exportPayload.grids.Fire.find((candidate: any) => candidate.id === seeded.grids.fireGrid.id);
 		expect(grid.highlander.ready).toBe(false);
 		expect(grid.highlander.duplicate_weapon_names).toEqual(['Wilnas Finger']);
@@ -204,9 +205,9 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		await seedCoreRoster(db);
 
-		const exportPayload = await buildRosterExport(db as any);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('1.5.0');
+		expect(exportPayload.meta.schema_version).toBe('2.0.0');
 		expect(exportPayload).toHaveProperty('profile');
 		expect(exportPayload.profile).toMatchObject({
 			rank: null,
@@ -245,7 +246,7 @@ describe('export service contract', () => {
 		// Insert fully populated profile row
 		const { accountProfile } = await import('../schema');
 		await db.insert(accountProfile).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			rank: 300,
 			defaultMcClass: 'Lumberjack',
 			masterLevel: 30,
@@ -254,9 +255,9 @@ describe('export service contract', () => {
 			updatedAt: Date.now()
 		});
 
-		const exportPayload = await buildRosterExport(db as any);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('1.5.0');
+		expect(exportPayload.meta.schema_version).toBe('2.0.0');
 		expect(exportPayload.profile).toMatchObject({
 			rank: 300,
 			default_mc_class: 'Lumberjack',
@@ -270,7 +271,7 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		await seedCoreRoster(db);
 
-		const exportPayload = await buildRosterExport(db as any);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
 		const ownedCharactersFromExport = exportPayload.characters.filter((c: any) => c.is_owned).length;
 		expect(exportPayload.profile.derived.total_owned_characters).toBe(ownedCharactersFromExport);
@@ -297,9 +298,9 @@ describe('export service contract', () => {
 		await seedCoreRoster(db);
 
 		// Fetch default export
-		const defaultExport = await buildRosterExport(db as any);
+		const defaultExport = await buildRosterExport(db as any, TEST_USER_ID);
 		// Fetch with include_unowned=true
-		const fullExport = await buildRosterExport(db as any, true);
+		const fullExport = await buildRosterExport(db as any, TEST_USER_ID, true);
 
 		// Full export should have more weapons and summons exported
 		expect(fullExport.weapons.length).toBeGreaterThan(defaultExport.weapons.length);
@@ -315,8 +316,8 @@ describe('export service contract', () => {
 		await seedCoreRoster(db);
 
 		// Case G: Export always includes unite_and_fight key (Case H: null tier)
-		let exportPayload = await buildRosterExport(db as any);
-		expect(exportPayload.meta.schema_version).toBe('1.5.0');
+		let exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
+		expect(exportPayload.meta.schema_version).toBe('2.0.0');
 		expect(exportPayload).toHaveProperty('unite_and_fight');
 		expect(exportPayload.unite_and_fight).toEqual({
 			tier: null
@@ -325,19 +326,19 @@ describe('export service contract', () => {
 		// Case I: Export reflects stored tier when row exists
 		const { uniteAndFight } = await import('../schema');
 		await db.insert(uniteAndFight).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			tier: 'Nightmare',
 			updatedAt: Date.now()
 		});
 
-		exportPayload = await buildRosterExport(db as any);
+		exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 		expect(exportPayload.unite_and_fight).toEqual({
 			tier: 'Nightmare'
 		});
 
 		// Case J: meta.schema_version is 1.5.0 for package export
-		const pkgExport = await buildElementPackageExport(db as any, 'Fire');
-		expect(pkgExport.meta.schema_version).toBe('1.5.0');
+		const pkgExport = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire');
+		expect(pkgExport.meta.schema_version).toBe('2.0.0');
 
 		// Case K: progression sections appear after profile and before readiness_summary in serialized key order
 		const keys = Object.keys(exportPayload);
@@ -379,7 +380,7 @@ describe('export service contract', () => {
 			providenceKeyStage: 2
 		}).where(eq(evokers.name, 'Caim'));
 
-		const exportPayload = await buildRosterExport(db as any);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
 		expect(exportPayload).toHaveProperty('eternals');
 		expect(exportPayload).toHaveProperty('evokers');

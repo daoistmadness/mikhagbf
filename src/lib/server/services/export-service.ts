@@ -1,7 +1,8 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDb } from '$lib/db';
 import {
   accountProfile,
+  characterOwnership,
   characters,
   elements,
   grids,
@@ -24,7 +25,7 @@ import { evaluateHighlanderGrid } from '$lib/server/services/highlander';
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
-const EXPORT_SCHEMA_VERSION = '1.5.0';
+const EXPORT_SCHEMA_VERSION = '2.0.0';
 
 type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; augmentation: string | null; weaponCopyId: number | null; keySkill2: string | null; keySkill3: string | null; weaponId: number; weapon: typeof weapons.$inferSelect };
 type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; summonCopyId: number | null; summon: typeof summons.$inferSelect };
@@ -53,7 +54,7 @@ function byteLength(value: unknown) {
   return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
-function serializeCharacter(character: typeof characters.$inferSelect, includeCharacterDetails = false) {
+function serializeCharacter(character: any, includeCharacterDetails = false) {
   const c = {
     ...character,
     is_owned: character.isOwned,
@@ -186,11 +187,11 @@ function serializeTeamCharacter(row: { slotIndex: number; isEssential: boolean; 
   };
 }
 
-async function buildTeamExport(db: AppDb, element: CombatElement) {
-  const [teamRow] = await db.select().from(teams).where(eq(teams.element, element)).orderBy(asc(teams.updatedAt)).limit(1);
+async function buildTeamExport(db: AppDb, userId: string, element: CombatElement) {
+  const [teamRow] = await db.select().from(teams).where(and(eq(teams.userId, userId), eq(teams.element, element))).orderBy(asc(teams.updatedAt)).limit(1);
   if (!teamRow) return null;
   const teamCharacterRows = await db.select({ teamCharacter: teamCharacters, character: characters }).from(teamCharacters).innerJoin(characters, eq(teamCharacters.characterId, characters.id)).where(eq(teamCharacters.teamId, teamRow.id)).orderBy(teamCharacters.slotIndex);
-  const gridRow = teamRow.gridId ? await db.select().from(grids).where(eq(grids.id, teamRow.gridId)).limit(1).then((rows) => rows[0] ?? null) : null;
+  const gridRow = teamRow.gridId ? await db.select().from(grids).where(and(eq(grids.userId, userId), eq(grids.id, teamRow.gridId))).limit(1).then((rows) => rows[0] ?? null) : null;
   const [gridWeaponRows, gridSummonRows] = gridRow ? await Promise.all([
     db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponCopyId: gridWeapons.weaponCopyId, keySkill2: gridWeapons.keySkill2, keySkill3: gridWeapons.keySkill3, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, gridRow.id)).orderBy(gridWeapons.slotType, gridWeapons.slotIndex),
     db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summonCopyId: gridSummons.summonCopyId, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).where(eq(gridSummons.gridId, gridRow.id)).orderBy(gridSummons.slotType, gridSummons.slotIndex)
@@ -263,19 +264,38 @@ function buildExportProfile(
   };
 }
 
-export async function buildRosterExport(db: AppDb, includeUnowned: boolean = false, includeCharacterDetails = false) {
+export async function buildRosterExport(db: AppDb, userId: string, includeUnowned: boolean = false, includeCharacterDetails = false) {
   const [allCharacters, weaponRows, summonRows, profileRow, uniteRow, eternalsRows, evokersRows, sandboxZoneRows, proudQuestRows] = await Promise.all([
-    db.select().from(characters),
-    db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, eq(weapons.id, weaponCopies.weaponId)),
-    db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, eq(summons.id, summonCopies.summonId)),
-    db.select().from(accountProfile).limit(1).then((rows) => rows[0] ?? null),
-    db.select().from(uniteAndFight).limit(1).then((rows) => rows[0] ?? null),
-    db.select().from(eternals).orderBy(asc(eternals.id)).all(),
-    db.select().from(evokers).orderBy(asc(evokers.id)).all(),
-    db.select().from(sandboxZones).orderBy(asc(sandboxZones.id)).all(),
-    db.select().from(proudQuests).orderBy(asc(proudQuests.id)).all()
+    db
+      .select({
+        id: characters.id,
+        name: characters.name,
+        element: characters.element,
+        version: characters.version,
+        wikiDetails: characters.wikiDetails,
+        createdAt: characters.createdAt,
+        updatedAt: characters.updatedAt,
+        isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+      })
+      .from(characters)
+      .leftJoin(
+        characterOwnership,
+        and(
+          eq(characterOwnership.characterId, characters.id),
+          eq(characterOwnership.userId, userId)
+        )
+      ),
+    db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, and(eq(weapons.id, weaponCopies.weaponId), eq(weaponCopies.userId, userId))),
+    db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, and(eq(summons.id, summonCopies.summonId), eq(summonCopies.userId, userId))),
+    db.select().from(accountProfile).where(eq(accountProfile.userId, userId)).limit(1).then((rows) => rows[0] ?? null),
+    db.select().from(uniteAndFight).where(eq(uniteAndFight.userId, userId)).limit(1).then((rows) => rows[0] ?? null),
+    db.select().from(eternals).where(eq(eternals.userId, userId)).orderBy(asc(eternals.id)).all(),
+    db.select().from(evokers).where(eq(evokers.userId, userId)).orderBy(asc(evokers.id)).all(),
+    db.select().from(sandboxZones).where(eq(sandboxZones.userId, userId)).orderBy(asc(sandboxZones.id)).all(),
+    db.select().from(proudQuests).where(eq(proudQuests.userId, userId)).orderBy(asc(proudQuests.id)).all()
   ]);
-  const recurringTasks = await getRecurringTasks(db, { frequency: 'all', includeDisabled: false });
+  const recurringTasks = await getRecurringTasks(db, { userId, frequency: 'all', includeDisabled: false });
   const recurringByFrequency = { daily: recurringTasks.filter((task) => task.frequency === 'daily'), weekly: recurringTasks.filter((task) => task.frequency === 'weekly'), monthly: recurringTasks.filter((task) => task.frequency === 'monthly') };
 
   const allWeaponsAggregated = aggregateWeapons(weaponRows);
@@ -288,11 +308,12 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
   let summonsData = allSummonsAggregated;
   if (!includeUnowned) summonsData = summonsData.filter((s) => s.is_owned);
 
-  const [gridRows, allGridWeaponRows, allGridSummonRows, teamRows] = await Promise.all([
-    db.select().from(grids).orderBy(asc(grids.element), asc(grids.name)),
-    db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponCopyId: gridWeapons.weaponCopyId, keySkill2: gridWeapons.keySkill2, keySkill3: gridWeapons.keySkill3, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).orderBy(gridWeapons.gridId, gridWeapons.slotType, gridWeapons.slotIndex),
-    db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summonCopyId: gridSummons.summonCopyId, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).orderBy(gridSummons.gridId, gridSummons.slotType, gridSummons.slotIndex),
-    db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential, slotRole: teamCharacters.slotRole }).from(teams).leftJoin(grids, eq(teams.gridId, grids.id)).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).orderBy(teams.element, teams.name, teamCharacters.slotIndex)
+  const gridRows = await db.select().from(grids).where(eq(grids.userId, userId)).orderBy(asc(grids.element), asc(grids.name));
+  const gridIds = gridRows.map((grid) => grid.id);
+  const [allGridWeaponRows, allGridSummonRows, teamRows] = await Promise.all([
+    gridIds.length > 0 ? db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponCopyId: gridWeapons.weaponCopyId, keySkill2: gridWeapons.keySkill2, keySkill3: gridWeapons.keySkill3, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(inArray(gridWeapons.gridId, gridIds)).orderBy(gridWeapons.gridId, gridWeapons.slotType, gridWeapons.slotIndex) : Promise.resolve([]),
+    gridIds.length > 0 ? db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summonCopyId: gridSummons.summonCopyId, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).where(inArray(gridSummons.gridId, gridIds)).orderBy(gridSummons.gridId, gridSummons.slotType, gridSummons.slotIndex) : Promise.resolve([]),
+    db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential, slotRole: teamCharacters.slotRole }).from(teams).leftJoin(grids, and(eq(teams.gridId, grids.id), eq(grids.userId, userId))).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).where(eq(teams.userId, userId)).orderBy(teams.element, teams.name, teamCharacters.slotIndex)
   ]);
   const gridWeaponsByGridId = groupByGridId(allGridWeaponRows); const gridSummonsByGridId = groupByGridId(allGridSummonRows);
   const serializedGrids = gridRows.map((grid) => serializeGrid(grid, gridWeaponsByGridId.get(grid.id) ?? [], gridSummonsByGridId.get(grid.id) ?? []));
@@ -443,8 +464,28 @@ export async function buildRosterExport(db: AppDb, includeUnowned: boolean = fal
   return payload;
 }
 
-export async function buildOwnedCharactersExport(db: AppDb, includeCharacterDetails = false) {
-  const rows = await db.select().from(characters).where(eq(characters.isOwned, true));
+export async function buildOwnedCharactersExport(db: AppDb, userId: string, includeCharacterDetails = false) {
+  const rows = await db
+    .select({
+      id: characters.id,
+      name: characters.name,
+      element: characters.element,
+      version: characters.version,
+      wikiDetails: characters.wikiDetails,
+      createdAt: characters.createdAt,
+      updatedAt: characters.updatedAt,
+      isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+    })
+    .from(characters)
+    .innerJoin(
+      characterOwnership,
+      and(
+        eq(characterOwnership.characterId, characters.id),
+        eq(characterOwnership.userId, userId),
+        eq(characterOwnership.isOwned, true)
+      )
+    );
   const charactersByElement = {} as Record<CombatElement, any[]>;
   for (const element of combatElements) {
     charactersByElement[element] = [];
@@ -475,8 +516,28 @@ export async function buildOwnedCharactersExport(db: AppDb, includeCharacterDeta
   };
 }
 
-export async function buildElementCharactersExport(db: AppDb, element: CombatElement, includeCharacterDetails = false) {
-  const rows = await db.select().from(characters).where(eq(characters.element, element));
+export async function buildElementCharactersExport(db: AppDb, userId: string, element: CombatElement, includeCharacterDetails = false) {
+  const rows = await db
+    .select({
+      id: characters.id,
+      name: characters.name,
+      element: characters.element,
+      version: characters.version,
+      wikiDetails: characters.wikiDetails,
+      createdAt: characters.createdAt,
+      updatedAt: characters.updatedAt,
+      isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+    })
+    .from(characters)
+    .leftJoin(
+      characterOwnership,
+      and(
+        eq(characterOwnership.characterId, characters.id),
+        eq(characterOwnership.userId, userId)
+      )
+    )
+    .where(eq(characters.element, element));
   const ownedCount = rows.filter((c) => c.isOwned).length;
 
   return {
@@ -496,8 +557,8 @@ export async function buildElementCharactersExport(db: AppDb, element: CombatEle
   };
 }
 
-export async function buildElementTeamExport(db: AppDb, element: CombatElement) {
-  const team = await buildTeamExport(db, element);
+export async function buildElementTeamExport(db: AppDb, userId: string, element: CombatElement) {
+  const team = await buildTeamExport(db, userId, element);
   return {
     meta: {
       schema_version: EXPORT_SCHEMA_VERSION,
@@ -525,11 +586,31 @@ export async function buildElementTeamExport(db: AppDb, element: CombatElement) 
   };
 }
 
-export async function buildElementPackageExport(db: AppDb, element: CombatElement, includeUnowned: boolean = false, includeCharacterDetails = false) {
+export async function buildElementPackageExport(db: AppDb, userId: string, element: CombatElement, includeUnowned: boolean = false, includeCharacterDetails = false) {
   const [charactersForElement, teamExport, gridsForElement] = await Promise.all([
-    db.select().from(characters).where(eq(characters.element, element)),
-    buildTeamExport(db, element),
-    db.select().from(grids).where(eq(grids.element, element))
+    db
+      .select({
+        id: characters.id,
+        name: characters.name,
+        element: characters.element,
+        version: characters.version,
+        wikiDetails: characters.wikiDetails,
+        createdAt: characters.createdAt,
+        updatedAt: characters.updatedAt,
+        isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+      })
+      .from(characters)
+      .leftJoin(
+        characterOwnership,
+        and(
+          eq(characterOwnership.characterId, characters.id),
+          eq(characterOwnership.userId, userId)
+        )
+      )
+      .where(eq(characters.element, element)),
+    buildTeamExport(db, userId, element),
+    db.select().from(grids).where(and(eq(grids.userId, userId), eq(grids.element, element)))
   ]);
 
   const grid = gridsForElement[0]

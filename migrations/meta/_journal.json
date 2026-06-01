@@ -5,155 +5,22 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1778444571845,
-      "tag": "0000_cold_spot",
+      "when": 1780248239689,
+      "tag": "0000_initial_schema",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "6",
-      "when": 1778465257934,
-      "tag": "0001_steep_unicorn",
+      "when": 1780286917643,
+      "tag": "0001_lean_leader",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "6",
-      "when": 1778470558479,
-      "tag": "0002_nifty_victor_mancha",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1778470932600,
-      "tag": "0003_complex_rhodey",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1778478505318,
-      "tag": "0004_low_betty_ross",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1778506380000,
-      "tag": "0005_team_management",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1778506381000,
-      "tag": "0006_multiple_grids",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "6",
-      "when": 1778506382000,
-      "tag": "0007_copy_state_bounds",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "6",
-      "when": 1778517425558,
-      "tag": "0008_bent_stephen_strange",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "6",
-      "when": 1778518911116,
-      "tag": "0009_milky_zuras",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "6",
-      "when": 1778553066529,
-      "tag": "0010_small_ma_gnuci",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "6",
-      "when": 1778556033108,
-      "tag": "0011_recurring_task_statuses_period_key_template_id_idx",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "6",
-      "when": 1778559331391,
-      "tag": "0012_worried_lord_hawal",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "6",
-      "when": 1779079200000,
-      "tag": "0013_character_wiki_details",
-      "breakpoints": true
-    },
-    {
-      "idx": 14,
-      "version": "6",
-      "when": 1779087454258,
-      "tag": "0014_luxuriant_pestilence",
-      "breakpoints": true
-    },
-    {
-      "idx": 15,
-      "version": "6",
-      "when": 1779157944423,
-      "tag": "0015_thin_meteorite",
-      "breakpoints": true
-    },
-    {
-      "idx": 16,
-      "version": "6",
-      "when": 1779162811730,
-      "tag": "0016_narrow_metal_master",
-      "breakpoints": true
-    },
-    {
-      "idx": 17,
-      "version": "6",
-      "when": 1779764096136,
-      "tag": "0017_fixed_fat_cobra",
-      "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "6",
-      "when": 1779766532034,
-      "tag": "0018_hot_doctor_faustus",
-      "breakpoints": true
-    },
-    {
-      "idx": 19,
-      "version": "6",
-      "when": 1779768193097,
-      "tag": "0019_damp_starhawk",
-      "breakpoints": true
-    },
-    {
-      "idx": 20,
-      "version": "6",
-      "when": 1779769308290,
-      "tag": "0020_white_robin_chapel",
-      "breakpoints": true
-    },
-    {
-      "idx": 21,
-      "version": "6",
-      "when": 1780238815640,
-      "tag": "0021_loud_proemial_gods",
+      "when": 1780289379039,
+      "tag": "0002_lucky_albert_cleary",
       "breakpoints": true
     }
   ]

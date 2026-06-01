@@ -5,6 +5,7 @@
 import { type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { apiError, apiOk } from '$lib/server/api-response';
+import { eq } from 'drizzle-orm';
 import { proudQuests } from '../../../../schema';
 
 type ProudQuestSelect = typeof proudQuests.$inferSelect;
@@ -17,13 +18,14 @@ export function _serializeProudQuestRow(row: ProudQuestSelect) {
 	};
 }
 
-export const GET: RequestHandler = async ({ platform }) => {
+export const GET: RequestHandler = async ({ platform, locals }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
 		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 	}
 
 	const db = getDb(env);
-	const rows = await db.select().from(proudQuests).orderBy(proudQuests.id).all();
+	const userId = locals.user!.id;
+	const rows = await db.select().from(proudQuests).where(eq(proudQuests.userId, userId)).orderBy(proudQuests.id).all();
 	return apiOk(rows.map(_serializeProudQuestRow));
 };

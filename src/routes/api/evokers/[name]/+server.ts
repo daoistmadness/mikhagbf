@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '$lib/db';
 import { apiError, apiOk } from '$lib/server/api-response';
 import * as v from 'valibot';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { evokers } from '../../../../../schema';
 import { _serializeEvokerRow } from '../+server';
 
@@ -23,7 +23,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
 	}
 }
 
-export const PUT: RequestHandler = async ({ params, request, platform }) => {
+export const PUT: RequestHandler = async ({ params, request, platform, locals }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
 		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -35,9 +35,10 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	}
 
 	const db = getDb(env);
+	const userId = locals.user!.id;
 
 	// Verify that the Evoker exists (404 check)
-	const existing = await db.select().from(evokers).where(eq(evokers.name, name)).get();
+	const existing = await db.select().from(evokers).where(and(eq(evokers.userId, userId), eq(evokers.name, name))).get();
 	if (!existing) {
 		return apiError(404, 'NOT_FOUND', `Evoker with name "${name}" not found.`);
 	}
@@ -53,6 +54,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	const now = Date.now();
 
 	const insertValues = {
+		userId,
 		name,
 		obtained: fields.obtained !== undefined ? (fields.obtained ? 1 : 0) : existing.obtained,
 		uncapStage: fields.uncap_stage !== undefined ? fields.uncap_stage : existing.uncapStage,
@@ -73,10 +75,10 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 		.insert(evokers)
 		.values(insertValues)
 		.onConflictDoUpdate({
-			target: evokers.name,
+			target: [evokers.userId, evokers.name],
 			set: updateValues
 		});
 
-	const updated = await db.select().from(evokers).where(eq(evokers.name, name)).get();
+	const updated = await db.select().from(evokers).where(and(eq(evokers.userId, userId), eq(evokers.name, name))).get();
 	return apiOk(_serializeEvokerRow(updated!));
 };

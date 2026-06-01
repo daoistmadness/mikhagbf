@@ -1,1 +1,0 @@
-CREATE INDEX `recurring_task_statuses_period_key_template_id_idx` ON `recurring_task_statuses` (`period_key`,`template_id`);

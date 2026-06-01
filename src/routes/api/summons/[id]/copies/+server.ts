@@ -13,7 +13,7 @@ function normalizeTranscendenceLevel(body: Record<string, unknown>) {
   return Number(value);
 }
 
-export const GET: RequestHandler = async ({ params, platform }) => {
+export const GET: RequestHandler = async ({ params, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -25,16 +25,17 @@ export const GET: RequestHandler = async ({ params, platform }) => {
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const copies = await db
     .select()
     .from(summonCopies)
-    .where(eq(summonCopies.summonId, id))
+    .where(and(eq(summonCopies.userId, userId), eq(summonCopies.summonId, id)))
     .orderBy(summonCopies.stars);
 
   return json({ data: copies });
 };
 
-export const POST: RequestHandler = async ({ params, request, platform }) => {
+export const POST: RequestHandler = async ({ params, request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -60,12 +61,13 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
 
   // If quantity is 0 or less, treat as a deletion
   if (typeof quantity === 'number' && quantity <= 0) {
     await db
       .delete(summonCopies)
-      .where(and(eq(summonCopies.summonId, summonId), eq(summonCopies.stars, stars)));
+      .where(and(eq(summonCopies.userId, userId), eq(summonCopies.summonId, summonId), eq(summonCopies.stars, stars)));
     return json({ message: 'Copy removed', data: null });
   }
 
@@ -79,7 +81,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   const existingRows = await db
     .select()
     .from(summonCopies)
-    .where(and(eq(summonCopies.summonId, summonId), eq(summonCopies.stars, stars)))
+    .where(and(eq(summonCopies.userId, userId), eq(summonCopies.summonId, summonId), eq(summonCopies.stars, stars)))
     .limit(1);
   const existing = existingRows[0];
   const nextQuantity = quantity ?? existing?.quantity ?? 1;
@@ -90,6 +92,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   const result = await db
     .insert(summonCopies)
     .values({
+      userId,
       summonId,
       stars,
       quantity: nextQuantity,
@@ -98,7 +101,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
       updatedAt: now
     })
     .onConflictDoUpdate({
-      target: [summonCopies.summonId, summonCopies.stars],
+      target: [summonCopies.userId, summonCopies.summonId, summonCopies.stars],
       set: {
         quantity: nextQuantity,
         transcendenceLevel: nextTranscendenceLevel,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { createTestDb } from './helpers/test-db';
+import { createTestDb, seedProgressionRows, TEST_USER_ID } from './helpers/test-db';
 import { sandboxZones } from '../schema';
 import { eq } from 'drizzle-orm';
 
@@ -20,6 +20,7 @@ mock.module('$sveltejs/kit', () => ({
 
 const sandboxHandlers = import('../src/routes/api/sandbox-zones/+server');
 const sandboxParamHandlers = import('../src/routes/api/sandbox-zones/[name]/+server');
+const eventLocals = { user: { id: TEST_USER_ID } };
 
 function jsonRequest(body: unknown, method = 'PUT') {
 	return new Request('http://localhost', {
@@ -29,14 +30,16 @@ function jsonRequest(body: unknown, method = 'PUT') {
 	});
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	activeDb = createTestDb();
+	await seedProgressionRows(activeDb);
 });
 
 describe('api-sandbox-zones endpoint contracts', () => {
 	test('Case A: GET returns all 6 zones in canonical order', async () => {
 		const handlers = await sandboxHandlers;
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -63,6 +66,7 @@ describe('api-sandbox-zones endpoint contracts', () => {
 		}).where(eq(sandboxZones.name, 'Zone Mundus'));
 
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -82,6 +86,7 @@ describe('api-sandbox-zones endpoint contracts', () => {
 		const response = await paramHandlers.PUT({
 			params: { name: 'Zone Mundus' },
 			request: jsonRequest({ unlocked: true, boss_cleared: true, host_materials_farmed: true }),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -114,6 +119,7 @@ describe('api-sandbox-zones endpoint contracts', () => {
 		const response = await paramHandlers.PUT({
 			params: { name: 'Zone Mundus' },
 			request: jsonRequest({ host_materials_farmed: true }),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -132,6 +138,7 @@ describe('api-sandbox-zones endpoint contracts', () => {
 		const response = await paramHandlers.PUT({
 			params: { name: 'Zone Mundus' },
 			request: jsonRequest({ unlocked: 'yes' }), // string instead of boolean
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -146,6 +153,7 @@ describe('api-sandbox-zones endpoint contracts', () => {
 		const response = await paramHandlers.PUT({
 			params: { name: 'Zone Nonexistent' },
 			request: jsonRequest({ unlocked: true }),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 

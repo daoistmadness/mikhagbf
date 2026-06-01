@@ -47,6 +47,11 @@
 	let sandboxZonesList = $state(data.sandboxZones);
 	// svelte-ignore state_referenced_locally
 	let proudQuestsList = $state(data.proudQuests);
+	// svelte-ignore state_referenced_locally
+	let publicExportStatus = $state(data.publicExportStatus);
+
+	let copied = $state(false);
+	let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
 	let mutationStatus = $state<'idle' | 'saving' | 'success' | 'error'>('idle');
 	let mutationMessage = $state('');
@@ -212,6 +217,53 @@
 	function formatNumber(value: number | null | undefined) {
 		return Number(value ?? 0).toLocaleString();
 	}
+
+	function copyToClipboard(text: string) {
+		navigator.clipboard.writeText(text).then(() => {
+			copied = true;
+			if (copyTimer) clearTimeout(copyTimer);
+			copyTimer = setTimeout(() => {
+				copied = false;
+			}, 2000);
+		});
+	}
+
+	async function enablePublicExport() {
+		setMutationStatus('saving', 'Enabling public export...');
+		try {
+			const res = await fetch('/api/settings/public-export/enable', { method: 'POST' });
+			if (!res.ok) throw new Error('Failed to enable public export.');
+			publicExportStatus = await res.json() as any;
+			setMutationStatus('success', 'Public export enabled.');
+		} catch (err: any) {
+			setMutationStatus('error', err.message);
+		}
+	}
+
+	async function disablePublicExport() {
+		setMutationStatus('saving', 'Disabling public export...');
+		try {
+			const res = await fetch('/api/settings/public-export/disable', { method: 'POST' });
+			if (!res.ok) throw new Error('Failed to disable public export.');
+			publicExportStatus = await res.json() as any;
+			setMutationStatus('success', 'Public export disabled.');
+		} catch (err: any) {
+			setMutationStatus('error', err.message);
+		}
+	}
+
+	async function regeneratePublicExport() {
+		if (!confirm('Are you sure you want to regenerate your public link? Your old link will immediately stop working.')) return;
+		setMutationStatus('saving', 'Regenerating public export slug...');
+		try {
+			const res = await fetch('/api/settings/public-export/regenerate', { method: 'POST' });
+			if (!res.ok) throw new Error('Failed to regenerate public export slug.');
+			publicExportStatus = await res.json() as any;
+			setMutationStatus('success', 'Public export slug regenerated.');
+		} catch (err: any) {
+			setMutationStatus('error', err.message);
+		}
+	}
 </script>
 
 <svelte:head>
@@ -332,6 +384,52 @@
 						<option value="Tier 4">Tier 4</option>
 						<option value="Nightmare">Nightmare</option>
 					</select>
+				</div>
+			</div>
+		</div>
+
+		<!-- Section 1A: Public Export Link -->
+		<div class="card border border-base-200 bg-base-100 shadow-sm">
+			<div class="card-body gap-4 p-5">
+				<div class="flex items-start justify-between">
+					<div>
+						<h2 class="card-title text-base font-bold">Public Export Link</h2>
+						<p class="text-xs text-base-content/60 leading-normal mt-1">
+							Share a read-only snapshot of your roster with external tools or friends.
+						</p>
+					</div>
+					<div class="badge {publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} font-semibold border-none">
+						{publicExportStatus.enabled ? 'Enabled' : 'Disabled'}
+					</div>
+				</div>
+
+				{#if publicExportStatus.enabled && publicExportStatus.url}
+					<div class="form-control mt-2">
+						<label for="public-export-url" class="label pb-1">
+							<span class="label-text font-semibold text-xs text-base-content/70">Your Shareable URL</span>
+						</label>
+						<div class="flex gap-2">
+							<input
+								id="public-export-url"
+								type="text"
+								readonly
+								value={publicExportStatus.url}
+								class="input input-bordered input-sm w-full font-mono text-xs bg-base-200/50"
+							/>
+							<button class="btn btn-primary btn-sm px-4" onclick={() => copyToClipboard(publicExportStatus.url!)}>
+								{copied ? 'Copied!' : 'Copy'}
+							</button>
+						</div>
+					</div>
+				{/if}
+
+				<div class="flex items-center gap-3 mt-4">
+					{#if publicExportStatus.enabled}
+						<button class="btn btn-outline btn-error btn-sm" onclick={disablePublicExport}>Disable Link</button>
+						<button class="btn btn-outline btn-sm" onclick={regeneratePublicExport}>Regenerate Slug</button>
+					{:else}
+						<button class="btn btn-primary btn-sm" onclick={enablePublicExport}>Enable Public Export</button>
+					{/if}
 				</div>
 			</div>
 		</div>

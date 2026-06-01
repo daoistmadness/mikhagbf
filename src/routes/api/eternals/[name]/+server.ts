@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '$lib/db';
 import { apiError, apiOk } from '$lib/server/api-response';
 import * as v from 'valibot';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { eternals } from '../../../../../schema';
 import { _serializeEternalRow } from '../+server';
 
@@ -26,7 +26,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
 	}
 }
 
-export const PUT: RequestHandler = async ({ params, request, platform }) => {
+export const PUT: RequestHandler = async ({ params, request, platform, locals }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
 		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -38,9 +38,10 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	}
 
 	const db = getDb(env);
+	const userId = locals.user!.id;
 
 	// Verify that the Eternal exists (404 check)
-	const existing = await db.select().from(eternals).where(eq(eternals.name, name)).get();
+	const existing = await db.select().from(eternals).where(and(eq(eternals.userId, userId), eq(eternals.name, name))).get();
 	if (!existing) {
 		return apiError(404, 'NOT_FOUND', `Eternal with name "${name}" not found.`);
 	}
@@ -56,6 +57,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	const now = Date.now();
 
 	const insertValues = {
+		userId,
 		name,
 		obtained: fields.obtained !== undefined ? (fields.obtained ? 1 : 0) : existing.obtained,
 		uncapStage: fields.uncap_stage !== undefined ? fields.uncap_stage : existing.uncapStage,
@@ -78,10 +80,10 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 		.insert(eternals)
 		.values(insertValues)
 		.onConflictDoUpdate({
-			target: eternals.name,
+			target: [eternals.userId, eternals.name],
 			set: updateValues
 		});
 
-	const updated = await db.select().from(eternals).where(eq(eternals.name, name)).get();
+	const updated = await db.select().from(eternals).where(and(eq(eternals.userId, userId), eq(eternals.name, name))).get();
 	return apiOk(_serializeEternalRow(updated!));
 };

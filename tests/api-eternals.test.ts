@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { createTestDb } from './helpers/test-db';
+import { createTestDb, seedProgressionRows, TEST_USER_ID } from './helpers/test-db';
 import { eternals } from '../schema';
 import { eq } from 'drizzle-orm';
 
@@ -20,6 +20,7 @@ mock.module('$sveltejs/kit', () => ({
 
 const eternalsHandlers = import('../src/routes/api/eternals/+server');
 const eternalsParamHandlers = import('../src/routes/api/eternals/[name]/+server');
+const eventLocals = { user: { id: TEST_USER_ID } };
 
 function jsonRequest(body: unknown, method = 'PUT') {
 	return new Request('http://localhost', {
@@ -29,14 +30,16 @@ function jsonRequest(body: unknown, method = 'PUT') {
 	});
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	activeDb = createTestDb();
+	await seedProgressionRows(activeDb);
 });
 
 describe('api-eternals endpoint contracts', () => {
 	test('Case A: GET returns all 12 Eternals in canonical order', async () => {
 		const handlers = await eternalsHandlers;
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -63,6 +66,7 @@ describe('api-eternals endpoint contracts', () => {
 		}).where(eq(eternals.name, 'Seox'));
 
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -87,6 +91,7 @@ describe('api-eternals endpoint contracts', () => {
 				domain_weapon_flb: true,
 				transcendence_stage: 535
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -127,6 +132,7 @@ describe('api-eternals endpoint contracts', () => {
 				uncap_stage: 5,
 				transcendence_stage: 515
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -149,6 +155,7 @@ describe('api-eternals endpoint contracts', () => {
 			request: jsonRequest({
 				transcendence_stage: 516 // invalid stage
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -165,6 +172,7 @@ describe('api-eternals endpoint contracts', () => {
 			request: jsonRequest({
 				uncap_stage: 6 // invalid (max 5)
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -181,6 +189,7 @@ describe('api-eternals endpoint contracts', () => {
 			request: jsonRequest({
 				obtained: true
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -197,6 +206,7 @@ describe('api-eternals endpoint contracts', () => {
 			request: jsonRequest({
 				transcendence_stage: 515
 			}),
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 

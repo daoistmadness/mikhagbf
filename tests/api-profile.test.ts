@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
-import { createTestDb } from './helpers/test-db';
+import { createTestDb, seedTestUser, TEST_USER_ID } from './helpers/test-db';
 import { accountProfile } from '../schema';
 import { count, eq } from 'drizzle-orm';
 
@@ -20,6 +20,8 @@ mock.module('$sveltejs/kit', () => ({
 
 const profileHandlers = import('../src/routes/api/profile/+server');
 
+const eventLocals = { user: { id: TEST_USER_ID } };
+
 function jsonRequest(body: unknown, method = 'PUT') {
 	return new Request('http://localhost', {
 		method,
@@ -28,14 +30,16 @@ function jsonRequest(body: unknown, method = 'PUT') {
 	});
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	activeDb = createTestDb();
+	await seedTestUser(activeDb);
 });
 
 describe('profile API endpoint contracts', () => {
 	test('Case A: GET with no row returns default shape', async () => {
 		const handlers = await profileHandlers;
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -56,7 +60,7 @@ describe('profile API endpoint contracts', () => {
 		const now = Date.now();
 
 		await activeDb.insert(accountProfile).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			rank: 250,
 			defaultMcClass: 'Relic Buster',
 			masterLevel: 20,
@@ -66,6 +70,7 @@ describe('profile API endpoint contracts', () => {
 		});
 
 		const response = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 
@@ -84,6 +89,7 @@ describe('profile API endpoint contracts', () => {
 	test('Case C: PUT creates a row (first write) with omitted fields defaulting to null/false', async () => {
 		const handlers = await profileHandlers;
 		const response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({
 				rank: 300,
 				default_mc_class: 'Lumberjack'
@@ -102,6 +108,7 @@ describe('profile API endpoint contracts', () => {
 
 		// Subsequent GET returns the exact same shape
 		const getResponse = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		const getBody = await getResponse.json() as any;
@@ -113,7 +120,7 @@ describe('profile API endpoint contracts', () => {
 		const initialNow = Date.now() - 5000;
 
 		await activeDb.insert(accountProfile).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			rank: 150,
 			defaultMcClass: 'Kengo',
 			masterLevel: 10,
@@ -123,6 +130,7 @@ describe('profile API endpoint contracts', () => {
 		});
 
 		const response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({
 				rank: 175,
 				hard_mode_unlocked: true
@@ -145,7 +153,7 @@ describe('profile API endpoint contracts', () => {
 
 		// Inject mock/pre-existing data to confirm it remains unchanged
 		await activeDb.insert(accountProfile).values({
-			id: 1,
+			userId: TEST_USER_ID,
 			rank: 200,
 			defaultMcClass: 'Kengo',
 			masterLevel: 5,
@@ -155,6 +163,7 @@ describe('profile API endpoint contracts', () => {
 
 		// 1. Invalid rank type
 		let response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ rank: 'invalid-type' }),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -165,6 +174,7 @@ describe('profile API endpoint contracts', () => {
 
 		// 2. Out of range master_level
 		response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ master_level: 99 }),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -174,6 +184,7 @@ describe('profile API endpoint contracts', () => {
 
 		// 3. Invalid boolean
 		response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ hard_mode_unlocked: 'yes' }),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -181,13 +192,14 @@ describe('profile API endpoint contracts', () => {
 
 		// 4. Notes too long
 		response = await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ notes: 'a'.repeat(501) }),
 			platform: { env: { DB: {} } }
 		} as any);
 		expect(response.status).toBe(400);
 
 		// Verify database row was completely untouched
-		const row = await activeDb.select().from(accountProfile).where(eq(accountProfile.id, 1)).get();
+		const row = await activeDb.select().from(accountProfile).where(eq(accountProfile.userId, TEST_USER_ID)).get();
 		expect(row?.rank).toBe(200);
 		expect(row?.masterLevel).toBe(5);
 		expect(row?.notes).toBe('initial');
@@ -198,16 +210,19 @@ describe('profile API endpoint contracts', () => {
 
 		// Issue N updates with different data
 		await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ rank: 100 }),
 			platform: { env: { DB: {} } }
 		} as any);
 
 		await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ rank: 200 }),
 			platform: { env: { DB: {} } }
 		} as any);
 
 		await handlers.PUT({
+			locals: eventLocals,
 			request: jsonRequest({ rank: 300 }),
 			platform: { env: { DB: {} } }
 		} as any);
@@ -218,6 +233,7 @@ describe('profile API endpoint contracts', () => {
 
 		// Verify GET returns the last successfully upserted values
 		const getResponse = await handlers.GET({
+			locals: eventLocals,
 			platform: { env: { DB: {} } }
 		} as any);
 		const getBody = await getResponse.json() as any;

@@ -14,13 +14,14 @@ async function readJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-export const GET: RequestHandler = async ({ url, platform }) => {
+export const GET: RequestHandler = async ({ url, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   }
 
-  return respond(await listSummons(getDb(env), {
+  const userId = locals.user!.id;
+  return respond(await listSummons(getDb(env), userId, {
     limit: Number(url.searchParams.get('limit')) || 50,
     offset: Number(url.searchParams.get('offset')) || 0,
     element: url.searchParams.get('element'),

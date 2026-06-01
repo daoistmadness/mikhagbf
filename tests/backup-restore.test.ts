@@ -8,6 +8,7 @@ import {
 	restoreDatabaseBackup,
 	type BackupPayload
 } from '../src/lib/server/services/backup-service';
+import { TEST_USER_ID } from './helpers/test-db';
 
 type FakeStatement = {
 	sql: string;
@@ -32,6 +33,7 @@ function createBackup(rows: Partial<BackupPayload['tables']> = {}): BackupPayloa
 		meta: {
 			backup_type: BACKUP_TYPE,
 			schema_version: BACKUP_SCHEMA_VERSION,
+			user_id: TEST_USER_ID,
 			generated_at: '2026-05-18T00:00:00.000Z',
 			source: 'cloudflare-d1',
 			table_order: BACKUP_TABLES.map((table) => table.name)
@@ -80,27 +82,30 @@ function createFakeD1(tableRows: Partial<Record<string, Record<string, unknown>[
 
 describe('backup export', () => {
 	test('includes all managed tables and schema metadata', async () => {
-		const characterRow = {
+		const weaponCopyRow = {
 			id: 1,
-			name: 'Percival',
-			element: 'Fire',
-			version: 'SSR',
+			user_id: TEST_USER_ID,
+			weapon_id: 1,
+			stars: 5,
+			awakening_type: 'Attack',
+			awakening_level: 4,
+			transcendence_level: 3,
+			quantity: 1,
 			notes: '',
-			is_owned: 1,
-			wiki_details: null,
 			created_at: 1,
 			updated_at: 1
 		};
-		const { env } = createFakeD1({ characters: [characterRow] });
+		const { env } = createFakeD1({ weapon_copies: [weaponCopyRow] });
 
-		const backup = await buildDatabaseBackup(env);
+		const backup = await buildDatabaseBackup(env, TEST_USER_ID);
 
 		expect(backup.meta.backup_type).toBe(BACKUP_TYPE);
 		expect(backup.meta.schema_version).toBe(BACKUP_SCHEMA_VERSION);
+		expect(backup.meta.user_id).toBe(TEST_USER_ID);
 		expect(backup.meta.table_order).toEqual(BACKUP_TABLES.map((table) => table.name));
 		expect(Object.keys(backup.tables).sort()).toEqual(BACKUP_TABLES.map((table) => table.name).sort());
-		expect(backup.summary.table_counts.characters).toBe(1);
-		expect(backup.tables.characters[0]).toEqual(characterRow);
+		expect(backup.summary.table_counts.weapon_copies).toBe(1);
+		expect(backup.tables.weapon_copies[0]).toEqual(weaponCopyRow);
 		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('transcendence_level');
@@ -117,7 +122,7 @@ describe('backup export', () => {
 describe('backup restore safety', () => {
 	test('requires exact confirmation phrase and destructive restore opt-in', async () => {
 		const { env, batchCalls } = createFakeD1();
-		const result = await restoreDatabaseBackup(env, {
+		const result = await restoreDatabaseBackup(env, TEST_USER_ID, {
 			confirmation: 'RESTORE',
 			allow_destructive_restore: true,
 			backup: createBackup()
@@ -134,7 +139,7 @@ describe('backup restore safety', () => {
 		(badType.meta as any).backup_type = 'other_backup';
 
 		expect(
-			await restoreDatabaseBackup(env, {
+			await restoreDatabaseBackup(env, TEST_USER_ID, {
 				confirmation: RESTORE_CONFIRMATION,
 				allow_destructive_restore: true,
 				backup: badType
@@ -143,7 +148,7 @@ describe('backup restore safety', () => {
 
 		const badVersion = createBackup();
 		(badVersion.meta as any).schema_version = BACKUP_SCHEMA_VERSION + 1;
-		const result = await restoreDatabaseBackup(env, {
+		const result = await restoreDatabaseBackup(env, TEST_USER_ID, {
 			confirmation: RESTORE_CONFIRMATION,
 			allow_destructive_restore: true,
 			backup: badVersion
@@ -153,7 +158,7 @@ describe('backup restore safety', () => {
 
 		const previousVersion = createBackup();
 		(previousVersion.meta as any).schema_version = 4;
-		const previousVersionResult = await restoreDatabaseBackup(env, {
+		const previousVersionResult = await restoreDatabaseBackup(env, TEST_USER_ID, {
 			confirmation: RESTORE_CONFIRMATION,
 			allow_destructive_restore: true,
 			backup: previousVersion
@@ -165,9 +170,9 @@ describe('backup restore safety', () => {
 	test('rejects missing required tables and unexpected row columns', async () => {
 		const { env } = createFakeD1();
 		const missingTable = createBackup();
-		delete (missingTable.tables as any).characters;
+		delete (missingTable.tables as any).weapon_copies;
 
-		const missingResult = await restoreDatabaseBackup(env, {
+		const missingResult = await restoreDatabaseBackup(env, TEST_USER_ID, {
 			confirmation: RESTORE_CONFIRMATION,
 			allow_destructive_restore: true,
 			backup: missingTable
@@ -176,22 +181,24 @@ describe('backup restore safety', () => {
 		expect(missingResult.body.error).toContain('tables');
 
 		const unexpectedColumn = createBackup({
-			characters: [
+			weapon_copies: [
 				{
 					id: 1,
-					name: 'Percival',
-					element: 'Fire',
-					version: 'SSR',
+					user_id: TEST_USER_ID,
+					weapon_id: 1,
+					stars: 5,
+					awakening_type: 'Attack',
+					awakening_level: 4,
+					transcendence_level: 3,
+					quantity: 1,
 					notes: '',
-					is_owned: 1,
-					wiki_details: null,
 					created_at: 1,
 					updated_at: 1,
 					unexpected: 'nope'
 				} as any
 			]
 		});
-		const columnResult = await restoreDatabaseBackup(env, {
+		const columnResult = await restoreDatabaseBackup(env, TEST_USER_ID, {
 			confirmation: RESTORE_CONFIRMATION,
 			allow_destructive_restore: true,
 			backup: unexpectedColumn
@@ -202,15 +209,17 @@ describe('backup restore safety', () => {
 
 	test('successful restore generates destructive delete and insert batch statements', async () => {
 		const backup = createBackup({
-			characters: [
+			weapon_copies: [
 				{
 					id: 1,
-					name: 'Percival',
-					element: 'Fire',
-					version: 'SSR',
+					user_id: TEST_USER_ID,
+					weapon_id: 1,
+					stars: 5,
+					awakening_type: 'Attack',
+					awakening_level: 4,
+					transcendence_level: 3,
+					quantity: 1,
 					notes: '',
-					is_owned: 1,
-					wiki_details: null,
 					created_at: 1,
 					updated_at: 1
 				}
@@ -218,7 +227,7 @@ describe('backup restore safety', () => {
 		});
 		const { env, batchCalls } = createFakeD1();
 
-		const result = await restoreDatabaseBackup(env, {
+		const result = await restoreDatabaseBackup(env, TEST_USER_ID, {
 			confirmation: RESTORE_CONFIRMATION,
 			allow_destructive_restore: true,
 			backup
@@ -231,8 +240,8 @@ describe('backup restore safety', () => {
 			total_rows: 1
 		});
 		expect(batchCalls).toHaveLength(1);
-		expect(batchCalls[0].some((statement) => statement.sql.includes('DELETE FROM "characters"'))).toBe(true);
-		expect(batchCalls[0].some((statement) => statement.sql.includes('INSERT INTO "characters"'))).toBe(true);
+		expect(batchCalls[0].some((statement) => statement.sql.includes('DELETE FROM "weapon_copies"'))).toBe(true);
+		expect(batchCalls[0].some((statement) => statement.sql.includes('INSERT INTO "weapon_copies"'))).toBe(true);
 	});
 
 	test('schema version 6 backup round-trips copy bindings, key fields, transcendence_level, and augmentation columns', async () => {
@@ -240,6 +249,7 @@ describe('backup restore safety', () => {
 			weapon_copies: [
 				{
 					id: 1,
+					user_id: TEST_USER_ID,
 					weapon_id: 1,
 					stars: 5,
 					awakening_type: 'Attack',
@@ -254,6 +264,7 @@ describe('backup restore safety', () => {
 			summon_copies: [
 				{
 					id: 1,
+					user_id: TEST_USER_ID,
 					summon_id: 1,
 					stars: 5,
 					quantity: 1,
@@ -293,7 +304,7 @@ describe('backup restore safety', () => {
 		});
 		const { env, batchCalls } = createFakeD1();
 
-		const result = await restoreDatabaseBackup(env, {
+		const result = await restoreDatabaseBackup(env, TEST_USER_ID, {
 			confirmation: RESTORE_CONFIRMATION,
 			allow_destructive_restore: true,
 			backup

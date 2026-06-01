@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 import { getDb } from '$lib/db';
 import { apiError, apiOk } from '$lib/server/api-response';
 import * as v from 'valibot';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { sandboxZones } from '../../../../../schema';
 import { _serializeSandboxZoneRow } from '../+server';
 
@@ -26,7 +26,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
 	}
 }
 
-export const PUT: RequestHandler = async ({ params, request, platform }) => {
+export const PUT: RequestHandler = async ({ params, request, platform, locals }) => {
 	const env = platform?.env;
 	if (!env?.DB) {
 		return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -38,8 +38,9 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	}
 
 	const db = getDb(env);
+	const userId = locals.user!.id;
 
-	const existing = await db.select().from(sandboxZones).where(eq(sandboxZones.name, name)).get();
+	const existing = await db.select().from(sandboxZones).where(and(eq(sandboxZones.userId, userId), eq(sandboxZones.name, name))).get();
 	if (!existing) {
 		return apiError(404, 'NOT_FOUND', `Sandbox zone "${name}" not found.`);
 	}
@@ -55,6 +56,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 	const now = Date.now();
 
 	const insertValues = {
+		userId,
 		name,
 		element: existing.element,
 		unlocked: fields.unlocked !== undefined ? (fields.unlocked ? 1 : 0) : existing.unlocked,
@@ -72,10 +74,10 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
 		.insert(sandboxZones)
 		.values(insertValues)
 		.onConflictDoUpdate({
-			target: sandboxZones.name,
+			target: [sandboxZones.userId, sandboxZones.name],
 			set: updateValues
 		});
 
-	const updated = await db.select().from(sandboxZones).where(eq(sandboxZones.name, name)).get();
+	const updated = await db.select().from(sandboxZones).where(and(eq(sandboxZones.userId, userId), eq(sandboxZones.name, name))).get();
 	return apiOk(_serializeSandboxZoneRow(updated!));
 };

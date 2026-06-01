@@ -93,28 +93,28 @@ async function readJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-async function getGridByElement(db: ReturnType<typeof getDb>, element: Element) {
+async function getGridByElement(db: ReturnType<typeof getDb>, userId: string, element: Element) {
   const rows = await db
     .select()
     .from(grids)
-    .where(eq(grids.element, element))
+    .where(and(eq(grids.userId, userId), eq(grids.element, element)))
     .orderBy(desc(grids.id))
     .limit(1);
 
   return rows[0] ?? null;
 }
 
-async function getGridById(db: ReturnType<typeof getDb>, gridId: number, element: Element) {
+async function getGridById(db: ReturnType<typeof getDb>, userId: string, gridId: number, element: Element) {
   const rows = await db
     .select()
     .from(grids)
-    .where(and(eq(grids.id, gridId), eq(grids.element, element)))
+    .where(and(eq(grids.userId, userId), eq(grids.id, gridId), eq(grids.element, element)))
     .limit(1);
 
   return rows[0] ?? null;
 }
 
-export const GET: RequestHandler = async ({ params, url, platform }) => {
+export const GET: RequestHandler = async ({ params, url, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -126,13 +126,14 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const gridIdParam = url.searchParams.get('grid_id') ?? url.searchParams.get('gridId');
   const gridId = gridIdParam ? Number(gridIdParam) : null;
   if (gridId !== null && (!Number.isInteger(gridId) || gridId <= 0)) {
     return apiError(400, 'VALIDATION_ERROR', '"grid_id" must be a positive integer.');
   }
 
-  const grid = gridId ? await getGridById(db, gridId, element) : await getGridByElement(db, element);
+  const grid = gridId ? await getGridById(db, userId, gridId, element) : await getGridByElement(db, userId, element);
 
   if (!grid) {
     return json({ data: null });
@@ -202,7 +203,7 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
   });
 };
 
-export const POST: RequestHandler = async ({ params, request, platform }) => {
+export const POST: RequestHandler = async ({ params, request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -229,7 +230,8 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   }
 
   const db = getDb(env);
-  let grid = payload.gridId ? await getGridById(db, payload.gridId, element) : await getGridByElement(db, element);
+  const userId = locals.user!.id;
+  let grid = payload.gridId ? await getGridById(db, userId, payload.gridId, element) : await getGridByElement(db, userId, element);
 
   if (payload.gridId && !grid) {
     return apiError(404, 'NOT_FOUND', 'Grid not found.');
@@ -239,6 +241,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     const created = await db
       .insert(grids)
       .values({
+        userId,
         name: payload.gridName?.trim() || `${element} Grid`,
         element,
         category: payload.category?.trim() ?? ''
@@ -291,7 +294,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     if (normalizedWeaponCopyId instanceof Response) return normalizedWeaponCopyId;
     let weaponCopyId = normalizedWeaponCopyId;
     if (weaponCopyId !== null) {
-      const copyRows = await db.select().from(weaponCopies).where(eq(weaponCopies.id, weaponCopyId)).limit(1);
+      const copyRows = await db.select().from(weaponCopies).where(and(eq(weaponCopies.userId, userId), eq(weaponCopies.id, weaponCopyId))).limit(1);
       const copy = copyRows[0];
       if (!copy) return apiError(404, 'NOT_FOUND', 'Weapon copy not found.');
       if (copy.weaponId !== weaponId) return apiError(400, 'VALIDATION_ERROR', 'Weapon copy must belong to the selected weapon.');
@@ -367,7 +370,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
     if (normalizedSummonCopyId instanceof Response) return normalizedSummonCopyId;
     let summonCopyId = normalizedSummonCopyId;
     if (summonCopyId !== null) {
-      const copyRows = await db.select().from(summonCopies).where(eq(summonCopies.id, summonCopyId)).limit(1);
+      const copyRows = await db.select().from(summonCopies).where(and(eq(summonCopies.userId, userId), eq(summonCopies.id, summonCopyId))).limit(1);
       const copy = copyRows[0];
       if (!copy) return apiError(404, 'NOT_FOUND', 'Summon copy not found.');
       if (copy.summonId !== summonId) return apiError(400, 'VALIDATION_ERROR', 'Summon copy must belong to the selected summon.');
@@ -396,7 +399,7 @@ export const POST: RequestHandler = async ({ params, request, platform }) => {
   return apiError(400, 'VALIDATION_ERROR', 'Invalid slotType.');
 };
 
-export const PUT: RequestHandler = async ({ params, request, platform }) => {
+export const PUT: RequestHandler = async ({ params, request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -416,7 +419,8 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
   if (payload.name !== undefined && !name) return apiError(400, 'VALIDATION_ERROR', '"name" must not be empty.');
 
   const db = getDb(env);
-  const grid = await getGridById(db, payload.id, element);
+  const userId = locals.user!.id;
+  const grid = await getGridById(db, userId, payload.id, element);
   if (!grid) return apiError(404, 'NOT_FOUND', 'Grid not found.');
 
   const updates: Partial<typeof grids.$inferInsert> = { updatedAt: Date.now() };
@@ -442,7 +446,7 @@ export const PUT: RequestHandler = async ({ params, request, platform }) => {
   });
 };
 
-export const DELETE: RequestHandler = async ({ params, url, request, platform }) => {
+export const DELETE: RequestHandler = async ({ params, url, request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) {
     return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
@@ -454,6 +458,7 @@ export const DELETE: RequestHandler = async ({ params, url, request, platform })
   }
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   let payload: { id?: number } | null = null;
   if (request.headers.get('content-type')?.includes('application/json')) {
     payload = await readJson<{ id?: number }>(request);
@@ -464,11 +469,11 @@ export const DELETE: RequestHandler = async ({ params, url, request, platform })
     return apiError(400, 'VALIDATION_ERROR', '"id" or "grid_id" is required and must be a positive integer.');
   }
 
-  const grid = await getGridById(db, gridId, element);
+  const grid = await getGridById(db, userId, gridId, element);
   if (!grid) return apiError(404, 'NOT_FOUND', 'Grid not found.');
 
   if (grid) {
-    const linkedTeams = await db.select({ id: teams.id }).from(teams).where(eq(teams.gridId, grid.id)).limit(1);
+    const linkedTeams = await db.select({ id: teams.id }).from(teams).where(and(eq(teams.userId, userId), eq(teams.gridId, grid.id))).limit(1);
     if (linkedTeams[0]) {
       return apiError(409, 'GRID_LINKED', 'Cannot delete a grid while it is linked to an active team.');
     }

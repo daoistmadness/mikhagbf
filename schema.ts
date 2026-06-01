@@ -82,18 +82,48 @@ export const recurringTaskCategories = [
 
 const nowMs = sql`(unixepoch() * 1000)`;
 
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  tokenHash: text('token_hash').notNull().unique(),
+  pinHash: text('pin_hash').notNull(),
+  pinSet: integer('pin_set', { mode: 'boolean' }).notNull().default(false),
+  publicSlug: text('public_slug').unique(),
+  publicExport: integer('public_export', { mode: 'boolean' }).notNull().default(false),
+  createdAt: integer('created_at').notNull().default(nowMs),
+  updatedAt: integer('updated_at').notNull().default(nowMs)
+});
+
+export const sessions = sqliteTable('sessions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: integer('expires_at').notNull()
+}, (table) => ({
+  userIndex: index('sessions_user_id_idx').on(table.userId),
+  expiresIndex: index('sessions_expires_at_idx').on(table.expiresAt)
+}));
+
 export const characters = sqliteTable('characters', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
   element: text('element', { enum: elements }).notNull(),
   version: text('version', { enum: characterVersions }).notNull(),
-  notes: text('notes').notNull().default(''),
-  isOwned: integer('is_owned', { mode: 'boolean' }).notNull().default(false),
   wikiDetails: text('wiki_details', { mode: 'json' }).$type<Record<string, unknown> | null>(),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
   nameUnique: uniqueIndex('characters_name_unique').on(table.name)
+}));
+
+export const characterOwnership = sqliteTable('character_ownership', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  characterId: integer('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  isOwned: integer('is_owned', { mode: 'boolean' }).notNull().default(false),
+  notes: text('notes').notNull().default(''),
+  createdAt: integer('created_at').notNull().default(nowMs),
+  updatedAt: integer('updated_at').notNull().default(nowMs)
+}, (table) => ({
+  userCharacterUnique: uniqueIndex('character_ownership_user_id_character_id_unique').on(table.userId, table.characterId)
 }));
 
 export const weapons = sqliteTable('weapons', {
@@ -111,6 +141,7 @@ export const weapons = sqliteTable('weapons', {
 
 export const weaponCopies = sqliteTable('weapon_copies', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   weaponId: integer('weapon_id').notNull().references(() => weapons.id, { onDelete: 'cascade' }),
   stars: integer('stars').notNull().default(0),
   awakeningType: text('awakening_type', { enum: awakeningTypes }).notNull().default('None'),
@@ -121,7 +152,7 @@ export const weaponCopies = sqliteTable('weapon_copies', {
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
-  weaponStarsUnique: uniqueIndex('weapon_copies_weapon_id_stars_unique').on(table.weaponId, table.stars),
+  weaponStarsUnique: uniqueIndex('weapon_copies_user_id_weapon_id_stars_unique').on(table.userId, table.weaponId, table.stars),
   starsRange: check('weapon_copies_stars_range', sql`${table.stars} BETWEEN 0 AND 5`),
   awakeningLevelRange: check('weapon_copies_awakening_level_range', sql`${table.awakeningLevel} BETWEEN 0 AND 9`),
   transcendenceLevelRange: check('weapon_copies_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`),
@@ -141,6 +172,7 @@ export const summons = sqliteTable('summons', {
 
 export const summonCopies = sqliteTable('summon_copies', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   summonId: integer('summon_id').notNull().references(() => summons.id, { onDelete: 'cascade' }),
   stars: integer('stars').notNull().default(0),
   quantity: integer('quantity').notNull().default(1),
@@ -149,7 +181,7 @@ export const summonCopies = sqliteTable('summon_copies', {
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
-  summonStarsUnique: uniqueIndex('summon_copies_summon_id_stars_unique').on(table.summonId, table.stars),
+  summonStarsUnique: uniqueIndex('summon_copies_user_id_summon_id_stars_unique').on(table.userId, table.summonId, table.stars),
   starsRange: check('summon_copies_stars_range', sql`${table.stars} BETWEEN 0 AND 5`),
   quantityMin: check('summon_copies_quantity_min', sql`${table.quantity} > 0`),
   transcendenceLevelRange: check('summon_copies_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`)
@@ -157,6 +189,7 @@ export const summonCopies = sqliteTable('summon_copies', {
 
 export const grids = sqliteTable('grids', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   element: text('element', { enum: elements }).notNull(),
   category: text('category').notNull().default(''),
@@ -218,6 +251,7 @@ export const gridSummons = sqliteTable('grid_summons', {
 
 export const teams = sqliteTable('teams', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   element: text('element', { enum: elements }).notNull(),
   type: text('type', { enum: teamTypes }).notNull().default('FA'),
@@ -230,7 +264,7 @@ export const teams = sqliteTable('teams', {
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
-  nameUnique: uniqueIndex('teams_name_unique').on(table.name)
+  nameUnique: uniqueIndex('teams_user_id_name_unique').on(table.userId, table.name)
 }));
 
 export const teamCharacters = sqliteTable('team_characters', {
@@ -265,6 +299,7 @@ export const recurringTaskTemplates = sqliteTable('recurring_task_templates', {
 
 export const recurringTaskStatuses = sqliteTable('recurring_task_statuses', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   templateId: integer('template_id').notNull().references(() => recurringTaskTemplates.id, { onDelete: 'cascade' }),
   periodKey: text('period_key').notNull(),
   isCompleted: integer('is_completed', { mode: 'boolean' }).notNull().default(false),
@@ -275,12 +310,13 @@ export const recurringTaskStatuses = sqliteTable('recurring_task_statuses', {
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
-  templatePeriodUnique: uniqueIndex('recurring_task_statuses_template_id_period_key_unique').on(table.templateId, table.periodKey),
-  periodTemplateIndex: index('recurring_task_statuses_period_key_template_id_idx').on(table.periodKey, table.templateId)
+  templatePeriodUnique: uniqueIndex('recurring_task_statuses_user_id_template_id_period_key_unique').on(table.userId, table.templateId, table.periodKey),
+  periodTemplateIndex: index('recurring_task_statuses_user_id_period_key_template_id_idx').on(table.userId, table.periodKey, table.templateId)
 }));
 
 export const recurringTaskCustomizations = sqliteTable('recurring_task_customizations', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   templateId: integer('template_id').notNull().references(() => recurringTaskTemplates.id, { onDelete: 'cascade' }),
   isEnabled: integer('is_enabled', { mode: 'boolean' }).notNull().default(true),
   customPriority: text('custom_priority', { enum: recurringTaskPriorities }),
@@ -288,11 +324,11 @@ export const recurringTaskCustomizations = sqliteTable('recurring_task_customiza
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
-  templateUnique: uniqueIndex('recurring_task_customizations_template_id_unique').on(table.templateId)
+  templateUnique: uniqueIndex('recurring_task_customizations_user_id_template_id_unique').on(table.userId, table.templateId)
 }));
 
 export const accountProfile = sqliteTable('account_profile', {
-  id: integer('id').primaryKey().default(1),
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   rank: integer('rank'),
   defaultMcClass: text('default_mc_class'),
   masterLevel: integer('master_level'),
@@ -304,48 +340,66 @@ export const accountProfile = sqliteTable('account_profile', {
 export const VALID_TIERS = ['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4', 'Nightmare'] as const;
 
 export const uniteAndFight = sqliteTable('unite_and_fight', {
-  id: integer('id').primaryKey().default(1).notNull(),
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   tier: text('tier'),
   updatedAt: integer('updated_at')
 });
 
 export const eternals = sqliteTable('eternals', {
   id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
-  name: text('name').notNull().unique(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
   obtained: integer('obtained').notNull().default(0),
   uncapStage: integer('uncap_stage').notNull().default(0),
   domainWeapon: integer('domain_weapon').notNull().default(0),
   domainWeaponFlb: integer('domain_weapon_flb').notNull().default(0),
   transcendenceStage: integer('transcendence_stage').notNull().default(0),
   updatedAt: integer('updated_at')
-});
+}, (table) => ({
+  userNameUnique: uniqueIndex('eternals_user_id_name_unique').on(table.userId, table.name)
+}));
 
 export const evokers = sqliteTable('evokers', {
   id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
-  name: text('name').notNull().unique(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
   obtained: integer('obtained').notNull().default(0),
   uncapStage: integer('uncap_stage').notNull().default(0),
   domainSummon: integer('domain_summon').notNull().default(0),
   providenceKeyStage: integer('providence_key_stage').notNull().default(0),
   updatedAt: integer('updated_at')
-});
+}, (table) => ({
+  userNameUnique: uniqueIndex('evokers_user_id_name_unique').on(table.userId, table.name)
+}));
 
 // Six Replicard Sandbox zones — seeded by migration 0020, one row per element.
 export const sandboxZones = sqliteTable('sandbox_zones', {
   id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
-  name: text('name').notNull().unique(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
   element: text('element', { enum: elements }),
   unlocked: integer('unlocked').notNull().default(0),
   bossCleared: integer('boss_cleared').notNull().default(0),
   hostMaterialsFarmed: integer('host_materials_farmed').notNull().default(0),
   updatedAt: integer('updated_at')
-});
+}, (table) => ({
+  userNameUnique: uniqueIndex('sandbox_zones_user_id_name_unique').on(table.userId, table.name)
+}));
 
 // Main-story islands with Proud difficulty free quests — seeded by migration 0020.
 // List is ordered by in-game story progression. Adjust seed rows if needed.
 export const proudQuests = sqliteTable('proud_quests', {
   id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
-  name: text('name').notNull().unique(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
   cleared: integer('cleared').notNull().default(0),
   updatedAt: integer('updated_at')
+}, (table) => ({
+  userNameUnique: uniqueIndex('proud_quests_user_id_name_unique').on(table.userId, table.name)
+}));
+
+export const rateLimitCounters = sqliteTable('rate_limit_counters', {
+  key: text('key').primaryKey(),
+  attempts: integer('attempts').notNull().default(0),
+  windowStart: integer('window_start').notNull()
 });

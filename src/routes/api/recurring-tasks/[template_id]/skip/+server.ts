@@ -7,7 +7,7 @@ import { getPeriodKey, seedRecurringTaskTemplates, upsertRecurringStatus } from 
 import { recurringTaskSkipSchema } from '$lib/server/validation/recurring-tasks';
 import { recurringTaskTemplates } from '../../../../../../schema';
 
-export const POST: RequestHandler = async ({ platform, params, request }) => {
+export const POST: RequestHandler = async ({ platform, params, request, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
   const db = getDb(env);
@@ -19,6 +19,6 @@ export const POST: RequestHandler = async ({ platform, params, request }) => {
   if (!parsedBody.ok) return parsedBody.response;
   const body = parsedBody.data;
   const periodKey = body.period_key ?? getPeriodKey(template.frequency);
-  const data = await upsertRecurringStatus(db, templateId, periodKey, { skipped: true, skipReason: body.skip_reason?.trim() || null, isCompleted: false, completedAt: null });
+  const data = await upsertRecurringStatus(db, locals.user!.id, templateId, periodKey, { skipped: true, skipReason: body.skip_reason?.trim() || null, isCompleted: false, completedAt: null });
   return json({ data });
 };

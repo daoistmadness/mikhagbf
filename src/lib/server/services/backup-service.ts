@@ -1,5 +1,15 @@
-export const BACKUP_TYPE = 'mikhagbf_d1_full_backup';
-export const BACKUP_SCHEMA_VERSION = 6;
+import { eq, inArray } from 'drizzle-orm';
+import type { AppDb } from '$lib/db';
+import {
+	teamCharacters, teams, gridWeapons, gridSummons, grids, 
+	recurringTaskStatuses, recurringTaskCustomizations,
+	weaponCopies, summonCopies, characterOwnership, accountProfile,
+	uniteAndFight, eternals, evokers, sandboxZones, proudQuests,
+	characters, weapons, summons
+} from '../../../../schema';
+
+export const BACKUP_TYPE = 'mikhagbf_user_backup';
+export const BACKUP_SCHEMA_VERSION = 7;
 export const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 export const CLEAR_COPY_STATE_CONFIRMATION = 'DELETE ALL ACCOUNT COPY STATE';
 export const SEED_DUMMY_DATA_CONFIRMATION = 'SEED DUMMY TEST DATA';
@@ -11,40 +21,10 @@ type TableDefinition = {
 
 export const BACKUP_TABLES = [
 	{
-		name: 'characters',
-		columns: [
-			'id',
-			'name',
-			'element',
-			'version',
-			'notes',
-			'is_owned',
-			'wiki_details',
-			'created_at',
-			'updated_at'
-		]
-	},
-	{
-		name: 'weapons',
-		columns: [
-			'id',
-			'name',
-			'element',
-			'type',
-			'series',
-			'is_highlander_eligible',
-			'created_at',
-			'updated_at'
-		]
-	},
-	{
-		name: 'summons',
-		columns: ['id', 'name', 'element', 'series', 'created_at', 'updated_at']
-	},
-	{
 		name: 'weapon_copies',
 		columns: [
 			'id',
+			'user_id',
 			'weapon_id',
 			'stars',
 			'awakening_type',
@@ -58,12 +38,13 @@ export const BACKUP_TABLES = [
 	},
 	{
 		name: 'summon_copies',
-		columns: ['id', 'summon_id', 'stars', 'quantity', 'transcendence_level', 'notes', 'created_at', 'updated_at']
+		columns: ['id', 'user_id', 'summon_id', 'stars', 'quantity', 'transcendence_level', 'notes', 'created_at', 'updated_at']
 	},
 	{
 		name: 'grids',
 		columns: [
 			'id',
+			'user_id',
 			'name',
 			'element',
 			'category',
@@ -97,6 +78,7 @@ export const BACKUP_TABLES = [
 		name: 'teams',
 		columns: [
 			'id',
+			'user_id',
 			'name',
 			'element',
 			'type',
@@ -115,27 +97,10 @@ export const BACKUP_TABLES = [
 		columns: ['team_id', 'character_id', 'slot_index', 'is_essential', 'slot_role']
 	},
 	{
-		name: 'recurring_task_templates',
-		columns: [
-			'id',
-			'slug',
-			'title',
-			'description',
-			'frequency',
-			'category',
-			'priority',
-			'min_rank',
-			'source_url',
-			'is_default',
-			'sort_order',
-			'created_at',
-			'updated_at'
-		]
-	},
-	{
 		name: 'recurring_task_statuses',
 		columns: [
 			'id',
+			'user_id',
 			'template_id',
 			'period_key',
 			'is_completed',
@@ -151,6 +116,7 @@ export const BACKUP_TABLES = [
 		name: 'recurring_task_customizations',
 		columns: [
 			'id',
+			'user_id',
 			'template_id',
 			'is_enabled',
 			'custom_priority',
@@ -158,6 +124,30 @@ export const BACKUP_TABLES = [
 			'created_at',
 			'updated_at'
 		]
+	},
+	{
+		name: 'account_profile',
+		columns: ['user_id', 'rank', 'default_mc_class', 'master_level', 'hard_mode_unlocked', 'notes', 'updated_at']
+	},
+	{
+		name: 'unite_and_fight',
+		columns: ['user_id', 'tier', 'updated_at']
+	},
+	{
+		name: 'eternals',
+		columns: ['id', 'user_id', 'name', 'obtained', 'uncap_stage', 'domain_weapon', 'domain_weapon_flb', 'transcendence_stage', 'updated_at']
+	},
+	{
+		name: 'evokers',
+		columns: ['id', 'user_id', 'name', 'obtained', 'uncap_stage', 'domain_summon', 'providence_key_stage', 'updated_at']
+	},
+	{
+		name: 'sandbox_zones',
+		columns: ['id', 'user_id', 'name', 'element', 'unlocked', 'boss_cleared', 'host_materials_farmed', 'updated_at']
+	},
+	{
+		name: 'proud_quests',
+		columns: ['id', 'user_id', 'name', 'cleared', 'updated_at']
 	}
 ] as const satisfies readonly TableDefinition[];
 
@@ -167,20 +157,25 @@ const DELETE_ORDER = [
 	'grid_weapons',
 	'recurring_task_statuses',
 	'recurring_task_customizations',
+	'account_profile',
+	'unite_and_fight',
+	'eternals',
+	'evokers',
+	'sandbox_zones',
+	'proud_quests',
 	'weapon_copies',
 	'summon_copies',
 	'teams',
-	'grids',
-	'recurring_task_templates',
-	'characters',
-	'weapons',
-	'summons'
+	'grids'
 ] as const;
 
 const INSERT_ORDER = [
-	'characters',
-	'weapons',
-	'summons',
+	'account_profile',
+	'unite_and_fight',
+	'eternals',
+	'evokers',
+	'sandbox_zones',
+	'proud_quests',
 	'weapon_copies',
 	'summon_copies',
 	'grids',
@@ -188,7 +183,6 @@ const INSERT_ORDER = [
 	'grid_summons',
 	'teams',
 	'team_characters',
-	'recurring_task_templates',
 	'recurring_task_statuses',
 	'recurring_task_customizations'
 ] as const;
@@ -211,6 +205,7 @@ export type BackupPayload = {
 	meta: {
 		backup_type: typeof BACKUP_TYPE;
 		schema_version: typeof BACKUP_SCHEMA_VERSION;
+		user_id: string;
 		generated_at: string;
 		source: 'cloudflare-d1';
 		table_order: BackupTableName[];
@@ -256,9 +251,19 @@ function isBackupScalar(value: unknown): value is BackupScalar {
 	return value === null || ['string', 'number', 'boolean'].includes(typeof value);
 }
 
-async function selectTableRows(env: { DB: D1Database }, table: TableDefinition) {
+function scopedSelectSql(tableName: BackupTableName) {
+	if (tableName === 'grid_weapons' || tableName === 'grid_summons') {
+		return ` WHERE "grid_id" IN (SELECT "id" FROM "grids" WHERE "user_id" = ?)`;
+	}
+	if (tableName === 'team_characters') {
+		return ` WHERE "team_id" IN (SELECT "id" FROM "teams" WHERE "user_id" = ?)`;
+	}
+	return ` WHERE "user_id" = ?`;
+}
+
+async function selectTableRows(env: { DB: D1Database }, table: TableDefinition, userId: string) {
 	const columns = table.columns.map(quotedIdentifier).join(', ');
-	const result = await env.DB.prepare(`SELECT ${columns} FROM ${quotedIdentifier(table.name)}`).all<BackupRow>();
+	const result = await env.DB.prepare(`SELECT ${columns} FROM ${quotedIdentifier(table.name)}${scopedSelectSql(table.name as BackupTableName)}`).bind(userId).all<BackupRow>();
 	return (result.results ?? []).map((row) => {
 		const normalized: BackupRow = {};
 		for (const column of table.columns) {
@@ -269,13 +274,13 @@ async function selectTableRows(env: { DB: D1Database }, table: TableDefinition) 
 	});
 }
 
-export async function getBackupStatus(env: { DB: D1Database }) {
+export async function getBackupStatus(env: { DB: D1Database }, userId: string) {
 	const table_counts = emptyCounts();
 
 	for (const table of BACKUP_TABLES) {
 		const result = await env.DB.prepare(
-			`SELECT COUNT(*) AS count FROM ${quotedIdentifier(table.name)}`
-		).first<{ count: number }>();
+			`SELECT COUNT(*) AS count FROM ${quotedIdentifier(table.name)}${scopedSelectSql(table.name)}`
+		).bind(userId).first<{ count: number }>();
 		table_counts[table.name] = Number(result?.count ?? 0);
 	}
 
@@ -297,12 +302,12 @@ export async function getBackupStatus(env: { DB: D1Database }) {
 	};
 }
 
-export async function buildDatabaseBackup(env: { DB: D1Database }): Promise<BackupPayload> {
+export async function buildDatabaseBackup(env: { DB: D1Database }, userId: string): Promise<BackupPayload> {
 	const tables = emptyTables();
 	const table_counts = emptyCounts();
 
 	for (const table of BACKUP_TABLES) {
-		const rows = await selectTableRows(env, table);
+		const rows = await selectTableRows(env, table, userId);
 		tables[table.name] = rows;
 		table_counts[table.name] = rows.length;
 	}
@@ -313,6 +318,7 @@ export async function buildDatabaseBackup(env: { DB: D1Database }): Promise<Back
 		meta: {
 			backup_type: BACKUP_TYPE,
 			schema_version: BACKUP_SCHEMA_VERSION,
+			user_id: userId,
 			generated_at: new Date().toISOString(),
 			source: 'cloudflare-d1',
 			table_order: BACKUP_TABLES.map((table) => table.name)
@@ -343,6 +349,10 @@ function validateBackupPayload(value: unknown): ValidationResult {
 
 	if (meta.schema_version !== BACKUP_SCHEMA_VERSION) {
 		return { ok: false, status: 400, error: 'Backup schema version is not supported by this application.' };
+	}
+
+	if (typeof meta.user_id !== 'string' || !meta.user_id) {
+		return { ok: false, status: 400, error: 'Backup is missing user scope metadata.' };
 	}
 
 	const expectedNames = BACKUP_TABLES.map((table) => table.name);
@@ -388,6 +398,13 @@ function validateBackupPayload(value: unknown): ValidationResult {
 				}
 				normalizedRow[column] = cell;
 			}
+			if ((table.columns as readonly string[]).includes('user_id') && normalizedRow.user_id !== meta.user_id) {
+				return {
+					ok: false,
+					status: 400,
+					error: `Backup table ${table.name} contains rows outside the backup user scope.`
+				};
+			}
 			normalizedRows.push(normalizedRow);
 		}
 
@@ -404,6 +421,7 @@ function validateBackupPayload(value: unknown): ValidationResult {
 			meta: {
 				backup_type: BACKUP_TYPE,
 				schema_version: BACKUP_SCHEMA_VERSION,
+				user_id: typeof meta.user_id === 'string' ? meta.user_id : '',
 				generated_at: typeof meta.generated_at === 'string' ? meta.generated_at : '',
 				source: 'cloudflare-d1',
 				table_order: BACKUP_TABLES.map((table) => table.name)
@@ -414,22 +432,20 @@ function validateBackupPayload(value: unknown): ValidationResult {
 	};
 }
 
-function buildDeleteStatements(env: { DB: D1Database }) {
-	const statements = DELETE_ORDER.map((tableName) =>
-		env.DB.prepare(`DELETE FROM ${quotedIdentifier(tableName)}`)
-	);
-	const sequenceTables = BACKUP_TABLES.filter((table) => table.columns.some((column) => column === 'id')).map(
-		(table) => table.name
-	);
-	const sequencePlaceholders = sequenceTables.map(() => '?').join(', ');
+function scopedDeleteSql(tableName: BackupTableName) {
+	if (tableName === 'grid_weapons' || tableName === 'grid_summons') {
+		return `DELETE FROM ${quotedIdentifier(tableName)} WHERE "grid_id" IN (SELECT "id" FROM "grids" WHERE "user_id" = ?)`;
+	}
+	if (tableName === 'team_characters') {
+		return `DELETE FROM ${quotedIdentifier(tableName)} WHERE "team_id" IN (SELECT "id" FROM "teams" WHERE "user_id" = ?)`;
+	}
+	return `DELETE FROM ${quotedIdentifier(tableName)} WHERE "user_id" = ?`;
+}
 
-	statements.push(
-		env.DB.prepare(`DELETE FROM sqlite_sequence WHERE name IN (${sequencePlaceholders})`).bind(
-			...sequenceTables
-		)
+function buildDeleteStatements(env: { DB: D1Database }, userId: string) {
+	return DELETE_ORDER.map((tableName) =>
+		env.DB.prepare(scopedDeleteSql(tableName)).bind(userId)
 	);
-
-	return statements;
 }
 
 function buildInsertStatements(env: { DB: D1Database }, backup: BackupPayload) {
@@ -472,54 +488,44 @@ const COPY_STATE_DELETE_ORDER = [
 	'grid_weapons',
 	'recurring_task_statuses',
 	'recurring_task_customizations',
-	'teams',
-	'grids',
 	'weapon_copies',
 	'summon_copies',
-	'account_profile'
-] as const;
-
-const COPY_STATE_SEQUENCE_TABLES = [
-	'weapon_copies',
-	'summon_copies',
-	'grids',
-	'grid_weapons',
-	'grid_summons',
 	'teams',
-	'recurring_task_statuses',
-	'recurring_task_customizations',
-	'account_profile'
+	'grids'
 ] as const;
 
-function buildResetCopyStateStatements(env: { DB: D1Database }) {
-	const now = Date.now();
+function buildResetCopyStateStatements(env: { DB: D1Database }, userId: string) {
 	const statements: D1PreparedStatement[] = COPY_STATE_DELETE_ORDER.map((tableName) =>
-		env.DB.prepare(`DELETE FROM ${quotedIdentifier(tableName)}`)
+		env.DB.prepare(scopedDeleteSql(tableName as BackupTableName)).bind(userId)
 	);
 
 	statements.push(
-		env.DB.prepare('UPDATE "characters" SET "is_owned" = 0, "wiki_details" = NULL, "updated_at" = ?').bind(now),
-		env.DB.prepare('UPDATE "unite_and_fight" SET "tier" = NULL, "updated_at" = ?').bind(now),
 		env.DB.prepare(
-			'UPDATE "eternals" SET "obtained" = 0, "uncap_stage" = 0, "domain_weapon" = 0, "domain_weapon_flb" = 0, "transcendence_stage" = 0, "updated_at" = ?'
-		).bind(now),
+			'UPDATE "account_profile" SET "rank" = NULL, "default_mc_class" = NULL, "master_level" = NULL, "hard_mode_unlocked" = 0, "notes" = NULL WHERE "user_id" = ?'
+		).bind(userId),
+		env.DB.prepare('UPDATE "unite_and_fight" SET "tier" = NULL WHERE "user_id" = ?').bind(userId),
 		env.DB.prepare(
-			'UPDATE "evokers" SET "obtained" = 0, "uncap_stage" = 0, "domain_summon" = 0, "providence_key_stage" = 0, "updated_at" = ?'
-		).bind(now),
+			'UPDATE "eternals" SET "obtained" = 0, "uncap_stage" = 0, "domain_weapon" = 0, "domain_weapon_flb" = 0, "transcendence_stage" = 0 WHERE "user_id" = ?'
+		).bind(userId),
 		env.DB.prepare(
-			'UPDATE "sandbox_zones" SET "unlocked" = 0, "boss_cleared" = 0, "host_materials_farmed" = 0, "updated_at" = ?'
-		).bind(now),
-		env.DB.prepare('UPDATE "proud_quests" SET "cleared" = 0, "updated_at" = ?').bind(now),
-		env.DB.prepare(`DELETE FROM sqlite_sequence WHERE name IN (${COPY_STATE_SEQUENCE_TABLES.map(() => '?').join(', ')})`).bind(
-			...COPY_STATE_SEQUENCE_TABLES
-		)
+			'UPDATE "evokers" SET "obtained" = 0, "uncap_stage" = 0, "domain_summon" = 0, "providence_key_stage" = 0 WHERE "user_id" = ?'
+		).bind(userId),
+		env.DB.prepare(
+			'UPDATE "sandbox_zones" SET "unlocked" = 0, "boss_cleared" = 0, "host_materials_farmed" = 0 WHERE "user_id" = ?'
+		).bind(userId),
+		env.DB.prepare('UPDATE "proud_quests" SET "cleared" = 0 WHERE "user_id" = ?').bind(userId)
 	);
 
 	return statements;
 }
 
-function buildSeedDummyDataStatements(env: { DB: D1Database }) {
+function buildSeedDummyDataStatements(env: { DB: D1Database }, userId: string) {
 	const now = Date.now();
+	const idBase = Array.from(userId).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 1_000_000, 0) * 100 + 1_000_000;
+	const weaponCopyIds = [idBase + 1, idBase + 2, idBase + 3];
+	const summonCopyId = idBase + 4;
+	const gridId = idBase + 5;
+	const teamId = idBase + 6;
 	const wikiDetails = {
 		yurius: JSON.stringify({
 			charge_attack: { description: 'Deals massive Wind damage.' },
@@ -571,28 +577,28 @@ function buildSeedDummyDataStatements(env: { DB: D1Database }) {
 
 	return [
 		env.DB.prepare(
-			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
-			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			`INSERT INTO "characters" ("id", "name", "element", "version", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, NULL, ?, ?)
 			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
 		).bind(37, 'Seofon', 'Wind', 'Eternal', now, now),
 		env.DB.prepare(
-			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
-			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			`INSERT INTO "characters" ("id", "name", "element", "version", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, NULL, ?, ?)
 			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
 		).bind(163, 'Estarriola', 'Wind', 'Evoker', now, now),
 		env.DB.prepare(
-			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
-			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			`INSERT INTO "characters" ("id", "name", "element", "version", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, NULL, ?, ?)
 			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
 		).bind(166, 'Katzelia', 'Wind', 'Evoker', now, now),
 		env.DB.prepare(
-			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
-			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			`INSERT INTO "characters" ("id", "name", "element", "version", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, NULL, ?, ?)
 			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
 		).bind(199, 'Yurius', 'Wind', 'Standard', now, now),
 		env.DB.prepare(
-			`INSERT INTO "characters" ("id", "name", "element", "version", "notes", "is_owned", "wiki_details", "created_at", "updated_at")
-			 VALUES (?, ?, ?, ?, '', 0, NULL, ?, ?)
+			`INSERT INTO "characters" ("id", "name", "element", "version", "wiki_details", "created_at", "updated_at")
+			 VALUES (?, ?, ?, ?, NULL, ?, ?)
 			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "version" = excluded."version", "updated_at" = excluded."updated_at"`
 		).bind(335, 'Narmaya (Grand)', 'Wind', 'Grand', now, now),
 		env.DB.prepare(
@@ -616,70 +622,70 @@ function buildSeedDummyDataStatements(env: { DB: D1Database }) {
 			 ON CONFLICT("id") DO UPDATE SET "name" = excluded."name", "element" = excluded."element", "series" = excluded."series", "updated_at" = excluded."updated_at"`
 		).bind(20, 'Tiamat Omega', 'Wind', 'Omega', now, now),
 		env.DB.prepare(
-			'UPDATE "characters" SET "is_owned" = 1, "wiki_details" = CASE "id" WHEN 199 THEN ? WHEN 335 THEN ? WHEN 37 THEN ? WHEN 163 THEN ? WHEN 166 THEN ? ELSE "wiki_details" END, "updated_at" = ? WHERE "id" IN (37, 163, 166, 199, 335)'
+			'UPDATE "characters" SET "wiki_details" = CASE "id" WHEN 199 THEN ? WHEN 335 THEN ? WHEN 37 THEN ? WHEN 163 THEN ? WHEN 166 THEN ? ELSE "wiki_details" END, "updated_at" = ? WHERE "id" IN (37, 163, 166, 199, 335)'
 		).bind(wikiDetails.yurius, wikiDetails.narmaya, wikiDetails.seofon, wikiDetails.estarriola, wikiDetails.katzelia, now),
 		env.DB.prepare(
-			'INSERT INTO "weapon_copies" ("id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-		).bind(1, 844, 5, 5, 1, 'Attack', 9, 'Wind Opus Staff 250', now, now),
+			`INSERT INTO "character_ownership" ("user_id", "character_id", "is_owned", "notes", "updated_at") 
+			 VALUES (?, 37, 1, '', ?), (?, 163, 1, '', ?), (?, 166, 1, '', ?), (?, 199, 1, '', ?), (?, 335, 1, '', ?)
+			 ON CONFLICT("user_id", "character_id") DO UPDATE SET "is_owned" = 1, "updated_at" = excluded."updated_at"`
+		).bind(userId, now, userId, now, userId, now, userId, now, userId, now),
 		env.DB.prepare(
-			'INSERT INTO "weapon_copies" ("id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-		).bind(2, 7, 3, 0, 1, 'None', 0, 'Joyeuse', now, now),
+			'INSERT INTO "weapon_copies" ("id", "user_id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(weaponCopyIds[0], userId, 844, 5, 5, 1, 'Attack', 9, 'Wind Opus Staff 250', now, now),
 		env.DB.prepare(
-			'INSERT INTO "weapon_copies" ("id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-		).bind(3, 20, 3, 0, 1, 'None', 0, 'Seven-Star Sword', now, now),
+			'INSERT INTO "weapon_copies" ("id", "user_id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(weaponCopyIds[1], userId, 7, 3, 0, 1, 'None', 0, 'Joyeuse', now, now),
 		env.DB.prepare(
-			'INSERT INTO "summon_copies" ("id", "summon_id", "stars", "transcendence_level", "quantity", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-		).bind(1, 20, 5, 5, 1, 'Tiamat Omega 250', now, now),
+			'INSERT INTO "weapon_copies" ("id", "user_id", "weapon_id", "stars", "transcendence_level", "quantity", "awakening_type", "awakening_level", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(weaponCopyIds[2], userId, 20, 3, 0, 1, 'None', 0, 'Seven-Star Sword', now, now),
 		env.DB.prepare(
-			'INSERT INTO "grids" ("id", "name", "element", "category", "highlander_enabled", "highlander_reason", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-		).bind(1, 'Wind Omega Test Grid', 'Wind', 'FA', 0, '', now, now),
+			'INSERT INTO "summon_copies" ("id", "user_id", "summon_id", "stars", "transcendence_level", "quantity", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(summonCopyId, userId, 20, 5, 5, 1, 'Tiamat Omega 250', now, now),
+		env.DB.prepare(
+			'INSERT INTO "grids" ("id", "user_id", "name", "element", "category", "highlander_enabled", "highlander_reason", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(gridId, userId, 'Wind Omega Test Grid', 'Wind', 'FA', 0, '', now, now),
 		env.DB.prepare(
 			'INSERT INTO "grid_weapons" ("grid_id", "slot_type", "slot_index", "weapon_id", "weapon_copy_id", "stars", "transcendence_level", "augmentation", "key_skill_2", "key_skill_3") VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)'
-		).bind(1, 'mainhand', 0, 7, 2, 3, 0, null, null),
+		).bind(gridId, 'mainhand', 0, 7, weaponCopyIds[1], 3, 0, null, null),
 		env.DB.prepare(
 			'INSERT INTO "grid_weapons" ("grid_id", "slot_type", "slot_index", "weapon_id", "weapon_copy_id", "stars", "transcendence_level", "augmentation", "key_skill_2", "key_skill_3") VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)'
-		).bind(1, 'basic', 0, 844, 1, 5, 5, 'α Pendulum (Gamma Cap Up)', 'Stamina'),
+		).bind(gridId, 'basic', 0, 844, weaponCopyIds[0], 5, 5, 'α Pendulum (Gamma Cap Up)', 'Stamina'),
 		env.DB.prepare(
 			'INSERT INTO "grid_weapons" ("grid_id", "slot_type", "slot_index", "weapon_id", "weapon_copy_id", "stars", "transcendence_level", "augmentation", "key_skill_2", "key_skill_3") VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)'
-		).bind(1, 'basic', 1, 20, 3, 3, 0, null, null),
+		).bind(gridId, 'basic', 1, 20, weaponCopyIds[2], 3, 0, null, null),
 		env.DB.prepare(
 			'INSERT INTO "grid_summons" ("grid_id", "slot_type", "slot_index", "summon_id", "summon_copy_id", "stars", "transcendence_level") VALUES (?, ?, ?, ?, ?, ?, ?)'
-		).bind(1, 'main', 0, 20, 1, 5, 5),
+		).bind(gridId, 'main', 0, 20, summonCopyId, 5, 5),
 		env.DB.prepare(
 			'INSERT INTO "grid_summons" ("grid_id", "slot_type", "slot_index", "summon_id", "summon_copy_id", "stars", "transcendence_level") VALUES (?, ?, ?, ?, ?, ?, ?)'
-		).bind(1, 'friend', 0, 20, null, 5, 0),
+		).bind(gridId, 'friend', 0, 20, null, 5, 0),
 		env.DB.prepare(
-			'INSERT INTO "teams" ("id", "name", "element", "type", "mc_class", "mc_skills", "mc_notes", "mainhand_note", "grid_id", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-		).bind(1, 'Wind FA Siete Team', 'Wind', 'FA', 'Yamato', '["Twin Blade Burst", "Abyssal Blade", "Iaido"]', 'Simulated Yamato setup', 'Joyeuse mainhand', 1, 'Siete HL Omen Check Team', now, now),
-		env.DB.prepare(
-			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
-		).bind(1, 199, 0, 1, 'Standard'),
+			'INSERT INTO "teams" ("id", "user_id", "name", "element", "type", "mc_class", "mc_skills", "mc_notes", "mainhand_note", "grid_id", "notes", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+		).bind(teamId, userId, 'Wind FA Siete Team', 'Wind', 'FA', 'Yamato', '["Twin Blade Burst", "Abyssal Blade", "Iaido"]', 'Simulated Yamato setup', 'Joyeuse mainhand', gridId, 'Siete HL Omen Check Team', now, now),
 		env.DB.prepare(
 			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
-		).bind(1, 335, 1, 1, 'Standard'),
+		).bind(teamId, 199, 0, 1, 'Standard'),
 		env.DB.prepare(
 			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
-		).bind(1, 37, 2, 1, 'Standard'),
+		).bind(teamId, 335, 1, 1, 'Standard'),
 		env.DB.prepare(
 			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
-		).bind(1, 163, 3, 0, 'Swap Target'),
+		).bind(teamId, 37, 2, 1, 'Standard'),
 		env.DB.prepare(
 			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
-		).bind(1, 166, 4, 0, 'Standard')
+		).bind(teamId, 163, 3, 0, 'Swap Target'),
+		env.DB.prepare(
+			'INSERT INTO "team_characters" ("team_id", "character_id", "slot_index", "is_essential", "slot_role") VALUES (?, ?, ?, ?, ?)'
+		).bind(teamId, 166, 4, 0, 'Standard')
 	];
 }
 
-export async function resetDatabaseCopyState(env: { DB: D1Database }) {
-	await env.DB.batch(buildResetCopyStateStatements(env));
-	return {
-		success: true,
-		action: 'clear' as const,
-		completed_at: new Date().toISOString()
-	};
+export async function resetDatabaseCopyState(env: { DB: D1Database }, userId: string): Promise<void> {
+	await env.DB.batch(buildResetCopyStateStatements(env, userId));
 }
 
-export async function seedDatabaseDummyData(env: { DB: D1Database }) {
-	const statements = [...buildResetCopyStateStatements(env), ...buildSeedDummyDataStatements(env)];
+export async function seedDatabaseDummyData(env: { DB: D1Database }, userId: string) {
+	const statements = [...buildResetCopyStateStatements(env, userId), ...buildSeedDummyDataStatements(env, userId)];
 	await env.DB.batch(statements);
 	return {
 		success: true,
@@ -695,7 +701,7 @@ export async function seedDatabaseDummyData(env: { DB: D1Database }) {
 	};
 }
 
-export async function restoreDatabaseBackup(env: { DB: D1Database }, body: RestoreRequest) {
+export async function restoreDatabaseBackup(env: { DB: D1Database }, userId: string, body: RestoreRequest) {
 	if (body.confirmation !== RESTORE_CONFIRMATION || body.allow_destructive_restore !== true) {
 		return {
 			status: 400,
@@ -712,7 +718,17 @@ export async function restoreDatabaseBackup(env: { DB: D1Database }, body: Resto
 	}
 
 	const backup = validation.backup;
-	const statements = [...buildDeleteStatements(env), ...buildInsertStatements(env, backup)];
+	if (backup.meta.user_id !== userId) {
+		return {
+			status: 400,
+			body: {
+				success: false,
+				error: 'Backup belongs to a different user and cannot be imported into this account.'
+			}
+		};
+	}
+
+	const statements = [...buildDeleteStatements(env, userId), ...buildInsertStatements(env, backup)];
 	await env.DB.batch(statements);
 
 	return {
@@ -725,4 +741,219 @@ export async function restoreDatabaseBackup(env: { DB: D1Database }, body: Resto
 			total_rows: backup.summary.total_rows
 		}
 	};
+}
+
+async function executeBatch(db: AppDb, statements: any[]) {
+	if (typeof (db as any).batch === 'function') {
+		return await (db as any).batch(statements);
+	} else {
+		const results = [];
+		for (const stmt of statements) {
+			results.push(await stmt);
+		}
+		return results;
+	}
+}
+
+export async function resetUserData(db: AppDb, userId: string): Promise<void> {
+	await executeBatch(db, [
+		db.delete(teamCharacters).where(
+			inArray(
+				teamCharacters.teamId,
+				db.select({ id: teams.id }).from(teams).where(eq(teams.userId, userId))
+			)
+		),
+		db.delete(gridSummons).where(
+			inArray(
+				gridSummons.gridId,
+				db.select({ id: grids.id }).from(grids).where(eq(grids.userId, userId))
+			)
+		),
+		db.delete(gridWeapons).where(
+			inArray(
+				gridWeapons.gridId,
+				db.select({ id: grids.id }).from(grids).where(eq(grids.userId, userId))
+			)
+		),
+		db.delete(recurringTaskStatuses).where(eq(recurringTaskStatuses.userId, userId)),
+		db.delete(recurringTaskCustomizations).where(eq(recurringTaskCustomizations.userId, userId)),
+		db.delete(weaponCopies).where(eq(weaponCopies.userId, userId)),
+		db.delete(summonCopies).where(eq(summonCopies.userId, userId)),
+		db.delete(characterOwnership).where(eq(characterOwnership.userId, userId)),
+		db.delete(teams).where(eq(teams.userId, userId)),
+		db.delete(grids).where(eq(grids.userId, userId)),
+		db.update(accountProfile).set({
+			rank: null,
+			defaultMcClass: null,
+			masterLevel: null,
+			hardModeUnlocked: 0,
+			notes: null,
+			updatedAt: Date.now(),
+		}).where(eq(accountProfile.userId, userId)),
+		db.update(uniteAndFight).set({ tier: null, updatedAt: Date.now() }).where(eq(uniteAndFight.userId, userId)),
+		db.update(eternals).set({
+			obtained: 0,
+			uncapStage: 0,
+			domainWeapon: 0,
+			domainWeaponFlb: 0,
+			transcendenceStage: 0,
+			updatedAt: Date.now(),
+		}).where(eq(eternals.userId, userId)),
+		db.update(evokers).set({
+			obtained: 0,
+			uncapStage: 0,
+			domainSummon: 0,
+			providenceKeyStage: 0,
+			updatedAt: Date.now(),
+		}).where(eq(evokers.userId, userId)),
+		db.update(sandboxZones).set({ unlocked: 0, bossCleared: 0, hostMaterialsFarmed: 0, updatedAt: Date.now() }).where(eq(sandboxZones.userId, userId)),
+		db.update(proudQuests).set({ cleared: 0, updatedAt: Date.now() }).where(eq(proudQuests.userId, userId)),
+	]);
+}
+
+async function getWeaponIdByName(db: AppDb, name: string): Promise<number> {
+	const row = await db.select({ id: weapons.id }).from(weapons).where(eq(weapons.name, name)).get();
+	if (!row) throw new Error(`Weapon not found in registry: ${name}`);
+	return row.id;
+}
+
+async function getSummonIdByName(db: AppDb, name: string): Promise<number> {
+	const row = await db.select({ id: summons.id }).from(summons).where(eq(summons.name, name)).get();
+	if (!row) throw new Error(`Summon not found in registry: ${name}`);
+	return row.id;
+}
+
+export async function createSimpleAccountForUser(db: AppDb, userId: string): Promise<void> {
+	await resetUserData(db, userId);
+
+	await db.update(accountProfile).set({
+		rank: 120,
+		defaultMcClass: 'Relic Buster',
+		hardModeUnlocked: 1,
+		updatedAt: Date.now(),
+	}).where(eq(accountProfile.userId, userId));
+
+	const STARTER_CHARACTER_NAMES = ['Yurius', 'Narmaya (Grand)'];
+	const characterIds = await Promise.all(
+		STARTER_CHARACTER_NAMES.map(async name => {
+			const row = await db.select({ id: characters.id }).from(characters).where(eq(characters.name, name)).get();
+			if (!row) throw new Error(`Character not found in registry: ${name}`);
+			return row.id;
+		})
+	);
+
+	await executeBatch(db, 
+		characterIds.map(charId =>
+			db.insert(characterOwnership).values({
+				userId,
+				characterId: charId,
+				isOwned: true,
+				updatedAt: Date.now(),
+			}).onConflictDoUpdate({
+				target: [characterOwnership.userId, characterOwnership.characterId],
+				set: { isOwned: true, updatedAt: Date.now() },
+			})
+		) as any
+	);
+
+	const joyeuseId = await getWeaponIdByName(db, 'Joyeuse');
+	const tiaboltId = await getWeaponIdByName(db, 'Staff of Repudiation'); // Using Staff of Repudiation to match known dummy data
+	
+	const [joyeuseCopy, tiaboltCopy] = await executeBatch(db, [
+		db.insert(weaponCopies).values({
+			userId,
+			weaponId: joyeuseId,
+			stars: 3,
+			quantity: 1,
+			notes: 'Starter Joyeuse 3★',
+			updatedAt: Date.now(),
+		}).returning({ id: weaponCopies.id }),
+		db.insert(weaponCopies).values({
+			userId,
+			weaponId: tiaboltId,
+			stars: 3,
+			quantity: 1,
+			notes: 'Starter Staff of Repudiation 3★',
+			updatedAt: Date.now(),
+		}).returning({ id: weaponCopies.id }),
+	]);
+
+	const tiasummonId = await getSummonIdByName(db, 'Tiamat Omega');
+	const [tiasummonCopy] = await db.insert(summonCopies).values({
+		userId,
+		summonId: tiasummonId,
+		stars: 3,
+		quantity: 1,
+		notes: 'Starter Tiamat Omega 3★',
+		updatedAt: Date.now(),
+	}).returning({ id: summonCopies.id });
+
+	const [grid] = await db.insert(grids).values({
+		userId,
+		name: 'Wind Omega Starter Grid',
+		element: 'Wind',
+		category: 'FA',
+		highlanderEnabled: false,
+		updatedAt: Date.now(),
+	}).returning({ id: grids.id });
+
+	await executeBatch(db, [
+		db.insert(gridWeapons).values({
+			gridId: grid.id,
+			slotType: 'mainhand',
+			slotIndex: 0,
+			weaponId: joyeuseId,
+			weaponCopyId: joyeuseCopy[0].id,
+			stars: 3,
+		}),
+		db.insert(gridWeapons).values({
+			gridId: grid.id,
+			slotType: 'basic',
+			slotIndex: 0,
+			weaponId: tiaboltId,
+			weaponCopyId: tiaboltCopy[0].id,
+			stars: 3,
+		}),
+	]);
+
+	await executeBatch(db, [
+		db.insert(gridSummons).values({
+			gridId: grid.id,
+			slotType: 'main',
+			slotIndex: 0,
+			summonId: tiasummonId,
+			summonCopyId: tiasummonCopy.id,
+			stars: 3,
+		}),
+		db.insert(gridSummons).values({
+			gridId: grid.id,
+			slotType: 'friend',
+			slotIndex: 0,
+			summonId: tiasummonId,
+			summonCopyId: null,
+			stars: 3,
+		}),
+	]);
+
+	const [team] = await db.insert(teams).values({
+		userId,
+		name: 'Wind Starter Team',
+		element: 'Wind',
+		type: 'FA',
+		mcClass: 'Relic Buster',
+		gridId: grid.id,
+		notes: 'Starter Wind FA Team',
+		updatedAt: Date.now(),
+	}).returning({ id: teams.id });
+
+	await executeBatch(db, 
+		characterIds.map((charId, index) =>
+			db.insert(teamCharacters).values({
+				teamId: team.id,
+				characterId: charId,
+				slotIndex: index,
+				slotRole: 'Standard',
+			})
+		) as any
+	);
 }

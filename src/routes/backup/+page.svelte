@@ -615,14 +615,9 @@
 		</section>
 	{/if}
 
-	{#if lastResetAction}
-		<section class="alert alert-success items-start text-sm" role="status">
-			<div>
-				<p class="font-bold">{lastResetAction === 'clear' ? 'Copy-state data cleared.' : 'Dummy test data seeded.'}</p>
-				<p>
-					Current table counts have been refreshed.
-				</p>
-			</div>
-		</section>
-	{/if}
+	<section class="mt-12 flex justify-center border-t border-base-200 pt-8 pb-4">
+		<a href="/setup" class="link link-hover text-xs text-base-content/50 flex items-center gap-1">
+			Looking to reset or initialize your account? <span class="text-base-content/70">→ Account setup utilities</span>
+		</a>
+	</section>
 </div>

@@ -134,8 +134,38 @@
 
 	<MutationStatus state={status} message={statusMessage} />
 
-	<!-- Onboarding Quick-Start Guide -->
-	<section class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
+	{#if counts && counts.characters === 0 && counts.weapons === 0 && counts.summons === 0}
+		<section class="card bg-base-100 border border-base-200 shadow-sm">
+			<div class="card-body p-8 gap-6 items-center text-center max-w-2xl mx-auto">
+				<div class="bg-primary/10 p-4 rounded-full">
+					<svg class="h-12 w-12 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-7.714 2.143L11 21l-2.286-6.857L1 12l7.714-2.143L11 3z"></path>
+					</svg>
+				</div>
+
+				<div class="space-y-2">
+					<h2 class="card-title text-3xl font-bold justify-center">Welcome to GBF Roster Manager</h2>
+					<p class="text-base-content/70 text-lg">
+						Your account is currently empty. Get started by syncing the latest character and weapon data from the wiki, or restore a previous backup.
+					</p>
+				</div>
+
+				<div class="flex flex-col sm:flex-row gap-3 w-full justify-center pt-4">
+					<a href="/sync-tool" class="btn btn-primary btn-lg px-8">Sync Catalog from Wiki</a>
+					<a href="/backup" class="btn btn-outline btn-lg px-8">Upload Backup JSON</a>
+				</div>
+
+				<div class="divider">OR</div>
+
+				<div class="flex flex-col items-center gap-2">
+					<p class="text-sm text-base-content/50">Starting from scratch?</p>
+					<a href="/setup" class="btn btn-ghost btn-sm">Reset Account Setup</a>
+				</div>
+			</div>
+		</section>
+	{:else}
+		<!-- Onboarding Quick-Start Guide -->
+		<section class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
 		<div class="card-body p-5 gap-4">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<h2 class="card-title text-base sm:text-lg flex items-center gap-2">
@@ -338,4 +368,5 @@
 			</div>
 		</div>
 	</section>
+{/if}
 </div>

@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
 import { apiError } from '$lib/server/api-response';
@@ -26,7 +26,7 @@ async function readJson<T>(request: Request): Promise<T | null> {
   }
 }
 
-async function summarizeGrid(db: ReturnType<typeof getDb>, grid: typeof grids.$inferSelect) {
+async function summarizeGrid(db: ReturnType<typeof getDb>, userId: string, grid: typeof grids.$inferSelect) {
   const [weaponRows, summonRows, linkedTeams] = await Promise.all([
     db
       .select({ weaponId: gridWeapons.weaponId, eligible: weapons.isHighlanderEligible, slotType: gridWeapons.slotType })
@@ -34,7 +34,7 @@ async function summarizeGrid(db: ReturnType<typeof getDb>, grid: typeof grids.$i
       .innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id))
       .where(eq(gridWeapons.gridId, grid.id)),
     db.select({ id: gridSummons.id }).from(gridSummons).where(eq(gridSummons.gridId, grid.id)),
-    db.select({ id: teams.id }).from(teams).where(eq(teams.gridId, grid.id))
+    db.select({ id: teams.id }).from(teams).where(and(eq(teams.userId, userId), eq(teams.gridId, grid.id)))
   ]);
 
   const highlanderRows = weaponRows.filter((row) => row.slotType === 'basic' || row.slotType === 'extra');
@@ -60,7 +60,7 @@ async function summarizeGrid(db: ReturnType<typeof getDb>, grid: typeof grids.$i
   };
 }
 
-export const GET: RequestHandler = async ({ url, platform }) => {
+export const GET: RequestHandler = async ({ url, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
@@ -68,17 +68,18 @@ export const GET: RequestHandler = async ({ url, platform }) => {
   if (element && !isValidElement(element)) return apiError(400, 'VALIDATION_ERROR', 'Invalid element filter.');
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const rows = await db
     .select()
     .from(grids)
-    .where(element ? eq(grids.element, element as Element) : undefined)
+    .where(element ? and(eq(grids.userId, userId), eq(grids.element, element as Element)) : eq(grids.userId, userId))
     .orderBy(asc(grids.element), asc(grids.name));
 
-  const data = await Promise.all(rows.map((grid) => summarizeGrid(db, grid)));
+  const data = await Promise.all(rows.map((grid) => summarizeGrid(db, userId, grid)));
   return json({ data });
 };
 
-export const POST: RequestHandler = async ({ request, platform }) => {
+export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
@@ -93,9 +94,11 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   const now = Date.now();
 
   const db = getDb(env);
+  const userId = locals.user!.id;
   const created = await db
     .insert(grids)
     .values({
+      userId,
       name,
       element: payload.element,
       category,
@@ -105,5 +108,5 @@ export const POST: RequestHandler = async ({ request, platform }) => {
     })
     .returning();
 
-  return json({ data: await summarizeGrid(db, created[0]) }, { status: 201 });
+  return json({ data: await summarizeGrid(db, userId, created[0]) }, { status: 201 });
 };

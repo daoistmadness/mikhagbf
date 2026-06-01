@@ -101,8 +101,6 @@ export const POST: RequestHandler = async ({ request, platform }) => {
         name: mappedName,
         element: mappedElement,
         version: mappedVersion,
-        notes: '',
-        isOwned: false,
         wikiDetails,
         createdAt: now,
         updatedAt: now
