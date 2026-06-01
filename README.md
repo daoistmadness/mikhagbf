@@ -33,7 +33,6 @@ The fastest way to get started is using the unified development script:
 - **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with [DaisyUI 5.x](https://daisyui.com/)
 - **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification
 - **Deployment**: [Cloudflare Pages](https://pages.cloudflare.com/)
-- **CI Deploy**: GitHub Actions publishes `main` through Cloudflare Pages using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets
 
 ## Current Verified Baseline
 
@@ -89,12 +88,6 @@ bun run build:analyze
 - [Setup Guide](./docs/SETUP.md)
 - [Contributing Standards](./docs/CONTRIBUTING.md)
 - [AI Agent Instructions](./AGENTS.md)
-
-## Deployment
-
-- Production deploys run through GitHub Actions on `main` pushes via [`.github/workflows/cloudflare-pages-deploy.yml`](./.github/workflows/cloudflare-pages-deploy.yml).
-- The workflow builds the app with Bun and publishes `.svelte-kit/cloudflare` to Cloudflare Pages.
-- Required repository secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 ## Key Workflows
 

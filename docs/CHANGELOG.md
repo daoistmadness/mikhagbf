@@ -10,7 +10,6 @@ All notable changes to this project will be documented in this file.
 - **Vite Tooling**: Added Vite development inspection and opt-in bundle analysis tooling with `bun run build:analyze`.
 - **Authenticated Onboarding Checklist**: Added an account setup checklist to the authenticated dashboard that guides new users through registry sync, roster tracking, grid/team setup, and export/share workflows.
 - **Onboarding Empty States**: Improved empty and first-run guidance across sync, roster, grid, team, and export pages so new users land on clearer next steps from the dashboard checklist.
-- **Cloudflare Pages CI Deploy**: Added a GitHub Actions workflow that builds `main` and publishes `.svelte-kit/cloudflare` to Cloudflare Pages using repository secrets.
 
 ### Changed
 
