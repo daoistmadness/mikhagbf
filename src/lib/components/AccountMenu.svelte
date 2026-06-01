@@ -24,13 +24,8 @@
 	>
 		<li class="menu-title px-4 py-2 text-xs font-bold uppercase tracking-wider text-base-content/40">Account</li>
 		<li>
-			<a href="/account" class="flex items-center gap-2 py-2.5 text-sm font-medium" onclick={closeDropdown}>
-				<span class="text-base" aria-hidden="true">⚙️</span> Account Settings
-			</a>
-		</li>
-		<li>
 			<a href="/profile" class="flex items-center gap-2 py-2.5 text-sm font-medium" onclick={closeDropdown}>
-				<span class="text-base" aria-hidden="true">🔗</span> Share Settings
+				<span class="text-base" aria-hidden="true">⚙️</span> Profile & Account
 			</a>
 		</li>
 		<li>

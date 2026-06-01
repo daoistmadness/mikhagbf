@@ -267,418 +267,501 @@
 </script>
 
 <svelte:head>
-	<title>Account Profile Settings | GBF Roster Manager</title>
-	<meta name="description" content="Manage your Granblue Fantasy rank, class details, and review derived roster statistics for AI advice." />
+	<title>Profile & Account Settings | GBF Roster Manager</title>
+	<meta name="description" content="Manage your Granblue Fantasy rank, class details, active session, and review derived roster statistics for AI advice." />
 </svelte:head>
 
 <div class="max-w-5xl space-y-6">
-	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Profile' }]} />
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Profile & Account' }]} />
 
 	<PageHeader
-		title="Account Profile"
+		title="Profile & Account Settings"
 		category="Settings"
-		description="Configure your player rank, default Main Character class, and notes. Edits are saved automatically as you work. These details feed directly into your AI export to provide contextual progression advice."
+		description="Configure your player rank, default Main Character class, and notes. Manage your active session, public sharing configurations, and access full backup or setup utilities. Edits are saved automatically as you work. These details feed directly into your AI export to provide contextual progression advice."
 	/>
 
 	<MutationStatus state={mutationStatus} message={mutationMessage} />
 
-	<div class="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-		<!-- Section 1: Account Details (Editable) -->
-		<div class="card border border-base-200 bg-base-100 shadow-sm">
-			<div class="card-body gap-5 p-5">
-				<h2 class="card-title text-base font-bold">Edit Account Details</h2>
-				<p class="text-xs text-base-content/60">Changes are automatically saved to the database on field blur or toggle change.</p>
-
-				<div class="grid gap-4 sm:grid-cols-2">
-					<div class="form-control w-full">
-						<label for="profile-rank" class="label pb-1">
-							<span class="label-text font-semibold text-sm">Rank</span>
-						</label>
-						<input
-							id="profile-rank"
-							type="number"
-							min="1"
-							class="input input-bordered min-h-11 w-full"
-							placeholder="e.g. 300"
-							bind:value={rank}
-							onblur={(e) => handleBlur('rank', e.currentTarget.value)}
-						/>
-					</div>
-
-					<div class="form-control w-full">
-						<label for="profile-master-level" class="label pb-1">
-							<span class="label-text font-semibold text-sm">Master Level</span>
-						</label>
-						<input
-							id="profile-master-level"
-							type="number"
-							min="0"
-							max="30"
-							class="input input-bordered min-h-11 w-full"
-							placeholder="e.g. 30"
-							bind:value={master_level}
-							onblur={(e) => handleBlur('master_level', e.currentTarget.value)}
-						/>
-					</div>
-				</div>
-
-				<div class="form-control w-full">
-					<label for="profile-class" class="label pb-1">
-						<span class="label-text font-semibold text-sm">Default MC Class</span>
-					</label>
-					<input
-						id="profile-class"
-						type="text"
-						maxlength="64"
-						class="input input-bordered min-h-11 w-full"
-						placeholder="e.g. Lumberjack, Relic Buster, Kengo"
-						bind:value={default_mc_class}
-						onblur={(e) => handleBlur('default_mc_class', e.currentTarget.value)}
-					/>
-				</div>
-
-				<div class="form-control rounded-box border border-base-200 bg-base-200/20 p-4">
-					<label class="label cursor-pointer justify-start gap-3 p-0">
-						<input
-							id="profile-hard-mode"
-							type="checkbox"
-							checked={hard_mode_unlocked}
-							class="toggle toggle-primary toggle-sm"
-							onchange={handleCheckboxChange}
-						/>
-						<span class="label-text font-bold text-sm text-base-content">Hard Mode Unlocked</span>
-					</label>
-					<p class="mt-2 text-xs leading-normal text-base-content/60">
-						Enable this to signify you have unlocked skips or pro-skips for daily hard host raids.
-					</p>
-				</div>
-
-				<div class="form-control w-full">
-					<label for="profile-notes" class="label pb-1">
-						<span class="label-text font-semibold text-sm">Notes</span>
-					</label>
-					<textarea
-						id="profile-notes"
-						maxlength="500"
-						class="textarea textarea-bordered min-h-[6rem] leading-normal w-full"
-						placeholder="e.g. Main account progression focus, whale-adjacent, or specific constraints..."
-						bind:value={notes}
-						onblur={(e) => handleBlur('notes', e.currentTarget.value)}
-					></textarea>
-				</div>
-
-				<div class="form-control w-full">
-					<label for="profile-unite-tier" class="label pb-1">
-						<span class="label-text font-semibold text-sm">Unite & Fight Tier</span>
-					</label>
-					<select
-						id="profile-unite-tier"
-						class="select select-bordered min-h-11 w-full"
-						bind:value={unite_tier}
-						onchange={(e) => saveTier(e.currentTarget.value)}
-					>
-						<option value="">— (not set)</option>
-						<option value="Tier 1">Tier 1</option>
-						<option value="Tier 2">Tier 2</option>
-						<option value="Tier 3">Tier 3</option>
-						<option value="Tier 4">Tier 4</option>
-						<option value="Nightmare">Nightmare</option>
-					</select>
-				</div>
-			</div>
+	<!-- Warning Alert block: Authentication Model Explanation -->
+	<div role="alert" class="alert alert-warning items-start p-5 text-sm leading-relaxed border border-warning/20 bg-warning/5 shadow-sm rounded-xl">
+		<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current text-warning mt-0.5" fill="none" viewBox="0 0 24 24">
+			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+		</svg>
+		<div>
+			<h3 class="font-extrabold text-warning-content text-base">Token + PIN Security Notice</h3>
+			<p class="mt-1 text-base-content/85">
+				This application enforces a strict zero-PII storage policy. Your account is identified solely by a 
+				<strong class="font-semibold text-warning-content">20-digit recovery token</strong> and a 
+				<strong class="font-semibold text-warning-content">numeric PIN</strong>.
+			</p>
+			<ul class="list-disc pl-5 mt-2 space-y-1 text-base-content/80">
+				<li>Your login token was displayed once during account creation.</li>
+				<li><strong class="font-bold text-error">Lost tokens cannot be recovered.</strong> There is no email registration or recovery system.</li>
+				<li>Always store your token securely in a password manager or write it down in a safe place.</li>
+			</ul>
 		</div>
+	</div>
 
-		<!-- Section 1A: Public Export Link -->
-		<div class="card border border-base-200 bg-base-100 shadow-sm">
-			<div class="card-body gap-4 p-5">
-				<div class="flex items-start justify-between">
-					<div>
-						<h2 class="card-title text-base font-bold">Public Export Link</h2>
-						<p class="text-xs text-base-content/60 leading-normal mt-1">
-							Share a read-only snapshot of your roster with external tools or friends.
-						</p>
-					</div>
-					<div class="badge {publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} font-semibold border-none">
-						{publicExportStatus.enabled ? 'Enabled' : 'Disabled'}
-					</div>
-				</div>
+	<div class="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+		<!-- Left Column: Profile Details & Progression -->
+		<div class="space-y-6">
+			<!-- Section 1: Account Details (Editable) -->
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-5 p-5">
+					<h2 class="card-title text-base font-bold">Edit Account Details</h2>
+					<p class="text-xs text-base-content/60">Changes are automatically saved to the database on field blur or toggle change.</p>
 
-				{#if publicExportStatus.enabled && publicExportStatus.url}
-					<div class="form-control mt-2">
-						<label for="public-export-url" class="label pb-1">
-							<span class="label-text font-semibold text-xs text-base-content/70">Your Shareable URL</span>
-						</label>
-						<div class="flex gap-2">
+					<div class="grid gap-4 sm:grid-cols-2">
+						<div class="form-control w-full">
+							<label for="profile-rank" class="label pb-1">
+								<span class="label-text font-semibold text-sm">Rank</span>
+							</label>
 							<input
-								id="public-export-url"
-								type="text"
-								readonly
-								value={publicExportStatus.url}
-								class="input input-bordered input-sm w-full font-mono text-xs bg-base-200/50"
+								id="profile-rank"
+								type="number"
+								min="1"
+								class="input input-bordered min-h-11 w-full"
+								placeholder="e.g. 300"
+								bind:value={rank}
+								onblur={(e) => handleBlur('rank', e.currentTarget.value)}
 							/>
-							<button class="btn btn-primary btn-sm px-4" onclick={() => copyToClipboard(publicExportStatus.url!)}>
-								{copied ? 'Copied!' : 'Copy'}
-							</button>
+						</div>
+
+						<div class="form-control w-full">
+							<label for="profile-master-level" class="label pb-1">
+								<span class="label-text font-semibold text-sm">Master Level</span>
+							</label>
+							<input
+								id="profile-master-level"
+								type="number"
+								min="0"
+								max="30"
+								class="input input-bordered min-h-11 w-full"
+								placeholder="e.g. 30"
+								bind:value={master_level}
+								onblur={(e) => handleBlur('master_level', e.currentTarget.value)}
+							/>
 						</div>
 					</div>
-				{/if}
 
-				<div class="flex items-center gap-3 mt-4">
-					{#if publicExportStatus.enabled}
-						<button class="btn btn-outline btn-error btn-sm" onclick={disablePublicExport}>Disable Link</button>
-						<button class="btn btn-outline btn-sm" onclick={regeneratePublicExport}>Regenerate Slug</button>
-					{:else}
-						<button class="btn btn-primary btn-sm" onclick={enablePublicExport}>Enable Public Export</button>
-					{/if}
+					<div class="form-control w-full">
+						<label for="profile-class" class="label pb-1">
+							<span class="label-text font-semibold text-sm">Default MC Class</span>
+						</label>
+						<input
+							id="profile-class"
+							type="text"
+							maxlength="64"
+							class="input input-bordered min-h-11 w-full"
+							placeholder="e.g. Lumberjack, Relic Buster, Kengo"
+							bind:value={default_mc_class}
+							onblur={(e) => handleBlur('default_mc_class', e.currentTarget.value)}
+						/>
+					</div>
+
+					<div class="form-control rounded-box border border-base-200 bg-base-200/20 p-4">
+						<label class="label cursor-pointer justify-start gap-3 p-0">
+							<input
+								id="profile-hard-mode"
+								type="checkbox"
+								checked={hard_mode_unlocked}
+								class="toggle toggle-primary toggle-sm"
+								onchange={handleCheckboxChange}
+							/>
+							<span class="label-text font-bold text-sm text-base-content">Hard Mode Unlocked</span>
+						</label>
+						<p class="mt-2 text-xs leading-normal text-base-content/60">
+							Enable this to signify you have unlocked skips or pro-skips for daily hard host raids.
+						</p>
+					</div>
+
+					<div class="form-control w-full">
+						<label for="profile-notes" class="label pb-1">
+							<span class="label-text font-semibold text-sm">Notes</span>
+						</label>
+						<textarea
+							id="profile-notes"
+							maxlength="500"
+							class="textarea textarea-bordered min-h-[6rem] leading-normal w-full"
+							placeholder="e.g. Main account progression focus, whale-adjacent, or specific constraints..."
+							bind:value={notes}
+							onblur={(e) => handleBlur('notes', e.currentTarget.value)}
+						></textarea>
+					</div>
+
+					<div class="form-control w-full">
+						<label for="profile-unite-tier" class="label pb-1">
+							<span class="label-text font-semibold text-sm">Unite & Fight Tier</span>
+						</label>
+						<select
+							id="profile-unite-tier"
+							class="select select-bordered min-h-11 w-full"
+							bind:value={unite_tier}
+							onchange={(e) => saveTier(e.currentTarget.value)}
+						>
+							<option value="">— (not set)</option>
+							<option value="Tier 1">Tier 1</option>
+							<option value="Tier 2">Tier 2</option>
+							<option value="Tier 3">Tier 3</option>
+							<option value="Tier 4">Tier 4</option>
+							<option value="Nightmare">Nightmare</option>
+						</select>
+					</div>
 				</div>
 			</div>
+
+			<!-- Section 1B: Eternals Progression (Collapsible) -->
+			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
+				<summary class="collapse-title text-sm font-semibold">Eternals Progression</summary>
+				<div class="collapse-content overflow-x-auto p-4 pt-0">
+					<table class="table table-sm w-full">
+						<thead>
+							<tr>
+								<th class="w-1/4">Name</th>
+								<th class="w-1/12 text-center">Obtained</th>
+								<th class="w-1/6 text-center">Uncap</th>
+								<th class="w-1/12 text-center">Domain Wpn</th>
+								<th class="w-1/12 text-center">Domain FLB</th>
+								<th class="w-1/4">Transcendence</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each eternalsList as eternal (eternal.name)}
+								<tr class="hover">
+									<td class="font-semibold text-xs py-2">{eternal.name}</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="eternal-obtained-{eternal.name}">Obtained status for {eternal.name}</label>
+										<input
+											id="eternal-obtained-{eternal.name}"
+											type="checkbox"
+											checked={eternal.obtained}
+											class="checkbox checkbox-primary checkbox-xs"
+											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'obtained', e.currentTarget.checked)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="eternal-uncap-{eternal.name}">Uncap stage for {eternal.name}</label>
+										<input
+											id="eternal-uncap-{eternal.name}"
+											type="number"
+											min="0"
+											max="5"
+											value={eternal.uncap_stage}
+											class="input input-bordered input-xs w-14 text-center"
+											onblur={(e) => handleNumberBlur('eternals', eternal.name, 'uncap_stage', e.currentTarget.value, 0, 5)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="eternal-weapon-{eternal.name}">Domain weapon status for {eternal.name}</label>
+										<input
+											id="eternal-weapon-{eternal.name}"
+											type="checkbox"
+											checked={eternal.domain_weapon}
+											class="checkbox checkbox-secondary checkbox-xs"
+											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'domain_weapon', e.currentTarget.checked)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="eternal-flb-{eternal.name}">Domain weapon FLB status for {eternal.name}</label>
+										<input
+											id="eternal-flb-{eternal.name}"
+											type="checkbox"
+											checked={eternal.domain_weapon_flb}
+											class="checkbox checkbox-accent checkbox-xs"
+											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'domain_weapon_flb', e.currentTarget.checked)}
+										/>
+									</td>
+									<td class="py-2">
+										<label class="sr-only" for="eternal-trans-{eternal.name}">Transcendence stage for {eternal.name}</label>
+										<select
+											id="eternal-trans-{eternal.name}"
+											class="select select-bordered select-xs w-full"
+											value={eternal.transcendence_stage}
+											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'transcendence_stage', Number(e.currentTarget.value))}
+										>
+											<option value="0">— (none)</option>
+											<option value="515">110 (515)</option>
+											<option value="520">120 (520)</option>
+											<option value="525">130 (525)</option>
+											<option value="530">140 (530)</option>
+											<option value="535">150 (535)</option>
+										</select>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</details>
+
+			<!-- Section 1C: Evokers Progression (Collapsible) -->
+			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
+				<summary class="collapse-title text-sm font-semibold">Evokers Progression</summary>
+				<div class="collapse-content overflow-x-auto p-4 pt-0">
+					<table class="table table-sm w-full">
+						<thead>
+							<tr>
+								<th class="w-1/3">Name</th>
+								<th class="w-1/12 text-center">Obtained</th>
+								<th class="w-1/6 text-center">Uncap</th>
+								<th class="w-1/12 text-center">Domain Summon</th>
+								<th class="w-1/3 text-center">Providence Keys</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each evokersList as evoker (evoker.name)}
+								<tr class="hover">
+									<td class="font-semibold text-xs py-2">{evoker.name}</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="evoker-obtained-{evoker.name}">Obtained status for {evoker.name}</label>
+										<input
+											id="evoker-obtained-{evoker.name}"
+											type="checkbox"
+											checked={evoker.obtained}
+											class="checkbox checkbox-primary checkbox-xs"
+											onchange={(e) => saveToEndpoint('evokers', evoker.name, 'obtained', e.currentTarget.checked)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="evoker-uncap-{evoker.name}">Uncap stage for {evoker.name}</label>
+										<input
+											id="evoker-uncap-{evoker.name}"
+											type="number"
+											min="0"
+											max="5"
+											value={evoker.uncap_stage}
+											class="input input-bordered input-xs w-14 text-center"
+											onblur={(e) => handleNumberBlur('evokers', evoker.name, 'uncap_stage', e.currentTarget.value, 0, 5)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="evoker-summon-{evoker.name}">Domain summon status for {evoker.name}</label>
+										<input
+											id="evoker-summon-{evoker.name}"
+											type="checkbox"
+											checked={evoker.domain_summon}
+											class="checkbox checkbox-secondary checkbox-xs"
+											onchange={(e) => saveToEndpoint('evokers', evoker.name, 'domain_summon', e.currentTarget.checked)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="evoker-key-{evoker.name}">Providence keys slotted for {evoker.name}</label>
+										<input
+											id="evoker-key-{evoker.name}"
+											type="number"
+											min="0"
+											max="3"
+											value={evoker.providence_key_stage}
+											class="input input-bordered input-xs w-14 text-center"
+											onblur={(e) => handleNumberBlur('evokers', evoker.name, 'providence_key_stage', e.currentTarget.value, 0, 3)}
+										/>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</details>
+
+			<!-- Section 1D: Replicard Sandbox Zones (Collapsible) -->
+			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
+				<summary class="collapse-title text-sm font-semibold">Replicard Sandbox Zones</summary>
+				<div class="collapse-content overflow-x-auto p-4 pt-0">
+					<table class="table table-sm w-full">
+						<thead>
+							<tr>
+								<th class="w-1/3">Zone</th>
+								<th class="w-1/6 text-center">Element</th>
+								<th class="w-1/6 text-center">Unlocked</th>
+								<th class="w-1/6 text-center">Boss Cleared</th>
+								<th class="w-1/6 text-center">Host Mats</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each sandboxZonesList as zone (zone.name)}
+								<tr class="hover">
+									<td class="font-semibold text-xs py-2">{zone.name}</td>
+									<td class="text-center py-2">
+										<span class="badge badge-sm badge-outline">{zone.element ?? '—'}</span>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="sandbox-unlocked-{zone.name}">Unlocked status for {zone.name}</label>
+										<input
+											id="sandbox-unlocked-{zone.name}"
+											type="checkbox"
+											checked={zone.unlocked}
+											class="checkbox checkbox-primary checkbox-xs"
+											onchange={(e) => saveToEndpoint('sandbox-zones', zone.name, 'unlocked', e.currentTarget.checked)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="sandbox-boss-{zone.name}">Boss cleared status for {zone.name}</label>
+										<input
+											id="sandbox-boss-{zone.name}"
+											type="checkbox"
+											checked={zone.boss_cleared}
+											class="checkbox checkbox-secondary checkbox-xs"
+											onchange={(e) => saveToEndpoint('sandbox-zones', zone.name, 'boss_cleared', e.currentTarget.checked)}
+										/>
+									</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="sandbox-mats-{zone.name}">Host materials farmed for {zone.name}</label>
+										<input
+											id="sandbox-mats-{zone.name}"
+											type="checkbox"
+											checked={zone.host_materials_farmed}
+											class="checkbox checkbox-accent checkbox-xs"
+											onchange={(e) => saveToEndpoint('sandbox-zones', zone.name, 'host_materials_farmed', e.currentTarget.checked)}
+										/>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</details>
+
+			<!-- Section 1E: Proud Mode Quests (Collapsible) -->
+			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
+				<summary class="collapse-title text-sm font-semibold">Proud Mode Quests</summary>
+				<div class="collapse-content overflow-x-auto p-4 pt-0">
+					<table class="table table-sm w-full">
+						<thead>
+							<tr>
+								<th>Island</th>
+								<th class="w-1/6 text-center">Cleared</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each proudQuestsList as quest (quest.name)}
+								<tr class="hover">
+									<td class="font-semibold text-xs py-2">{quest.name}</td>
+									<td class="text-center py-2">
+										<label class="sr-only" for="proud-cleared-{quest.name}">Cleared status for {quest.name}</label>
+										<input
+											id="proud-cleared-{quest.name}"
+											type="checkbox"
+											checked={quest.cleared}
+											class="checkbox checkbox-primary checkbox-xs"
+											onchange={(e) => saveToEndpoint('proud-quests', quest.name, 'cleared', e.currentTarget.checked)}
+										/>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</details>
 		</div>
 
-		<!-- Section 1B: Eternals Progression (Collapsible) -->
-		<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-			<summary class="collapse-title text-sm font-semibold">Eternals Progression</summary>
-			<div class="collapse-content overflow-x-auto p-4 pt-0">
-				<table class="table table-sm w-full">
-					<thead>
-						<tr>
-							<th class="w-1/4">Name</th>
-							<th class="w-1/12 text-center">Obtained</th>
-							<th class="w-1/6 text-center">Uncap</th>
-							<th class="w-1/12 text-center">Domain Wpn</th>
-							<th class="w-1/12 text-center">Domain FLB</th>
-							<th class="w-1/4">Transcendence</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each eternalsList as eternal (eternal.name)}
-							<tr class="hover">
-								<td class="font-semibold text-xs py-2">{eternal.name}</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="eternal-obtained-{eternal.name}">Obtained status for {eternal.name}</label>
-									<input
-										id="eternal-obtained-{eternal.name}"
-										type="checkbox"
-										checked={eternal.obtained}
-										class="checkbox checkbox-primary checkbox-xs"
-										onchange={(e) => saveToEndpoint('eternals', eternal.name, 'obtained', e.currentTarget.checked)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="eternal-uncap-{eternal.name}">Uncap stage for {eternal.name}</label>
-									<input
-										id="eternal-uncap-{eternal.name}"
-										type="number"
-										min="0"
-										max="5"
-										value={eternal.uncap_stage}
-										class="input input-bordered input-xs w-14 text-center"
-										onblur={(e) => handleNumberBlur('eternals', eternal.name, 'uncap_stage', e.currentTarget.value, 0, 5)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="eternal-weapon-{eternal.name}">Domain weapon status for {eternal.name}</label>
-									<input
-										id="eternal-weapon-{eternal.name}"
-										type="checkbox"
-										checked={eternal.domain_weapon}
-										class="checkbox checkbox-secondary checkbox-xs"
-										onchange={(e) => saveToEndpoint('eternals', eternal.name, 'domain_weapon', e.currentTarget.checked)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="eternal-flb-{eternal.name}">Domain weapon FLB status for {eternal.name}</label>
-									<input
-										id="eternal-flb-{eternal.name}"
-										type="checkbox"
-										checked={eternal.domain_weapon_flb}
-										class="checkbox checkbox-accent checkbox-xs"
-										onchange={(e) => saveToEndpoint('eternals', eternal.name, 'domain_weapon_flb', e.currentTarget.checked)}
-									/>
-								</td>
-								<td class="py-2">
-									<label class="sr-only" for="eternal-trans-{eternal.name}">Transcendence stage for {eternal.name}</label>
-									<select
-										id="eternal-trans-{eternal.name}"
-										class="select select-bordered select-xs w-full"
-										value={eternal.transcendence_stage}
-										onchange={(e) => saveToEndpoint('eternals', eternal.name, 'transcendence_stage', Number(e.currentTarget.value))}
-									>
-										<option value="0">— (none)</option>
-										<option value="515">110 (515)</option>
-										<option value="520">120 (520)</option>
-										<option value="525">130 (525)</option>
-										<option value="530">140 (530)</option>
-										<option value="535">150 (535)</option>
-									</select>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</details>
-
-		<!-- Section 1C: Evokers Progression (Collapsible) -->
-		<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-			<summary class="collapse-title text-sm font-semibold">Evokers Progression</summary>
-			<div class="collapse-content overflow-x-auto p-4 pt-0">
-				<table class="table table-sm w-full">
-					<thead>
-						<tr>
-							<th class="w-1/3">Name</th>
-							<th class="w-1/12 text-center">Obtained</th>
-							<th class="w-1/6 text-center">Uncap</th>
-							<th class="w-1/12 text-center">Domain Summon</th>
-							<th class="w-1/3 text-center">Providence Keys</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each evokersList as evoker (evoker.name)}
-							<tr class="hover">
-								<td class="font-semibold text-xs py-2">{evoker.name}</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="evoker-obtained-{evoker.name}">Obtained status for {evoker.name}</label>
-									<input
-										id="evoker-obtained-{evoker.name}"
-										type="checkbox"
-										checked={evoker.obtained}
-										class="checkbox checkbox-primary checkbox-xs"
-										onchange={(e) => saveToEndpoint('evokers', evoker.name, 'obtained', e.currentTarget.checked)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="evoker-uncap-{evoker.name}">Uncap stage for {evoker.name}</label>
-									<input
-										id="evoker-uncap-{evoker.name}"
-										type="number"
-										min="0"
-										max="5"
-										value={evoker.uncap_stage}
-										class="input input-bordered input-xs w-14 text-center"
-										onblur={(e) => handleNumberBlur('evokers', evoker.name, 'uncap_stage', e.currentTarget.value, 0, 5)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="evoker-summon-{evoker.name}">Domain summon status for {evoker.name}</label>
-									<input
-										id="evoker-summon-{evoker.name}"
-										type="checkbox"
-										checked={evoker.domain_summon}
-										class="checkbox checkbox-secondary checkbox-xs"
-										onchange={(e) => saveToEndpoint('evokers', evoker.name, 'domain_summon', e.currentTarget.checked)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="evoker-key-{evoker.name}">Providence keys slotted for {evoker.name}</label>
-									<input
-										id="evoker-key-{evoker.name}"
-										type="number"
-										min="0"
-										max="3"
-										value={evoker.providence_key_stage}
-										class="input input-bordered input-xs w-14 text-center"
-										onblur={(e) => handleNumberBlur('evokers', evoker.name, 'providence_key_stage', e.currentTarget.value, 0, 3)}
-									/>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</details>
-
-		<!-- Section 1D: Replicard Sandbox Zones (Collapsible) -->
-		<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-			<summary class="collapse-title text-sm font-semibold">Replicard Sandbox Zones</summary>
-			<div class="collapse-content overflow-x-auto p-4 pt-0">
-				<table class="table table-sm w-full">
-					<thead>
-						<tr>
-							<th class="w-1/3">Zone</th>
-							<th class="w-1/6 text-center">Element</th>
-							<th class="w-1/6 text-center">Unlocked</th>
-							<th class="w-1/6 text-center">Boss Cleared</th>
-							<th class="w-1/6 text-center">Host Mats</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each sandboxZonesList as zone (zone.name)}
-							<tr class="hover">
-								<td class="font-semibold text-xs py-2">{zone.name}</td>
-								<td class="text-center py-2">
-									<span class="badge badge-sm badge-outline">{zone.element ?? '—'}</span>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="sandbox-unlocked-{zone.name}">Unlocked status for {zone.name}</label>
-									<input
-										id="sandbox-unlocked-{zone.name}"
-										type="checkbox"
-										checked={zone.unlocked}
-										class="checkbox checkbox-primary checkbox-xs"
-										onchange={(e) => saveToEndpoint('sandbox-zones', zone.name, 'unlocked', e.currentTarget.checked)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="sandbox-boss-{zone.name}">Boss cleared status for {zone.name}</label>
-									<input
-										id="sandbox-boss-{zone.name}"
-										type="checkbox"
-										checked={zone.boss_cleared}
-										class="checkbox checkbox-secondary checkbox-xs"
-										onchange={(e) => saveToEndpoint('sandbox-zones', zone.name, 'boss_cleared', e.currentTarget.checked)}
-									/>
-								</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="sandbox-mats-{zone.name}">Host materials farmed for {zone.name}</label>
-									<input
-										id="sandbox-mats-{zone.name}"
-										type="checkbox"
-										checked={zone.host_materials_farmed}
-										class="checkbox checkbox-accent checkbox-xs"
-										onchange={(e) => saveToEndpoint('sandbox-zones', zone.name, 'host_materials_farmed', e.currentTarget.checked)}
-									/>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</details>
-
-		<!-- Section 1E: Proud Mode Quests (Collapsible) -->
-		<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-			<summary class="collapse-title text-sm font-semibold">Proud Mode Quests</summary>
-			<div class="collapse-content overflow-x-auto p-4 pt-0">
-				<table class="table table-sm w-full">
-					<thead>
-						<tr>
-							<th>Island</th>
-							<th class="w-1/6 text-center">Cleared</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each proudQuestsList as quest (quest.name)}
-							<tr class="hover">
-								<td class="font-semibold text-xs py-2">{quest.name}</td>
-								<td class="text-center py-2">
-									<label class="sr-only" for="proud-cleared-{quest.name}">Cleared status for {quest.name}</label>
-									<input
-										id="proud-cleared-{quest.name}"
-										type="checkbox"
-										checked={quest.cleared}
-										class="checkbox checkbox-primary checkbox-xs"
-										onchange={(e) => saveToEndpoint('proud-quests', quest.name, 'cleared', e.currentTarget.checked)}
-									/>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</details>
-
-		<!-- Section 2: Account Snapshot (Read-Only) -->
+		<!-- Right Column: Account settings, Sharing & Snapshot -->
 		<div class="space-y-6">
+			<!-- Section 2A: Active Session & Logout -->
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div class="flex items-start justify-between">
+						<div>
+							<h2 class="card-title text-base font-bold">Active Session</h2>
+							<p class="text-xs text-base-content/60 leading-normal mt-0.5">
+								Manage your current browser session.
+							</p>
+						</div>
+						<span class="text-xl shrink-0" aria-hidden="true">🔑</span>
+					</div>
+
+					<div class="rounded-lg bg-base-200/50 border border-base-300/40 p-3 mt-1">
+						<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/40">Logged in as</p>
+						<p class="text-xs font-mono text-base-content/85 truncate mt-0.5">{data.user ? data.user.id : '(Unknown)'}</p>
+					</div>
+
+					<div class="mt-2 border-t border-base-200/60 pt-4 flex flex-col gap-2.5">
+						<form method="POST" action="/logout" class="w-full">
+							<button type="submit" class="btn btn-error btn-sm w-full min-h-10">
+								🚪 Log out of browser
+							</button>
+						</form>
+						<p class="text-[11px] text-base-content/65 text-center leading-relaxed">
+							Log out of this browser. Your roster data remains securely saved.
+						</p>
+					</div>
+				</div>
+			</div>
+
+			<!-- Section 2B: Public Export Link -->
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div class="flex items-start justify-between">
+						<div>
+							<h2 class="card-title text-base font-bold">Public Export Link</h2>
+							<p class="text-xs text-base-content/60 leading-normal mt-1">
+								Share a read-only snapshot of your roster with external tools or friends.
+							</p>
+						</div>
+						<div class="badge {publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} font-semibold border-none">
+							{publicExportStatus.enabled ? 'Enabled' : 'Disabled'}
+						</div>
+					</div>
+
+					{#if publicExportStatus.enabled && publicExportStatus.url}
+						<div class="form-control mt-2">
+							<label for="public-export-url" class="label pb-1">
+								<span class="label-text font-semibold text-xs text-base-content/70">Your Shareable URL</span>
+							</label>
+							<div class="flex gap-2">
+								<input
+									id="public-export-url"
+									type="text"
+									readonly
+									value={publicExportStatus.url}
+									class="input input-bordered input-sm w-full font-mono text-xs bg-base-200/50"
+								/>
+								<button class="btn btn-primary btn-sm px-4" onclick={() => copyToClipboard(publicExportStatus.url!)}>
+									{copied ? 'Copied!' : 'Copy'}
+								</button>
+							</div>
+						</div>
+					{/if}
+
+					<div class="flex items-center gap-3 mt-4">
+						{#if publicExportStatus.enabled}
+							<button class="btn btn-outline btn-error btn-sm" onclick={disablePublicExport}>Disable Link</button>
+							<button class="btn btn-outline btn-sm" onclick={regeneratePublicExport}>Regenerate Slug</button>
+						{:else}
+							<button class="btn btn-primary btn-sm" onclick={enablePublicExport}>Enable Public Export</button>
+						{/if}
+					</div>
+				</div>
+			</div>
+
+			<!-- Section 2C: System Utilities -->
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div class="flex items-start justify-between">
+						<div>
+							<h2 class="card-title text-base font-bold">System Utilities</h2>
+							<p class="text-xs text-base-content/60 leading-normal mt-0.5">
+								Export backups or reset account data.
+							</p>
+						</div>
+						<span class="text-xl shrink-0" aria-hidden="true">🛠️</span>
+					</div>
+
+					<p class="text-xs text-base-content/70 leading-relaxed">
+						Perform localized database backups, restore complete account snapshots, or wipe current progression slates.
+					</p>
+
+					<div class="grid gap-2 grid-cols-2 mt-2">
+						<a href="/backup" class="btn btn-outline btn-sm min-h-10">
+							💾 Backup Tools
+						</a>
+						<a href="/setup" class="btn btn-outline btn-sm min-h-10">
+							🛠️ Setup Tools
+						</a>
+					</div>
+				</div>
+			</div>
+
+			<!-- Section 2D: Roster Snapshot (Read-Only) -->
 			<div class="card border border-base-200 bg-base-100 shadow-sm">
 				<div class="card-body gap-4 p-5">
 					<h2 class="card-title text-base font-bold">Roster Snapshot</h2>

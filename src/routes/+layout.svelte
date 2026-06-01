@@ -2,11 +2,12 @@
 	import '../app.css';
 	import { page } from '$app/stores';
 	import { tick } from 'svelte';
+	import type { Snippet } from 'svelte';
 	import AccountMenu from '$lib/components/AccountMenu.svelte';
 
 	import type { LayoutData } from './$types';
 
-	let { data }: { data: LayoutData } = $props();
+	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
 	let navOpen = $state(false);
 	let navButton = $state<HTMLButtonElement>();
@@ -18,7 +19,7 @@
 			links: [
 				{ href: '/', label: 'Home' },
 				{ href: '/readiness', label: 'Readiness' },
-				{ href: '/profile', label: 'Profile' }
+				{ href: '/profile', label: 'Profile & Account' }
 			]
 		},
 		{
@@ -92,10 +93,10 @@
 	];
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 {#if isAuthShell($page.url.pathname)}
-	<slot />
+	{@render children?.()}
 {:else}
 <div class="drawer lg:drawer-open">
 	<input id="app-nav-drawer" bind:checked={navOpen} type="checkbox" class="drawer-toggle" />
@@ -104,7 +105,7 @@
 		<header class="sticky top-0 z-20 border-b border-base-200 bg-base-100/95 backdrop-blur lg:hidden">
 			<div class="navbar min-h-0 px-4 py-3">
 				<div class="navbar-start gap-3">
-					<button bind:this={navButton} type="button" class="btn btn-ghost btn-square min-h-11 h-11 w-11" aria-label="Open navigation" aria-expanded={navOpen} aria-controls="app-navigation" on:click={openNav}>
+					<button bind:this={navButton} type="button" class="btn btn-ghost btn-square min-h-11 h-11 w-11" aria-label="Open navigation" aria-expanded={navOpen} aria-controls="app-navigation" onclick={openNav}>
 						<span class="text-lg" aria-hidden="true">☰</span>
 					</button>
 					<div>
@@ -123,7 +124,7 @@
 
 		<main class="min-w-0 flex-1 overflow-x-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
 			<div class="px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
-				<slot />
+				{@render children?.()}
 			</div>
 		</main>
 
@@ -154,7 +155,7 @@
 										<a
 											bind:this={firstNavLink}
 											href={link.href}
-											on:click={closeNav}
+											onclick={closeNav}
 											class="flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'}"
 										>
 											{link.label}
@@ -162,7 +163,7 @@
 									{:else}
 										<a
 											href={link.href}
-											on:click={closeNav}
+											onclick={closeNav}
 											class="flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'}"
 										>
 											{link.label}
