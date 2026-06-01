@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
 
 	let token = $state('');
 	let pin = $state('');
@@ -43,6 +44,24 @@
 				<p class="text-xs font-bold uppercase tracking-wider text-primary">GBF Roster Manager</p>
 				<h1 class="text-3xl font-extrabold tracking-tight">Log in</h1>
 			</div>
+
+			{#if $page.url.searchParams.get('logged_out') === '1'}
+				<div class="alert alert-success mt-6 text-sm flex items-start gap-2 border border-success/20 bg-success/5 shadow-sm">
+					<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0 stroke-current text-success mt-0.5" fill="none" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+					</svg>
+					<span>You have been logged out. Your roster data remains securely saved in the cloud.</span>
+				</div>
+			{/if}
+
+			{#if $page.url.searchParams.get('expired') === '1'}
+				<div class="alert alert-warning mt-6 text-sm flex items-start gap-2 border border-warning/20 bg-warning/5 shadow-sm">
+					<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0 stroke-current text-warning mt-0.5" fill="none" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+					</svg>
+					<span>Your session has expired. Please log in again using your recovery token and PIN.</span>
+				</div>
+			{/if}
 
 			{#if error}
 				<div class="alert alert-error mt-6 text-sm flex items-start gap-2">

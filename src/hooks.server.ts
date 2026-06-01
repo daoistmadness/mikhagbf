@@ -23,11 +23,29 @@ function isApiPath(pathname: string) {
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.user = null;
 
+	const env = event.platform?.env;
+	if (env?.DB) {
+		const db = getDb(env);
+		const sessionId = event.cookies.get(AUTH_SESSION_COOKIE);
+		const user = sessionId ? await validateSession(db, sessionId) : null;
+
+		if (user) {
+			event.locals.user = user;
+			if (shouldRefreshSession(user.session)) {
+				await refreshSession(db, user.session.id);
+			}
+
+			// Route guard: Redirect authenticated users away from login/welcome to the home dashboard
+			if (event.url.pathname === '/login' || event.url.pathname === '/welcome') {
+				throw redirect(302, '/');
+			}
+		}
+	}
+
 	if (isPublicPath(event.url.pathname)) {
 		return resolve(event);
 	}
 
-	const env = event.platform?.env;
 	if (!env?.DB) {
 		if (isApiPath(event.url.pathname)) {
 			return json({ error: 'D1 binding "DB" is not configured.', code: 'INTERNAL_ERROR' }, { status: 500 });
@@ -35,22 +53,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return resolve(event);
 	}
 
-	const db = getDb(env);
-	const sessionId = event.cookies.get(AUTH_SESSION_COOKIE);
-	const user = sessionId ? await validateSession(db, sessionId) : null;
-
-	if (!user) {
+	if (!event.locals.user) {
+		const sessionId = event.cookies.get(AUTH_SESSION_COOKIE);
+		const hasSession = Boolean(sessionId);
 		if (sessionId) clearSessionCookie(event.cookies);
 		if (isApiPath(event.url.pathname)) {
 			return json({ error: 'Authentication required.', code: 'UNAUTHORIZED' }, { status: 401 });
 		}
-		throw redirect(302, event.url.pathname === '/' ? '/welcome' : '/login');
+
+		const redirectUrl = event.url.pathname === '/'
+			? '/welcome'
+			: `/login${hasSession ? '?expired=1' : ''}`;
+		throw redirect(302, redirectUrl);
 	}
 
-	if (shouldRefreshSession(user.session)) {
-		await refreshSession(db, user.session.id);
-	}
-
-	event.locals.user = user;
 	return resolve(event);
 };

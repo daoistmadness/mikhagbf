@@ -2,10 +2,15 @@
 	import '../app.css';
 	import { page } from '$app/stores';
 	import { tick } from 'svelte';
+	import AccountMenu from '$lib/components/AccountMenu.svelte';
 
-	let navOpen = false;
-	let navButton: HTMLButtonElement;
-	let firstNavLink: HTMLAnchorElement;
+	import type { LayoutData } from './$types';
+
+	let { data }: { data: LayoutData } = $props();
+
+	let navOpen = $state(false);
+	let navButton = $state<HTMLButtonElement>();
+	let firstNavLink = $state<HTMLAnchorElement>();
 
 	const navGroups = [
 		{
@@ -107,8 +112,11 @@
 						<p class="text-sm font-semibold text-base-content">Power-user tools</p>
 					</div>
 				</div>
-				<div class="navbar-end">
+				<div class="navbar-end gap-2">
 					<a href="/advisor" class="btn btn-primary btn-sm min-h-10">Advisor</a>
+					{#if data.user}
+						<AccountMenu />
+					{/if}
 				</div>
 			</div>
 		</header>
@@ -130,40 +138,61 @@
 
 	<aside class="drawer-side z-50" id="app-navigation" aria-label="Application navigation">
 		<label for="app-nav-drawer" class="drawer-overlay" aria-label="Close navigation"></label>
-		<div class="min-h-full w-[min(20rem,calc(100vw-2rem))] bg-base-100 text-base-content">
-			<div class="border-b border-base-200 px-5 py-5">
-				<p class="text-xs font-semibold uppercase tracking-wide text-base-content/40">GBF roster manager</p>
-				<h2 class="mt-1 text-lg font-bold">Navigation</h2>
-			</div>
-			<nav class="space-y-5 px-3 py-4">
-				{#each navGroups as group (group.label)}
-					<div>
-						<p class="px-3 text-[11px] font-bold uppercase tracking-wide text-base-content/40">{group.label}</p>
-						<div class="mt-1 space-y-1">
-							{#each group.links as link (link.href)}
-								{#if group.label === 'Dashboard' && link.href === '/'}
-									<a
-										bind:this={firstNavLink}
-										href={link.href}
-										on:click={closeNav}
-										class="flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'}"
-									>
-										{link.label}
-									</a>
-								{:else}
-									<a
-										href={link.href}
-										on:click={closeNav}
-										class="flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'}"
-									>
-										{link.label}
-									</a>
-								{/if}
-							{/each}
+		<div class="min-h-full w-[min(20rem,calc(100vw-2rem))] bg-base-100 text-base-content flex flex-col justify-between">
+			<div>
+				<div class="border-b border-base-200 px-5 py-5">
+					<p class="text-xs font-semibold uppercase tracking-wide text-base-content/40">GBF roster manager</p>
+					<h2 class="mt-1 text-lg font-bold">Navigation</h2>
+				</div>
+				<nav class="space-y-5 px-3 py-4">
+					{#each navGroups as group (group.label)}
+						<div>
+							<p class="px-3 text-[11px] font-bold uppercase tracking-wide text-base-content/40">{group.label}</p>
+							<div class="mt-1 space-y-1">
+								{#each group.links as link (link.href)}
+									{#if group.label === 'Dashboard' && link.href === '/'}
+										<a
+											bind:this={firstNavLink}
+											href={link.href}
+											on:click={closeNav}
+											class="flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'}"
+										>
+											{link.label}
+										</a>
+									{:else}
+										<a
+											href={link.href}
+											on:click={closeNav}
+											class="flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-200 hover:text-base-content'}"
+										>
+											{link.label}
+										</a>
+									{/if}
+								{/each}
+							</div>
 						</div>
+					{/each}
+				</nav>
+			</div>
+
+			{#if data.user}
+				<div class="border-t border-base-200 p-4 bg-base-200/20">
+					<div class="flex items-center justify-between gap-3">
+						<div class="flex items-center gap-2.5 min-w-0">
+							<div class="avatar placeholder shrink-0">
+								<div class="bg-primary/10 text-primary rounded-full w-9 h-9 flex items-center justify-center font-bold text-xs">
+									U
+								</div>
+							</div>
+							<div class="min-w-0">
+								<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/40 leading-none">Active Account</p>
+								<p class="text-xs font-mono text-base-content/70 truncate mt-1">ID: {data.user.id.slice(0, 8)}</p>
+							</div>
+						</div>
+						<AccountMenu />
 					</div>
-				{/each}
-			</nav>
+				</div>
+			{/if}
 		</div>
 	</aside>
 </div>
