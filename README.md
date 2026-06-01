@@ -64,6 +64,9 @@ bun run check
 # Production build
 bun run build
 
+# Build and analyze bundle size (outputs to .svelte-kit/output/client/stats.html)
+bun run build:analyze
+
 # Start the deterministic local stack
 ./start-dev.sh up
 

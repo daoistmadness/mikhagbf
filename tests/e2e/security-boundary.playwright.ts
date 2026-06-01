@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+import { createAndAuthenticateAccount } from '../helpers/e2e-auth';
+
+test.describe('Security Boundaries', () => {
+	test('GET /logout returns 405 or redirects to login', async ({ request }) => {
+		const response = await request.get('/logout', { maxRedirects: 0 });
+		// If logged out, it redirects to login (302)
+		// If logged in, it should return 405 because only POST is defined
+		expect([302, 405]).toContain(response.status());
+	});
+
+	test('unauthenticated users are redirected from private pages', async ({ page }) => {
+		await page.context().clearCookies();
+		
+		const privatePages = ['/', '/profile', '/grids', '/teams', '/readiness', '/recurring-tasks'];
+		
+		for (const path of privatePages) {
+			await page.goto(path);
+			// Redirects to /welcome or /login
+			expect(page.url()).toMatch(/\/(welcome|login)/);
+		}
+	});
+
+	test('unauthenticated users get 401 from private APIs', async ({ request }) => {
+		const privateApis = ['/api/profile', '/api/grids', '/api/teams', '/api/backup/status'];
+		
+		for (const path of privateApis) {
+			const response = await request.get(path);
+			expect(response.status()).toBe(401);
+			const body = await response.json();
+			expect(body.code).toBe('UNAUTHORIZED');
+		}
+	});
+
+	test('authenticated users cannot delete registry items', async ({ page, request }) => {
+		await createAndAuthenticateAccount(request, page.context());
+		
+		const registryApis = ['/api/characters', '/api/weapons', '/api/summons'];
+		
+		for (const path of registryApis) {
+			// Use page.request to include context cookies
+			const response = await page.request.delete(path, {
+				data: { id: 1 }
+			});
+			expect(response.status()).toBe(403);
+			const body = await response.json();
+			expect(body.code).toBe('FORBIDDEN');
+		}
+	});
+
+	test('disabled public share returns 404', async ({ page, request }) => {
+		// Create account
+		await createAndAuthenticateAccount(request, page.context());
+		
+		// Enable export to get slug
+		const enableRes = await page.request.post('/api/settings/public-export/enable');
+		const { slug } = await enableRes.json();
+		
+		// Disable it
+		await page.request.post('/api/settings/public-export/disable');
+		
+		// Visiting slug should return 404
+		const response = await page.request.get(`/share/${slug}`);
+		expect(response.status()).toBe(404);
+	});
+});

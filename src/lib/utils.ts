@@ -1,4 +1,19 @@
-import { elements, characterVersions, weaponSeries, summonSeries, weaponTypes } from '../../schema';
+const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'] as const;
+const characterVersions = [
+  'Standard',
+  'Grand',
+  'Eternal',
+  'Evoker',
+  'Summer',
+  'Yukata',
+  '4 Saints',
+  '12 Generals',
+  'Fantasy',
+  'Collab'
+] as const;
+const weaponTypes = ['Sword', 'Dagger', 'Spear', 'Axe', 'Staff', 'Bow', 'Harp', 'Katana', 'Gun', 'Melee'] as const;
+const weaponSeries = ['Omega', 'Primal', 'Dark Opus', 'Ultima', 'Bahamut', 'Revans', 'Exo', 'CCW', 'Other'] as const;
+const summonSeries = ['Omega', 'Primal', 'Providence', 'Genesis', 'Archangel', 'Six Dragons', 'Dynamis', 'Other'] as const;
 
 /**
  * Split an array into smaller chunks

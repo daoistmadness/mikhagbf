@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { sessions, users } from '../schema';
 import {
 	createSession,
+	generateTokenLookup,
 	loginWithTokenAndPin,
 	registerUser,
 	setUserPin,
@@ -20,6 +21,7 @@ describe('auth service', () => {
 		const row = await db.select().from(users).where(eq(users.id, result.userId)).get();
 		expect(row?.tokenHash).toBeString();
 		expect(row?.tokenHash).not.toBe(result.token);
+		expect(row?.tokenLookup).toBe(await generateTokenLookup(result.token));
 		expect(row?.pinSet).toBe(false);
 	});
 

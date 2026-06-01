@@ -4,7 +4,7 @@ const isCI = !!process.env.CI;
 
 export default defineConfig({
 	testDir: './tests',
-	testMatch: /smoke\.playwright\.ts/,
+	testMatch: /.*\.playwright\.ts/,
 	timeout: 30_000,
 	expect: {
 		timeout: 5_000

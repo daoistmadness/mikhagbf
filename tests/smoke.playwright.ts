@@ -1,25 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { E2E_PIN, cookiePair, createAndAuthenticateAccount, createE2EAccount } from './helpers/e2e-auth';
 
-const E2E_PIN = '2468';
 let e2eToken: string | null = null;
-
-function cookiePair(response: { headers(): Record<string, string>; headersArray?: () => { name: string; value: string }[] }, name: string) {
-	const setCookies = response.headersArray
-		? response.headersArray().filter((header) => header.name.toLowerCase() === 'set-cookie').map((header) => header.value)
-		: [response.headers()['set-cookie'] ?? ''];
-	const cookie = setCookies
-		.flatMap((setCookie) => setCookie.split(/,(?=\s*[^;,]+=)/))
-		.map((part) => part.trim().split(';')[0])
-		.find((part) => part.startsWith(`${name}=`));
-	if (!cookie) throw new Error(`Missing ${name} cookie in response.`);
-	return cookie;
-}
 
 const PRIMARY_ROUTES = [
 	{
 		path: '/',
 		heading: /^GBF roster manager$/i,
-		stableText: 'Quick actions'
+		stableText: 'Account setup'
 	},
 	{
 		path: '/grids',
@@ -54,7 +42,7 @@ const PRIMARY_ROUTES = [
 	{
 		path: '/export',
 		heading: /Export and prompt builder/i,
-		stableText: 'Generate Export JSON'
+		stableText: 'Generate and download JSON'
 	},
 	{
 		path: '/backup',
@@ -63,8 +51,8 @@ const PRIMARY_ROUTES = [
 	},
 	{
 		path: '/profile',
-		heading: /^Account Profile$/i,
-		stableText: 'Edit Account Details'
+		heading: /^Account$/i,
+		stableText: 'Player Profile'
 	}
 ] as const;
 
@@ -201,8 +189,80 @@ test('app shell loads with stable navigation', async ({ page }) => {
 	await expect(page.locator('aside').getByRole('link', { name: 'Grids', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Teams', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'AI Advisor', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'Raw Export', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'Database Backup', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'AI-ready Export', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Backup / Restore', exact: true })).toBeVisible();
+});
+
+test('onboarding destinations explain the next step for a fresh account', async ({ page, request }) => {
+	await createAndAuthenticateAccount(request, page.context());
+
+	await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: 'Start by syncing the GBF Wiki registry' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Browse Characters' })).toBeVisible();
+
+	await page.goto('/roster/characters', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /^Characters$/i })).toBeVisible();
+	await expect(page.getByText('No owned characters marked yet', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Sync Tool' })).toBeVisible();
+
+	await page.goto('/roster/weapons', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /^Weapons$/i })).toBeVisible();
+	await expect(page.getByText('No weapon copies tracked yet', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Sync Tool' })).toBeVisible();
+
+	await page.goto('/roster/summons', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /^Summons$/i })).toBeVisible();
+	await expect(page.getByText('No summon copies tracked yet', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Sync Tool' })).toBeVisible();
+
+	await page.goto('/grids', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /^Grids$/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'No grids built yet.' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Add weapons' })).toBeVisible();
+
+	await page.goto('/teams', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /^Teams$/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'No teams created yet.' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Grids' })).toBeVisible();
+
+	await page.goto('/export', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('heading', { name: /Export and prompt builder/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Export readiness' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Backup Tools' })).toBeVisible();
+	await expect(page.getByText('Owned-only export:', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Share Roster' })).toBeVisible();
+	await expect(page.getByText('Your export is not ready yet', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Sync Tool' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
+});
+
+test('export controls generate feedback and download the roster JSON', async ({ page, request }) => {
+	await createAndAuthenticateAccount(request, page.context());
+
+	await page.goto('/export', { waitUntil: 'domcontentloaded' });
+
+	const downloadPromise = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Generate and download JSON' }).click();
+	const download = await downloadPromise;
+
+	expect(download.suggestedFilename()).toBe('gbf_roster.json');
+	await expect(page.getByText('Download started. The export JSON preview is ready below.', { exact: true })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Preview', exact: true }).click();
+	await expect(page.locator('#json-preview-textarea')).toBeVisible();
+	await expect(page.getByText('Copy JSON', { exact: true })).toBeVisible({ timeout: 10000 });
+});
+
+test('dashboard onboarding checklist renders for authenticated users', async ({ page }) => {
+	await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+	await expect(page.getByRole('heading', { name: 'Account setup' })).toBeVisible();
+	await expect(
+		page.getByText('Follow these steps to turn a fresh account into an AI-ready GBF roster.', { exact: true })
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Go to Sync Tool' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Export roster' })).toBeVisible();
 });
 
 test('primary routes render stable headings and controls', async ({ page }) => {
@@ -391,124 +451,6 @@ test('roster pages expose stable filter controls', async ({ page }) => {
 			await expectStableControl(page, control);
 		}
 	}
-});
-
-test('Profile settings page supports GET on mount, auto-save on blur, and checkbox save on change', async ({ page }) => {
-	await page.goto('/profile', { waitUntil: 'domcontentloaded' });
-	await expect(page).toHaveTitle(/Profile/i);
-	await expect(page.getByRole('heading', { name: /Account Profile/i })).toBeVisible();
-
-	// Verify that the editable fields are present by selecting them
-	const rankInput = page.locator('#profile-rank');
-	const classInput = page.locator('#profile-class');
-	const masterLevelInput = page.locator('#profile-master-level');
-	const hardModeCheckbox = page.locator('#profile-hard-mode');
-	const notesTextarea = page.locator('#profile-notes');
-
-	await expect(rankInput).toBeVisible();
-	await expect(classInput).toBeVisible();
-	await expect(masterLevelInput).toBeVisible();
-	await expect(hardModeCheckbox).toBeVisible();
-	await expect(notesTextarea).toBeVisible();
-
-	// Verify that derived counts section is present
-	await expect(page.getByText('Owned characters', { exact: true })).toBeVisible();
-	await expect(page.getByText('Owned weapons', { exact: true })).toBeVisible();
-	await expect(page.getByText('Owned summons', { exact: true })).toBeVisible();
-
-	// Case B: Auto-save on blur
-	const currentRank = await rankInput.inputValue();
-	const nextRank = currentRank === '220' ? '221' : '220';
-	await rankInput.fill(nextRank);
-	await rankInput.blur();
-	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-
-	// Case C: Checkbox saves on change
-	const isChecked = await hardModeCheckbox.isChecked();
-	if (isChecked) {
-		await hardModeCheckbox.uncheck();
-	} else {
-		await hardModeCheckbox.check();
-	}
-	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-
-	// Case L: Selector element is visible
-	const tierSelect = page.locator('#profile-unite-tier');
-	await expect(tierSelect).toBeVisible();
-
-	// Case M: Changing tier triggers auto-save on change
-	const currentTier = await tierSelect.inputValue();
-	const nextTier = currentTier === 'Nightmare' ? 'Tier 1' : 'Nightmare';
-	await tierSelect.selectOption(nextTier);
-	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-});
-
-test('Profile settings page renders Eternals and Evokers collapsible progression tables', async ({ page }) => {
-	await page.goto('/profile', { waitUntil: 'domcontentloaded' });
-	await expect(page.getByRole('heading', { name: /Account Profile/i })).toBeVisible();
-
-	// Verify the Eternals collapsible section summary is present
-	const eternalsSection = page.getByText('Eternals Progression', { exact: true });
-	await expect(eternalsSection).toBeVisible();
-
-	// Open the Eternals collapsible by clicking the summary. Phase 2 scopes
-	// progression rows per user; registration-time seeding is covered later.
-	await eternalsSection.click();
-	await expect(page.getByRole('table').first()).toBeVisible();
-
-	// Verify the Evokers collapsible section summary is present
-	const evokersSection = page.getByText('Evokers Progression', { exact: true });
-	await expect(evokersSection).toBeVisible();
-
-	// Open the Evokers collapsible
-	await evokersSection.click();
-	await expect(page.getByRole('table').nth(1)).toBeVisible();
-});
-
-test('Profile settings page manages public export link', async ({ page }) => {
-	await page.goto('/profile', { waitUntil: 'domcontentloaded' });
-	await expect(page.getByRole('heading', { name: /Account Profile/i })).toBeVisible();
-
-	// The public export link card should be visible
-	const cardHeader = page.getByRole('heading', { name: 'Public Export Link' });
-	await expect(cardHeader).toBeVisible();
-
-	// Initially disabled
-	await expect(page.getByText('Disabled').first()).toBeVisible();
-
-	// Enable
-	const enableBtn = page.getByRole('button', { name: 'Enable Public Export' });
-	await expect(enableBtn).toBeVisible();
-	await enableBtn.click();
-	await expect(page.getByText('Public export enabled.', { exact: true })).toBeVisible();
-
-	// Status should be enabled and URL input shown
-	await expect(page.getByText('Enabled').first()).toBeVisible();
-	const urlInput = page.getByLabel('Your Shareable URL');
-	await expect(urlInput).toBeVisible();
-	
-	const originalUrl = await urlInput.inputValue();
-	expect(originalUrl).toContain('/share/');
-
-	// Regenerate
-	page.on('dialog', dialog => dialog.accept());
-	const regenBtn = page.getByRole('button', { name: 'Regenerate Slug' });
-	await expect(regenBtn).toBeVisible();
-	await regenBtn.click();
-	await expect(page.getByText('Public export slug regenerated.', { exact: true })).toBeVisible();
-
-	const regeneratedUrl = await urlInput.inputValue();
-	expect(regeneratedUrl).not.toEqual(originalUrl);
-
-	// Disable
-	const disableBtn = page.getByRole('button', { name: 'Disable Link' });
-	await expect(disableBtn).toBeVisible();
-	await disableBtn.click();
-	await expect(page.getByText('Public export disabled.', { exact: true })).toBeVisible();
-
-	// Should be disabled again and URL input hidden
-	await expect(page.getByText('Disabled').first()).toBeVisible();
-	await expect(urlInput).toBeHidden();
 });
 
 test('/setup page loads, requires validation steps, and buttons unlock', async ({ page }) => {

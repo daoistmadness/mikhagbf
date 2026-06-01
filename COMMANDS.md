@@ -26,6 +26,7 @@ bun run start
 
 ```bash
 bun run build
+bun run build:analyze
 bun run check
 bun run lint
 git diff --check
@@ -52,6 +53,7 @@ bun run db:migrate:prod
 
 ## Notes
 
+- `bun run build:analyze` generates a `stats.html` bundle report in `.svelte-kit/output/client/`.
 - `bun run lint` is an alias for `bun run check`.
 - `bun run start` delegates to `bash start-dev.sh`.
 - `./start-dev.sh up` is the preferred way to bring up the full local stack because it rebuilds and uses deterministic D1 state.

@@ -27,15 +27,15 @@ describeLiveApi('API Validation', () => {
       expect(body.error).toBe('Validation failed');
     });
 
-    test('DELETE /api/characters - invalid id type returns 400', async () => {
+    test('DELETE /api/characters - returns 403 FORBIDDEN', async () => {
       const res = await fetch(`${BASE_URL}/api/characters`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: 'not-a-number' }),
+        body: JSON.stringify({ id: 1 }),
       });
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(403);
       const body = (await res.json()) as any;
-      expect(body.error).toBe('Validation failed');
+      expect(body.code).toBe('FORBIDDEN');
     });
   });
 

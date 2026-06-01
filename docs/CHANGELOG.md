@@ -7,6 +7,18 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **Public Landing Page**: Added a beautiful public landing page at `/landing` introducing roster tracking, grid/team planning, recurring task management, AI-ready exports, optional public sharing, and backup/restore workflows.
+- **Vite Tooling**: Added Vite development inspection and opt-in bundle analysis tooling with `bun run build:analyze`.
+- **Authenticated Onboarding Checklist**: Added an account setup checklist to the authenticated dashboard that guides new users through registry sync, roster tracking, grid/team setup, and export/share workflows.
+- **Onboarding Empty States**: Improved empty and first-run guidance across sync, roster, grid, team, and export pages so new users land on clearer next steps from the dashboard checklist.
+
+### Changed
+
+- **Deterministic Login Lookup**: Added `users.token_lookup` with a SHA-256 index lookup for login, preserving bcrypt verification of the token and PIN while keeping legacy null-lookup accounts compatible through one-time backfill on successful login.
+- **Account HQ Overhaul**: Refined the profile page into a clearer Account HQ with improved session, sharing, data management, progression, and roster snapshot sections.
+- **Auth UX Fixes**: Improved authenticated navigation so logged-in users are redirected away from login/register pages and see app/account CTAs on the public landing page.
+- **E2E Test Refinement**: Expanded Playwright coverage to include comprehensive guest vs. authenticated behavior, server-side redirects, Account HQ structure, and full logout flows. Organized tests into specialized files (`tests/e2e/`) and introduced shared auth helpers for better isolation.
+- **Export and Share UX**: Improved the AI export page with readiness guidance, clearer scope option copy, download and clipboard feedback, and a direct path to the public share settings on Account HQ.
+- **Release Polish**: Aligned navigation labels, player-facing share copy, E2E assertions, and architecture notes with the current token lookup and AI-ready export flows.
 
 ## [0.4.0] - 2026-06-01
 
@@ -133,7 +145,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - **UI Modernization**: 100% of application pages (Dashboard, Grids, Teams, Readiness, Recurring Tasks, Sync Tool, Export, Roster) migrated from hardcoded Tailwind colors to DaisyUI semantic tokens.
 - **Responsive Roster UI**: Redesigned mobile views for Characters, Weapons, and Summons using card-based layouts for better ergonomics on small screens.
-- **Inventory UI**: Standardized nested copy-management and awakening fields with theme-aware inputs, badges, and action buttons.
+- **Inventory UI**: Standardized nested copy-management and awakening fields with theme-aware inputs, badges, action buttons.
 
 ### Verified
 - **Build Safety**: Confirmed 100% build and type-check success across the new styling stack.
