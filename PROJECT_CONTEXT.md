@@ -41,6 +41,7 @@ The product model is a structured database and exporter for external AI analysis
 - DaisyUI 5.x
 - Playwright
 - Bun test runner
+- GitHub Actions for production Pages deploys on `main`
 
 ## Data Model Summary
 

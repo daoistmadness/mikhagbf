@@ -58,4 +58,5 @@ bun run db:migrate:prod
 - `bun run start` delegates to `bash start-dev.sh`.
 - `./start-dev.sh up` is the preferred way to bring up the full local stack because it rebuilds and uses deterministic D1 state.
 - Production deploys run through GitHub Actions in [`.github/workflows/cloudflare-pages-deploy.yml`](./.github/workflows/cloudflare-pages-deploy.yml) and require `CLOUDFLARE_API_TOKEN` plus `CLOUDFLARE_ACCOUNT_ID` repository secrets.
+- The workflow publishes `.svelte-kit/cloudflare` to Cloudflare Pages after `bun run check` and `bun run build` succeed on `main`.
 - There is no dedicated formatting script in `package.json`.

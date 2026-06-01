@@ -74,6 +74,7 @@ Verified commands only:
 - Generate Drizzle migrations: `bun run db:generate`
 - Apply migrations locally: `bun run db:migrate:local`
 - Apply migrations to production D1: `bun run db:migrate:prod`
+- Production deploys run through GitHub Actions on `main` using `.github/workflows/cloudflare-pages-deploy.yml`; local `wrangler pages deploy` is only for troubleshooting.
 - Start via the script alias: `bun run start`
 - Preview with Wrangler local mode: `bun run preview`
 - Whitespace check before finishing: `git diff --check`

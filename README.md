@@ -90,6 +90,12 @@ bun run build:analyze
 - [Contributing Standards](./docs/CONTRIBUTING.md)
 - [AI Agent Instructions](./AGENTS.md)
 
+## Deployment
+
+- Production deploys run through GitHub Actions on `main` pushes via [`.github/workflows/cloudflare-pages-deploy.yml`](./.github/workflows/cloudflare-pages-deploy.yml).
+- The workflow builds the app with Bun and publishes `.svelte-kit/cloudflare` to Cloudflare Pages.
+- Required repository secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
 ## Key Workflows
 
 1. Browser-side GBF Wiki sync through `/sync-tool`, which avoids Cloudflare-side fetch failures.

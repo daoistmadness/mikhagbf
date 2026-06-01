@@ -41,6 +41,7 @@ This document outlines the architectural design, technical stack, and key engine
 - **ORM**: Drizzle ORM.
 - **Styling**: Tailwind CSS 4.x with DaisyUI 5.x.
 - **Verification**: Playwright for E2E and UI regression checks.
+- **Deployment**: GitHub Actions publishes `main` to Cloudflare Pages by building `.svelte-kit/cloudflare` and uploading it with Wrangler.
 - **Local persistence**: Deterministic Wrangler/D1 state at `./wrangler-state`.
 
 ## 3. Key Architectural Decisions
