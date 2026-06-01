@@ -154,6 +154,17 @@
 				</div>
 			{/each}
 		</div>
+	{:else if grids.length === 0}
+		<EmptyState
+			title="No grids built yet."
+			description="Build your first grid after adding weapon and summon copies. Grids help teams and exports understand your setup."
+			class="border-base-200 bg-base-100"
+		>
+			<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
+				<button class="btn btn-primary btn-sm min-h-10 font-bold" on:click={() => updateCreateElement(createForm.element)}>Create grid</button>
+				<a href="/roster/weapons" class="btn btn-outline btn-sm min-h-10 font-bold">Add weapons</a>
+			</div>
+		</EmptyState>
 	{:else}
 		<div class="space-y-8">
 			{#each elements as element (element)}

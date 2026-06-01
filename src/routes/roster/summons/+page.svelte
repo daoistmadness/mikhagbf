@@ -40,6 +40,7 @@
 	let loading = false;
 	let error: string | null = data.error ?? null;
 	let actionError: string | null = null;
+	let ownedCopyCount = 0;
 
 	// Pagination & Infinite Scroll
 	let offset = summons.length;
@@ -80,6 +81,8 @@
 	const elements = ['All', 'Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'];
 	const seriesList = ['All', 'Omega', 'Primal', 'Providence', 'Genesis', 'Archangel', 'Six Dragons', 'Dynamis', 'Other'];
 	const starLevels = [0, 1, 2, 3, 4, 5];
+
+	$: ownedCopyCount = summons.reduce((sum, summon) => sum + totalCopies(summon.copies), 0);
 
 	function setMutationState(state: typeof mutationState, message = '') {
 		mutationState = state;
@@ -384,11 +387,11 @@
 
 	{#if total === 0 && !loading && !searchQuery && filterElement === 'All' && filterSeries === 'All'}
 		<EmptyState
-			title="Your Summons Catalog is Empty"
-			description="It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing summons allows you to record owned status and copy stars."
+			title="No summon copies tracked yet"
+			description="Add summon copies and uncaps so grids, teams, and exports can account for your summons."
 		>
 			<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
-				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Open Sync Tool</a>
 				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddRegistryModal}>Add Custom Summon</button>
 			</div>
 		</EmptyState>
@@ -434,6 +437,21 @@
 				<p>{error}</p>
 			</div>
 			<button class="btn btn-outline btn-sm" on:click={() => loadSummons(true)}>Retry</button>
+		</div>
+	{/if}
+
+	{#if total > 0 && ownedCopyCount === 0 && !loading && !searchQuery && filterElement === 'All' && filterSeries === 'All'}
+		<div class="alert alert-info items-start gap-3 shadow-sm" role="note">
+			<div class="space-y-1">
+				<p class="font-semibold text-base-content">No summon copies tracked yet</p>
+				<p class="text-sm text-base-content/70">
+					Add summon copies and uncaps so grids, teams, and exports can account for your summons.
+				</p>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10">Open Sync Tool</a>
+				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddRegistryModal}>Add summon</button>
+			</div>
 		</div>
 	{/if}
 

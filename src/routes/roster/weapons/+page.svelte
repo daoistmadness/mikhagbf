@@ -47,6 +47,7 @@
 	let loading = false;
 	let error: string | null = data.error ?? null;
 	let actionError: string | null = null;
+	let ownedCopyCount = 0;
 
 	// Pagination & Infinite Scroll
 	let offset = weapons.length;
@@ -95,6 +96,8 @@
 	const awakeningTypes = ['None', 'Attack', 'Defense', 'Special'];
 	const starLevels = [0, 1, 2, 3, 4, 5];
 	const transcendenceLevels = [0, 1, 2, 3, 4, 5];
+
+	$: ownedCopyCount = weapons.reduce((sum, weapon) => sum + totalCopies(weapon.copies), 0);
 
 	function setMutationState(state: typeof mutationState, message = '') {
 		mutationState = state;
@@ -461,11 +464,11 @@
 
 	{#if total === 0 && !loading && !searchQuery && filterElement === 'All' && filterType === 'All' && filterSeries === 'All'}
 		<EmptyState
-			title="Your Weapons Catalog is Empty"
-			description="It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing weapons allows you to record drop copy states and build proper grids."
+			title="No weapon copies tracked yet"
+			description="Add weapon copies, uncaps, awakenings, and notes so grids and exports reflect your real account."
 		>
 			<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
-				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Open Sync Tool</a>
 				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddRegistryModal}>Add Custom Weapon</button>
 			</div>
 		</EmptyState>
@@ -517,6 +520,21 @@
 				<p>{error}</p>
 			</div>
 			<button class="btn btn-outline btn-sm" on:click={() => loadWeapons(true)}>Retry</button>
+		</div>
+	{/if}
+
+	{#if total > 0 && ownedCopyCount === 0 && !loading && !searchQuery && filterElement === 'All' && filterType === 'All' && filterSeries === 'All'}
+		<div class="alert alert-info items-start gap-3 shadow-sm" role="note">
+			<div class="space-y-1">
+				<p class="font-semibold text-base-content">No weapon copies tracked yet</p>
+				<p class="text-sm text-base-content/70">
+					Add weapon copies, uncaps, awakenings, and notes so grids and exports reflect your real account.
+				</p>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10">Open Sync Tool</a>
+				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddRegistryModal}>Add weapon</button>
+			</div>
 		</div>
 	{/if}
 

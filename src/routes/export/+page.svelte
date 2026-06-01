@@ -1,15 +1,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { PageData } from './$types';
 	import { apiFetch } from '$lib/api';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 
+	export let data: PageData;
+
 	const exportScopes = [
-		{ value: 'full', label: 'Full Account Export', needsElement: false, description: 'Best for whole-account planning. Largest payload.' },
-		{ value: 'owned-characters', label: 'Owned Characters Only', needsElement: false, description: 'Best for roster checks and collection gaps.' },
-		{ value: 'characters', label: 'Characters by Element', needsElement: true, description: 'Best for building a team from one element.' },
-		{ value: 'team', label: 'Team by Element', needsElement: true, description: 'Best for reviewing an existing saved team.' },
-		{ value: 'element', label: 'Element Package', needsElement: true, description: 'Best for tactical AI advice on one element. Includes roster, team, grid, weapons, and summons for that element.' }
+		{ value: 'full', label: 'Full account export', needsElement: false, description: 'Best for a complete AI roster review. Largest payload.' },
+		{ value: 'owned-characters', label: 'Owned characters only', needsElement: false, description: 'Best for normal roster checks and collection gaps.' },
+		{ value: 'characters', label: 'Characters by element', needsElement: true, description: 'Best for reviewing one element at a time.' },
+		{ value: 'team', label: 'Team by element', needsElement: true, description: 'Best for reviewing a saved team setup.' },
+		{ value: 'element', label: 'Element package', needsElement: true, description: 'Best for deeper AI analysis of one element. Includes roster, grid, team, weapons, and summons for that element.' }
 	] as const;
 	const exportElements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
 	type ExportScope = typeof exportScopes[number]['value'];
@@ -89,6 +92,8 @@
 
 	let copied = false;
 	let copyTimeout: ReturnType<typeof setTimeout>;
+	let actionStatus: { tone: 'success' | 'info' | 'error'; message: string } | null = null;
+	let actionStatusTimeout: ReturnType<typeof setTimeout> | null = null;
 	let promptIntent: PromptIntent = 'analyze';
 	let promptModel: PromptModel = 'gpt55';
 	let promptQuestion = '';
@@ -103,6 +108,16 @@
 	onMount(() => {
 		lastExport = localStorage.getItem('gbf_last_export');
 	});
+
+	function setActionStatus(tone: 'success' | 'info' | 'error', message: string) {
+		actionStatus = { tone, message };
+		if (actionStatusTimeout) clearTimeout(actionStatusTimeout);
+		if (tone !== 'error') {
+			actionStatusTimeout = setTimeout(() => {
+				actionStatus = null;
+			}, 3500);
+		}
+	}
 
 	function getScopeLabel(scope: ExportScope, element: ExportElement) {
 		switch (scope) {
@@ -438,6 +453,7 @@
 	async function downloadRoster() {
 		downloading = true;
 		downloadError = null;
+		setActionStatus('info', 'Generating export JSON and starting the download...');
 		
 		try {
 			const params = new URLSearchParams({ scope: exportScope });
@@ -471,8 +487,10 @@
 			const timestamp = new Date().toLocaleString();
 			localStorage.setItem('gbf_last_export', timestamp);
 			lastExport = timestamp;
+			setActionStatus('success', 'Download started. The export JSON preview is ready below.');
 		} catch (err: any) {
 			downloadError = err.message || 'Failed to download roster JSON';
+			setActionStatus('error', downloadError ?? 'Failed to download roster JSON');
 		} finally {
 			downloading = false;
 		}
@@ -511,10 +529,12 @@
 		try {
 			await navigator.clipboard.writeText(exportJson);
 			copied = true;
+			setActionStatus('success', 'Export JSON copied to clipboard.');
 			if (copyTimeout) clearTimeout(copyTimeout);
 			copyTimeout = setTimeout(() => { copied = false; }, 2000);
 		} catch (err) {
 			console.error('Clipboard copy failed', err);
+			setActionStatus('error', 'Could not copy the export JSON to clipboard.');
 		}
 	}
 
@@ -523,17 +543,19 @@
 		try {
 			await navigator.clipboard.writeText(builtPrompt);
 			copiedPrompt = true;
+			setActionStatus('success', 'Prompt copied to clipboard.');
 			if (promptCopyTimeout) clearTimeout(promptCopyTimeout);
 			promptCopyTimeout = setTimeout(() => { copiedPrompt = false; }, 2000);
 		} catch (err) {
 			console.error('Prompt copy failed', err);
+			setActionStatus('error', 'Could not copy the prompt to clipboard.');
 		}
 	}
 </script>
 
 <svelte:head>
 	<title>AI Export & Prompt Builder | GBF Roster Manager</title>
-	<meta name="description" content="Generate highly compressed, AI-ready JSON account registry payloads optimized for full-auto roster analyst advice." />
+	<meta name="description" content="Generate an AI-ready roster export, copy a prompt for external analysis, and keep backup/restore separate." />
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-6 text-base-content">
@@ -543,10 +565,99 @@
 	<PageHeader
 		title="Export and prompt builder"
 		category="Export"
-		description="Generate a scoped roster payload, review the JSON, and turn it into a copy-paste prompt for external analysis."
+		description="Generate an AI-ready roster export for external analysis. Backup and restore live on a separate page."
 	>
 		<span slot="metadata" class="badge badge-info badge-sm">AI-first workflow</span>
 	</PageHeader>
+
+	<div class="card border border-base-200 bg-base-100 shadow-sm">
+		<div class="card-body gap-4 p-4 sm:p-5">
+			<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+				<div class="min-w-0">
+					<h2 class="card-title text-lg font-bold">Export readiness</h2>
+					<p class="text-sm leading-relaxed text-base-content/70">
+						This export is optimized for external AI analysis, not database restore. Use Backup Tools when you need a portable snapshot.
+					</p>
+				</div>
+				<a href="/backup" class="btn btn-outline btn-sm min-h-10 w-full sm:w-auto">Open Backup Tools</a>
+			</div>
+
+			<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 min-w-0">
+					<div class="flex items-start justify-between gap-3">
+						<div class="min-w-0">
+							<p class="font-semibold text-base-content">Registry synced</p>
+							<p class="mt-1 text-xs leading-relaxed text-base-content/60">The shared character, weapon, and summon catalogs are available for export.</p>
+						</div>
+						<span class="badge {data.exportReadiness.registry_synced ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm border-none">
+							{data.exportReadiness.registry_synced ? 'Ready' : 'Pending'}
+						</span>
+					</div>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 min-w-0">
+					<div class="flex items-start justify-between gap-3">
+						<div class="min-w-0">
+							<p class="font-semibold text-base-content">Owned characters marked</p>
+							<p class="mt-1 text-xs leading-relaxed text-base-content/60">Shows which units are actually yours so recommendations stay grounded.</p>
+						</div>
+						<span class="badge {data.exportReadiness.owned_characters_marked ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm border-none">
+							{data.exportReadiness.owned_characters_marked ? 'Ready' : 'Pending'}
+						</span>
+					</div>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 min-w-0">
+					<div class="flex items-start justify-between gap-3">
+						<div class="min-w-0">
+							<p class="font-semibold text-base-content">Weapon and summon copies</p>
+							<p class="mt-1 text-xs leading-relaxed text-base-content/60">Copy counts keep grid, upgrade, and farming advice accurate.</p>
+						</div>
+						<span class="badge {data.exportReadiness.weapon_summon_copies_added ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm border-none">
+							{data.exportReadiness.weapon_summon_copies_added ? 'Ready' : 'Pending'}
+						</span>
+					</div>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 min-w-0">
+					<div class="flex items-start justify-between gap-3">
+						<div class="min-w-0">
+							<p class="font-semibold text-base-content">Grids created</p>
+							<p class="mt-1 text-xs leading-relaxed text-base-content/60">Grids give the export a concrete weapon and summon setup to analyze.</p>
+						</div>
+						<span class="badge {data.exportReadiness.grids_created ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm border-none">
+							{data.exportReadiness.grids_created ? 'Ready' : 'Pending'}
+						</span>
+					</div>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 min-w-0">
+					<div class="flex items-start justify-between gap-3">
+						<div class="min-w-0">
+							<p class="font-semibold text-base-content">Teams created</p>
+							<p class="mt-1 text-xs leading-relaxed text-base-content/60">Teams make the export easier to review when you want tactical feedback.</p>
+						</div>
+						<span class="badge {data.exportReadiness.teams_created ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm border-none">
+							{data.exportReadiness.teams_created ? 'Ready' : 'Pending'}
+						</span>
+					</div>
+				</div>
+
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 min-w-0">
+					<div class="flex items-start justify-between gap-3">
+						<div class="min-w-0">
+							<p class="font-semibold text-base-content">Public sharing</p>
+							<p class="mt-1 text-xs leading-relaxed text-base-content/60">Enable a read-only public share link from Account when you want a reusable share target.</p>
+						</div>
+						<span class="badge {data.publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm border-none">
+							{data.publicExportStatus.enabled ? 'Enabled' : 'Disabled'}
+						</span>
+					</div>
+					<a href="/profile" class="btn btn-outline btn-sm mt-3 min-h-10 w-full">Open Share Roster</a>
+				</div>
+			</div>
+		</div>
+	</div>
 
 	<div class="steps steps-horizontal w-full min-w-0 overflow-x-auto rounded-box bg-base-100 p-2 text-[10px] shadow-sm sm:p-4 sm:text-xs">
 		<div class="step step-primary">Scope</div>
@@ -555,6 +666,18 @@
 		<div class="step {exportJson && copiedPrompt ? 'step-primary' : ''}">Finish</div>
 	</div>
 
+	{#if actionStatus}
+		<div
+			class="alert {actionStatus.tone === 'success' ? 'alert-success' : actionStatus.tone === 'info' ? 'alert-info' : 'alert-error'} items-start shadow-sm"
+			role={actionStatus.tone === 'error' ? 'alert' : 'status'}
+			aria-live="polite"
+		>
+			<div class="min-w-0">
+				<p class="font-semibold text-base-content">{actionStatus.message}</p>
+			</div>
+		</div>
+	{/if}
+
 	<div class="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
 		<div class="space-y-6">
 			<div class="card bg-base-100 border border-base-200 shadow-sm">
@@ -562,7 +685,7 @@
 					<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
 						<div>
 							<h2 class="card-title text-lg font-bold">Configure Export Scope</h2>
-							<p class="text-sm text-base-content/70">Select the roster slices needed for your AI inquiry to optimize payload size.</p>
+							<p class="text-sm text-base-content/70">Select the roster slices needed for external AI analysis. This export is separate from database backup.</p>
 						</div>
 						{#if exportWarning}
 							<span class="badge badge-warning badge-outline w-fit shrink-0">Large payload warning</span>
@@ -579,7 +702,7 @@
 									class="card text-left border p-4 transition-all hover:border-primary/50 hover:bg-base-200/40 focus:outline-none focus:ring-2 focus:ring-primary {exportScope === scope.value ? 'border-primary bg-primary/5 shadow-sm' : 'border-base-200 bg-base-100'}"
 								>
 									<div class="flex items-start justify-between gap-2">
-										<div class="font-bold text-sm">{scope.label}</div>
+										<div class="font-bold text-sm break-words">{scope.label}</div>
 										{#if exportScope === scope.value}
 											<span class="badge badge-primary badge-sm shrink-0">Active</span>
 										{/if}
@@ -620,9 +743,9 @@
 								</label>
 								<div class="mt-2 text-xs leading-normal text-base-content/70">
 									{#if includeUnowned}
-										<span class="text-info font-semibold">Active:</span> Includes all weapons and summons from the system registry (marked <code>is_owned: false</code> or <code>quantity: 0</code>). <strong>Best for AI advisor suggestions on what to farm next.</strong>
+										<span class="font-semibold text-base-content">Include unowned registry:</span> useful when asking what to farm or spark next, but it creates a larger payload.
 									{:else}
-										<span class="text-success font-semibold">Active:</span> Exports <strong>only</strong> owned weapons/summons. <strong>Reduces JSON size by ~60%</strong> and keeps the AI focused strictly on what you currently possess.
+										<span class="font-semibold text-base-content">Owned-only export:</span> best for normal AI roster review and collection checks.
 									{/if}
 								</div>
 							</div>
@@ -637,7 +760,7 @@
 									<span class="label-text font-bold text-sm text-base-content">Include detailed character wiki data</span>
 								</label>
 								<p class="mt-2 text-xs leading-normal text-base-content/70">
-									Adds optional <code>wiki_details</code> JSON with parsed stats, charge attack, skills, and support skills. Leave off for compact AI exports.
+									Adding character details includes wiki skill data when available. Useful for deeper analysis, but it increases export size.
 								</p>
 							</div>
 						</div>
@@ -650,7 +773,7 @@
 					{/if}
 
 					<div class="flex flex-col gap-2 border-t border-base-200 pt-4">
-						<button on:click={downloadRoster} disabled={downloading} class="btn btn-primary min-h-11 sm:w-auto">
+						<button on:click={downloadRoster} disabled={downloading} class="btn btn-primary min-h-11 w-full sm:w-auto">
 							{#if downloading}
 								<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
 								Downloading...
@@ -658,7 +781,7 @@
 								<svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
 								</svg>
-								Generate Export JSON
+								Generate and download JSON
 							{/if}
 						</button>
 						{#if downloadError}
@@ -775,19 +898,24 @@
 							<p class="text-xs text-base-content/70">Inject your roster payload directly into a specialized advisor template.</p>
 						</div>
 						{#if exportJson}
-							<button type="button" on:click={copyPromptToClipboard} aria-label="Copy generated prompt to clipboard" class="btn {copiedPrompt ? 'btn-success text-success-content' : 'btn-primary'} btn-sm h-11 w-full font-bold sm:w-auto">
+							<div class="flex flex-col items-start gap-2 sm:items-end">
+								<button type="button" on:click={copyPromptToClipboard} aria-label="Copy generated prompt to clipboard" class="btn {copiedPrompt ? 'btn-success text-success-content' : 'btn-primary'} btn-sm h-11 w-full font-bold sm:w-auto">
+									{#if copiedPrompt}
+										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+										</svg>
+										Copied prompt!
+									{:else}
+										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-5 4h5m-5 4h5m-5 4h5"></path>
+										</svg>
+										Copy prompt
+									{/if}
+								</button>
 								{#if copiedPrompt}
-									<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-									</svg>
-									Copied prompt!
-								{:else}
-									<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-5 4h5m-5 4h5m-5 4h5"></path>
-									</svg>
-									Copy prompt
+									<p class="text-xs font-semibold text-success">Prompt copied to clipboard.</p>
 								{/if}
-							</button>
+							</div>
 						{/if}
 					</div>
 
@@ -863,11 +991,21 @@
 							</div>
 						</div>
 					{:else}
-						<div class="rounded-box border border-dashed border-base-300 bg-base-200/20 p-5 text-sm text-base-content/70">
-							<p class="font-semibold text-base-content">No prompt yet.</p>
-							<p class="mt-1">Generate an export to unlock the prompt builder.</p>
-							<button class="btn btn-primary btn-sm mt-3 min-h-10" on:click={downloadRoster} disabled={downloading}>
-								{downloading ? 'Generating...' : 'Generate export'}
+						<div class="rounded-box border border-base-300 bg-base-200/20 p-5 text-sm text-base-content/70">
+						<div class="alert alert-info items-start gap-3 bg-info/5 border-info/20">
+							<div class="space-y-1">
+								<p class="font-semibold text-base-content">Your export is not ready yet</p>
+								<p>
+									Sync the registry and add owned roster data before exporting. Empty exports are valid, but they are less useful for AI analysis. Use Backup Tools if you need a database snapshot instead.
+								</p>
+							</div>
+							<div class="flex flex-wrap gap-2">
+								<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10">Open Sync Tool</a>
+								<a href="/" class="btn btn-outline btn-sm min-h-10">Go to Dashboard</a>
+							</div>
+						</div>
+							<button class="btn btn-primary btn-sm mt-3 min-h-10 w-full sm:w-auto" on:click={downloadRoster} disabled={downloading}>
+								{downloading ? 'Generating...' : 'Generate export JSON'}
 							</button>
 						</div>
 					{/if}
@@ -883,16 +1021,21 @@
 							</div>
 							<div class="grid grid-cols-2 gap-2 sm:flex">
 								{#if showPreview && exportJson}
-									<button on:click={copyToClipboard} aria-label="Copy export JSON to clipboard" class="btn {copied ? 'btn-success text-success-content' : 'btn-outline'} btn-sm h-11 flex-1 font-bold">
+									<div class="flex flex-col items-stretch gap-2 sm:items-end">
+										<button on:click={copyToClipboard} aria-label="Copy export JSON to clipboard" class="btn {copied ? 'btn-success text-success-content' : 'btn-outline'} btn-sm h-11 flex-1 font-bold">
+											{#if copied}
+												<svg class="h-4 w-4 mr-1 shrink-0 inline-flex items-center justify-center" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+													<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+												</svg>
+												Copied!
+											{:else}
+												Copy JSON
+											{/if}
+										</button>
 										{#if copied}
-											<svg class="h-4 w-4 mr-1 shrink-0 inline-flex items-center justify-center" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-											</svg>
-											Copied!
-										{:else}
-											Copy JSON
+											<p class="text-xs font-semibold text-success">Export JSON copied to clipboard.</p>
 										{/if}
-									</button>
+									</div>
 								{/if}
 								<button on:click={togglePreview} aria-expanded={showPreview} aria-controls="json-preview-textarea" class="btn btn-neutral btn-sm h-11 flex-1 font-bold">
 									{showPreview ? 'Hide' : 'Preview'}

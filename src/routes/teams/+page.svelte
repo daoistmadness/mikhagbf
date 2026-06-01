@@ -460,9 +460,21 @@
 			{/each}
 		</div>
 	{:else if filteredTeams.length === 0}
-		<EmptyState title={`No ${activeElement} teams yet.`} description="Start one to link roster, MC setup, and grid state.">
-			<button slot="action" class="btn btn-primary btn-sm mt-2 min-h-10" on:click={() => startCreate(activeElement)}>Create team</button>
-		</EmptyState>
+		{#if teams.length === 0}
+			<EmptyState title="No teams created yet." description="Create teams after you have at least one grid and owned characters. Teams make exports much more useful for planning.">
+				<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
+					<button class="btn btn-primary btn-sm min-h-10" on:click={() => startCreate(activeElement)}>Create team</button>
+					<a href="/grids" class="btn btn-outline btn-sm min-h-10">Open Grids</a>
+				</div>
+			</EmptyState>
+		{:else}
+			<EmptyState title={`No ${activeElement} teams yet.`} description="Start one to link roster, MC setup, and grid state.">
+				<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
+					<button class="btn btn-primary btn-sm min-h-10" on:click={() => startCreate(activeElement)}>Create team</button>
+					<a href="/grids" class="btn btn-outline btn-sm min-h-10">Open Grids</a>
+				</div>
+			</EmptyState>
+		{/if}
 	{:else}
 		<div class="space-y-3">
 			{#each filteredTeams as team (team.id)}

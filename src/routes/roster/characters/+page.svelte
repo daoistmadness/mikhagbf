@@ -32,6 +32,7 @@
 	let loading = false;
 	let error: string | null = data.error ?? null;
 	let actionError: string | null = null;
+	let ownedCharacterCount = 0;
 
 	// Pagination state
 	let offset = characters.length;
@@ -71,6 +72,8 @@
 	const addElements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'];
 	const versions = ['All', 'Standard', 'Grand', 'Eternal', 'Evoker', 'Summer', 'Yukata', '4 Saints', '12 Generals', 'Fantasy', 'Collab'];
 	const addVersions = ['Standard', 'Grand', 'Eternal', 'Evoker', 'Summer', 'Yukata', '4 Saints', '12 Generals', 'Fantasy', 'Collab'];
+
+	$: ownedCharacterCount = characters.filter((character) => character.isOwned).length;
 
 	function setMutationState(state: typeof mutationState, message = '') {
 		mutationState = state;
@@ -327,13 +330,28 @@
 	<ElementSwitcher active={filterElement === 'All' || filterElement === 'Any' ? 'Fire' : filterElement as 'Fire' | 'Water' | 'Earth' | 'Wind' | 'Light' | 'Dark'} onChange={(element) => { filterElement = element; }} />
 	<MutationStatus state={mutationState} message={mutationMessage} />
 
+	{#if total > 0 && ownedCharacterCount === 0 && !loading && !searchQuery && filterElement === 'All' && filterVersion === 'All'}
+		<div class="alert alert-info items-start gap-3 shadow-sm" role="note">
+			<div class="space-y-1">
+				<p class="font-semibold text-base-content">No owned characters marked yet</p>
+				<p class="text-sm text-base-content/70">
+					After syncing the registry, mark the characters you own so teams and exports can understand your roster.
+				</p>
+			</div>
+			<div class="flex flex-wrap gap-2">
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10">Open Sync Tool</a>
+				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddModal}>Add custom</button>
+			</div>
+		</div>
+	{/if}
+
 	{#if total === 0 && !loading && !searchQuery && filterElement === 'All' && filterVersion === 'All'}
 		<EmptyState
-			title="Your Character Catalog is Empty"
-			description="It looks like you haven't synced your local database with the GBF Wiki cargo registry yet. Syncing takes less than a minute and populates all characters, elements, and versions."
+			title="No owned characters marked yet"
+			description="After syncing the registry, mark the characters you own so teams and exports can understand your roster."
 		>
 			<div slot="action" class="flex flex-wrap justify-center gap-3 mt-2">
-				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Go to Sync Tool →</a>
+				<a href="/sync-tool" class="btn btn-primary btn-sm min-h-10 font-bold">Open Sync Tool</a>
 				<button class="btn btn-outline btn-sm min-h-10 font-bold" on:click={openAddModal}>Add Custom Character</button>
 			</div>
 		</EmptyState>

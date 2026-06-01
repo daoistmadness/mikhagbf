@@ -986,6 +986,27 @@
     </div>
   </section>
 
+  <section class="card border border-base-200 bg-base-100 shadow-sm">
+    <div class="card-body gap-3 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="card-title text-base sm:text-lg">Start by syncing the GBF Wiki registry</h2>
+          <p class="text-sm text-base-content/70">
+            This gives the app the character, weapon, and summon catalog it needs before you mark what you own.
+          </p>
+        </div>
+        <span class="badge badge-info badge-sm">Step 1</span>
+      </div>
+      <p class="text-sm text-base-content/70">
+        Use the actions below to fetch registry rows, import them into your account, and then run the audit to clean up naming or version differences.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <a href="/" class="btn btn-primary btn-sm min-h-10">Go to Dashboard</a>
+        <a href="/roster/characters" class="btn btn-outline btn-sm min-h-10">Browse Characters</a>
+      </div>
+    </div>
+  </section>
+
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <!-- Characters Section -->
     <section class="card bg-base-100 border border-base-200 shadow-sm">
