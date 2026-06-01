@@ -11,9 +11,13 @@ This document outlines the architectural design, technical stack, and key engine
 ```text
 [ GBF Wiki (Cargo API) ]
           |
-          | (1) Fetch via Browser (CORS)
+          | (1) Fetch via same-origin proxy
           v
 [ Browser Sync Tool (SvelteKit Page) ]
+          |
+          | (1a) GET /api/wiki
+          v
+[ SvelteKit Wiki Proxy Route ]
           |
           | (2) POST Raw JSON Chunks
           v
@@ -45,9 +49,8 @@ This document outlines the architectural design, technical stack, and key engine
 
 ## 3. Key Architectural Decisions
 
-### 3.1 Browser-Side Synchronization (The "403 Fix")
-
-To bypass Cloudflare IP blocks on the GBF Wiki, all data fetching happens in the user's browser via the Sync Tool. This avoids server-side `403` failures and keeps the wiki fetch path close to the user session.
+### 3.1 Same-Origin Wiki Synchronization
+To bypass browser CORS failures against the GBF Wiki and keep the fetch path production-safe, the Sync Tool sends wiki requests through a same-origin proxy route (`/api/wiki`) before importing the collected rows locally.
 
 The browser posts raw Cargo rows to:
 

@@ -57,6 +57,7 @@ export type WikiRequestOpts = {
 // ─── Production constants ────────────────────────────────────────────────────
 
 export const WIKI_AUDIT_ENDPOINT = 'https://gbf.wiki/api.php';
+export const WIKI_AUDIT_PROXY_ENDPOINT = '/api/wiki';
 export const WIKI_AUDIT_BATCH_LIMIT = 100;
 export const WIKI_AUDIT_MAX_ATTEMPTS = 4;
 export const WIKI_AUDIT_TIMEOUT_MS = 20_000;
@@ -170,6 +171,15 @@ function createWikiHeaders(userAgent: string): Record<string, string> {
 	};
 }
 
+function resolveWikiEndpoint(endpoint: string) {
+	if (/^https?:\/\//i.test(endpoint)) {
+		return new URL(endpoint);
+	}
+
+	const baseUrl = typeof globalThis.location?.origin === 'string' ? globalThis.location.origin : 'http://127.0.0.1';
+	return new URL(endpoint, baseUrl);
+}
+
 /**
  * Tolerant single-window MediaWiki cargoquery fetch.
  *
@@ -197,7 +207,7 @@ export async function requestWikiCargoQuery(
 
 	const fields = compact ? defaultAuditFields(type, true) : (opts.fields ?? defaultAuditFields(type, false));
 
-	const url = new URL(endpoint);
+	const url = resolveWikiEndpoint(endpoint);
 	url.searchParams.set('action', 'cargoquery');
 	url.searchParams.set('format', 'json');
 	url.searchParams.set('origin', '*');

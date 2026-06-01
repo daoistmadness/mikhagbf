@@ -16,11 +16,9 @@
     fetchAuditWikiWindow,
     getCargoTitle,
     wikiRowLabel,
-    requestWikiCargoQuery,
+    WIKI_AUDIT_PROXY_ENDPOINT,
     WIKI_AUDIT_BATCH_LIMIT,
-    WIKI_AUDIT_ENDPOINT,
-    WIKI_CARGO_CONFIG,
-    WIKI_RETRYABLE_STATUSES
+    WIKI_CARGO_CONFIG
   } from '$lib/wiki-audit';
   import type { AuditWarning, AuditEntity, RegistryEntity, WikiBatchResult, WikiRequestOpts } from '$lib/wiki-audit';
   import {
@@ -248,6 +246,11 @@
   // Re-export CONFIG alias for the legacy fetchFromWiki sync path.
   const CONFIG = WIKI_CARGO_CONFIG;
 
+  function wikiProxyUrl() {
+    const origin = typeof globalThis.location?.origin === 'string' ? globalThis.location.origin : 'http://127.0.0.1';
+    return new URL(WIKI_AUDIT_PROXY_ENDPOINT, origin);
+  }
+
   async function fetchFromWiki(type: RegistryEntity) {
     const state = type === 'characters' ? characters : type === 'weapons' ? weapons : summons;
     const updateState = (val: Partial<SyncState>) => {
@@ -262,7 +265,7 @@
 
     try {
       while (true) {
-        const url = new URL('https://gbf.wiki/api.php');
+        const url = wikiProxyUrl();
         url.searchParams.set('action', 'cargoquery');
         url.searchParams.set('format', 'json');
         url.searchParams.set('origin', '*');
@@ -352,7 +355,7 @@
     const pageTitle = characterPageTitle(row);
     if (!pageTitle) return null;
 
-    const url = new URL(WIKI_AUDIT_ENDPOINT);
+    const url = wikiProxyUrl();
     url.searchParams.set('action', 'parse');
     url.searchParams.set('format', 'json');
     url.searchParams.set('origin', '*');
@@ -430,7 +433,7 @@
   // WikiBatchResult, wikiRowLabel, getCargoTitle are imported from $lib/wiki-audit
 
   function wikiAuditOpts(type: RegistryEntity): WikiRequestOpts {
-    return { fields: auditFieldOverride(type, false), sleep };
+    return { endpoint: WIKI_AUDIT_PROXY_ENDPOINT, fields: auditFieldOverride(type, false), sleep };
   }
 
   async function fetchAuditWikiRows<T>(type: RegistryEntity): Promise<WikiBatchResult<T>> {
@@ -962,7 +965,7 @@
 
   <header class="border-b border-base-200 pb-6">
     <h1 class="text-3xl font-bold tracking-tight">Sync Tool</h1>
-    <p class="mt-2 text-base-content/70">Browser-side fetcher for GBF Wiki data to avoid Cloudflare-side server fetch failures.</p>
+    <p class="mt-2 text-base-content/70">Same-origin proxy fetcher for GBF Wiki data so registry sync and audit can work without browser CORS failures.</p>
   </header>
 
   <!-- Browser-Side Sync Callout -->
@@ -972,15 +975,15 @@
         <svg class="h-5 w-5 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
         </svg>
-        Why does the Sync run Browser-side?
+        Why does the Sync use a proxy?
       </h2>
       <p class="text-sm text-base-content/85 leading-relaxed">
-        The app fetches GBF Wiki data from your browser, then imports the collected rows locally. This avoids the server-side 403 failures that can happen when Cloudflare Pages fetches the wiki directly. By running fetches client-side, the request path behaves like a normal user session.
+        The app fetches GBF Wiki data through a same-origin API proxy, then imports the collected rows locally. This avoids browser CORS failures and keeps the wiki requests compatible with production while still letting you review the data before it is imported.
       </p>
       <div class="alert alert-info bg-info/5 border-info/20 text-xs p-3 flex-col sm:flex-row items-start sm:items-center gap-3">
         <span class="font-bold text-info shrink-0">Ideal Flow:</span>
         <span class="text-base-content/80">
-          Click <strong>Fetch from Wiki</strong> (loads catalog into memory) &rarr; Click <strong>Import to DB</strong> (saves items into your SQLite registry) &rarr; Run <strong>Registry Audit</strong> (cleans names and detects version updates).
+          Click <strong>Fetch from Wiki</strong> (loads catalog into memory through the proxy) &rarr; Click <strong>Import to DB</strong> (saves items into your SQLite registry) &rarr; Run <strong>Registry Audit</strong> (cleans names and detects version updates).
         </span>
       </div>
     </div>

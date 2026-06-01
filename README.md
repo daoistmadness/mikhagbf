@@ -4,7 +4,7 @@
 
 # Mikhagbf Roster Manager
 
-A high-performance SvelteKit application for managing Granblue Fantasy rosters, optimized for browser-side GBF Wiki sync and AI-ready roster export.
+A high-performance SvelteKit application for managing Granblue Fantasy rosters, optimized for same-origin GBF Wiki sync and AI-ready roster export.
 
 ## Quick Start
 
@@ -92,7 +92,7 @@ bun run build:analyze
 
 ## Key Workflows
 
-1. Browser-side GBF Wiki sync through `/sync-tool`, which avoids Cloudflare-side fetch failures.
+1. Same-origin GBF Wiki sync through `/sync-tool`, which proxies wiki requests through the app to avoid browser CORS failures.
 2. AI-ready roster export through `/api/export/roster`, with owned-only weapons and summons by default and `?include_unowned=true` for the full registry.
 3. Optional detailed character wiki sync stores parsed stats, charge attacks, skills, and support skills as JSON on character rows; AI exports include it only when `?include_character_details=true` is requested.
 4. Full database backup and destructive restore through `/backup` and `/api/backup/*`, separate from AI roster exports.

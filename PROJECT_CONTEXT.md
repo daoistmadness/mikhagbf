@@ -173,7 +173,7 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 - Grid builder with Mainhand, basic weapon, extra weapon, and summon slots.
 - Team builder with linked grids, MC class, MC skills, notes, and character slots.
 - Recurring tasks for daily, weekly, and monthly account chores.
-- Browser-side GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`.
+- Same-origin GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`, with wiki fetches proxied through the app to avoid browser CORS failures.
 - AI roster export via `/api/export/roster` (full or per-scope).
 - **Public share export** via `/share/[slug]` — optional, user-controlled, unauthenticated endpoint.
 - Conservative omen simulation helpers under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`.
