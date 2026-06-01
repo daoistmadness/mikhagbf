@@ -60,7 +60,10 @@ test.describe('Security Boundaries', () => {
 		await page.request.post('/api/settings/public-export/disable');
 		
 		// Visiting slug should return 404
-		const response = await page.request.get(`/share/${slug}`);
-		expect(response.status()).toBe(404);
+		const profileResponse = await page.request.get(`/share/${slug}`);
+		expect(profileResponse.status()).toBe(404);
+
+		const rawResponse = await page.request.get(`/share/${slug}/json`);
+		expect(rawResponse.status()).toBe(404);
 	});
 });

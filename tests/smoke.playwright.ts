@@ -231,7 +231,7 @@ test('onboarding destinations explain the next step for a fresh account', async 
 	await expect(page.getByRole('heading', { name: 'Export readiness' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Open Backup Tools' })).toBeVisible();
 	await expect(page.getByText('Owned-only export:', { exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Open Share Roster' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open public profile' })).toBeVisible();
 	await expect(page.getByText('Your export is not ready yet', { exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Open Sync Tool' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { AppDb } from '$lib/db';
 import { users } from '../../../../schema';
 import { generateUniqueSlug } from '../slug';
@@ -8,6 +8,16 @@ export type PublicExportStatus = {
 	slug: string | null;
 	url: string | null;
 };
+
+export async function resolvePublicExportUserId(db: AppDb, slug: string) {
+	const user = await db
+		.select({ id: users.id })
+		.from(users)
+		.where(and(eq(users.publicSlug, slug), eq(users.publicExport, true)))
+		.get();
+
+	return user?.id ?? null;
+}
 
 export function buildPublicExportUrl(origin: string, slug: string | null): string | null {
 	if (!slug) return null;
@@ -54,7 +64,7 @@ export async function disablePublicExport(db: AppDb, userId: string, origin: str
 export async function regeneratePublicExportLink(db: AppDb, userId: string, origin: string): Promise<PublicExportStatus> {
 	const publicSlug = await generateUniqueSlug(db);
 	await db.update(users).set({ publicSlug, publicExport: true, updatedAt: Date.now() }).where(eq(users.id, userId));
-	
+
 	return {
 		enabled: true,
 		slug: publicSlug,

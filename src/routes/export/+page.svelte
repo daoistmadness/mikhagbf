@@ -647,13 +647,13 @@
 					<div class="flex items-start justify-between gap-3">
 						<div class="min-w-0">
 							<p class="font-semibold text-base-content">Public sharing</p>
-							<p class="mt-1 text-xs leading-relaxed text-base-content/60">Enable a read-only public share link from Account when you want a reusable share target.</p>
+							<p class="mt-1 text-xs leading-relaxed text-base-content/60">Enable a read-only public profile from Account when you want a reusable share target.</p>
 						</div>
 						<span class="badge {data.publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm border-none">
 							{data.publicExportStatus.enabled ? 'Enabled' : 'Disabled'}
 						</span>
 					</div>
-					<a href="/profile" class="btn btn-outline btn-sm mt-3 min-h-10 w-full">Open Share Roster</a>
+					<a href="/profile" class="btn btn-outline btn-sm mt-3 min-h-10 w-full">Open public profile</a>
 				</div>
 			</div>
 		</div>

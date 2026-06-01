@@ -1,10 +1,9 @@
 import { json, type RequestHandler } from '@sveltejs/kit';
-import { eq, and } from 'drizzle-orm';
 import { getDb } from '$lib/db';
 import { apiError } from '$lib/server/api-response';
 import { buildRosterExport } from '$lib/server/services/export-service';
-import { users } from '../../../../schema';
 import { checkShareRateLimit } from '$lib/server/rate-limiter';
+import { resolvePublicExportUserId } from '$lib/server/services/public-export-service';
 
 export const GET: RequestHandler = async ({ platform, params, url, getClientAddress }) => {
 	const env = platform?.env;
@@ -24,29 +23,15 @@ export const GET: RequestHandler = async ({ platform, params, url, getClientAddr
 	if (!slug) {
 		return apiError(404, 'NOT_FOUND', 'Not found');
 	}
-	
-	const user = await db
-		.select({ id: users.id })
-		.from(users)
-		.where(
-			and(
-				eq(users.publicSlug, slug),
-				eq(users.publicExport, true)
-			)
-		)
-		.get();
 
-	if (!user) {
-		// Return 404 for both unknown slugs AND disabled exports to prevent enumeration.
+	const userId = await resolvePublicExportUserId(db, slug);
+	if (!userId) {
 		return apiError(404, 'NOT_FOUND', 'Not found');
 	}
 
 	const includeUnowned = url.searchParams.get('include_unowned') === 'true';
 	const includeCharacterDetails = url.searchParams.get('include_character_details') === 'true';
-	// Enforcing 'full' scope per deferred phase constraints.
-	// If a user queries other scopes, they will just get the full roster export.
+	const exportPayload = await buildRosterExport(db, userId, includeUnowned, includeCharacterDetails);
 
-	const exportPayload = await buildRosterExport(db, user.id, includeUnowned, includeCharacterDetails);
-	
 	return json(exportPayload);
 };

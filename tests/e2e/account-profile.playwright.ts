@@ -16,7 +16,7 @@ test.describe('Account HQ Profile', () => {
 		await expect(page.getByRole('heading', { name: 'Player Profile', exact: true })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Session', exact: true })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Share Roster', exact: true })).toBeVisible();
-		await expect(page.getByText('Create a read-only public share link for external tools or friends.', { exact: true })).toBeVisible();
+		await expect(page.getByText('Create a read-only public profile that shows your roster counts, progression, and selected setup summaries. Raw AI export access remains available separately.', { exact: true })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Data Management', exact: true })).toBeVisible();
 		
 		// Progression section
@@ -66,23 +66,26 @@ test.describe('Account HQ Profile', () => {
 		await expect(page.getByText('Disabled').first()).toBeVisible();
 		await expect(page.getByText('Disabled links still keep their slug, but only enabled links resolve publicly.', { exact: true })).toBeVisible();
 		
-		const enableBtn = page.getByRole('button', { name: 'Enable Public Share' });
+		const enableBtn = page.getByRole('button', { name: 'Enable public profile' });
 		await enableBtn.click();
-		await expect(page.getByText('Public share enabled.')).toBeVisible();
+		await expect(page.getByText('Public profile enabled.')).toBeVisible();
 
-		const urlInput = page.getByLabel('Your Share URL');
+		const urlInput = page.getByLabel('Public profile URL');
 		await expect(urlInput).toBeVisible();
 		const originalUrl = await urlInput.inputValue();
+		await expect(page.getByRole('link', { name: 'Open public profile' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Copy public profile link' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'View raw export' })).toBeVisible();
 		
 		// Regenerate
 		page.on('dialog', dialog => dialog.accept());
-		await page.getByRole('button', { name: 'Regenerate Link' }).click();
-		await expect(page.getByText('Public share link regenerated.')).toBeVisible();
+		await page.getByRole('button', { name: 'Regenerate link' }).click();
+		await expect(page.getByText('Public profile link regenerated.')).toBeVisible();
 		await expect(urlInput).not.toHaveValue(originalUrl);
 		
 		// Disable
-		await page.getByRole('button', { name: 'Disable Link' }).click();
-		await expect(page.getByText('Public share disabled.')).toBeVisible();
+		await page.getByRole('button', { name: 'Disable sharing' }).click();
+		await expect(page.getByText('Public profile disabled.')).toBeVisible();
 		await expect(urlInput).toBeHidden();
 	});
 });

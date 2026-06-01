@@ -30,7 +30,9 @@
 - Optional, user-controlled.
 - 16-character alphanumeric random slug (~83 bits entropy).
 - Slug does not expose user ID or username.
-- Disabled exports return `404` — identical to unknown slug.
+- The public profile showcase at `/share/[slug]` is read-only and intentionally omits auth-sensitive data such as token hashes, PIN hashes, session IDs, and token lookup values.
+- Raw AI-ready export JSON is available separately at `/share/[slug]/json`.
+- Disabled exports return `404` — identical to unknown slug, for both the HTML profile and raw JSON endpoints.
 - Rate limited: 10 requests per IP per minute.
 
 ## Authentication Hashing

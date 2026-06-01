@@ -4,7 +4,7 @@
 
 # API Reference
 
-All endpoints return JSON and expect `application/json`.
+Most API endpoints return JSON and expect `application/json`. The public share profile at `/share/[slug]` is an HTML page; its raw JSON export lives at `/share/[slug]/json`.
 
 ## Error Responses
 
@@ -176,7 +176,10 @@ The following endpoints are retired tombstones and return `410 Gone` with `{ suc
 Returns a JSON representation of the player's account. The default payload is optimized for AI consumption and keeps the registry compact.
 
 **GET** `/share/[slug]`
-Public, unauthenticated, read-only equivalent of the roster export. Accessed via a generated 16-character slug if the user has enabled public export. Enforces the `full` scope but accepts `include_unowned` and `include_character_details` parameters. Returns 404 for unknown slugs or if public export is disabled.
+Public, unauthenticated, read-only profile showcase rendered as HTML. Accessed via a generated 16-character slug if the user has enabled public export. Returns 404 for unknown slugs or if public export is disabled.
+
+**GET** `/share/[slug]/json`
+Raw AI-ready roster export for the same public share slug. Returns the same JSON export payload used by `/api/export/roster`. Returns 404 for unknown slugs or if public export is disabled.
 
 #### Query Parameters
 
@@ -188,6 +191,8 @@ Public, unauthenticated, read-only equivalent of the roster export. Accessed via
   - `element`: Compact package for one element, including roster, team, grid, and referenced items (requires `element`).
 - **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
 - **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
+
+These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. The HTML public profile at `/share/[slug]` ignores them and always renders the share showcase.
 
 **Schema Version:** `2.0.0`
 

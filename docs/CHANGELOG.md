@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - **Toolchain Refresh**: Updated the pinned Bun package manager to `1.3.14` and Vite to `8.0.16` so the repo matches the current stable local build toolchain.
 - **Authenticated Onboarding Checklist**: Added an account setup checklist to the authenticated dashboard that guides new users through registry sync, roster tracking, grid/team setup, and export/share workflows.
 - **Onboarding Empty States**: Improved empty and first-run guidance across sync, roster, grid, team, and export pages so new users land on clearer next steps from the dashboard checklist.
+- **Wiki Proxy Route**: Added a same-origin `/api/wiki` proxy so the registry audit and wiki fetch flow can work in production without browser CORS failures.
 
 ### Changed
 
@@ -20,6 +21,7 @@ All notable changes to this project will be documented in this file.
 - **Auth UX Fixes**: Improved authenticated navigation so logged-in users are redirected away from login/register pages and see app/account CTAs on the public landing page.
 - **E2E Test Refinement**: Expanded Playwright coverage to include comprehensive guest vs. authenticated behavior, server-side redirects, Account HQ structure, and full logout flows. Organized tests into specialized files (`tests/e2e/`) and introduced shared auth helpers for better isolation.
 - **Export and Share UX**: Improved the AI export page with readiness guidance, clearer scope option copy, download and clipboard feedback, and a direct path to the public share settings on Account HQ.
+- **Public Share Showcase**: Changed public share links to render a read-only GBF profile showcase by default, with raw AI-ready JSON export available separately.
 - **Release Polish**: Aligned navigation labels, player-facing share copy, E2E assertions, and architecture notes with the current token lookup and AI-ready export flows.
 
 ## [0.4.0] - 2026-06-01

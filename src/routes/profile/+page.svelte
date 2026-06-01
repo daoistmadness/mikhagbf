@@ -236,37 +236,37 @@
 	}
 
 	async function enablePublicExport() {
-		setMutationStatus('saving', 'Enabling public share...');
+		setMutationStatus('saving', 'Enabling public profile...');
 		try {
 			const res = await fetch('/api/settings/public-export/enable', { method: 'POST' });
-			if (!res.ok) throw new Error('Failed to enable public share.');
+			if (!res.ok) throw new Error('Failed to enable public profile.');
 			publicExportStatus = await res.json() as any;
-			setMutationStatus('success', 'Public share enabled.');
+			setMutationStatus('success', 'Public profile enabled.');
 		} catch (err: any) {
 			setMutationStatus('error', err.message);
 		}
 	}
 
 	async function disablePublicExport() {
-		setMutationStatus('saving', 'Disabling public share...');
+		setMutationStatus('saving', 'Disabling public profile...');
 		try {
 			const res = await fetch('/api/settings/public-export/disable', { method: 'POST' });
-			if (!res.ok) throw new Error('Failed to disable public share.');
+			if (!res.ok) throw new Error('Failed to disable public profile.');
 			publicExportStatus = await res.json() as any;
-			setMutationStatus('success', 'Public share disabled.');
+			setMutationStatus('success', 'Public profile disabled.');
 		} catch (err: any) {
 			setMutationStatus('error', err.message);
 		}
 	}
 
 	async function regeneratePublicExport() {
-		if (!confirm('Are you sure you want to regenerate your public link? Your old link will immediately stop working.')) return;
-		setMutationStatus('saving', 'Regenerating public share link...');
+		if (!confirm('Are you sure you want to regenerate your public profile link? Your old link will immediately stop working.')) return;
+		setMutationStatus('saving', 'Regenerating public profile link...');
 		try {
 			const res = await fetch('/api/settings/public-export/regenerate', { method: 'POST' });
-			if (!res.ok) throw new Error('Failed to regenerate public share link.');
+			if (!res.ok) throw new Error('Failed to regenerate public profile link.');
 			publicExportStatus = await res.json() as any;
-			setMutationStatus('success', 'Public share link regenerated.');
+			setMutationStatus('success', 'Public profile link regenerated.');
 		} catch (err: any) {
 			setMutationStatus('error', err.message);
 		}
@@ -457,7 +457,7 @@
 						<div>
 							<h2 class="card-title text-base font-bold">Share Roster</h2>
 							<p class="text-xs text-base-content/60 leading-normal mt-1">
-								Create a read-only public share link for external tools or friends.
+								Create a read-only public profile that shows your roster counts, progression, and selected setup summaries. Raw AI export access remains available separately.
 							</p>
 						</div>
 						<div class="badge {publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm font-semibold border-none">
@@ -471,29 +471,36 @@
 					{#if publicExportStatus.enabled && publicExportStatus.url}
 						<div class="form-control mt-2">
 							<label for="public-export-url" class="label pb-1">
-								<span class="label-text font-semibold text-[10px] uppercase tracking-wider text-base-content/50">Your Share URL</span>
+								<span class="label-text font-semibold text-[10px] uppercase tracking-wider text-base-content/50">Public profile URL</span>
 							</label>
-							<div class="flex flex-col gap-2 sm:flex-row">
-								<input
-									id="public-export-url"
-									type="text"
-									readonly
-									value={publicExportStatus.url}
-									class="input input-bordered input-xs min-h-9 w-full font-mono text-xs bg-base-200/50"
-								/>
-								<button class="btn btn-primary btn-xs min-h-9 w-full px-4 sm:w-auto" onclick={() => copyToClipboard(publicExportStatus.url!)}>
-									{copied ? 'Copied!' : 'Copy'}
-								</button>
-							</div>
+							<input
+								id="public-export-url"
+								type="text"
+								readonly
+								value={publicExportStatus.url}
+								class="input input-bordered input-xs min-h-9 w-full font-mono text-xs bg-base-200/50"
+							/>
 						</div>
+
+						<div class="flex flex-col gap-2 sm:flex-row">
+							<a href={publicExportStatus.url} class="btn btn-primary btn-xs min-h-9 w-full px-4 sm:w-auto">
+								Open public profile
+							</a>
+							<button class="btn btn-outline btn-xs min-h-9 w-full px-4 sm:w-auto" onclick={() => copyToClipboard(publicExportStatus.url!)}>
+								{copied ? 'Copied!' : 'Copy public profile link'}
+							</button>
+						</div>
+						<a href={`${publicExportStatus.url}/json`} class="btn btn-ghost btn-xs min-h-9 w-full sm:w-auto">
+							View raw export
+						</a>
 					{/if}
 
 					<div class="mt-4 flex flex-col gap-2 sm:flex-row">
 						{#if publicExportStatus.enabled}
-							<button class="btn btn-outline btn-warning btn-xs min-h-9 w-full sm:flex-1" onclick={disablePublicExport}>Disable Link</button>
-							<button class="btn btn-outline btn-xs min-h-9 w-full sm:flex-1" onclick={regeneratePublicExport}>Regenerate Link</button>
+							<button class="btn btn-outline btn-warning btn-xs min-h-9 w-full sm:flex-1" onclick={disablePublicExport}>Disable sharing</button>
+							<button class="btn btn-outline btn-xs min-h-9 w-full sm:flex-1" onclick={regeneratePublicExport}>Regenerate link</button>
 						{:else}
-							<button class="btn btn-primary btn-sm min-h-10 w-full" onclick={enablePublicExport}>Enable Public Share</button>
+							<button class="btn btn-primary btn-sm min-h-10 w-full" onclick={enablePublicExport}>Enable public profile</button>
 						{/if}
 					</div>
 				</div>
