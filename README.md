@@ -33,6 +33,7 @@ The fastest way to get started is using the unified development script:
 - **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with [DaisyUI 5.x](https://daisyui.com/)
 - **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification
 - **Deployment**: [Cloudflare Pages](https://pages.cloudflare.com/)
+- **CI Deploy**: GitHub Actions publishes `main` through Cloudflare Pages using `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets
 
 ## Current Verified Baseline
 
