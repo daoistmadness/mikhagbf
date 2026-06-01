@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - **Public Landing Page**: Added a beautiful public landing page at `/landing` introducing roster tracking, grid/team planning, recurring task management, AI-ready exports, optional public sharing, and backup/restore workflows.
 - **Vite Tooling**: Added Vite development inspection and opt-in bundle analysis tooling with `bun run build:analyze`.
+- **Toolchain Refresh**: Updated the pinned Bun package manager to `1.3.14` and Vite to `8.0.16` so the repo matches the current stable local build toolchain.
 - **Authenticated Onboarding Checklist**: Added an account setup checklist to the authenticated dashboard that guides new users through registry sync, roster tracking, grid/team setup, and export/share workflows.
 - **Onboarding Empty States**: Improved empty and first-run guidance across sync, roster, grid, team, and export pages so new users land on clearer next steps from the dashboard checklist.
 
@@ -70,7 +71,7 @@ All notable changes to this project will be documented in this file.
 - **`sessions` table**: UUID session rows with `expires_at`, user cascades.
 - **Auth service** (`src/lib/server/auth.ts`): Token generation, PIN hashing, session creation, session validation with sliding refresh.
 - **API endpoints**: `POST /api/auth/register`, `POST /api/auth/set-pin`, `POST /api/auth/login`, `POST /api/auth/logout`.
-- **`hooks.server.ts`**: Route protection enforcing auth on all routes except `/welcome`, `/login`, `/share/*`, and Cloudflare health paths.
+- **`hooks.server.ts`**: Route protection enforcing auth on all routes except `/landing`, `/welcome`, `/login`, `/share/*`, and Cloudflare health paths.
 - **`/welcome` page**: Token-reveal registration flow with copy button and save checkbox.
 - **`/login` page**: Token + PIN login form with lost-token warning note.
 - **`rate_limit_counters` table**: D1-backed counter table for IP rate limiting (added in Phase 6).

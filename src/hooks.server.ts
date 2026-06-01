@@ -62,7 +62,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 
 		const redirectUrl = event.url.pathname === '/'
-			? '/welcome'
+			? '/landing'
 			: `/login${hasSession ? '?expired=1' : ''}`;
 		throw redirect(302, redirectUrl);
 	}

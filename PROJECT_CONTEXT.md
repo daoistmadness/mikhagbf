@@ -32,8 +32,8 @@ The product model is a structured database and exporter for external AI analysis
 ## Tech Stack
 
 - SvelteKit / Svelte 5
-- Bun
-- Node.js 20.19+ or 22.12+ (Required for Vite 8/Wrangler tooling)
+- Bun 1.3.14
+- Node.js 20.19+ or 22.12+ (Required for Vite 8.0.16/Wrangler tooling)
 - Cloudflare Pages
 - Cloudflare D1 / SQLite
 - Drizzle ORM
@@ -41,6 +41,7 @@ The product model is a structured database and exporter for external AI analysis
 - DaisyUI 5.x
 - Playwright
 - Bun test runner
+- Vite 8.0.16
 
 ## Data Model Summary
 

@@ -16,8 +16,8 @@ test.describe('Security Boundaries', () => {
 		
 		for (const path of privatePages) {
 			await page.goto(path);
-			// Redirects to /welcome or /login
-			expect(page.url()).toMatch(/\/(welcome|login)/);
+			// Redirects to /landing or /login
+			expect(page.url()).toMatch(/\/(landing|login)/);
 		}
 	});
 

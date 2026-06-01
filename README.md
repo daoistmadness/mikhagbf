@@ -31,6 +31,7 @@ The fastest way to get started is using the unified development script:
 - **Database**: [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite)
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
 - **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with [DaisyUI 5.x](https://daisyui.com/)
+- **Build Tooling**: [Vite](https://vite.dev/) 8.0.16
 - **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification
 - **Deployment**: [Cloudflare Pages](https://pages.cloudflare.com/)
 
@@ -52,7 +53,7 @@ As of the latest sync and onboarding milestone (v0.3.0):
 
 ## Local Development
 
-Ensure you have [Bun](https://bun.sh/) and Node.js 20.19+ or 22.12+ (required for Vite 8/Wrangler tooling) installed in your WSL environment.
+Ensure you have [Bun](https://bun.sh/) 1.3.14 and Node.js 20.19+ or 22.12+ (required for Vite 8.0.16/Wrangler tooling) installed in your WSL environment.
 
 ```bash
 # Install dependencies

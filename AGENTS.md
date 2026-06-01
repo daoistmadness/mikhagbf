@@ -28,12 +28,12 @@ This file is for coding agents working in this repository. If you are consuming 
 
 - TypeScript
 - Svelte 5 and SvelteKit
-- Bun for package management, scripts, and tests
+- Bun 1.3.14 for package management, scripts, and tests
 - Cloudflare Pages, Cloudflare D1, and Wrangler
 - Drizzle ORM and Drizzle Kit
 - Tailwind CSS 4 and DaisyUI 5
 - Playwright for end-to-end checks
-- Vite for builds and local UI development
+- Vite 8.0.16 for builds and local UI development
 - Node.js 20.19+ or 22.12+ for the Vite/Wrangler toolchain
 
 ## Repository Structure
