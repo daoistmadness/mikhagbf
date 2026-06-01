@@ -8,7 +8,7 @@ import {
 	validateSession
 } from '$lib/server/auth';
 
-const PUBLIC_PAGE_PREFIXES = ['/login', '/welcome', '/share'];
+const PUBLIC_PAGE_PREFIXES = ['/login', '/welcome', '/share', '/landing'];
 const PUBLIC_API_PATHS = new Set(['/api/auth/register', '/api/auth/set-pin', '/api/auth/login']);
 
 function isPublicPath(pathname: string) {

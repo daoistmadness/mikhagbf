@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Public Landing Page**: Added a beautiful public landing page at `/landing` introducing roster tracking, grid/team planning, recurring task management, AI-ready exports, optional public sharing, and backup/restore workflows.
+
 ## [0.4.0] - 2026-06-01
 
 ### Phase 6 — Security Hardening

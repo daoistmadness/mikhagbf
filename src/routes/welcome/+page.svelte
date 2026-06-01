@@ -176,6 +176,7 @@
 						{loading ? 'Creating...' : 'Create new account'}
 					</button>
 					<a class="btn btn-ghost w-full" href="/login">I already have a token</a>
+					<a class="btn btn-ghost btn-xs mt-2 w-full text-base-content/40 hover:text-base-content" href="/landing">Learn more about the app</a>
 				</div>
 			{/if}
 		</section>

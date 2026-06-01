@@ -118,6 +118,7 @@
 			</p>
 
 			<a class="btn btn-ghost mt-4 w-full" href="/welcome">Create a new account</a>
+			<a class="btn btn-ghost btn-xs mt-2 w-full text-base-content/40 hover:text-base-content" href="/landing">Learn more about the app</a>
 		</section>
 	</div>
 </main>
