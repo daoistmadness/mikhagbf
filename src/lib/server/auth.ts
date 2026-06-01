@@ -1,4 +1,4 @@
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, lt, isNull } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { sessions, users } from '../../../schema';
 import type { AppDb } from '$lib/db';
@@ -12,6 +12,7 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_REFRESH_THRESHOLD_MS = 29 * 24 * 60 * 60 * 1000;
 const PENDING_TTL_SECONDS = 30 * 60;
 const BCRYPT_ROUNDS = 8;
+const isDev = Boolean(import.meta.env?.DEV);
 
 export type AuthUser = {
 	id: string;
@@ -30,6 +31,13 @@ export function generateSecureNumericToken(length = TOKEN_LENGTH) {
 	return Array.from(bytes, (byte) => String(byte % 10)).join('');
 }
 
+export async function generateTokenLookup(token: string) {
+	const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+	return Array.from(new Uint8Array(buf))
+		.map((b) => b.toString(16).padStart(2, '0'))
+		.join('');
+}
+
 function nowMs() {
 	return Date.now();
 }
@@ -41,7 +49,7 @@ function sessionExpiresAt() {
 function cookieOptions(maxAge?: number) {
 	return {
 		httpOnly: true,
-		secure: true,
+		secure: !isDev,
 		sameSite: 'strict' as const,
 		path: '/',
 		...(maxAge === undefined ? {} : { maxAge })
@@ -75,12 +83,14 @@ export function isValidPin(pin: unknown): pin is string {
 export async function registerUser(db: AppDb) {
 	const token = generateSecureNumericToken();
 	const tokenHash = await bcrypt.hash(token, BCRYPT_ROUNDS);
+	const tokenLookup = await generateTokenLookup(token);
 	const userId = crypto.randomUUID();
 	const timestamp = nowMs();
 
 	await db.insert(users).values({
 		id: userId,
 		tokenHash,
+		tokenLookup,
 		pinHash: '',
 		pinSet: false,
 		createdAt: timestamp,
@@ -183,8 +193,16 @@ export async function cleanupExpiredSessions(db: AppDb) {
 	await db.delete(sessions).where(lt(sessions.expiresAt, nowMs()));
 }
 
+/**
+ * loginWithTokenAndPin attempts a fast deterministic lookup using token_lookup (SHA-256).
+ * If the user has a legacy account (no token_lookup yet), it falls back to a linear scan.
+ * Upon successful legacy login, the token_lookup is backfilled.
+ */
 export async function loginWithTokenAndPin(db: AppDb, token: string, pin: string) {
-	const candidates = await db
+	const lookupHash = await generateTokenLookup(token);
+
+	// 1. Fast path: Direct deterministic lookup
+	const fastMatch = await db
 		.select({
 			id: users.id,
 			tokenHash: users.tokenHash,
@@ -192,12 +210,36 @@ export async function loginWithTokenAndPin(db: AppDb, token: string, pin: string
 			pinSet: users.pinSet
 		})
 		.from(users)
-		.where(eq(users.pinSet, true))
+		.where(and(eq(users.pinSet, true), eq(users.tokenLookup, lookupHash)))
+		.get();
+
+	if (fastMatch) {
+		if (!(await bcrypt.compare(token, fastMatch.tokenHash))) return null;
+		if (!(await bcrypt.compare(pin, fastMatch.pinHash))) return null;
+		return createSession(db, fastMatch.id);
+	}
+
+	// 2. Slow path: Legacy linear scan fallback
+	const legacyCandidates = await db
+		.select({
+			id: users.id,
+			tokenHash: users.tokenHash,
+			pinHash: users.pinHash,
+			pinSet: users.pinSet
+		})
+		.from(users)
+		.where(and(eq(users.pinSet, true), isNull(users.tokenLookup)))
 		.all();
 
-	for (const candidate of candidates) {
+	for (const candidate of legacyCandidates) {
 		if (!(await bcrypt.compare(token, candidate.tokenHash))) continue;
 		if (!(await bcrypt.compare(pin, candidate.pinHash))) return null;
+
+		// 3. Backfill missing token_lookup on successful legacy login
+		await db.update(users)
+			.set({ tokenLookup: lookupHash, updatedAt: nowMs() })
+			.where(eq(users.id, candidate.id));
+
 		return createSession(db, candidate.id);
 	}
 

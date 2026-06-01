@@ -85,6 +85,7 @@ const nowMs = sql`(unixepoch() * 1000)`;
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
   tokenHash: text('token_hash').notNull().unique(),
+  tokenLookup: text('token_lookup').unique(),
   pinHash: text('pin_hash').notNull(),
   pinSet: integer('pin_set', { mode: 'boolean' }).notNull().default(false),
   publicSlug: text('public_slug').unique(),

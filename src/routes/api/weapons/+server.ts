@@ -65,9 +65,6 @@ export const DELETE: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
-  const body = await readJson(request);
-  const result = v.safeParse(weaponDeleteSchema, body);
-  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
-
-  return respond(await deleteWeapon(getDb(env), result.output));
+  // Security: Registry modification is restricted.
+  return apiError(403, 'FORBIDDEN', 'Registry deletion is restricted.');
 };

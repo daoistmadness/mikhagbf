@@ -24,6 +24,7 @@ All endpoints return errors in the following shape:
 |---|---|---|
 | `NOT_FOUND` | 404 | Requested resource does not exist |
 | `UNAUTHORIZED` | 401 | Missing, expired, or invalid authentication |
+| `FORBIDDEN` | 403 | Authenticated but lacks sufficient permissions |
 | `VALIDATION_ERROR` | 400 | Request body or parameters failed validation |
 | `CONFLICT` | 409 | Generic resource conflict |
 | `GRID_LINKED` | 409 | Grid deletion blocked by a linked active team |

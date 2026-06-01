@@ -8,6 +8,9 @@
 - Tokens shown once on registration — cannot be recovered if lost.
 - Sessions: 30-day expiry, sliding refresh after 24h.
 - Session cookie: `HttpOnly`, `Secure`, `SameSite=Strict`.
+- `users.token_lookup` stores `SHA-256(token)` so login can use an indexed lookup before bcrypt verification.
+- The raw token is never stored. Login still verifies the located row with bcrypt on both token and PIN.
+- `token_lookup` is nullable for legacy users during migration. Successful legacy logins backfill the lookup immediately so the account moves onto the indexed path.
 
 ## Rate Limiting
 

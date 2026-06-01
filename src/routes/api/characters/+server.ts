@@ -57,9 +57,7 @@ export const DELETE: RequestHandler = async ({ request, platform }) => {
   const env = platform?.env;
   if (!env?.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 
-  const body = await readJson(request);
-  const result = v.safeParse(characterDeleteSchema, body);
-  if (!result.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', result.issues);
-
-  return respond(await deleteCharacter(getDb(env), result.output));
+  // Security: Registry modification is restricted.
+  // Regular users should only manage their characterOwnership.
+  return apiError(403, 'FORBIDDEN', 'Registry deletion is restricted.');
 };

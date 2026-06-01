@@ -13,7 +13,7 @@ const PUBLIC_API_PATHS = new Set(['/api/auth/register', '/api/auth/set-pin', '/a
 
 function isPublicPath(pathname: string) {
 	if (PUBLIC_API_PATHS.has(pathname)) return true;
-	return PUBLIC_PAGE_PREFIXES.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+	return PUBLIC_PAGE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 function isApiPath(pathname: string) {

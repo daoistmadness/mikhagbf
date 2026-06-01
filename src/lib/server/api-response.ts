@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'GRID_LINKED'
   | 'NOT_FOUND'
   | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
   | 'VALIDATION_ERROR'
   | 'CONFLICT'
   | 'INTERNAL_ERROR'
