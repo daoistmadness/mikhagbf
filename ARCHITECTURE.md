@@ -150,6 +150,16 @@ To prepare the application for public release, a robust, decentralized security 
 - **Lazy Session & Counter Cleanup**: Instead of setting up active, external cron scheduling (which adds infrastructure complexity), expired session records and rate limit counters are lazily pruned during session creation.
 - **Isolate Performance Optimization**: The `bcryptjs` cost factor was reduced from 10 to 8 to avoid Cloudflare Workers CPU limit timeout errors on the free/paid isolate tiers, ensuring login processing times remain under ~60ms while retaining robust PIN cryptosecurity.
 
+### 3.10 Production Schema Reconciliation
+
+If a remote D1 database drifts from the repo schema, treat it as an operational recovery event rather than a routine migration:
+
+- Capture a read-only schema dump from the remote database before changing anything.
+- Compare the remote `sqlite_master` schema and `d1_migrations` journal against `schema.ts`, `migrations/`, and `migrations/meta/_journal.json`.
+- Prefer additive repairs for live data; only rebuild empty user-owned tables when a production outage has already proven they contain no rows.
+- After the repair, validate the migration path on a fresh local D1 state with `bun run db:migrate:local`, then run the standard check/build/test suite before the next deploy.
+- Keep legacy registry columns when dropping them would require a destructive rebuild of populated shared tables; defer that cleanup to a separate, deliberate migration.
+
 ## 4. Current Verified Baseline
 
 As of the latest sync and onboarding milestone (v0.3.0):

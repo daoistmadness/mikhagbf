@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Production D1 Schema Reconciliation**: Repaired the remote production D1 schema after an emergency outage, rebuilt the empty user-owned tables to the current multi-tenant layout, reconciled the migration journal, and verified registration on the live deployment.
 - **Deterministic Login Lookup**: Added `users.token_lookup` with a SHA-256 index lookup for login, preserving bcrypt verification of the token and PIN while keeping legacy null-lookup accounts compatible through one-time backfill on successful login.
 - **Account HQ Overhaul**: Refined the profile page into a clearer Account HQ with improved session, sharing, data management, progression, and roster snapshot sections.
 - **Auth UX Fixes**: Improved authenticated navigation so logged-in users are redirected away from login/register pages and see app/account CTAs on the public landing page.

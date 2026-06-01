@@ -57,5 +57,7 @@ bun run db:migrate:prod
 - `bun run lint` is an alias for `bun run check`.
 - `bun run start` delegates to `bash start-dev.sh`.
 - `./start-dev.sh up` is the preferred way to bring up the full local stack because it rebuilds and uses deterministic D1 state.
+- For a fresh local migration audit, move aside `wrangler-state` and run `bun run db:migrate:local` from a clean tree, then verify the app with `bun run check`, `bun run build`, `bun run test`, and `bun run test:e2e`.
+- After any manual production D1 repair, compare the remote `sqlite_master` schema and `d1_migrations` journal against `migrations/` and `migrations/meta/_journal.json` before shipping another deploy.
 - Production deploys are currently handled manually with Wrangler Pages deploys.
 - There is no dedicated formatting script in `package.json`.
