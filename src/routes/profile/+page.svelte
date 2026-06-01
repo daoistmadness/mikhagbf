@@ -57,6 +57,18 @@
 	let mutationMessage = $state('');
 	let statusTimer: ReturnType<typeof setTimeout> | null = null;
 
+	// Derived completion counts for badges
+	const eternalsObtained = $derived(eternalsList.filter((x: any) => x.obtained).length);
+	const evokersObtained = $derived(evokersList.filter((x: any) => x.obtained).length);
+	const sandboxUnlocked = $derived(sandboxZonesList.filter((x: any) => x.unlocked).length);
+	const proudCleared = $derived(proudQuestsList.filter((x: any) => x.cleared).length);
+
+	const isRosterEmpty = $derived(
+		(data.derived.total_owned_characters ?? 0) === 0 &&
+		(data.derived.total_owned_weapons ?? 0) === 0 &&
+		(data.derived.total_owned_summons ?? 0) === 0
+	);
+
 	function setMutationStatus(next: typeof mutationStatus, message = '') {
 		mutationStatus = next;
 		mutationMessage = message;
@@ -93,10 +105,6 @@
 		}
 	}
 
-	// Note: Auto-save blur and change handlers must extract values directly from the DOM event 
-	// (e.g., e.currentTarget.value) rather than relying on Svelte's asynchronous bound variables 
-	// (rank, default_mc_class, etc.). This ensures that in fast test environments (such as Playwright), 
-	// the latest user input is saved immediately without race conditions. Do NOT "simplify" this.
 	async function handleBlur(field: string, value: any) {
 		let processedValue = value;
 		if (field === 'rank' || field === 'master_level') {
@@ -170,7 +178,6 @@
 			}
 
 			const json = await res.json() as any;
-			// apiOk wraps responses in { data: ... }; unwrap if present.
 			const updated = json.data ?? json;
 
 			if (type === 'eternals') {
@@ -229,24 +236,24 @@
 	}
 
 	async function enablePublicExport() {
-		setMutationStatus('saving', 'Enabling public export...');
+		setMutationStatus('saving', 'Enabling public share...');
 		try {
 			const res = await fetch('/api/settings/public-export/enable', { method: 'POST' });
-			if (!res.ok) throw new Error('Failed to enable public export.');
+			if (!res.ok) throw new Error('Failed to enable public share.');
 			publicExportStatus = await res.json() as any;
-			setMutationStatus('success', 'Public export enabled.');
+			setMutationStatus('success', 'Public share enabled.');
 		} catch (err: any) {
 			setMutationStatus('error', err.message);
 		}
 	}
 
 	async function disablePublicExport() {
-		setMutationStatus('saving', 'Disabling public export...');
+		setMutationStatus('saving', 'Disabling public share...');
 		try {
 			const res = await fetch('/api/settings/public-export/disable', { method: 'POST' });
-			if (!res.ok) throw new Error('Failed to disable public export.');
+			if (!res.ok) throw new Error('Failed to disable public share.');
 			publicExportStatus = await res.json() as any;
-			setMutationStatus('success', 'Public export disabled.');
+			setMutationStatus('success', 'Public share disabled.');
 		} catch (err: any) {
 			setMutationStatus('error', err.message);
 		}
@@ -254,12 +261,12 @@
 
 	async function regeneratePublicExport() {
 		if (!confirm('Are you sure you want to regenerate your public link? Your old link will immediately stop working.')) return;
-		setMutationStatus('saving', 'Regenerating public export slug...');
+		setMutationStatus('saving', 'Regenerating public share link...');
 		try {
 			const res = await fetch('/api/settings/public-export/regenerate', { method: 'POST' });
-			if (!res.ok) throw new Error('Failed to regenerate public export slug.');
+			if (!res.ok) throw new Error('Failed to regenerate public share link.');
 			publicExportStatus = await res.json() as any;
-			setMutationStatus('success', 'Public export slug regenerated.');
+			setMutationStatus('success', 'Public share link regenerated.');
 		} catch (err: any) {
 			setMutationStatus('error', err.message);
 		}
@@ -267,17 +274,17 @@
 </script>
 
 <svelte:head>
-	<title>Profile & Account Settings | GBF Roster Manager</title>
-	<meta name="description" content="Manage your Granblue Fantasy rank, class details, active session, and review derived roster statistics for AI advice." />
+	<title>Account | Mikhagbf Roster Manager</title>
+	<meta name="description" content="Manage your player profile, account session, public sharing, backups, and GBF progression settings." />
 </svelte:head>
 
 <div class="max-w-5xl space-y-6">
-	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Profile & Account' }]} />
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Account' }]} />
 
 	<PageHeader
-		title="Profile & Account Settings"
+		title="Account"
 		category="Settings"
-		description="Configure your player rank, default Main Character class, and notes. Manage your active session, public sharing configurations, and access full backup or setup utilities. Edits are saved automatically as you work. These details feed directly into your AI export to provide contextual progression advice."
+		description="Manage your player profile, sharing, backup, and session."
 	/>
 
 	<MutationStatus state={mutationStatus} message={mutationMessage} />
@@ -302,117 +309,235 @@
 		</div>
 	</div>
 
-	<div class="grid gap-6 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-		<!-- Left Column: Profile Details & Progression -->
-		<div class="space-y-6">
-			<!-- Section 1: Account Details (Editable) -->
-			<div class="card border border-base-200 bg-base-100 shadow-sm">
-				<div class="card-body gap-5 p-5">
-					<h2 class="card-title text-base font-bold">Edit Account Details</h2>
-					<p class="text-xs text-base-content/60">Changes are automatically saved to the database on field blur or toggle change.</p>
+	<div class="grid gap-6 md:grid-cols-2">
+		<!-- Card 1: Player Profile -->
+		<div class="card border border-base-200 bg-base-100 shadow-sm">
+			<div class="card-body gap-5 p-5">
+				<div class="flex items-center justify-between">
+					<h2 class="card-title text-base font-bold">Player Profile</h2>
+					<span class="text-xl shrink-0" aria-hidden="true">👤</span>
+				</div>
+				<p class="text-xs text-base-content/60">Profile details feed directly into your AI export. Saved automatically on blur.</p>
 
-					<div class="grid gap-4 sm:grid-cols-2">
-						<div class="form-control w-full">
-							<label for="profile-rank" class="label pb-1">
-								<span class="label-text font-semibold text-sm">Rank</span>
-							</label>
-							<input
-								id="profile-rank"
-								type="number"
-								min="1"
-								class="input input-bordered min-h-11 w-full"
-								placeholder="e.g. 300"
-								bind:value={rank}
-								onblur={(e) => handleBlur('rank', e.currentTarget.value)}
-							/>
-						</div>
-
-						<div class="form-control w-full">
-							<label for="profile-master-level" class="label pb-1">
-								<span class="label-text font-semibold text-sm">Master Level</span>
-							</label>
-							<input
-								id="profile-master-level"
-								type="number"
-								min="0"
-								max="30"
-								class="input input-bordered min-h-11 w-full"
-								placeholder="e.g. 30"
-								bind:value={master_level}
-								onblur={(e) => handleBlur('master_level', e.currentTarget.value)}
-							/>
-						</div>
-					</div>
-
+				<div class="grid gap-4 sm:grid-cols-2">
 					<div class="form-control w-full">
-						<label for="profile-class" class="label pb-1">
-							<span class="label-text font-semibold text-sm">Default MC Class</span>
+						<label for="profile-rank" class="label pb-1">
+							<span class="label-text font-semibold text-xs">Rank</span>
 						</label>
 						<input
-							id="profile-class"
-							type="text"
-							maxlength="64"
-							class="input input-bordered min-h-11 w-full"
-							placeholder="e.g. Lumberjack, Relic Buster, Kengo"
-							bind:value={default_mc_class}
-							onblur={(e) => handleBlur('default_mc_class', e.currentTarget.value)}
+							id="profile-rank"
+							type="number"
+							min="1"
+							class="input input-bordered input-sm min-h-10 w-full"
+							placeholder="e.g. 300"
+							bind:value={rank}
+							onblur={(e) => handleBlur('rank', e.currentTarget.value)}
 						/>
 					</div>
 
-					<div class="form-control rounded-box border border-base-200 bg-base-200/20 p-4">
-						<label class="label cursor-pointer justify-start gap-3 p-0">
-							<input
-								id="profile-hard-mode"
-								type="checkbox"
-								checked={hard_mode_unlocked}
-								class="toggle toggle-primary toggle-sm"
-								onchange={handleCheckboxChange}
-							/>
-							<span class="label-text font-bold text-sm text-base-content">Hard Mode Unlocked</span>
+					<div class="form-control w-full">
+						<label for="profile-master-level" class="label pb-1">
+							<span class="label-text font-semibold text-xs">Master Level</span>
 						</label>
-						<p class="mt-2 text-xs leading-normal text-base-content/60">
-							Enable this to signify you have unlocked skips or pro-skips for daily hard host raids.
+						<input
+							id="profile-master-level"
+							type="number"
+							min="0"
+							max="30"
+							class="input input-bordered input-sm min-h-10 w-full"
+							placeholder="e.g. 30"
+							bind:value={master_level}
+							onblur={(e) => handleBlur('master_level', e.currentTarget.value)}
+						/>
+					</div>
+				</div>
+
+				<div class="form-control w-full">
+					<label for="profile-class" class="label pb-1">
+						<span class="label-text font-semibold text-xs">Default MC Class</span>
+					</label>
+					<input
+						id="profile-class"
+						type="text"
+						maxlength="64"
+						class="input input-bordered input-sm min-h-10 w-full"
+						placeholder="e.g. Lumberjack, Relic Buster, Kengo"
+						bind:value={default_mc_class}
+						onblur={(e) => handleBlur('default_mc_class', e.currentTarget.value)}
+					/>
+				</div>
+
+				<div class="form-control rounded-lg border border-base-200 bg-base-200/20 p-3">
+					<label class="label cursor-pointer justify-start gap-3 p-0">
+						<input
+							id="profile-hard-mode"
+							type="checkbox"
+							checked={hard_mode_unlocked}
+							class="toggle toggle-primary toggle-xs"
+							onchange={handleCheckboxChange}
+						/>
+						<span class="label-text font-bold text-xs text-base-content">Hard Mode Unlocked</span>
+					</label>
+					<p class="mt-1 text-[10px] leading-tight text-base-content/60">
+						Signify you have unlocked skips or pro-skips for daily hard host raids.
+					</p>
+				</div>
+
+				<div class="form-control w-full">
+					<label for="profile-unite-tier" class="label pb-1">
+						<span class="label-text font-semibold text-xs">Unite & Fight Tier</span>
+					</label>
+					<select
+						id="profile-unite-tier"
+						class="select select-bordered select-sm min-h-10 w-full"
+						bind:value={unite_tier}
+						onchange={(e) => saveTier(e.currentTarget.value)}
+					>
+						<option value="">— (not set)</option>
+						<option value="Tier 1">Tier 1</option>
+						<option value="Tier 2">Tier 2</option>
+						<option value="Tier 3">Tier 3</option>
+						<option value="Tier 4">Tier 4</option>
+						<option value="Nightmare">Nightmare</option>
+					</select>
+				</div>
+
+				<div class="form-control w-full">
+					<label for="profile-notes" class="label pb-1">
+						<span class="label-text font-semibold text-xs">Notes</span>
+					</label>
+					<textarea
+						id="profile-notes"
+						maxlength="500"
+						class="textarea textarea-bordered min-h-[5rem] text-sm leading-normal w-full"
+						placeholder="e.g. Main account progression focus, whale-adjacent..."
+						bind:value={notes}
+						onblur={(e) => handleBlur('notes', e.currentTarget.value)}
+					></textarea>
+				</div>
+			</div>
+		</div>
+
+		<div class="space-y-6">
+			<!-- Card 2: Session -->
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div class="flex items-start justify-between">
+						<div>
+							<h2 class="card-title text-base font-bold">Session</h2>
+							<p class="text-xs text-base-content/60 leading-normal mt-0.5">
+								Manage your current browser session.
+							</p>
+						</div>
+						<span class="text-xl shrink-0" aria-hidden="true">🔑</span>
+					</div>
+
+					<div class="rounded-lg bg-base-200/50 border border-base-300/40 p-3 mt-1">
+						<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/40">Logged in as</p>
+						<p class="text-xs font-mono text-base-content/85 truncate mt-0.5">{data.user ? data.user.id : '(Unknown)'}</p>
+					</div>
+
+					<div class="mt-2 border-t border-base-200/60 pt-4">
+						<form method="POST" action="/logout" class="w-full">
+							<button type="submit" class="btn btn-error btn-outline btn-sm w-full min-h-10">
+								Log out of browser
+							</button>
+						</form>
+						<p class="mt-2 text-[11px] text-base-content/65 text-center leading-relaxed">
+							Logout clears your browser session. Your roster data remains securely saved.
 						</p>
-					</div>
-
-					<div class="form-control w-full">
-						<label for="profile-notes" class="label pb-1">
-							<span class="label-text font-semibold text-sm">Notes</span>
-						</label>
-						<textarea
-							id="profile-notes"
-							maxlength="500"
-							class="textarea textarea-bordered min-h-[6rem] leading-normal w-full"
-							placeholder="e.g. Main account progression focus, whale-adjacent, or specific constraints..."
-							bind:value={notes}
-							onblur={(e) => handleBlur('notes', e.currentTarget.value)}
-						></textarea>
-					</div>
-
-					<div class="form-control w-full">
-						<label for="profile-unite-tier" class="label pb-1">
-							<span class="label-text font-semibold text-sm">Unite & Fight Tier</span>
-						</label>
-						<select
-							id="profile-unite-tier"
-							class="select select-bordered min-h-11 w-full"
-							bind:value={unite_tier}
-							onchange={(e) => saveTier(e.currentTarget.value)}
-						>
-							<option value="">— (not set)</option>
-							<option value="Tier 1">Tier 1</option>
-							<option value="Tier 2">Tier 2</option>
-							<option value="Tier 3">Tier 3</option>
-							<option value="Tier 4">Tier 4</option>
-							<option value="Nightmare">Nightmare</option>
-						</select>
 					</div>
 				</div>
 			</div>
 
-			<!-- Section 1B: Eternals Progression (Collapsible) -->
+			<!-- Card 3: Share Roster -->
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div class="flex items-start justify-between">
+						<div>
+							<h2 class="card-title text-base font-bold">Share Roster</h2>
+							<p class="text-xs text-base-content/60 leading-normal mt-1">
+								Create a read-only public share link for external tools or friends.
+							</p>
+						</div>
+						<div class="badge {publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} badge-sm font-semibold border-none">
+							{publicExportStatus.enabled ? 'Enabled' : 'Disabled'}
+						</div>
+					</div>
+					<p class="text-[11px] leading-relaxed text-base-content/65">
+						Disabled links still keep their slug, but only enabled links resolve publicly.
+					</p>
+
+					{#if publicExportStatus.enabled && publicExportStatus.url}
+						<div class="form-control mt-2">
+							<label for="public-export-url" class="label pb-1">
+								<span class="label-text font-semibold text-[10px] uppercase tracking-wider text-base-content/50">Your Share URL</span>
+							</label>
+							<div class="flex flex-col gap-2 sm:flex-row">
+								<input
+									id="public-export-url"
+									type="text"
+									readonly
+									value={publicExportStatus.url}
+									class="input input-bordered input-xs min-h-9 w-full font-mono text-xs bg-base-200/50"
+								/>
+								<button class="btn btn-primary btn-xs min-h-9 w-full px-4 sm:w-auto" onclick={() => copyToClipboard(publicExportStatus.url!)}>
+									{copied ? 'Copied!' : 'Copy'}
+								</button>
+							</div>
+						</div>
+					{/if}
+
+					<div class="mt-4 flex flex-col gap-2 sm:flex-row">
+						{#if publicExportStatus.enabled}
+							<button class="btn btn-outline btn-warning btn-xs min-h-9 w-full sm:flex-1" onclick={disablePublicExport}>Disable Link</button>
+							<button class="btn btn-outline btn-xs min-h-9 w-full sm:flex-1" onclick={regeneratePublicExport}>Regenerate Link</button>
+						{:else}
+							<button class="btn btn-primary btn-sm min-h-10 w-full" onclick={enablePublicExport}>Enable Public Share</button>
+						{/if}
+					</div>
+				</div>
+			</div>
+
+			<!-- Card 4: Data Management -->
+			<div class="card border border-base-200 bg-base-100 shadow-sm">
+				<div class="card-body gap-4 p-5">
+					<div class="flex items-start justify-between">
+						<div>
+							<h2 class="card-title text-base font-bold">Data Management</h2>
+							<p class="text-xs text-base-content/60 leading-normal mt-0.5">
+								Export backups or reset account data.
+							</p>
+						</div>
+						<span class="text-xl shrink-0" aria-hidden="true">🛠️</span>
+					</div>
+
+					<div class="grid gap-2 grid-cols-2 mt-2">
+						<a href="/backup" class="btn btn-outline btn-sm min-h-10">
+							💾 Backup Tools
+						</a>
+						<a href="/setup" class="btn btn-outline btn-sm min-h-10">
+							🛠️ Setup Tools
+						</a>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Progression Section -->
+	<div class="space-y-4 pt-4">
+		<div class="flex items-center gap-3">
+			<h2 class="text-lg font-bold">Progression Data</h2>
+			<div class="h-px flex-1 bg-base-200"></div>
+		</div>
+
+		<div class="space-y-3">
 			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-				<summary class="collapse-title text-sm font-semibold">Eternals Progression</summary>
+				<summary class="collapse-title text-sm font-semibold flex items-center justify-between pr-12">
+					<span>Eternals Progression</span>
+					<div class="badge badge-sm badge-outline font-normal ml-auto mr-2">{eternalsObtained} / 12</div>
+				</summary>
 				<div class="collapse-content overflow-x-auto p-4 pt-0">
 					<table class="table table-sm w-full">
 						<thead>
@@ -494,9 +619,11 @@
 				</div>
 			</details>
 
-			<!-- Section 1C: Evokers Progression (Collapsible) -->
 			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-				<summary class="collapse-title text-sm font-semibold">Evokers Progression</summary>
+				<summary class="collapse-title text-sm font-semibold flex items-center justify-between pr-12">
+					<span>Evokers Progression</span>
+					<div class="badge badge-sm badge-outline font-normal ml-auto mr-2">{evokersObtained} / 10</div>
+				</summary>
 				<div class="collapse-content overflow-x-auto p-4 pt-0">
 					<table class="table table-sm w-full">
 						<thead>
@@ -504,7 +631,7 @@
 								<th class="w-1/3">Name</th>
 								<th class="w-1/12 text-center">Obtained</th>
 								<th class="w-1/6 text-center">Uncap</th>
-								<th class="w-1/12 text-center">Domain Summon</th>
+								<th class="w-1/12 text-center">Summon</th>
 								<th class="w-1/3 text-center">Providence Keys</th>
 							</tr>
 						</thead>
@@ -563,9 +690,11 @@
 				</div>
 			</details>
 
-			<!-- Section 1D: Replicard Sandbox Zones (Collapsible) -->
 			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-				<summary class="collapse-title text-sm font-semibold">Replicard Sandbox Zones</summary>
+				<summary class="collapse-title text-sm font-semibold flex items-center justify-between pr-12">
+					<span>Replicard Sandbox Zones</span>
+					<div class="badge badge-sm badge-outline font-normal ml-auto mr-2">{sandboxUnlocked} / 6</div>
+				</summary>
 				<div class="collapse-content overflow-x-auto p-4 pt-0">
 					<table class="table table-sm w-full">
 						<thead>
@@ -621,9 +750,11 @@
 				</div>
 			</details>
 
-			<!-- Section 1E: Proud Mode Quests (Collapsible) -->
 			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
-				<summary class="collapse-title text-sm font-semibold">Proud Mode Quests</summary>
+				<summary class="collapse-title text-sm font-semibold flex items-center justify-between pr-12">
+					<span>Proud Mode Quests</span>
+					<div class="badge badge-sm badge-outline font-normal ml-auto mr-2">{proudCleared} / 6</div>
+				</summary>
 				<div class="collapse-content overflow-x-auto p-4 pt-0">
 					<table class="table table-sm w-full">
 						<thead>
@@ -653,157 +784,65 @@
 				</div>
 			</details>
 		</div>
+	</div>
 
-		<!-- Right Column: Account settings, Sharing & Snapshot -->
-		<div class="space-y-6">
-			<!-- Section 2A: Active Session & Logout -->
-			<div class="card border border-base-200 bg-base-100 shadow-sm">
-				<div class="card-body gap-4 p-5">
-					<div class="flex items-start justify-between">
-						<div>
-							<h2 class="card-title text-base font-bold">Active Session</h2>
-							<p class="text-xs text-base-content/60 leading-normal mt-0.5">
-								Manage your current browser session.
-							</p>
-						</div>
-						<span class="text-xl shrink-0" aria-hidden="true">🔑</span>
-					</div>
-
-					<div class="rounded-lg bg-base-200/50 border border-base-300/40 p-3 mt-1">
-						<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/40">Logged in as</p>
-						<p class="text-xs font-mono text-base-content/85 truncate mt-0.5">{data.user ? data.user.id : '(Unknown)'}</p>
-					</div>
-
-					<div class="mt-2 border-t border-base-200/60 pt-4 flex flex-col gap-2.5">
-						<form method="POST" action="/logout" class="w-full">
-							<button type="submit" class="btn btn-error btn-sm w-full min-h-10">
-								🚪 Log out of browser
-							</button>
-						</form>
-						<p class="text-[11px] text-base-content/65 text-center leading-relaxed">
-							Log out of this browser. Your roster data remains securely saved.
-						</p>
-					</div>
-				</div>
+	<!-- Roster Snapshot -->
+	<div class="card border border-base-200 bg-base-100 shadow-sm">
+		<div class="card-body gap-4 p-5">
+			<div class="flex items-center justify-between">
+				<h2 class="card-title text-base font-bold">Roster Snapshot</h2>
+				<span class="text-xs text-base-content/50 font-normal">Derived metrics for AI advice</span>
 			</div>
 
-			<!-- Section 2B: Public Export Link -->
-			<div class="card border border-base-200 bg-base-100 shadow-sm">
-				<div class="card-body gap-4 p-5">
-					<div class="flex items-start justify-between">
-						<div>
-							<h2 class="card-title text-base font-bold">Public Export Link</h2>
-							<p class="text-xs text-base-content/60 leading-normal mt-1">
-								Share a read-only snapshot of your roster with external tools or friends.
-							</p>
-						</div>
-						<div class="badge {publicExportStatus.enabled ? 'badge-success text-success-content' : 'badge-ghost'} font-semibold border-none">
-							{publicExportStatus.enabled ? 'Enabled' : 'Disabled'}
-						</div>
-					</div>
-
-					{#if publicExportStatus.enabled && publicExportStatus.url}
-						<div class="form-control mt-2">
-							<label for="public-export-url" class="label pb-1">
-								<span class="label-text font-semibold text-xs text-base-content/70">Your Shareable URL</span>
-							</label>
-							<div class="flex gap-2">
-								<input
-									id="public-export-url"
-									type="text"
-									readonly
-									value={publicExportStatus.url}
-									class="input input-bordered input-sm w-full font-mono text-xs bg-base-200/50"
-								/>
-								<button class="btn btn-primary btn-sm px-4" onclick={() => copyToClipboard(publicExportStatus.url!)}>
-									{copied ? 'Copied!' : 'Copy'}
-								</button>
-							</div>
-						</div>
-					{/if}
-
-					<div class="flex items-center gap-3 mt-4">
-						{#if publicExportStatus.enabled}
-							<button class="btn btn-outline btn-error btn-sm" onclick={disablePublicExport}>Disable Link</button>
-							<button class="btn btn-outline btn-sm" onclick={regeneratePublicExport}>Regenerate Slug</button>
-						{:else}
-							<button class="btn btn-primary btn-sm" onclick={enablePublicExport}>Enable Public Export</button>
-						{/if}
-					</div>
-				</div>
-			</div>
-
-			<!-- Section 2C: System Utilities -->
-			<div class="card border border-base-200 bg-base-100 shadow-sm">
-				<div class="card-body gap-4 p-5">
-					<div class="flex items-start justify-between">
-						<div>
-							<h2 class="card-title text-base font-bold">System Utilities</h2>
-							<p class="text-xs text-base-content/60 leading-normal mt-0.5">
-								Export backups or reset account data.
-							</p>
-						</div>
-						<span class="text-xl shrink-0" aria-hidden="true">🛠️</span>
-					</div>
-
-					<p class="text-xs text-base-content/70 leading-relaxed">
-						Perform localized database backups, restore complete account snapshots, or wipe current progression slates.
+			{#if isRosterEmpty}
+				<div class="bg-base-200/40 rounded-xl p-8 text-center border border-dashed border-base-300">
+					<div class="text-4xl mb-3" aria-hidden="true">📭</div>
+					<h3 class="text-lg font-bold">Your roster is currently empty</h3>
+					<p class="text-sm text-base-content/70 mt-2 max-w-sm mx-auto">
+						Start by syncing your data from the GBF Wiki to unlock full AI analysis and progression tracking.
 					</p>
-
-					<div class="grid gap-2 grid-cols-2 mt-2">
-						<a href="/backup" class="btn btn-outline btn-sm min-h-10">
-							💾 Backup Tools
-						</a>
-						<a href="/setup" class="btn btn-outline btn-sm min-h-10">
-							🛠️ Setup Tools
-						</a>
+					<div class="mt-6">
+						<a href="/sync-tool" class="btn btn-primary btn-sm px-6">Go to Sync Tool</a>
 					</div>
 				</div>
-			</div>
-
-			<!-- Section 2D: Roster Snapshot (Read-Only) -->
-			<div class="card border border-base-200 bg-base-100 shadow-sm">
-				<div class="card-body gap-4 p-5">
-					<h2 class="card-title text-base font-bold">Roster Snapshot</h2>
-					<p class="text-xs text-base-content/60 leading-normal">
-						Derived progression metrics automatically exported to your AI roster JSON.
-					</p>
-
-					<div class="divide-y divide-base-200">
-						<div class="flex items-center justify-between py-2.5">
-							<span class="text-sm font-medium text-base-content/70">Owned characters</span>
-							<span class="font-bold text-base-content tabular-nums">{formatNumber(data.derived.total_owned_characters)}</span>
-						</div>
-						<div class="flex items-center justify-between py-2.5">
-							<span class="text-sm font-medium text-base-content/70">Owned weapons</span>
-							<span class="font-bold text-base-content tabular-nums">{formatNumber(data.derived.total_owned_weapons)}</span>
-						</div>
-						<div class="flex items-center justify-between py-2.5">
-							<span class="text-sm font-medium text-base-content/70">Owned summons</span>
-							<span class="font-bold text-base-content tabular-nums">{formatNumber(data.derived.total_owned_summons)}</span>
-						</div>
-						<div class="flex items-center justify-between py-2.5">
-							<span class="text-sm font-medium text-base-content/70">Grids configured</span>
-							<span class="font-bold text-base-content tabular-nums">{formatNumber(data.derived.grids_configured)}</span>
-						</div>
-						<div class="flex items-center justify-between py-2.5">
-							<span class="text-sm font-medium text-base-content/70">Grids empty</span>
-							<span class="font-bold text-base-content tabular-nums">{formatNumber(data.derived.grids_empty)}</span>
-						</div>
-						<div class="flex items-center justify-between py-2.5">
-							<span class="text-sm font-medium text-base-content/70">Teams complete</span>
-							<span class="font-bold text-base-content tabular-nums">{formatNumber(data.derived.teams_complete)}</span>
-						</div>
-						<div class="flex items-center justify-between py-2.5">
-							<span class="text-sm font-medium text-base-content/70">Teams incomplete</span>
-							<span class="font-bold text-base-content tabular-nums">{formatNumber(data.derived.teams_incomplete)}</span>
-						</div>
+			{:else}
+				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+					<div class="p-3 bg-base-200/30 rounded-lg border border-base-200">
+						<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Characters</p>
+						<p class="text-2xl font-black tabular-nums mt-1">{formatNumber(data.derived.total_owned_characters)}</p>
 					</div>
-
-					<div class="rounded-lg bg-base-200/55 p-3 text-[11px] leading-relaxed text-base-content/65 border border-base-200">
-						<strong>Notice:</strong> Counts reflect your roster at last page load. These metrics do not live-update as you edit the settings form.
+					<div class="p-3 bg-base-200/30 rounded-lg border border-base-200">
+						<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Weapons</p>
+						<p class="text-2xl font-black tabular-nums mt-1">{formatNumber(data.derived.total_owned_weapons)}</p>
+					</div>
+					<div class="p-3 bg-base-200/30 rounded-lg border border-base-200">
+						<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Summons</p>
+						<p class="text-2xl font-black tabular-nums mt-1">{formatNumber(data.derived.total_owned_summons)}</p>
+					</div>
+					<div class="p-3 bg-base-200/30 rounded-lg border border-base-200">
+						<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Complete Teams</p>
+						<p class="text-2xl font-black tabular-nums mt-1">{formatNumber(data.derived.teams_complete)}</p>
 					</div>
 				</div>
+
+				<div class="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 mt-2">
+					<div class="text-[11px] flex items-center gap-2">
+						<span class="text-base-content/50">Grids Configured:</span>
+						<span class="font-bold">{formatNumber(data.derived.grids_configured)}</span>
+					</div>
+					<div class="text-[11px] flex items-center gap-2">
+						<span class="text-base-content/50">Grids Empty:</span>
+						<span class="font-bold">{formatNumber(data.derived.grids_empty)}</span>
+					</div>
+					<div class="text-[11px] flex items-center gap-2">
+						<span class="text-base-content/50">Teams Incomplete:</span>
+						<span class="font-bold">{formatNumber(data.derived.teams_incomplete)}</span>
+					</div>
+				</div>
+			{/if}
+
+			<div class="rounded-lg bg-base-200/55 p-3 text-[11px] leading-relaxed text-base-content/65 border border-base-200 mt-2">
+				<strong>Notice:</strong> Snapshot metrics are calculated at last page load and do not live-update as you edit progression tables.
 			</div>
 		</div>
 	</div>

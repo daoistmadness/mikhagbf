@@ -4,7 +4,7 @@
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
 	import MutationStatus from '$lib/components/MutationStatus.svelte';
 
-	export let data: PageData;
+	let { data }: { data: PageData } = $props();
 
 	type Task = {
 		frequency: 'daily' | 'weekly' | 'monthly';
@@ -32,14 +32,14 @@
 		monthly: { complete: number; total: number };
 	};
 
-	let loading = false;
-	let error: string | null = null;
-	let counts: SummaryCounts | null = null;
-	let readinessReady = false;
-	let nextFixes: ReadinessResponse['data']['nextFixes'] = [];
-	let status: 'idle' | 'saving' | 'success' | 'error' = 'idle';
-	let statusMessage = '';
-	let statusTimer: ReturnType<typeof setTimeout> | null = null;
+	let loading = $state(false);
+	let error = $state<string | null>(null);
+	let counts = $state<SummaryCounts | null>(null);
+	let readinessReady = $state(false);
+	let nextFixes = $state<ReadinessResponse['data']['nextFixes']>([]);
+	let status = $state<'idle' | 'saving' | 'success' | 'error'>('idle');
+	let statusMessage = $state('');
+	let statusTimer = $state<ReturnType<typeof setTimeout> | null>(null);
 
 	const quickActions = [
 		{ href: '/sync-tool', label: 'Sync', description: 'Refresh the catalog and local registry.' },
@@ -47,7 +47,7 @@
 		{ href: '/grids', label: 'New Grid', description: 'Open or create a grid by element.' },
 		{ href: '/roster/characters', label: 'Manage Roster', description: 'Update owned units and notes.' },
 		{ href: '/recurring-tasks', label: 'Recurring Tasks', description: 'Track daily, weekly, and monthly chores.' },
-		{ href: '/export', label: 'Raw Export', description: 'Build an AI-ready roster payload.' }
+		{ href: '/export', label: 'AI-ready Export', description: 'Build an AI-ready roster payload.' }
 	];
 
 	function setStatus(next: typeof status, message = '') {
@@ -82,12 +82,90 @@
 		};
 	}
 
-	$: if (data) {
+	const onboardingSteps = $derived.by(() => {
+		const registrySynced =
+			(data.registryCharactersTotal ?? 0) > 0 &&
+			(data.registryWeaponsTotal ?? 0) > 0 &&
+			(data.registrySummonsTotal ?? 0) > 0;
+		const ownedCharacters = (counts?.characters ?? 0) > 0;
+		const ownedCopies = (counts?.weapons ?? 0) > 0 || (counts?.summons ?? 0) > 0;
+		const hasGrid = (counts?.grids ?? 0) > 0;
+		const hasTeam = (counts?.teams ?? 0) > 0;
+
+		return [
+			{
+				label: 'Account created',
+				description: 'Your authenticated account is ready to store roster data.',
+				complete: true,
+				href: '/profile',
+				action: 'Open account'
+			},
+			{
+				label: 'Token + PIN saved',
+				description: 'Login credentials are already set after authentication.',
+				complete: true,
+				href: '/profile',
+				action: 'Review profile'
+			},
+			{
+				label: 'Sync wiki registry',
+				description: 'Populate the shared GBF Wiki registry for characters, weapons, and summons.',
+				complete: registrySynced,
+				href: '/sync-tool',
+				action: 'Go to Sync Tool'
+			},
+			{
+				label: 'Mark owned characters',
+				description: 'Mark the characters you actually own so exports stay accurate.',
+				complete: ownedCharacters,
+				href: '/roster/characters',
+				action: 'Manage roster'
+			},
+			{
+				label: 'Add weapon/summon copies',
+				description: 'Record weapon and summon copy states before building grids.',
+				complete: ownedCopies,
+				href: '/roster/weapons',
+				secondaryHref: '/roster/summons',
+				action: 'Add weapon copies',
+				secondaryAction: 'Add summon copies'
+			},
+			{
+				label: 'Build first grid',
+				description: 'Create a grid so teams and readiness checks have something to evaluate.',
+				complete: hasGrid,
+				href: '/grids',
+				action: 'Build grid'
+			},
+			{
+				label: 'Create first team',
+				description: 'Link a grid and assign characters to create a complete team.',
+				complete: hasTeam,
+				href: '/teams',
+				action: 'Create team'
+			},
+			{
+				label: 'Export or share roster',
+				description: 'Generate an AI-ready export or manage your public share link.',
+				complete: false,
+				href: '/export',
+				secondaryHref: '/profile',
+				action: 'Export roster',
+				secondaryAction: 'Share roster'
+			}
+		];
+	});
+
+	const onboardingCompleteCount = $derived(onboardingSteps.filter((step) => step.complete).length);
+	const onboardingIncompleteCount = $derived(onboardingSteps.length - onboardingCompleteCount);
+	const showOnboardingHint = $derived(onboardingIncompleteCount > onboardingCompleteCount);
+
+	$effect(() => {
 		counts = calculateCounts(data);
 		readinessReady = Boolean(data.readiness?.aiExportReady);
 		nextFixes = data.readiness?.nextFixes ?? [];
 		error = data.error || null;
-	}
+	});
 
 	async function loadDashboard() {
 		loading = true;
@@ -134,6 +212,51 @@
 
 	<MutationStatus state={status} message={statusMessage} />
 
+	<section class="card border border-base-200 bg-base-100 shadow-sm">
+		<div class="card-body gap-4 p-5">
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h2 class="card-title text-lg">Account setup</h2>
+					<p class="text-sm text-base-content/60">Follow these steps to turn a fresh account into an AI-ready GBF roster.</p>
+				</div>
+				<span class="badge badge-primary badge-sm">{onboardingCompleteCount}/{onboardingSteps.length} complete</span>
+			</div>
+
+			{#if showOnboardingHint}
+				<div class="alert alert-info items-start" role="note">
+					<div>
+						<p class="font-semibold">Start by syncing the GBF Wiki registry. After that, you can mark owned characters, weapons, and summons.</p>
+					</div>
+				</div>
+			{/if}
+
+			<ol class="grid gap-3 md:grid-cols-2">
+				{#each onboardingSteps as step, index (step.label)}
+					<li class={`rounded-box border p-4 transition-colors ${step.complete ? 'border-success/20 bg-success/10' : 'border-base-200 bg-base-200/20'}`}>
+						<div class="flex items-start justify-between gap-3">
+							<div class="flex min-w-0 items-start gap-3">
+								<span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">{index + 1}</span>
+								<div class="min-w-0">
+									<div class="flex flex-wrap items-center gap-2">
+										<h3 class="font-semibold text-base-content">{step.label}</h3>
+										<span class="badge badge-sm {step.complete ? 'badge-success' : 'badge-outline'}">{step.complete ? 'Done' : 'Pending'}</span>
+									</div>
+									<p class="mt-1 text-sm leading-5 text-base-content/70">{step.description}</p>
+								</div>
+							</div>
+						</div>
+						<div class="mt-4 flex flex-wrap gap-2">
+							<a href={step.href} class="btn btn-primary btn-sm min-h-9">{step.action}</a>
+							{#if step.secondaryHref}
+								<a href={step.secondaryHref} class="btn btn-outline btn-sm min-h-9">{step.secondaryAction}</a>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ol>
+		</div>
+	</section>
+
 	{#if counts && counts.characters === 0 && counts.weapons === 0 && counts.summons === 0}
 		<section class="card bg-base-100 border border-base-200 shadow-sm">
 			<div class="card-body p-8 gap-6 items-center text-center max-w-2xl mx-auto">
@@ -164,86 +287,13 @@
 			</div>
 		</section>
 	{:else}
-		<!-- Onboarding Quick-Start Guide -->
-		<section class="card bg-base-100 border border-base-200 shadow-sm overflow-hidden">
-		<div class="card-body p-5 gap-4">
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<h2 class="card-title text-base sm:text-lg flex items-center gap-2">
-					<svg class="h-5 w-5 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
-					</svg>
-					Quick-Start Onboarding Guide
-				</h2>
-				<span class="badge badge-primary badge-sm">Getting Started</span>
-			</div>
-			
-			<p class="text-sm text-base-content/75 leading-relaxed">
-				Follow the 4-step ideal workflow below to populate your inventory, check database completeness, and start generating tactical full-auto plans with AI:
-			</p>
-
-			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-1">
-				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
-					<div>
-						<div class="flex items-center gap-2">
-							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">1</span>
-							<p class="font-bold text-sm text-base-content">Sync Catalog</p>
-						</div>
-						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
-							Populate characters, weapons, and summons registries directly from the GBF Wiki Cargo databases via secure client-side fetch.
-						</p>
-					</div>
-					<a href="/sync-tool" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Go to Sync Tool →</a>
-				</div>
-
-				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
-					<div>
-						<div class="flex items-center gap-2">
-							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">2</span>
-							<p class="font-bold text-sm text-base-content">Mark Roster</p>
-						</div>
-						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
-							Browse through characters, weapons, and summons to check the boxes for items you own, ensuring exact copy star stages.
-						</p>
-					</div>
-					<a href="/roster/characters" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Manage Roster →</a>
-				</div>
-
-				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
-					<div>
-						<div class="flex items-center gap-2">
-							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">3</span>
-							<p class="font-bold text-sm text-base-content">Assemble Grids</p>
-						</div>
-						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
-							Build dedicated weapon grids and frontline teams. Leverage the Readiness engine to resolve mismatch errors or missing links.
-						</p>
-					</div>
-					<a href="/grids" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Manage Grids →</a>
-				</div>
-
-				<div class="rounded-box border border-base-200 bg-base-200/20 p-4 flex flex-col justify-between h-full hover:border-primary/50 transition-colors">
-					<div>
-						<div class="flex items-center gap-2">
-							<span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">4</span>
-							<p class="font-bold text-sm text-base-content">AI Advisor</p>
-						</div>
-						<p class="mt-2 text-xs leading-relaxed text-base-content/65">
-							Select a tactical question, generate a context-aware prompt, and paste it into your preferred AI for instant roster advice.
-						</p>
-					</div>
-					<a href="/advisor" class="btn btn-xs btn-outline btn-primary mt-4 min-h-8 w-fit self-start font-bold">Go to Advisor →</a>
-				</div>
-			</div>
-		</div>
-	</section>
-
 	{#if error}
 		<div class="alert alert-error items-start shadow-sm" role="alert">
 			<div>
 				<p class="font-bold">Dashboard could not refresh.</p>
 				<p class="text-sm">{error}</p>
 			</div>
-			<button class="btn btn-outline btn-sm" on:click={loadDashboard}>Retry</button>
+			<button class="btn btn-outline btn-sm" onclick={loadDashboard}>Retry</button>
 		</div>
 	{/if}
 

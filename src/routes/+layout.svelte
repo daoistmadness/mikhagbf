@@ -45,14 +45,14 @@
 			label: 'Data',
 			links: [
 				{ href: '/sync-tool', label: 'Sync Wiki Data' },
-				{ href: '/backup', label: 'Database Backup' }
+				{ href: '/backup', label: 'Backup / Restore' }
 			]
 		},
 		{
 			label: 'AI',
 			links: [
 				{ href: '/advisor', label: 'AI Advisor' },
-				{ href: '/export', label: 'Raw Export' }
+				{ href: '/export', label: 'AI-ready Export' }
 			]
 		}
 	];

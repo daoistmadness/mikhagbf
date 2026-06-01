@@ -1,4 +1,8 @@
 <script lang="ts">
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+
 	const features = [
 		{
 			emoji: '👥',
@@ -74,8 +78,13 @@
 					<span class="text-xl font-bold tracking-tight text-primary">🌌 GBF Roster Manager</span>
 				</div>
 				<div class="flex items-center gap-3">
-					<a href="/login" class="btn btn-ghost btn-sm px-4">Log in</a>
-					<a href="/welcome" class="btn btn-primary btn-sm px-4 font-semibold">Get Started</a>
+					{#if data.user}
+						<a href="/profile" class="btn btn-ghost btn-sm px-4">Account</a>
+						<a href="/" class="btn btn-primary btn-sm px-4 font-semibold">Open App</a>
+					{:else}
+						<a href="/login" class="btn btn-ghost btn-sm px-4">Log in</a>
+						<a href="/welcome" class="btn btn-primary btn-sm px-4 font-semibold">Get Started</a>
+					{/if}
 				</div>
 			</div>
 		</div>
@@ -94,12 +103,21 @@
 				Manage your roster, plan weapon grids, build element teams, automate daily chores, and export high-density JSON custom-fit for advanced AI advice.
 			</p>
 			<div class="flex flex-col sm:flex-row justify-center items-center gap-4 pt-4">
-				<a href="/welcome" class="btn btn-primary btn-md min-h-11 w-full sm:w-auto px-8 font-bold text-base shadow-lg shadow-primary/20">
-					Create Free Account
-				</a>
-				<a href="/login" class="btn btn-outline btn-secondary btn-md min-h-11 w-full sm:w-auto px-8 font-semibold text-base">
-					I already have a token
-				</a>
+				{#if data.user}
+					<a href="/" class="btn btn-primary btn-md min-h-11 w-full sm:w-auto px-8 font-bold text-base shadow-lg shadow-primary/20">
+						Open Dashboard
+					</a>
+					<a href="/profile" class="btn btn-outline btn-secondary btn-md min-h-11 w-full sm:w-auto px-8 font-semibold text-base">
+						Manage Account
+					</a>
+				{:else}
+					<a href="/welcome" class="btn btn-primary btn-md min-h-11 w-full sm:w-auto px-8 font-bold text-base shadow-lg shadow-primary/20">
+						Create Free Account
+					</a>
+					<a href="/login" class="btn btn-outline btn-secondary btn-md min-h-11 w-full sm:w-auto px-8 font-semibold text-base">
+						I already have a token
+					</a>
+				{/if}
 			</div>
 		</div>
 	</section>
@@ -196,12 +214,21 @@
 				Create a private, localized account today. Back up your grids and characters, track your routines, and get optimal AI advices.
 			</p>
 			<div class="flex flex-col sm:flex-row justify-center items-center gap-3 pt-3">
-				<a href="/welcome" class="btn btn-primary btn-md min-h-11 px-8 font-bold w-full sm:w-auto shadow-lg shadow-primary/20">
-					Create Free Account
-				</a>
-				<a href="/login" class="btn btn-outline btn-secondary btn-md min-h-11 px-8 font-semibold w-full sm:w-auto">
-					Log in to Account
-				</a>
+				{#if data.user}
+					<a href="/" class="btn btn-primary btn-md min-h-11 px-8 font-bold w-full sm:w-auto shadow-lg shadow-primary/20">
+						Open Dashboard
+					</a>
+					<a href="/profile" class="btn btn-outline btn-secondary btn-md min-h-11 px-8 font-semibold w-full sm:w-auto">
+						Manage Account
+					</a>
+				{:else}
+					<a href="/welcome" class="btn btn-primary btn-md min-h-11 px-8 font-bold w-full sm:w-auto shadow-lg shadow-primary/20">
+						Create Free Account
+					</a>
+					<a href="/login" class="btn btn-outline btn-secondary btn-md min-h-11 px-8 font-semibold w-full sm:w-auto">
+						Log in to Account
+					</a>
+				{/if}
 			</div>
 		</div>
 	</section>
