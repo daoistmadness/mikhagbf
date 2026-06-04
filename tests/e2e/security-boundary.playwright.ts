@@ -12,13 +12,23 @@ test.describe('Security Boundaries', () => {
 	test('unauthenticated users are redirected from private pages', async ({ page }) => {
 		await page.context().clearCookies();
 		
-		const privatePages = ['/', '/profile', '/grids', '/teams', '/readiness', '/recurring-tasks'];
+		const privatePages = ['/', '/profile', '/backup', '/grids', '/teams', '/readiness', '/recurring-tasks'];
 		
 		for (const path of privatePages) {
 			await page.goto(path);
 			// Redirects to /landing or /login
 			expect(page.url()).toMatch(/\/(landing|login)/);
 		}
+	});
+
+	test('sitemap and robots are publicly accessible', async ({ page }) => {
+		await page.context().clearCookies();
+
+		await page.goto('/sitemap.xml');
+		await expect(page).not.toHaveURL(/\/login/);
+
+		await page.goto('/robots.txt');
+		await expect(page).not.toHaveURL(/\/login/);
 	});
 
 	test('unauthenticated users get 401 from private APIs', async ({ request }) => {

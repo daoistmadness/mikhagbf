@@ -5,23 +5,20 @@
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 </script>
 
-<div class="min-h-screen bg-base-100 text-base-content flex flex-col">
-	<!-- Public Header -->
-	<header class="border-b border-base-300 bg-base-100 sticky top-0 z-50 backdrop-blur-md bg-opacity-95">
+<div class="min-h-screen overflow-x-clip bg-neutral text-neutral-content selection:bg-warning selection:text-warning-content flex flex-col">
+	<header class="border-b border-neutral-content/10">
 		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-			<!-- Top thin bar -->
-			<div class="py-2 text-[0.7rem] uppercase tracking-[0.25em] text-base-content/60 sm:flex sm:items-center sm:justify-between border-b border-base-200">
+			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/55 sm:flex sm:items-center sm:justify-between border-b border-neutral-content/10">
 				<p>Privacy-First GBF Planning Hub</p>
-				<p>No Personal Identifiers • Private Database Isolation</p>
+				<p>Public library • Crawlable guides • Structured exports</p>
 			</div>
-			<!-- Brand header -->
-			<div class="flex items-center justify-between gap-4 py-4">
+			<div class="flex items-center justify-between gap-4 border-t border-neutral-content/10 py-5">
 				<a href="/landing" class="flex flex-col min-w-0 hover:opacity-80 transition-opacity">
-					<p class="font-mono text-xs uppercase tracking-[0.2em] text-primary">🌌 GBF Roster Manager</p>
-					<h2 class="text-sm font-semibold text-base-content/80 mt-0.5">Planning & Progression Guides</h2>
+					<p class="font-mono text-xs uppercase tracking-[0.28em] text-warning">🌌 GBF Roster Manager</p>
+					<p class="mt-1 text-sm text-neutral-content/72">Planning & Progression Guides</p>
 				</a>
 				<nav class="flex items-center gap-3">
-					<a href="/gbf" class="btn btn-ghost btn-sm">Library</a>
+					<a href="/gbf" class="btn btn-primary btn-sm" aria-current="page">Library</a>
 					{#if data.user}
 						<a href="/" class="btn btn-primary btn-sm">Dashboard</a>
 					{:else}
@@ -33,40 +30,25 @@
 		</div>
 	</header>
 
-	<!-- Main Content Area -->
 	<main class="flex-grow">
 		{@render children?.()}
 	</main>
 
-	<!-- Public Footer -->
-	<footer class="bg-base-200 border-t border-base-300 py-10">
+	<footer class="bg-neutral py-8">
 		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-			<div class="grid gap-8 md:grid-cols-3">
-				<div>
-					<p class="font-mono text-xs uppercase tracking-[0.2em] text-primary mb-3">🌌 GBF Roster Manager</p>
-					<p class="text-sm text-base-content/70 leading-relaxed">
-						A privacy-first Granblue Fantasy account planner. Track characters, weapons, summons, grids, teams, and recurring chores without sacrificing your data privacy.
-					</p>
+			<div class="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/70 sm:p-6 space-y-4">
+				<div class="flex flex-wrap gap-x-6 gap-y-2 text-xs font-mono uppercase tracking-[0.15em] border-b border-neutral-content/10 pb-4">
+					<a href="/gbf" class="text-warning hover:underline">Planning Library</a>
+					<a href="/gbf/roster-planner" class="text-neutral-content/78 hover:underline">Roster Planner</a>
+					<a href="/gbf/weapon-grid-planner" class="text-neutral-content/78 hover:underline">Grid Planner</a>
+					<a href="/gbf/team-planner" class="text-neutral-content/78 hover:underline">Team Planner</a>
+					<a href="/gbf/ai-roster-analysis-export" class="text-neutral-content/78 hover:underline">AI Export</a>
 				</div>
 				<div>
-					<p class="text-xs font-bold uppercase tracking-wider text-base-content/50 mb-3">Planning Resources</p>
-					<ul class="space-y-2 text-sm">
-						<li><a href="/gbf/roster-planner" class="hover:text-primary transition-colors">Roster Planner</a></li>
-						<li><a href="/gbf/weapon-grid-planner" class="hover:text-primary transition-colors">Weapon Grid Planner</a></li>
-						<li><a href="/gbf/team-planner" class="hover:text-primary transition-colors">Team Planner</a></li>
-						<li><a href="/gbf/ai-roster-analysis-export" class="hover:text-primary transition-colors">Structured AI Export</a></li>
-					</ul>
+					<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">Colophon</p>
+					<p class="mt-3">© 2026 GBF Roster Manager. Built with privacy and high performance in mind.</p>
+					<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/58">Private roster planning. Structured exports. Built for long-term GBF optimization.</p>
 				</div>
-				<div>
-					<p class="text-xs font-bold uppercase tracking-wider text-base-content/50 mb-3">Privacy & Control</p>
-					<p class="text-sm text-base-content/70 leading-relaxed">
-						No email required. Authenticate using a secure 20-digit token and PIN. Roster planners can be used manually, while the application provides a secure, structured workspace.
-					</p>
-				</div>
-			</div>
-			<div class="border-t border-base-300 mt-8 pt-6 text-center text-xs text-base-content/50">
-				<p>© 2026 Mikhagbf Roster Manager. Built with privacy and operational clarity in mind.</p>
-				<p class="mt-1 font-mono tracking-wide text-base-content/40">Private Roster Planning • Structured Exports • Granblue Fantasy Optimization</p>
 			</div>
 		</div>
 	</footer>

@@ -84,26 +84,26 @@
 	<meta name="twitter:description" content="Explore our Granblue Fantasy planning resource library. Learn about private roster planning, weapon grid duplicate checks, team configurations, and structured AI roster analysis exports." />
 </svelte:head>
 
-<div class="mx-auto max-w-5xl py-12 px-4 sm:px-6 lg:px-8 space-y-12">
+<div class="mx-auto max-w-5xl px-4 pb-12 pt-14 space-y-12 sm:px-6 sm:pt-16 lg:px-8 lg:pt-20">
 	<!-- Hero Section -->
-	<section class="text-center space-y-4 max-w-3xl mx-auto">
+	<section class="mx-auto max-w-3xl space-y-4 text-center">
 		<div class="inline-flex items-center gap-2">
 			<span class="badge badge-primary badge-outline font-mono text-[0.65rem] uppercase tracking-wider">Planning Resources</span>
-			<span class="text-xs text-base-content/50 uppercase tracking-widest">• Library Hub</span>
+			<span class="text-xs uppercase tracking-widest text-base-content/65">• Library Hub</span>
 		</div>
 		<h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">
 			Granblue Fantasy Planning Library
 		</h1>
-		<p class="text-lg text-base-content/70 leading-relaxed">
+		<p class="text-lg leading-relaxed text-base-content/76">
 			A curated collection of operational manuals detailing roster, grid, and team planning best practices. Mikhagbf Roster Manager is a privacy-first workspace designed to automate your setups without exposing account details.
 		</p>
 	</section>
 
 	<!-- Privacy Promise Alert Banner -->
-	<section class="alert alert-info border border-base-300 bg-base-200/50 shadow-sm rounded-lg flex flex-col md:flex-row items-start gap-4 p-5">
+	<section class="alert alert-info border border-info/20 bg-info/10 shadow-sm rounded-box flex flex-col items-start gap-4 p-5 md:flex-row">
 		<div class="flex-grow space-y-1">
-			<h3 class="font-bold text-base">Privacy-First Policy</h3>
-			<p class="text-sm text-base-content/70 leading-relaxed">
+			<h3 class="text-base font-bold text-info-content">Privacy-First Policy</h3>
+			<p class="text-sm leading-relaxed text-info-content/82">
 				Unlike traditional tools, Mikhagbf Roster Manager does not collect your email, username, or game account credentials. All roster data is stored in completely isolated database partitions and accessed via a private Token + PIN flow.
 			</p>
 		</div>
@@ -113,7 +113,7 @@
 	<section class="space-y-6">
 		<div class="border-b border-base-300 pb-2">
 			<h2 class="text-2xl font-extrabold tracking-tight">1. Core Planning Guides</h2>
-			<p class="text-sm text-base-content/65">Learn the structural foundations of roster, grid, and team management.</p>
+			<p class="text-sm text-base-content/72">Learn the structural foundations of roster, grid, and team management.</p>
 		</div>
 		<div class="grid gap-6 md:grid-cols-3">
 			{#each planningGuides as card (card.slug)}
@@ -124,12 +124,12 @@
 					<div class="card-body p-6 gap-3 flex flex-col justify-between h-full">
 						<div class="space-y-2">
 							<div class="flex items-center justify-between">
-								<span class="badge badge-sm badge-outline border-base-300 font-medium text-base-content/70">{card.badge}</span>
+								<span class="badge badge-sm badge-outline border-base-300 font-medium text-base-content/75">{card.badge}</span>
 							</div>
 							<h3 class="card-title text-base font-bold text-base-content">
 								{card.title}
 							</h3>
-							<p class="text-xs text-base-content/70 leading-relaxed">
+							<p class="text-sm leading-relaxed text-base-content/76">
 								{card.description}
 							</p>
 						</div>
@@ -144,7 +144,7 @@
 	<section class="space-y-6">
 		<div class="border-b border-base-300 pb-2">
 			<h2 class="text-2xl font-extrabold tracking-tight">2. Workflows & Checklists</h2>
-			<p class="text-sm text-base-content/65">Optimize your daily gaming schedules and prepare for competitive team events.</p>
+			<p class="text-sm text-base-content/72">Optimize your daily gaming schedules and prepare for competitive team events.</p>
 		</div>
 		<div class="grid gap-6 md:grid-cols-2">
 			{#each workflowsAndChecklists as card (card.slug)}
@@ -155,12 +155,12 @@
 					<div class="card-body p-6 gap-3 flex flex-col justify-between h-full">
 						<div class="space-y-2">
 							<div class="flex items-center justify-between">
-								<span class="badge badge-sm badge-outline border-base-300 font-medium text-base-content/70">{card.badge}</span>
+								<span class="badge badge-sm badge-outline border-base-300 font-medium text-base-content/75">{card.badge}</span>
 							</div>
 							<h3 class="card-title text-base font-bold text-base-content">
 								{card.title}
 							</h3>
-							<p class="text-xs text-base-content/70 leading-relaxed">
+							<p class="text-sm leading-relaxed text-base-content/76">
 								{card.description}
 							</p>
 						</div>
@@ -175,7 +175,7 @@
 	<section class="space-y-6">
 		<div class="border-b border-base-300 pb-2">
 			<h2 class="text-2xl font-extrabold tracking-tight">3. Manual Planning Templates</h2>
-			<p class="text-sm text-base-content/65">Copyable document formats to plan grids and party setups in text archives.</p>
+			<p class="text-sm text-base-content/72">Copyable document formats to plan grids and party setups in text archives.</p>
 		</div>
 		<div class="grid gap-6 md:grid-cols-2">
 			{#each planningTemplates as card (card.slug)}
@@ -186,12 +186,12 @@
 					<div class="card-body p-6 gap-3 flex flex-col justify-between h-full">
 						<div class="space-y-2">
 							<div class="flex items-center justify-between">
-								<span class="badge badge-sm badge-outline border-base-300 font-medium text-base-content/70">{card.badge}</span>
+								<span class="badge badge-sm badge-outline border-base-300 font-medium text-base-content/75">{card.badge}</span>
 							</div>
 							<h3 class="card-title text-base font-bold text-base-content">
 								{card.title}
 							</h3>
-							<p class="text-xs text-base-content/70 leading-relaxed">
+							<p class="text-sm leading-relaxed text-base-content/76">
 								{card.description}
 							</p>
 						</div>
@@ -206,7 +206,7 @@
 	<section class="card border border-base-300 bg-base-200 p-8 text-center rounded-lg space-y-6 max-w-3xl mx-auto shadow-sm">
 		<div class="space-y-3">
 			<h2 class="text-2xl font-bold">Ready to Start Planning Your Account?</h2>
-			<p class="text-sm text-base-content/70 max-w-xl mx-auto leading-relaxed">
+			<p class="mx-auto max-w-xl text-sm leading-relaxed text-base-content/76">
 				Spin up a private roster manager partition in seconds. Keep your characters, weapon copies, and active grid keys validated automatically.
 			</p>
 		</div>

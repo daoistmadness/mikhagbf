@@ -21,6 +21,10 @@ Load only the sub-skill relevant to the current task:
 - Route handler / API         → skills/api-conventions.md
 - Auth / session / user       → skills/auth-session.md
 - Backup / export / public    → skills/backup-export.md
+- Cloudflare Platform / D1    → .agents/skills/cloudflare/SKILL.md
+- Cloudflare Agents SDK      → .agents/skills/agents-sdk/SKILL.md
+- Cloudflare Wrangler        → .agents/skills/wrangler/SKILL.md
+
 
 ## Agent Workflow (New Policy — not enforced in codebase)
 spec → confirm → implement → verify

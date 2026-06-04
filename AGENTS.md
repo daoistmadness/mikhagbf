@@ -128,9 +128,9 @@ Do not do these without explicit permission:
 
 ## Decision Memory
 
-- `SKILL.md` and `skills/` are the source of truth for stack patterns,
-  coding conventions, and known pitfalls. Load the relevant sub-skill
-  before writing any code.
+- `SKILL.md`, `skills/`, and `.agents/skills/` (containing official Cloudflare skills: `cloudflare`, `agents-sdk`, `wrangler`, etc.) are the sources of truth for stack patterns, coding conventions, and known pitfalls. Load the relevant sub-skill before writing any code.
+- This agent uses registered Cloudflare MCP servers (defined in `mcp_config.json`: `cloudflare`, `cloudflare-docs`, `cloudflare-bindings`, `cloudflare-builds`, `cloudflare-observability`) for platform operations, docs retrieval, and build/deploy actions.
+
 - `specs/` contains feature specs. Write a spec and wait for confirmation
   before implementing new features.
 - `MEMORY.md` is the concise durable decision log for this repo.

@@ -13,6 +13,16 @@ test.describe('Public Pages', () => {
 		await expect(page.getByRole('link', { name: 'I already have a token' }).first()).toBeVisible();
 	});
 
+	test('/gbf loads publicly and shows the library hub', async ({ page }) => {
+		await page.context().clearCookies();
+		await page.goto('/gbf');
+
+		await expect(page).toHaveURL(/\/gbf$/);
+		await expect(page.getByRole('heading', { name: 'Granblue Fantasy Planning Library', exact: true })).toBeVisible();
+		await expect(page.locator('a[href="/gbf/roster-planner"]')).toBeVisible();
+		await expect(page.locator('a[href="/gbf/weapon-grid-planner"]')).toBeVisible();
+	});
+
 	test('/login loads publicly and shows the login form', async ({ page }) => {
 		await page.context().clearCookies();
 		await page.goto('/login');
@@ -28,5 +38,40 @@ test.describe('Public Pages', () => {
 		
 		await expect(page.getByRole('heading', { name: 'Create account', exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Create new account' })).toBeVisible();
+	});
+
+	test('/gbf/weapon-grid-planner loads publicly and shows the guide', async ({ page }) => {
+		await page.context().clearCookies();
+		await page.goto('/gbf/weapon-grid-planner');
+
+		await expect(page).toHaveURL(/\/gbf\/weapon-grid-planner$/);
+		await expect(page.getByRole('heading', { name: 'Granblue Fantasy Weapon Grid Planner', exact: true })).toBeVisible();
+	});
+
+	test('/gbf/invalid-slug returns 404', async ({ request }) => {
+		const response = await request.get('/gbf/invalid-slug', { maxRedirects: 0 });
+		expect(response.status()).toBe(404);
+	});
+
+	test('/sitemap.xml loads publicly and returns sitemap XML', async ({ request }) => {
+		const response = await request.get('/sitemap.xml', { maxRedirects: 0 });
+		expect(response.status()).toBe(200);
+		expect(response.headers()['content-type']).toContain('xml');
+
+		const body = await response.text();
+		expect(body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+		expect(body).toContain('/gbf');
+		expect(body).not.toContain('Login | Mikhagbf Roster Manager');
+	});
+
+	test('/robots.txt loads publicly and returns robots rules', async ({ request }) => {
+		const response = await request.get('/robots.txt', { maxRedirects: 0 });
+		expect(response.status()).toBe(200);
+		expect(response.headers()['content-type']).toContain('text/plain');
+
+		const body = await response.text();
+		expect(body).toContain('User-agent: *');
+		expect(body).toContain('Sitemap:');
+		expect(body).not.toContain('Login | Mikhagbf Roster Manager');
 	});
 });

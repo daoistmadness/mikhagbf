@@ -15,6 +15,8 @@ All notable changes to this project will be documented in this file.
 
 ### Internal
 
+- Fixed the auth hook allowlist so `/sitemap.xml` and `/robots.txt` are publicly readable by search engines instead of redirecting through login.
+- Fixed the auth hook allowlist so the public `/gbf` planning library and its detail pages render for anonymous visitors instead of redirecting to `/login`.
 - Added skills/ system (drizzle-d1, api-conventions, auth-session, backup-export) for agent context management
 - Added specs/ directory for spec-driven workflow
 - Redesigned /landing with Hallmark skill (Map/Diagram macrostructure,
