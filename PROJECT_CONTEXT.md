@@ -9,7 +9,7 @@ Before making any changes, run the following prompt to gather full project conte
 > Before we begin any work on mikhagbf-roster-manager, gather and share the following
 > context with me. Do not start editing anything yet.
 >
-> 1. Read and output the full contents of `PROJECT_CONTEXT.md`.
+> 1. Read and output the full contents of `PROJECT_CONTEXT.md` and `SKILL.md`.
 > 2. Read and output the Drizzle schema file (likely `schema.ts`). If multiple schema
 >    files exist, list all paths and output each one.
 > 3. Read and output `.env.example`, or list env vars from `wrangler.toml` if no
@@ -42,6 +42,15 @@ The product model is a structured database and exporter for external AI analysis
 - Playwright
 - Bun test runner
 - Vite 8.0.16
+
+## Agent Tooling (added 2026-06-04)
+- `SKILL.md` — prepended with stack header and skill loading order; existing execution skills preserved
+- `skills/SKILL_TEMPLATE.md` — template for future skill generation
+- `skills/drizzle-d1.md` — Drizzle ORM, D1 migrations, userId scoping
+- `skills/api-conventions.md` — apiOk/apiError, ErrorCode, parseJsonBody
+- `skills/auth-session.md` — token+PIN flow, bcrypt, session lifecycle
+- `skills/backup-export.md` — backup v7, export builders, public share
+- `specs/` — spec-driven workflow directory (see specs/README.md)
 
 ## Data Model Summary
 
@@ -176,6 +185,7 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 - Same-origin GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`, with wiki fetches proxied through the app to avoid browser CORS failures.
 - AI roster export via `/api/export/roster` (full or per-scope).
 - **Public share export** via `/share/[slug]` — optional, user-controlled, unauthenticated endpoint.
+- **Public pSEO Resources Hub** at `/gbf` — public SEO-optimized planning resource library containing detail manuals (`/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`) to support search engine discoverability.
 - Conservative omen simulation helpers under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`.
 - Client-side material planning helpers under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`.
 - Full database backup and destructive restore via `/backup` and `/api/backup/*`.
@@ -470,17 +480,19 @@ See `CHANGELOG.md` for full version history.
 ## Future Agent Instructions
 
 1. Read `PROJECT_CONTEXT.md` first.
-2. Read `AGENTS.md`, `COMMANDS.md`, `CONVENTIONS.md`, and `docs/UI_ENGINEERING_GUIDELINES.md` for coding workflow and repo rules.
-3. Inspect relevant source files before editing.
-4. Preserve API, schema, and export compatibility.
-5. Preserve Highlander opt-in behavior.
-6. Preserve Mainhand distinction from normal grid weapon slots.
-7. Use DaisyUI semantic theme classes.
-8. Ensure accessibility basics on all UI changes.
-9. Add `<title>` and metadata for meaningful routes.
-10. Add or update tests for behavior changes.
-11. Run the relevant verification commands.
-12. Return a concise summary of files changed, behavior changed, tests, and verification results.
+2. Read `SKILL.md` and load the relevant sub-skill for your task
+   (see SKILL.md for the loading order map).
+3. Read `AGENTS.md`, `COMMANDS.md`, `CONVENTIONS.md`, and `docs/UI_ENGINEERING_GUIDELINES.md` for coding workflow and repo rules.
+4. Inspect relevant source files before editing.
+5. Preserve API, schema, and export compatibility.
+6. Preserve Highlander opt-in behavior.
+7. Preserve Mainhand distinction from normal grid weapon slots.
+8. Use DaisyUI semantic theme classes.
+9. Ensure accessibility basics on all UI changes.
+10. Add `<title>` and metadata for meaningful routes.
+11. Add or update tests for behavior changes.
+12. Run the relevant verification commands.
+13. Return a concise summary of files changed, behavior changed, tests, and verification results.
 
 ## Preferred Completion Format
 

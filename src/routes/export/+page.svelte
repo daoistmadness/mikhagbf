@@ -554,8 +554,8 @@
 </script>
 
 <svelte:head>
-	<title>AI Export & Prompt Builder | GBF Roster Manager</title>
-	<meta name="description" content="Generate an AI-ready roster export, copy a prompt for external analysis, and keep backup/restore separate." />
+	<title>Structured Roster Export | GBF Roster Manager</title>
+	<meta name="description" content="Export structured Granblue Fantasy roster data for external AI analysis and keep backup or restore workflows separate." />
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-6 text-base-content">
@@ -563,11 +563,11 @@
 	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Export' }]} />
 
 	<PageHeader
-		title="Export and prompt builder"
+		title="Structured roster export"
 		category="Export"
-		description="Generate an AI-ready roster export for external analysis. Backup and restore live on a separate page."
+		description="Export structured roster data for external AI analysis. Backup and restore live on a separate page."
 	>
-		<span slot="metadata" class="badge badge-info badge-sm">AI-first workflow</span>
+		<span slot="metadata" class="badge badge-info badge-sm">External analysis</span>
 	</PageHeader>
 
 	<div class="card border border-base-200 bg-base-100 shadow-sm">

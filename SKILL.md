@@ -1,3 +1,44 @@
+---
+name: project-root
+description: >
+  Read before any task in this repo. Covers stack, file layout,
+  agent workflow, and which sub-skills to load. Detailed execution
+  patterns for schema, API, export, backup, and test changes follow
+  below.
+---
+
+## Stack / Context
+- SvelteKit + Svelte 5 on Cloudflare Pages
+- Cloudflare D1 + Drizzle ORM
+  - migrations/   ← production migration history (authoritative)
+  - drizzle/      ← generated Drizzle output
+- Token + PIN auth via bcryptjs, auth_session, pending_auth_user
+- User ID: always locals.user.id — never from request body
+
+## Skill Loading Order
+Load only the sub-skill relevant to the current task:
+- Schema / query / migration  → skills/drizzle-d1.md
+- Route handler / API         → skills/api-conventions.md
+- Auth / session / user       → skills/auth-session.md
+- Backup / export / public    → skills/backup-export.md
+
+## Agent Workflow (New Policy — not enforced in codebase)
+spec → confirm → implement → verify
+Write a spec under specs/ and wait for confirmation before
+implementing any new feature.
+
+## Constraints
+- [ ] locals.user.id for all user-scoped queries — never request body
+- [ ] Update PROJECT_CONTEXT.md and DESIGN.md after every feature
+- [ ] Never change test skip baseline without explicit instruction
+- [ ] migrations/ is authoritative; inspect drizzle/ output before applying
+- [ ] Use rem units for font sizes — no hardcoded px typography values
+
+---
+<!-- Token budget: under 500 tokens for this header block -->
+<!-- Last updated: 2026-06-04 -->
+<!-- Applies to: mikhagbf -->
+
 # SKILL.md — Execution Patterns for AI Coding Agents
 
 This document captures reusable execution patterns for common change types in this codebase.

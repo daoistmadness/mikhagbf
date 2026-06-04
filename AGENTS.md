@@ -49,6 +49,8 @@ This file is for coding agents working in this repository. If you are consuming 
 - `start-dev.sh` is the deterministic dev launcher for the local stack.
 - `wrangler.toml` defines the Cloudflare Pages/D1 bindings.
 - `.svelte-kit/`, `.wrangler/`, `playwright-report/`, `test-results/`, and `wrangler-state/` are generated or local-state directories and should not be edited casually.
+- `skills/` contains agent sub-skills for drizzle, API, auth, and backup patterns.
+- `specs/` contains feature specs for the spec-driven workflow.
 
 ## Common Commands
 
@@ -102,11 +104,12 @@ No dedicated formatting script is defined in `package.json`; match the surroundi
 
 ## Agent Workflow
 
-1. Read the relevant docs and source files first.
-2. Make the smallest safe change.
-3. Update or add tests when behavior changes.
-4. Run the most relevant verification command.
-5. Summarize files changed, reasoning, and verification results.
+1. Read `SKILL.md` first, then load the relevant sub-skill for the task.
+2. Read the relevant docs and source files.
+3. Make the smallest safe change.
+4. Update or add tests when behavior changes.
+5. Run the most relevant verification command.
+6. Summarize files changed, reasoning, and verification results.
 
 ## Boundaries
 
@@ -125,6 +128,11 @@ Do not do these without explicit permission:
 
 ## Decision Memory
 
+- `SKILL.md` and `skills/` are the source of truth for stack patterns,
+  coding conventions, and known pitfalls. Load the relevant sub-skill
+  before writing any code.
+- `specs/` contains feature specs. Write a spec and wait for confirmation
+  before implementing new features.
 - `MEMORY.md` is the concise durable decision log for this repo.
 - `PROJECT_CONTEXT.md` is the compact onboarding and maintenance pack.
 - `ARCHITECTURE.md` records the system design and historical implementation choices.

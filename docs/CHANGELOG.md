@@ -6,6 +6,22 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Phase 1 pSEO Content System**: Added public Granblue Fantasy planning resource hub at `/gbf` and four detail manuals (`/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`) with unique metadata, intro copy, FAQ accordions, and related links.
+- **Search Engine Configuration**: Configured `robots.txt` to allow `/gbf` crawling and updated `sitemap.xml` to list all five public resources.
+- **Landing Navigation**: Integrated crawlable navigation links to `/gbf` in the `/landing` footer.
+
+### Internal
+
+- Added skills/ system (drizzle-d1, api-conventions, auth-session, backup-export) for agent context management
+- Added specs/ directory for spec-driven workflow
+- Redesigned /landing with Hallmark skill (Map/Diagram macrostructure,
+  Midnight-adjacent navy/gold theme, Tier-A CSS enrichment)
+- Extended same macrostructure and token system to /login
+- daisyUI 5 visual refactor: replaced hardcoded px font sizes with rem
+  units in DESIGN.md, aligned +layout.svelte to semantic tokens only
+
+### Added
+
 - **Public Landing Page**: Added a beautiful public landing page at `/landing` introducing roster tracking, grid/team planning, recurring task management, AI-ready exports, optional public sharing, and backup/restore workflows.
 - **Vite Tooling**: Added Vite development inspection and opt-in bundle analysis tooling with `bun run build:analyze`.
 - **Toolchain Refresh**: Updated the pinned Bun package manager to `1.3.14` and Vite to `8.0.16` so the repo matches the current stable local build toolchain.

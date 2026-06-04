@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { getDb } from '$lib/db';
+import { buildCanonicalUrl } from '$lib/site';
 import { buildRosterExport } from '$lib/server/services/export-service';
 import { buildPublicExportUrl, resolvePublicExportUserId } from '$lib/server/services/public-export-service';
 import type { PageServerLoad } from './$types';
@@ -69,6 +70,7 @@ export const load: PageServerLoad = async (event) => {
 	const exportPayload = await buildRosterExport(db, userId, false, false);
 	const publicShareUrl = buildPublicExportUrl(event.url.origin, slug);
 	const rawExportUrl = publicShareUrl ? `${publicShareUrl}/json` : null;
+	const canonicalUrl = buildCanonicalUrl(`/share/${slug}`, event.url.origin);
 
 	const profile = exportPayload.profile;
 	const summary = exportPayload.summary;
@@ -96,6 +98,7 @@ export const load: PageServerLoad = async (event) => {
 			slug,
 			url: publicShareUrl,
 			rawExportUrl,
+			canonicalUrl,
 			enabled: true,
 			readOnly: true
 		},

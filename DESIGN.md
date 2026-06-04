@@ -30,55 +30,55 @@ colors:
 typography:
   display-lg:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "32px"
+    fontSize: "2rem"
     fontWeight: 700
     lineHeight: 1.15
     letterSpacing: "-0.01em"
   display-md:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "24px"
+    fontSize: "1.5rem"
     fontWeight: 700
     lineHeight: 1.25
     letterSpacing: "-0.005em"
   title-lg:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "20px"
+    fontSize: "1.25rem"
     fontWeight: 700
     lineHeight: 1.3
     letterSpacing: "0"
   title-md:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "18px"
+    fontSize: "1.125rem"
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: "0"
   title-sm:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "16px"
+    fontSize: "1rem"
     fontWeight: 600
     lineHeight: 1.4
     letterSpacing: "0"
   body-md:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "16px"
+    fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.55
     letterSpacing: "0"
   body-sm:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "14px"
+    fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: "0"
   caption:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "12px"
+    fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.4
     letterSpacing: "0.01em"
   label:
     fontFamily: "system-ui, sans-serif"
-    fontSize: "12px"
+    fontSize: "0.75rem"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "0.04em"
@@ -214,15 +214,15 @@ Use the system sans-serif stack. Do not import branded or licensed game fonts.
 
 | Token | Size | Weight | Use |
 |---|---:|---:|---|
-| `{typography.display-lg}` | 32px | 700 | Dashboard/page hero titles |
-| `{typography.display-md}` | 24px | 700 | Page titles |
-| `{typography.title-lg}` | 20px | 700 | Section titles |
-| `{typography.title-md}` | 18px | 600 | Card titles |
-| `{typography.title-sm}` | 16px | 600 | Form group titles |
-| `{typography.body-md}` | 16px | 400 | Default body and form text |
-| `{typography.body-sm}` | 14px | 400 | Table cells, metadata, helper text |
-| `{typography.caption}` | 12px | 400 | Secondary labels and timestamps |
-| `{typography.label}` | 12px | 600 | Badges, field labels, compact nav |
+| `{typography.display-lg}` | 2rem | 700 | Dashboard/page hero titles |
+| `{typography.display-md}` | 1.5rem | 700 | Page titles |
+| `{typography.title-lg}` | 1.25rem | 700 | Section titles |
+| `{typography.title-md}` | 1.125rem | 600 | Card titles |
+| `{typography.title-sm}` | 1rem | 600 | Form group titles |
+| `{typography.body-md}` | 1rem | 400 | Default body and form text |
+| `{typography.body-sm}` | 0.875rem | 400 | Table cells, metadata, helper text |
+| `{typography.caption}` | 0.75rem | 400 | Secondary labels and timestamps |
+| `{typography.label}` | 0.75rem | 600 | Badges, field labels, compact nav |
 
 ### Principles
 

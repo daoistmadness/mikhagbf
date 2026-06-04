@@ -153,17 +153,17 @@
 </script>
 
 <svelte:head>
-	<title>AI Advisor | GBF Roster Manager</title>
-	<meta name="description" content="Generate expert tactical AI prompts using your Granblue Fantasy roster data. Get team builds, grid reviews, and raid strategies." />
+	<title>External AI Prompt Builder | GBF Roster Manager</title>
+	<meta name="description" content="Build structured prompts from your Granblue Fantasy roster data for external AI analysis, grid review, and team planning." />
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 text-base-content pb-12">
-	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'AI Advisor' }]} />
+	<Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Prompt Builder' }]} />
 
 	<PageHeader
-		title="AI Roster Advisor"
-		category="AI Tools"
-		description="Wrap your compressed roster data in domain-aware expert templates to consult external AI bots like Claude, ChatGPT, or Gemini."
+		title="External AI prompt builder"
+		category="Analysis Tools"
+		description="Wrap your roster data in domain-aware prompt templates for external AI analysis, team review, and long-term account planning."
 	>
 		<span slot="metadata" class="badge badge-primary badge-sm">Theorycrafting</span>
 	</PageHeader>

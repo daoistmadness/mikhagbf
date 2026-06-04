@@ -87,6 +87,16 @@
 		name="description"
 		content="Read-only public GBF profile showcase shared from Mikhagbf Roster Manager."
 	/>
+	<link rel="canonical" href={data.share.canonicalUrl} />
+	<meta name="robots" content="noindex,follow,max-image-preview:large" />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Mikhagbf Roster Manager" />
+	<meta property="og:title" content="Shared GBF Profile | Mikhagbf Roster Manager" />
+	<meta property="og:description" content="Read-only public GBF profile showcase shared from Mikhagbf Roster Manager." />
+	<meta property="og:url" content={data.share.canonicalUrl} />
+	<meta name="twitter:card" content="summary" />
+	<meta name="twitter:title" content="Shared GBF Profile | Mikhagbf Roster Manager" />
+	<meta name="twitter:description" content="Read-only public GBF profile showcase shared from Mikhagbf Roster Manager." />
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 py-6 px-4 sm:py-8 text-base-content">

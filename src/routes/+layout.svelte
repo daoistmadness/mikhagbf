@@ -49,10 +49,10 @@
 			]
 		},
 		{
-			label: 'AI',
+			label: 'Analysis',
 			links: [
-				{ href: '/advisor', label: 'AI Advisor' },
-				{ href: '/export', label: 'AI-ready Export' }
+				{ href: '/advisor', label: 'Prompt Builder' },
+				{ href: '/export', label: 'Structured Export' }
 			]
 		}
 	];
@@ -81,7 +81,7 @@
 	}
 
 	function isAuthShell(pathname: string) {
-		return pathname === '/login' || pathname === '/welcome' || pathname === '/landing' || pathname.startsWith('/share/');
+		return pathname === '/login' || pathname === '/welcome' || pathname === '/landing' || pathname.startsWith('/share/') || pathname.startsWith('/gbf');
 	}
 
 	const bottomNav = [
@@ -89,7 +89,7 @@
 		{ href: '/roster/characters', label: 'Roster' },
 		{ href: '/grids', label: 'Grids' },
 		{ href: '/recurring-tasks', label: 'Tasks' },
-		{ href: '/advisor', label: 'Advisor' }
+		{ href: '/advisor', label: 'Prompts' }
 	];
 </script>
 
@@ -148,7 +148,7 @@
 				<nav class="space-y-5 px-3 py-4">
 					{#each navGroups as group (group.label)}
 						<div>
-							<p class="px-3 text-[11px] font-bold uppercase tracking-wide text-base-content/40">{group.label}</p>
+							<p class="px-3 text-[0.6875rem] font-bold uppercase tracking-wide text-base-content/40">{group.label}</p>
 							<div class="mt-1 space-y-1">
 								{#each group.links as link (link.href)}
 									{#if group.label === 'Dashboard' && link.href === '/'}
@@ -186,7 +186,7 @@
 								</div>
 							</div>
 							<div class="min-w-0">
-								<p class="text-[10px] font-bold uppercase tracking-wider text-base-content/40 leading-none">Active Account</p>
+								<p class="text-[0.625rem] font-bold uppercase tracking-wider text-base-content/40 leading-none">Active Account</p>
 								<p class="text-xs font-mono text-base-content/70 truncate mt-1">ID: {data.user.id.slice(0, 8)}</p>
 							</div>
 						</div>
