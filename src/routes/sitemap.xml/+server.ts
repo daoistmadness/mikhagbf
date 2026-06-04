@@ -9,7 +9,12 @@ const PUBLIC_ROUTES = [
 	'/gbf/roster-planner',
 	'/gbf/weapon-grid-planner',
 	'/gbf/team-planner',
-	'/gbf/ai-roster-analysis-export'
+	'/gbf/ai-roster-analysis-export',
+	'/gbf/daily-weekly-checklist',
+	'/gbf/unite-and-fight-planner',
+	'/gbf/account-progression-tracker',
+	'/gbf/grid-notes-template',
+	'/gbf/team-notes-template'
 ] as const;
 
 export const GET: RequestHandler = async ({ url }) => {

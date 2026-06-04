@@ -174,5 +174,200 @@ export const gbfPages: Record<string, GBFPage> = {
 				answer: 'You can go to the Export page inside your account dashboard, select your desired export scope (such as Full or Element-specific), and click to copy the JSON text or download it as a file.'
 			}
 		]
+	},
+	'daily-weekly-checklist': {
+		slug: 'daily-weekly-checklist',
+		title: 'GBF Daily & Weekly Checklist | Recurring Task Organizer',
+		metaDescription: 'Plan and organize your recurring daily, weekly, and monthly Granblue Fantasy tasks. Standardize your host routine and chore lists for long-term progression.',
+		h1: 'Granblue Fantasy Daily & Weekly Task Checklist',
+		intro: 'Granblue Fantasy features numerous daily hosts, weekly raids, and monthly resets that drive weapon uncaps and material gathering. Keeping these tasks organized in a structured checklist prevents progression loss and helps optimize your gaming schedule.',
+		sections: [
+			{
+				title: 'The Challenge of Recurring Tasks',
+				content: 'With dozen of daily raid limits, weekly pendant caps, and monthly shop resets, it is easy to lose track of what has been hosted or skipped. Forgetting recurring runs slows down weapon uncaps and limits your stockpile of critical progression materials.'
+			},
+			{
+				title: 'Structuring Your Daily Routine',
+				content: 'An effective daily schedule groups tasks by priority. For example, players often separate high-priority hosts (like daily Omega Skirmishes or specific uncap materials) from optional secondary hosts. Standardizing this list allows you to run through daily clears efficiently.'
+			},
+			{
+				title: 'Weekly Skips and Monthly Shop Resets',
+				content: 'Beyond daily tasks, weekly targets include capping Renown/Prestige pendants or executing raid skips to save time. Monthly resets typically focus on shop exchanges (such as buying half-elixirs or steel bricks). Incorporating these tasks into a broader planner ensures no reset passes uncompleted.'
+			},
+			{
+				title: 'Rank-Based Customizations',
+				content: 'A generic checklist becomes cluttered as your account progresses. Lower-rank raids become trivial or obsolete once you reach late-game targets. A planning structure should allow you to disable templates you no longer need and highlight high-priority raids matching your rank.'
+			}
+		],
+		faq: [
+			{
+				question: 'Does this checklist update automatically when I complete tasks in-game?',
+				answer: 'No. To ensure absolute account privacy, this checklist does not hook into game servers. Completed tasks are tracked manually or via the private user dashboard.'
+			},
+			{
+				question: 'What are the most important daily tasks for new players?',
+				answer: 'Typically, hosting daily Omega (Magna) raids for weapons and clearing hard skirmishes for gold and materials. The checklist helps you focus on what fits your rank.'
+			},
+			{
+				question: 'Can I write custom tasks and prioritize them?',
+				answer: 'Yes, you can plan custom chores (such as farming a specific weapon) and set priorities to suit your immediate goals.'
+			}
+		]
+	},
+	'unite-and-fight-planner': {
+		slug: 'unite-and-fight-planner',
+		title: 'GBF Unite and Fight Prep Planner | Event Readiness Checklist',
+		metaDescription: 'Plan your weapon grids, character setups, and team configurations for the next Unite and Fight event. Organize your preparation workflow privately.',
+		h1: 'Granblue Fantasy Unite & Fight Preparation Planner',
+		intro: 'Unite and Fight (Guild War) is a major team-based event in Granblue Fantasy. Preparing your account for the event—evaluating grids, documenting team setups, and running backup exports—ensures your setups are verified and ready for intense raid battles.',
+		sections: [
+			{
+				title: 'Evergreen Preparation Workflow',
+				content: 'Preparing for Unite and Fight follows a reliable routine: auditing character options for the target element, verifying weapon grids, and testing party compositions. Gathering this information early highlights upgrade gaps before the battles begin.'
+			},
+			{
+				title: 'Documenting Grids and Keys',
+				content: ' Guild War bosses demand different setups for Burst (one-turn kills) and high-difficulty Full Auto runs. Structuring grids for both scenarios allows you to document which Dark Opus or Ultima keys are required, ensuring quick switches between grids.'
+			},
+			{
+				title: 'Team Synergies and Role Assignments',
+				content: 'Assigning character positions requires planning active frontline roles and backline supports (like Evokers or passive stat buffers). Planning these configurations alongside Main Character sub-skills prevents assembly mistakes under time constraints.'
+			},
+			{
+				title: 'Roster Data Backups for Event Safety',
+				content: 'With major roster shifts occurring before and during the event, keeping a complete account backup is critical. Exporting your setups as portable JSON files guarantees that you preserve your strategy notes and can review them in external analysis tools.'
+			}
+		],
+		faq: [
+			{
+				question: 'Does this planner tell me which element or boss is next?',
+				answer: 'No. Because element rotations change, this guide is evergreen. It provides the layout structure to plan for any element you choose.'
+			},
+			{
+				question: 'Does the app recommend the meta setups for Guild War?',
+				answer: 'No, the app is a planning workspace. It does not make meta claims or recommend character combinations.'
+			},
+			{
+				question: 'Can I export my event prep configurations?',
+				answer: 'Yes. You can export your planned team and grid setups as structured JSON to review them in external AI systems or keep them as local text backups.'
+			}
+		]
+	},
+	'account-progression-tracker': {
+		slug: 'account-progression-tracker',
+		title: 'GBF Account Progression Tracker | Long-Term Account Audits',
+		metaDescription: 'Track your long-term Granblue Fantasy progression: roster coverage, weapon copies, summon transcendence, active grids, and custom progression notes.',
+		h1: 'Granblue Fantasy Account Progression Tracker',
+		intro: 'Granblue Fantasy is a game of incremental progression spanning months or years. Tracking your long-term progress—owned units, uncap states, grids configured, and clearing records (Eternals/Evokers)—helps you visualize account value and plan your next farming targets.',
+		sections: [
+			{
+				title: 'Visualizing Account Milestones',
+				content: 'Tracking milestones (such as recruited Eternals, Evoker domains, and proud quest clears) maps your overall progress. Documenting these achievements provides a long-term progression timeline for your account.'
+			},
+			{
+				title: 'Copy-State Inventory Audits',
+				content: 'Because your storage holds numerous unmapped weapon copies and summons, separating canonical wiki records from your actual inventory count is essential. Auditing uncap stars and awakening levels tracks your actual power state.'
+			},
+			{
+				title: 'Saved Grid and Team Evolution',
+				content: 'As new weapons and characters release, your old setups shift. Keeping history notes on older grids and teams allows you to review how your builds have evolved, making it easier to revert to stable setups if needed.'
+			},
+			{
+				title: 'Documenting Progression Goals',
+				content: 'Progression is driven by setting specific targets, such as accumulating materials for an Eternal transcendence or farming a specific weapon drop. Adding personal strategy notes keeps your focus aligned with immediate progression goals.'
+			}
+		],
+		faq: [
+			{
+				question: 'Does this tracker evaluate my account value in money or tier lists?',
+				answer: 'No. It is an operational tracker for organization and planning, not a valuation tool.'
+			},
+			{
+				question: 'How does the tracker handle custom progression notes?',
+				answer: 'You can attach unique text notes to any weapon copy, summon, or general account profile to remember your upgrade plans.'
+			},
+			{
+				question: 'Can I run automated readiness checks on my progress?',
+				answer: 'Yes. You can audit grid readiness to quickly view which weapon slots or character slots are incomplete or mismatched in element.'
+			}
+		]
+	},
+	'grid-notes-template': {
+		slug: 'grid-notes-template',
+		title: 'GBF Grid Notes Template | Weapon & Summon Layout Blueprint',
+		metaDescription: 'Use this practical manual planning template to document your weapon grids, mainhands, extra slots, summon configurations, and Highlander check lists.',
+		h1: 'GBF Weapon Grid & Summon Planning Template',
+		intro: 'When designing a new weapon grid in Granblue Fantasy, documenting the purpose and layout of each slot is key. Below is a practical manual template you can use on paper, in text files, or in your private digital workspace to plan grids structurally.',
+		sections: [
+			{
+				title: 'Manual Grid Blueprint Structure',
+				content: 'Use this copyable template to document your grid configurations manually in a notepad or spreadsheet:\n\n```text\n--- GBF GRID BLUEPRINT ---\nGrid Name: [e.g. Wind Magna Burst]\nElement:   [Fire/Water/Earth/Wind/Light/Dark]\nCategory:  [FA/Manual/Burst/OTK]\n\n[WEAPONS]\n- Mainhand: [Weapon Name, Stars, Trans Level, Awakening, Keys]\n- Slot 1:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 2:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 3:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 4:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 5:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 6:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 7:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 8:   [Weapon Name, Stars, Trans Level, Keys]\n- Slot 9:   [Weapon Name, Stars, Trans Level, Keys]\n\n[EXTRA SLOTS] (Replicard/Revans)\n- Extra 1:  [Weapon Name, Stars, Trans Level]\n- Extra 2:  [Weapon Name, Stars, Trans Level]\n- Extra 3:  [Weapon Name, Stars, Trans Level]\n\n[SUMMONS]\n- Main:     [Summon Name, Stars, Trans Level]\n- Friend:   [Summon Name, Stars]\n- Sub 1:    [Summon Name, Stars, Trans Level]\n- Sub 2:    [Summon Name, Stars]\n- Sub 3:    [Summon Name, Stars]\n- Sub 4:    [Summon Name, Stars]\n- Sub Aura 1: [Summon Name, Stars]\n- Sub Aura 2: [Summon Name, Stars]\n\n[CHECKS]\n- Highlander Enabled: [Yes/No]\n- Grid Strategy Notes: [Describe raid targets, turn limits, etc.]\n---------------------------\n```'
+			},
+			{
+				title: 'Mainhand and Basic Weapons Separation',
+				content: 'A standard planning template keeps the Mainhand weapon distinct from the basic grid slots. The Mainhand governs the MC\'s ougi skills and class requirements, while the basic slots provide raw grid skills. Keeping them separate prevents equipping errors.'
+			},
+			{
+				title: 'Documenting Extra Slots and Summons',
+				content: 'Advanced battle zones unlock extra slots for your grid. Your template should include dedicated entries for extra weapons and categorize sub-summons separate from sub-auras (which do not provide stat modifiers but activate passive skills).'
+			},
+			{
+				title: 'Highlander Validation Checklists',
+				content: 'When planning a grid that relies on singleton weapon skills (Highlander), your planning checklist must audit slots 1-9 and extra slots to verify that no weapon name is repeated. The Mainhand slot is excluded from this validation step.'
+			}
+		],
+		faq: [
+			{
+				question: 'How do I use this template manually?',
+				answer: 'You can copy the raw markdown structure provided on this page and paste it into any text editor or spreadsheet to organize your ideas.'
+			},
+			{
+				question: 'How does the app automate this template?',
+				answer: 'Mikhagbf Roster Manager turns this text blueprint into an interactive grid builder, automatically checking for weapon duplicates and verifying slots.'
+			},
+			{
+				question: 'Why is the Mainhand separated from basic slots in the template?',
+				answer: 'The Mainhand weapon defines your Main Character\'s charge attack effects and class weapon profile, behaving differently from regular grid weapons.'
+			}
+		]
+	},
+	'team-notes-template': {
+		slug: 'team-notes-template',
+		title: 'GBF Team Notes Template | Character Roles & MC Setup Guide',
+		metaDescription: 'Use this practical team notes planning template to organize your character positions, MC classes, sub-skills, essential units, and raid strategies.',
+		h1: 'GBF Team Composition & Setup Blueprint Template',
+		intro: 'Successful party layouts in Granblue Fantasy combine character skills and MC classes to handle raid triggers. This manual planning blueprint helps you document front/backline positioning, MC sub-skills, and key combat roles.',
+		sections: [
+			{
+				title: 'Manual Team Blueprint Structure',
+				content: 'Use this copyable template to document your party configurations manually in a notepad or spreadsheet:\n\n```text\n--- GBF TEAM BLUEPRINT ---\nTeam Name:   [e.g. Fire Mugen Full Auto]\nElement:     [Fire/Water/Earth/Wind/Light/Dark]\nLinked Grid: [Name of associated weapon grid]\nTeam Type:   [FA/Manual/Burst/OTK]\n\n[MAIN CHARACTER]\n- Class:      [e.g. Relic Buster]\n- Skill 1:    [e.g. Tactical Shield]\n- Skill 2:    [e.g. Limit Burst]\n- Skill 3:    [e.g. Armor Break]\n- MH Note:    [e.g. Mainhand weapon behavior notes]\n- MC Notes:   [e.g. Class mastery level or sub-class options]\n\n[CHARACTERS]\n- Slot 1 (Front): [Character Name, Role: Standard/Sacrifice/Swap, Essential: Yes/No]\n- Slot 2 (Front): [Character Name, Role, Essential]\n- Slot 3 (Front): [Character Name, Role, Essential]\n- Slot 4 (Front): [Character Name, Role, Essential]\n- Slot 5 (Back):  [Character Name, Role, Essential]\n- Slot 6 (Back):  [Character Name, Role, Essential]\n\n[EXECUTION NOTES]\n- Turn Routine:   [Turn 1: Skill A, Turn 2: Skill B...]\n- Target Omens:   [Trigger list: e.g. 50% Omen cancel conditions]\n- General Notes:  [Party synergies or key triggers]\n--------------------------\n```'
+			},
+			{
+				title: 'Main Character Abilities Mapping',
+				content: 'A complete team planner maps the MC\'s class and skills alongside general strategic notes. This guarantees you configure active class skills that align with your grid\'s charge attack frequency.'
+			},
+			{
+				title: 'Defining Character Roles in Slots 0-5',
+				content: 'Beyond frontline/backline slots, tracking unit roles provides strategic context. Setting Standard roles for active damage, Sacrifice roles (to purposely bring sub-members in), or Swap targets maps party transitions.'
+			},
+			{
+				title: 'Auditing Element and Grid Links',
+				content: 'To prevent mismatched setups, your team plan must verify that the party element matches the linked weapon grid. If a character element differs from the grid element, they will not receive key grid passive buffs.'
+			}
+		],
+		faq: [
+			{
+				question: 'Can I copy this template for my private guides?',
+				answer: 'Yes. The template is public and free to use in any format.'
+			},
+			{
+				question: 'What does the "essential" character check verify?',
+				answer: 'It flags units whose skills are critical to the team\'s rotation, making it easy to identify when a substitute unit is not viable.'
+			},
+			{
+				question: 'How does the digital workspace help with this team template?',
+				answer: 'The Roster Manager links your teams to your digital grid files and checks that all assigned characters are marked as owned in your database.'
+			}
+		]
 	}
 };

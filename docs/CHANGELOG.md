@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Phase 2 pSEO Content System**: Expanded public `/gbf` library with five new evergreen guides and manual templates (`/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, `/gbf/team-notes-template`) containing copyable markdown layout formats and FAQ collapse accordions.
+- **Library Restructuring**: Re-categorized the public `/gbf` hub page into "Core Planning Guides", "Workflows & Checklists", and "Manual Planning Templates" for structured usability.
+- **Sitemap Expansion**: Updated `sitemap.xml` configuration to register all five new public URLs.
 - **Phase 1 pSEO Content System**: Added public Granblue Fantasy planning resource hub at `/gbf` and four detail manuals (`/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`) with unique metadata, intro copy, FAQ accordions, and related links.
 - **Search Engine Configuration**: Configured `robots.txt` to allow `/gbf` crawling and updated `sitemap.xml` to list all five public resources.
 - **Landing Navigation**: Integrated crawlable navigation links to `/gbf` in the `/landing` footer.
