@@ -8,7 +8,7 @@
 <div class="min-h-screen overflow-x-clip bg-neutral text-neutral-content selection:bg-warning selection:text-warning-content flex flex-col">
 	<header class="border-b border-neutral-content/10">
 		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/55 sm:flex sm:items-center sm:justify-between border-b border-neutral-content/10">
+			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/65 sm:flex sm:items-center sm:justify-between border-b border-neutral-content/10">
 				<p>Privacy-First GBF Planning Hub</p>
 				<p>Public library • Crawlable guides • Structured exports</p>
 			</div>
@@ -47,7 +47,7 @@
 				<div>
 					<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">Colophon</p>
 					<p class="mt-3">© 2026 GBF Roster Manager. Built with privacy and high performance in mind.</p>
-					<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/58">Private roster planning. Structured exports. Built for long-term GBF optimization.</p>
+					<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/68">Private roster planning. Structured exports. Built for long-term GBF optimization.</p>
 				</div>
 			</div>
 		</div>

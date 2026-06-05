@@ -80,8 +80,11 @@
 </script>
 
 <svelte:head>
-	<title>Setup | GBF Roster Manager</title>
-	<meta name="description" content="Per-user setup and database reset utilities." />
+	<title>Setup | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Initialize or reset your GBF roster account."
+	/>
 </svelte:head>
 
 <div class="max-w-7xl space-y-6">

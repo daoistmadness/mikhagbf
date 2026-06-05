@@ -5,10 +5,14 @@ export const GET: RequestHandler = async ({ url }) => {
 	const origin = resolveSiteOrigin(url.origin);
 	const body = [
 		'User-agent: *',
+		'Disallow: /',
 		'Allow: /landing',
 		'Allow: /login',
 		'Allow: /welcome',
+		'Allow: /gbf/',
 		'Allow: /gbf',
+		'Allow: /share/',
+		'Allow: /og-image.png',
 		'Disallow: /account',
 		'Disallow: /advisor',
 		'Disallow: /api/',

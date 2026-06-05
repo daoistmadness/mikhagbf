@@ -13,6 +13,22 @@
 	let tokenSaved = $state(false);
 	let copied = $state(false);
 	const pinPattern = '[0-9]{4,8}';
+	const structuredData = $derived(
+		JSON.stringify({
+			'@context': 'https://schema.org',
+			'@type': 'WebApplication',
+			name: 'Mikhagbf',
+			description: 'Granblue Fantasy roster and grid manager with AI export.',
+			applicationCategory: 'GameApplication',
+			operatingSystem: 'Web',
+			url: data.canonicalUrl,
+			offers: {
+				'@type': 'Offer',
+				price: '0',
+				priceCurrency: 'USD'
+			}
+		}).replace(/</g, '\\u003c')
+	);
 
 	function sanitizePin(value: string) {
 		return value.replace(/\D/g, '').slice(0, 8);
@@ -97,33 +113,41 @@
 </script>
 
 <svelte:head>
-	<title>Create Account | Mikhagbf Roster Manager</title>
+	<title>Create Account | Mikhagbf</title>
 	<meta
 		name="description"
 		content="Create a private Granblue Fantasy roster planning workspace with Token + PIN login, structured account tracking, and portable exports for external AI analysis."
 	/>
 	<link rel="canonical" href={data.canonicalUrl} />
 	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="Mikhagbf Roster Manager" />
-	<meta property="og:title" content="Mikhagbf Roster Manager" />
-	<meta property="og:description" content="Private Granblue Fantasy roster planning with structured exports." />
+	<meta property="og:site_name" content="Mikhagbf" />
+	<meta property="og:title" content="Create Account | Mikhagbf" />
+	<meta
+		property="og:description"
+		content="Create a private Granblue Fantasy roster planning workspace with Token + PIN login, structured account tracking, and portable exports for external AI analysis."
+	/>
 	<meta property="og:url" content={data.canonicalUrl} />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="Mikhagbf Roster Manager" />
-	<meta name="twitter:description" content="Private Granblue Fantasy roster planning with structured exports." />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="Create Account | Mikhagbf" />
+	<meta
+		name="twitter:description"
+		content="Create a private Granblue Fantasy roster planning workspace with Token + PIN login, structured account tracking, and portable exports for external AI analysis."
+	/>
+	<meta name="robots" content="index, follow" />
+	{@html `<script type="application/ld+json">${structuredData}</script>`}
 </svelte:head>
 
 <main class="min-h-screen overflow-x-clip bg-neutral text-neutral-content selection:bg-warning selection:text-warning-content">
 	<header class="border-b border-neutral-content/10">
 		<div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/55 sm:flex sm:items-center sm:justify-between">
+			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/65 sm:flex sm:items-center sm:justify-between">
 				<p>Privacy-First GBF Tracking</p>
 				<p>Private workspace • Token + PIN login • Structured exports</p>
 			</div>
 			<div class="flex items-center justify-between gap-4 border-t border-neutral-content/10 py-5">
 				<div class="min-w-0">
 					<p class="font-mono text-xs uppercase tracking-[0.28em] text-warning">GBF Roster Manager</p>
-					<p class="mt-1 text-sm text-neutral-content/65">Private roster planning for Granblue Fantasy tacticians</p>
+					<p class="mt-1 text-sm text-neutral-content/72">Private roster planning for Granblue Fantasy tacticians</p>
 				</div>
 				<a href="/landing" class="btn btn-ghost btn-sm">Back to landing</a>
 			</div>
@@ -222,7 +246,7 @@
 								<button class="btn btn-outline border-warning/30 text-warning hover:bg-warning/10" type="button" onclick={copyToken}>
 									{copied ? 'Copied!' : 'Copy Token'}
 								</button>
-								<p class="text-xs uppercase tracking-[0.28em] text-neutral-content/50">Store offline or in a password manager</p>
+								<p class="text-xs uppercase tracking-[0.28em] text-neutral-content/70">Store offline or in a password manager</p>
 							</div>
 						</div>
 					</div>
@@ -261,7 +285,7 @@
 									}}
 									required
 								/>
-								<p class="mt-2 text-xs uppercase tracking-[0.24em] text-neutral-content/50">Numbers only • 4 to 8 digits</p>
+								<p class="mt-2 text-xs uppercase tracking-[0.24em] text-neutral-content/70">Numbers only • 4 to 8 digits</p>
 							</div>
 							<div class="form-control w-full">
 								<label for="confirm-pin-input" class="label pb-2">
@@ -288,7 +312,7 @@
 									}}
 									required
 								/>
-								<p class="mt-2 text-xs uppercase tracking-[0.24em] text-neutral-content/50">Numbers only • 4 to 8 digits</p>
+								<p class="mt-2 text-xs uppercase tracking-[0.24em] text-neutral-content/70">Numbers only • 4 to 8 digits</p>
 							</div>
 						</div>
 
@@ -310,13 +334,13 @@
 							{loading ? 'Creating...' : 'Create new account'}
 						</button>
 						<div class="rounded-box border border-neutral-content/10 bg-neutral/40 p-4">
-							<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-neutral-content/45">Returning user</p>
+							<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-neutral-content/70">Returning user</p>
 							<a class="btn btn-outline mt-3 w-full border-neutral-content/15 text-neutral-content hover:bg-base-100/10" href="/login">
 								I already have a token
 							</a>
-							<p class="mt-4 text-center text-xs uppercase tracking-[0.24em] text-neutral-content/42">
+							<p class="mt-4 text-center text-xs uppercase tracking-[0.24em] text-neutral-content/70">
 								Need the full product overview?
-								<a class="ml-2 text-neutral-content/62 transition-colors hover:text-neutral-content/82" href="/landing">
+								<a class="ml-2 text-neutral-content/72 transition-colors hover:text-neutral-content/82" href="/landing">
 									Read the landing page
 								</a>
 							</p>
@@ -328,10 +352,10 @@
 
 	<footer class="bg-neutral py-8">
 		<div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-			<div class="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/60 sm:p-6">
+			<div class="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/70 sm:p-6">
 				<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">Colophon</p>
 				<p class="mt-3">© 2026 GBF Roster Manager. Built with privacy and high performance in mind.</p>
-				<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/45">
+				<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/60">
 					Cloudflare Pages • D1 SQLite • Drizzle ORM • SvelteKit
 				</p>
 			</div>

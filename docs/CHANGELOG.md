@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **SEO Optimizer**: Added global SEO defaults in `+layout.svelte` (`og:image`, `twitter:card`, canonical, route-aware robots defaults), a 1200x630 static `og-image.png` placeholder, dynamic share-page SEO generated from controlled roster summary fields, `WebApplication` JSON-LD on `/welcome`, `ProfilePage` JSON-LD on `/share/[slug]`, dynamic robots/sitemap route coverage, `docs/SEO.md` maintenance rules, and preserved the existing `/share/[slug]/json` raw export contract.
 - **Phase 2 pSEO Content System**: Expanded public `/gbf` library with five new evergreen guides and manual templates (`/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, `/gbf/team-notes-template`) containing copyable markdown layout formats and FAQ collapse accordions.
 - **Library Restructuring**: Re-categorized the public `/gbf` hub page into "Core Planning Guides", "Workflows & Checklists", and "Manual Planning Templates" for structured usability.
 - **Sitemap Expansion**: Updated `sitemap.xml` configuration to register all five new public URLs.

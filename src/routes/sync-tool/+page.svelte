@@ -957,8 +957,11 @@
 </script>
 
 <svelte:head>
-	<title>Sync Tool | GBF Roster Manager</title>
-	<meta name="description" content="Synchronize your local Granblue Fantasy roster, weapons, and summons registry with raw wiki data cargo queries." />
+	<title>Sync | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Sync GBF Wiki data into your character and weapon registry."
+	/>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-8 py-6 px-4 sm:py-8 text-base-content">

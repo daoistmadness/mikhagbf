@@ -43,8 +43,9 @@ Detailed frontend guidance for this SvelteKit project. For project-wide rules se
 - Keep SSR enabled for all pages. SSR is the default and should not be disabled.
 - Add unique `<title>` and `<meta name="description">` via `<svelte:head>` for every meaningful route.
 - Avoid duplicate URL patterns. SvelteKit normalizes trailing slashes by default — do not create routes that produce duplicate canonical URLs.
-- Add sitemap support only when public, indexable pages justify it. Currently, this application is a private account-management tool — SEO indexing is not a product requirement.
-- Do not expose private roster/account-management pages for SEO unless product requirements change.
+- Add sitemap support only for public, indexable pages. This project indexes
+  `/landing`, `/welcome`, `/login`, `/gbf/*`, and public share pages.
+- Do not expose private roster/account-management pages for SEO.
 
 ## daisyUI and Tailwind
 

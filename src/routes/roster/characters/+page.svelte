@@ -303,8 +303,11 @@
 </script>
 
 <svelte:head>
-	<title>Characters | GBF Roster Manager</title>
-	<meta name="description" content="Manage owned characters, versions, element profiles, and custom tactical notes for Granblue Fantasy." />
+	<title>Characters | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Manage your owned Granblue Fantasy characters, track uncap levels, and filter by element."
+	/>
 </svelte:head>
 
 <svelte:window bind:scrollY bind:innerHeight={viewportHeight} />

@@ -92,10 +92,11 @@ Inspect each changed file. For every item below, output one of:
 - [ ] Tests added or updated for all behavior changes
 - [ ] `bun run check` — no type errors
 - [ ] `bun run build` — production build succeeds
-- [ ] `bun run test` — all unit/integration tests pass; skip count does not
-      exceed baseline (16). Flag any increase as ⚠️ Warning.
-- [ ] `bun run test:e2e` — all Playwright smoke tests pass; skip count does not
-      exceed baseline (2). Flag any increase as ⚠️ Warning.
+- [ ] `bun run test` — all unit/integration tests pass; baseline is 168 pass /
+      16 skip / 0 fail. Flag any increase in skips or failures as ⚠️ Warning.
+- [ ] `bun run test:e2e` — all Playwright tests pass; baseline is 36 pass.
+      Skip count must not exceed baseline (2). Flag any decrease in passes,
+      increase in skips, or any failure as ⚠️ Warning.
 - [ ] `git diff --check` — no trailing whitespace or conflict markers
 
 ### 2g. Documentation

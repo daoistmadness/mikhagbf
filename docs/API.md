@@ -176,7 +176,7 @@ The following endpoints are retired tombstones and return `410 Gone` with `{ suc
 Returns a JSON representation of the player's account. The default payload is optimized for AI consumption and keeps the registry compact.
 
 **GET** `/share/[slug]`
-Public, unauthenticated, read-only profile showcase rendered as HTML. Accessed via a generated 16-character slug if the user has enabled public export. Returns 404 for unknown slugs or if public export is disabled.
+Public, unauthenticated, read-only profile showcase rendered as HTML. Accessed via a generated 16-character slug if the user has enabled public export. Returns 404 for unknown slugs or if public export is disabled. Includes dynamic SEO, Open Graph, Twitter Card, and `ProfilePage` JSON-LD metadata derived from controlled roster summary fields.
 
 **GET** `/share/[slug]/json`
 Raw AI-ready roster export for the same public share slug. Returns the same JSON export payload used by `/api/export/roster`. Returns 404 for unknown slugs or if public export is disabled.

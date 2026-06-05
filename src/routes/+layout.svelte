@@ -93,6 +93,34 @@
 	];
 </script>
 
+<svelte:head>
+	<title>Mikhagbf | GBF Roster & Grid Manager</title>
+	<meta
+		name="description"
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+	/>
+	<link rel="canonical" href={data.canonicalUrl} />
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Mikhagbf" />
+	<meta property="og:title" content="Mikhagbf | GBF Roster & Grid Manager" />
+	<meta
+		property="og:description"
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+	/>
+	<meta property="og:image" content={data.ogImageUrl} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="Mikhagbf - GBF Roster & Grid Manager" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="Mikhagbf | GBF Roster & Grid Manager" />
+	<meta
+		name="twitter:description"
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+	/>
+	<meta name="twitter:image" content={data.ogImageUrl} />
+	<meta name="robots" content={data.robots} />
+</svelte:head>
+
 <svelte:window onkeydown={handleKeydown} />
 
 {#if isAuthShell($page.url.pathname)}

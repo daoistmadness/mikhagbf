@@ -101,8 +101,11 @@
 </script>
 
 <svelte:head>
-	<title>Recurring Tasks | GBF Roster Manager</title>
-	<meta name="description" content="Track daily, weekly, and monthly chores, skyscope goals, event completions, and shop trade limits." />
+	<title>Tasks | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Track daily, weekly, and monthly GBF farming tasks."
+	/>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 text-base-content">

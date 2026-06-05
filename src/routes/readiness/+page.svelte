@@ -123,8 +123,11 @@
 </script>
 
 <svelte:head>
-	<title>Readiness Audit | GBF Roster Manager</title>
-	<meta name="description" content="Assess overall build completeness, MC parameters, grid slots, and discover setup gaps before team deployment." />
+	<title>Readiness | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Assess overall build completeness, MC parameters, grid slots, and discover setup gaps before team deployment."
+	/>
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl">

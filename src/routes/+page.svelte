@@ -188,8 +188,11 @@
 </script>
 
 <svelte:head>
-	<title>Dashboard | GBF Roster Manager</title>
-	<meta name="description" content="Overview dashboard for Granblue Fantasy roster management, grid readiness assessments, and recurring chores." />
+	<title>Dashboard | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Overview of your GBF account readiness, team completion, and roster stats."
+	/>
 </svelte:head>
 
 <div class="max-w-7xl space-y-8">

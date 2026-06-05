@@ -3,6 +3,18 @@
 
 	let { data }: { data: PageData } = $props();
 
+	const title = $derived(data.share.metaTitle);
+	const description = $derived(data.share.metaDescription);
+	const structuredData = $derived(
+		JSON.stringify({
+			'@context': 'https://schema.org',
+			'@type': 'ProfilePage',
+			name: title,
+			description,
+			url: data.share.canonicalUrl
+		}).replace(/</g, '\\u003c')
+	);
+
 	let shareStatus = $state('');
 	let rawStatus = $state('');
 	let rawBusy = $state(false);
@@ -82,21 +94,24 @@
 </script>
 
 <svelte:head>
-	<title>Shared GBF Profile | GBF Roster Manager</title>
-	<meta
-		name="description"
-		content="Read-only public GBF profile showcase shared from Mikhagbf Roster Manager."
-	/>
+	<title>{title}</title>
+	<meta name="description" content={description} />
 	<link rel="canonical" href={data.share.canonicalUrl} />
-	<meta name="robots" content="noindex,follow,max-image-preview:large" />
+	<meta name="robots" content="index, follow" />
 	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="Mikhagbf Roster Manager" />
-	<meta property="og:title" content="Shared GBF Profile | Mikhagbf Roster Manager" />
-	<meta property="og:description" content="Read-only public GBF profile showcase shared from Mikhagbf Roster Manager." />
+	<meta property="og:site_name" content="Mikhagbf" />
+	<meta property="og:title" content={title} />
+	<meta property="og:description" content={description} />
 	<meta property="og:url" content={data.share.canonicalUrl} />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="Shared GBF Profile | Mikhagbf Roster Manager" />
-	<meta name="twitter:description" content="Read-only public GBF profile showcase shared from Mikhagbf Roster Manager." />
+	<meta property="og:image" content={data.share.ogImageUrl} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="Mikhagbf - GBF Roster & Grid Manager" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content={title} />
+	<meta name="twitter:description" content={description} />
+	<meta name="twitter:image" content={data.share.ogImageUrl} />
+	{@html `<script type="application/ld+json">${structuredData}</script>`}
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 py-6 px-4 sm:py-8 text-base-content">

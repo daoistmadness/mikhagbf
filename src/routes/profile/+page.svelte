@@ -274,8 +274,11 @@
 </script>
 
 <svelte:head>
-	<title>Account | Mikhagbf Roster Manager</title>
-	<meta name="description" content="Manage your player profile, account session, public sharing, backups, and GBF progression settings." />
+	<title>Profile | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Manage your account profile, progression tracking, and public export settings."
+	/>
 </svelte:head>
 
 <div class="max-w-5xl space-y-6">

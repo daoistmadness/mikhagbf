@@ -309,8 +309,11 @@
 </script>
 
 <svelte:head>
-	<title>Teams Builder | GBF Roster Manager</title>
-	<meta name="description" content="Build named frontline/backline teams, select Main Character classes, attach weapon grids, and check readiness." />
+	<title>Teams | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Configure Full Auto teams with character and grid assignments."
+	/>
 </svelte:head>
 
 <div class="space-y-6">

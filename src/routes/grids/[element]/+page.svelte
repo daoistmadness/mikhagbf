@@ -826,8 +826,11 @@
 </script>
 
 <svelte:head>
-	<title>{$page.params.element || 'Element'} Grid Builder | GBF Roster Manager</title>
-	<meta name="description" content="Manage your {$page.params.element || 'element'} weapon grid slots, Mainhand weapons, and support summon setups." />
+	<title>{$page.params.element || 'Element'} Grid | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Build your {$page.params.element || 'element'} weapon grid with Highlander and cap analysis."
+	/>
 </svelte:head>
 
 <div class="space-y-6">

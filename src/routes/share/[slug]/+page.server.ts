@@ -3,6 +3,7 @@ import { getDb } from '$lib/db';
 import { buildCanonicalUrl } from '$lib/site';
 import { buildRosterExport } from '$lib/server/services/export-service';
 import { buildPublicExportUrl, resolvePublicExportUserId } from '$lib/server/services/public-export-service';
+import { buildShareDescription, buildShareTitle } from '$lib/server/share-seo';
 import type { PageServerLoad } from './$types';
 
 const COMBAT_ELEMENTS = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
@@ -74,6 +75,15 @@ export const load: PageServerLoad = async (event) => {
 
 	const profile = exportPayload.profile;
 	const summary = exportPayload.summary;
+	const metaTitle = buildShareTitle({ rank: profile.rank, defaultMcClass: profile.default_mc_class });
+	const metaDescription = buildShareDescription(
+		{ rank: profile.rank, defaultMcClass: profile.default_mc_class },
+		{
+			ownedCharacters: summary.payload_stats.owned_characters,
+			weaponsTracked: summary.payload_stats.weapons_exported,
+			summonsTracked: summary.payload_stats.summons_exported
+		}
+	);
 	const progression = {
 		eternals: {
 			obtained: countProgress(exportPayload.eternals, 'obtained'),
@@ -99,6 +109,9 @@ export const load: PageServerLoad = async (event) => {
 			url: publicShareUrl,
 			rawExportUrl,
 			canonicalUrl,
+			ogImageUrl: buildCanonicalUrl('/og-image.png', event.url.origin),
+			metaTitle,
+			metaDescription,
 			enabled: true,
 			readOnly: true
 		},

@@ -93,8 +93,11 @@
 </script>
 
 <svelte:head>
-	<title>Grids Overview | GBF Roster Manager</title>
-	<meta name="description" content="View and configure elements, categories, Caim highlander rules, and weapon slots for Granblue Fantasy grids." />
+	<title>Grids | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Build and manage weapon grids for each element."
+	/>
 </svelte:head>
 
 <div class="space-y-6">

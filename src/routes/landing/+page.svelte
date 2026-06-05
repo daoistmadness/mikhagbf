@@ -81,27 +81,34 @@
 	];
 </script>
 
-	<svelte:head>
-	<title>Mikhagbf Roster Manager | Private GBF Roster Planner</title>
+<svelte:head>
+	<title>Mikhagbf | GBF Roster & Grid Manager</title>
 	<meta
 		name="description"
 		content="Plan Granblue Fantasy grids, teams, weapons, summons, tasks, and structured roster exports in one private workspace with Token + PIN login."
 	/>
 	<link rel="canonical" href={data.canonicalUrl} />
 	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="Mikhagbf Roster Manager" />
-	<meta property="og:title" content="Mikhagbf Roster Manager" />
-	<meta property="og:description" content="Private Granblue Fantasy roster planning with structured exports." />
+	<meta property="og:site_name" content="Mikhagbf" />
+	<meta property="og:title" content="Mikhagbf | GBF Roster & Grid Manager" />
+	<meta
+		property="og:description"
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+	/>
 	<meta property="og:url" content={data.canonicalUrl} />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="Mikhagbf Roster Manager" />
-	<meta name="twitter:description" content="Private Granblue Fantasy roster planning with structured exports." />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="Mikhagbf | GBF Roster & Grid Manager" />
+	<meta
+		name="twitter:description"
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+	/>
+	<meta name="robots" content="index, follow" />
 </svelte:head>
 
 <main class="overflow-x-clip bg-neutral text-neutral-content selection:bg-primary selection:text-primary-content">
 	<header class="border-b border-neutral-content/10">
 		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/55 sm:flex sm:items-center sm:justify-between">
+			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/65 sm:flex sm:items-center sm:justify-between">
 				<p>Privacy-First GBF Tracking</p>
 				<p>Private workspace • Token + PIN login • Structured exports</p>
 			</div>
@@ -128,7 +135,7 @@
 					<span class="badge badge-outline border-warning/40 px-3 py-3 font-mono text-[0.65rem] uppercase tracking-[0.28em] text-warning">
 						Now Live
 					</span>
-					<span class="text-xs uppercase tracking-[0.32em] text-neutral-content/55">Field Manual / Account Archive / Tactical Export</span>
+					<span class="text-xs uppercase tracking-[0.32em] text-neutral-content/65">Field Manual / Account Archive / Tactical Export</span>
 				</div>
 				<div class="space-y-5">
 					<h1 class="max-w-4xl font-serif text-5xl leading-none tracking-tight text-neutral-content sm:text-6xl lg:text-7xl">
@@ -148,7 +155,7 @@
 							Create Free Account
 						</a>
 					{/if}
-					<p class="text-sm text-neutral-content/58">
+					<p class="text-sm text-neutral-content/70">
 						Register, sync your roster, and start planning in a private account workspace.
 					</p>
 				</div>
@@ -305,18 +312,18 @@
 
 	<footer class="bg-neutral py-8">
 		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-			<div class="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/60 sm:p-6 space-y-4">
+			<div class="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/70 sm:p-6 space-y-4">
 				<div class="flex flex-wrap gap-x-6 gap-y-2 text-xs font-mono uppercase tracking-[0.15em] border-b border-neutral-content/10 pb-4">
 					<a href="/gbf" class="text-warning hover:underline">Planning Library</a>
-					<a href="/gbf/roster-planner" class="text-neutral-content/70 hover:underline">Roster Planner</a>
-					<a href="/gbf/weapon-grid-planner" class="text-neutral-content/70 hover:underline">Grid Planner</a>
-					<a href="/gbf/team-planner" class="text-neutral-content/70 hover:underline">Team Planner</a>
-					<a href="/gbf/ai-roster-analysis-export" class="text-neutral-content/70 hover:underline">AI Export</a>
+					<a href="/gbf/roster-planner" class="text-neutral-content/78 hover:underline">Roster Planner</a>
+					<a href="/gbf/weapon-grid-planner" class="text-neutral-content/78 hover:underline">Grid Planner</a>
+					<a href="/gbf/team-planner" class="text-neutral-content/78 hover:underline">Team Planner</a>
+					<a href="/gbf/ai-roster-analysis-export" class="text-neutral-content/78 hover:underline">AI Export</a>
 				</div>
 				<div>
 					<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">Colophon</p>
 					<p class="mt-3">© 2026 GBF Roster Manager. Built with privacy and high performance in mind.</p>
-					<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/45">
+					<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/70">
 						Private roster planning. Structured exports. Built for long-term GBF optimization.
 					</p>
 				</div>

@@ -440,8 +440,11 @@
 </script>
 
 <svelte:head>
-	<title>Weapons | GBF Roster Manager</title>
-	<meta name="description" content="Track owned weapons, uncap star copies, awakening types, and key notes for Granblue Fantasy grids." />
+	<title>Weapons | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Track your weapon copies, uncap stages, and augmentation slots."
+	/>
 </svelte:head>
 
 <svelte:window bind:scrollY bind:innerHeight={viewportHeight} />

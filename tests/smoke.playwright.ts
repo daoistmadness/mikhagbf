@@ -36,12 +36,12 @@ const PRIMARY_ROUTES = [
 	},
 	{
 		path: '/advisor',
-		heading: /AI Roster Advisor/i,
-		stableText: 'Select a Tactical Question'
+		heading: /External AI prompt builder/i,
+		stableText: '1. Select Tactical Template'
 	},
 	{
 		path: '/export',
-		heading: /Export and prompt builder/i,
+		heading: /Structured roster export/i,
 		stableText: 'Generate and download JSON'
 	},
 	{
@@ -188,8 +188,8 @@ test('app shell loads with stable navigation', async ({ page }) => {
 	await expect(page.locator('aside').getByRole('link', { name: 'Characters', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Grids', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Teams', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'AI Advisor', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'AI-ready Export', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Prompt Builder', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Structured Export', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Backup / Restore', exact: true })).toBeVisible();
 });
 
@@ -227,7 +227,7 @@ test('onboarding destinations explain the next step for a fresh account', async 
 	await expect(page.getByRole('link', { name: 'Open Grids' })).toBeVisible();
 
 	await page.goto('/export', { waitUntil: 'domcontentloaded' });
-	await expect(page.getByRole('heading', { name: /Export and prompt builder/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /Structured roster export/i })).toBeVisible();
 	await expect(page.getByRole('heading', { name: 'Export readiness' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Open Backup Tools' })).toBeVisible();
 	await expect(page.getByText('Owned-only export:', { exact: true })).toBeVisible();

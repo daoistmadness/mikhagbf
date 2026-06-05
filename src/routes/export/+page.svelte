@@ -554,8 +554,11 @@
 </script>
 
 <svelte:head>
-	<title>Structured Roster Export | GBF Roster Manager</title>
-	<meta name="description" content="Export structured Granblue Fantasy roster data for external AI analysis and keep backup or restore workflows separate." />
+	<title>Export | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Export your roster JSON for AI advisor analysis."
+	/>
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-6 text-base-content">

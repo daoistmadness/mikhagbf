@@ -68,20 +68,27 @@
 </script>
 
 <svelte:head>
-	<title>GBF Planning Library & Roster Resource Hub | GBF Roster Manager</title>
+	<title>GBF Planning Library | Mikhagbf</title>
 	<meta
 		name="description"
-		content="Explore our Granblue Fantasy planning resource library. Learn about private roster planning, weapon grid duplicate checks, team configurations, and structured AI roster analysis exports."
+		content="Explore Granblue Fantasy planning guides for roster tracking, grid building, team setup, and structured exports."
 	/>
 	<link rel="canonical" href={data.canonicalUrl} />
 	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="Mikhagbf Roster Manager" />
-	<meta property="og:title" content="GBF Planning Library & Roster Resource Hub | GBF Roster Manager" />
-	<meta property="og:description" content="Explore our Granblue Fantasy planning resource library. Learn about private roster planning, weapon grid duplicate checks, team configurations, and structured AI roster analysis exports." />
+	<meta property="og:site_name" content="Mikhagbf" />
+	<meta property="og:title" content="GBF Planning Library | Mikhagbf" />
+	<meta
+		property="og:description"
+		content="Explore Granblue Fantasy planning guides for roster tracking, grid building, team setup, and structured exports."
+	/>
 	<meta property="og:url" content={data.canonicalUrl} />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="GBF Planning Library & Roster Resource Hub | GBF Roster Manager" />
-	<meta name="twitter:description" content="Explore our Granblue Fantasy planning resource library. Learn about private roster planning, weapon grid duplicate checks, team configurations, and structured AI roster analysis exports." />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="GBF Planning Library | Mikhagbf" />
+	<meta
+		name="twitter:description"
+		content="Explore Granblue Fantasy planning guides for roster tracking, grid building, team setup, and structured exports."
+	/>
+	<meta name="robots" content="index, follow" />
 </svelte:head>
 
 <div class="mx-auto max-w-5xl px-4 pb-12 pt-14 space-y-12 sm:px-6 sm:pt-16 lg:px-8 lg:pt-20">
@@ -89,7 +96,7 @@
 	<section class="mx-auto max-w-3xl space-y-4 text-center">
 		<div class="inline-flex items-center gap-2">
 			<span class="badge badge-primary badge-outline font-mono text-[0.65rem] uppercase tracking-wider">Planning Resources</span>
-			<span class="text-xs uppercase tracking-widest text-base-content/65">• Library Hub</span>
+			<span class="text-xs uppercase tracking-widest text-base-content/75">• Library Hub</span>
 		</div>
 		<h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">
 			Granblue Fantasy Planning Library
@@ -102,7 +109,7 @@
 	<!-- Privacy Promise Alert Banner -->
 	<section class="alert alert-info border border-info/20 bg-info/10 shadow-sm rounded-box flex flex-col items-start gap-4 p-5 md:flex-row">
 		<div class="flex-grow space-y-1">
-			<h3 class="text-base font-bold text-info-content">Privacy-First Policy</h3>
+			<p class="text-base font-bold text-info-content">Privacy-First Policy</p>
 			<p class="text-sm leading-relaxed text-info-content/82">
 				Unlike traditional tools, Mikhagbf Roster Manager does not collect your email, username, or game account credentials. All roster data is stored in completely isolated database partitions and accessed via a private Token + PIN flow.
 			</p>

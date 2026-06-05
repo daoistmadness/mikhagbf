@@ -363,8 +363,11 @@
 </script>
 
 <svelte:head>
-	<title>Summons | GBF Roster Manager</title>
-	<meta name="description" content="Track owned summons, uncap star levels, series categories, and custom notes for Granblue Fantasy teams." />
+	<title>Summons | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Manage your owned summons and copy states."
+	/>
 </svelte:head>
 
 <svelte:window bind:scrollY bind:innerHeight={viewportHeight} />

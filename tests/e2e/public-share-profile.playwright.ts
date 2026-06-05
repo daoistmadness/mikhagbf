@@ -15,6 +15,12 @@ test.describe('Public Share Profile', () => {
 
 		await page.goto(`/share/${slug}`);
 
+		await expect(page).toHaveTitle('Shared GBF Profile');
+		await expect(page.locator(`meta[name="description"][content="View this player's Granblue Fantasy roster on Mikhagbf."]`)).toHaveCount(1);
+		await expect(page.locator(`meta[property="og:description"][content="View this player's Granblue Fantasy roster on Mikhagbf."]`)).toHaveCount(1);
+		await expect(page.locator('meta[name="twitter:card"][content="summary_large_image"]').first()).toHaveCount(1);
+		const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
+		expect(jsonLd).toContain('"@type":"ProfilePage"');
 		await expect(page.getByRole('heading', { name: 'Shared GBF Profile', exact: true })).toBeVisible();
 		await expect(page.getByText('Read only', { exact: true })).toBeVisible();
 		await expect(page.getByText('Public share enabled', { exact: true })).toBeVisible();

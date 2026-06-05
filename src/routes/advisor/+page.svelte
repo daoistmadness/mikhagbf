@@ -153,8 +153,11 @@
 </script>
 
 <svelte:head>
-	<title>External AI Prompt Builder | GBF Roster Manager</title>
-	<meta name="description" content="Build structured prompts from your Granblue Fantasy roster data for external AI analysis, grid review, and team planning." />
+	<title>Advisor | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Build structured prompts from your Granblue Fantasy roster data for external AI analysis, grid review, and team planning."
+	/>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 text-base-content pb-12">

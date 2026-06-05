@@ -56,33 +56,40 @@
 </script>
 
 <svelte:head>
-	<title>Login | Mikhagbf Roster Manager</title>
+	<title>Login | Mikhagbf</title>
 	<meta
 		name="description"
 		content="Log in with your Token + PIN to access private Granblue Fantasy roster planning, structured account tracking, and export tools for external AI analysis."
 	/>
 	<link rel="canonical" href={data.canonicalUrl} />
 	<meta property="og:type" content="website" />
-	<meta property="og:site_name" content="Mikhagbf Roster Manager" />
-	<meta property="og:title" content="Mikhagbf Roster Manager" />
-	<meta property="og:description" content="Private Granblue Fantasy roster planning with structured exports." />
+	<meta property="og:site_name" content="Mikhagbf" />
+	<meta property="og:title" content="Login | Mikhagbf" />
+	<meta
+		property="og:description"
+		content="Access your private GBF roster workspace with a 20-digit token and PIN for structured roster tracking, team planning, and export for external AI analysis."
+	/>
 	<meta property="og:url" content={data.canonicalUrl} />
-	<meta name="twitter:card" content="summary" />
-	<meta name="twitter:title" content="Mikhagbf Roster Manager" />
-	<meta name="twitter:description" content="Private Granblue Fantasy roster planning with structured exports." />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:title" content="Login | Mikhagbf" />
+	<meta
+		name="twitter:description"
+		content="Access your private GBF roster workspace with a 20-digit token and PIN for structured roster tracking, team planning, and export for external AI analysis."
+	/>
+	<meta name="robots" content="index, follow" />
 </svelte:head>
 
 <main class="min-h-screen overflow-x-clip bg-neutral text-neutral-content selection:bg-warning selection:text-warning-content">
 	<header class="border-b border-neutral-content/10">
 		<div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/55 sm:flex sm:items-center sm:justify-between">
+			<div class="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/65 sm:flex sm:items-center sm:justify-between">
 				<p>Privacy-First GBF Tracking</p>
 				<p>Private workspace • Token + PIN login • Structured exports</p>
 			</div>
 			<div class="flex items-center justify-between gap-4 border-t border-neutral-content/10 py-5">
 				<div class="min-w-0">
 					<p class="font-mono text-xs uppercase tracking-[0.28em] text-warning">🌌 GBF Roster Manager</p>
-					<p class="mt-1 text-sm text-neutral-content/65">Private roster planning for Granblue Fantasy tacticians</p>
+					<p class="mt-1 text-sm text-neutral-content/72">Private roster planning for Granblue Fantasy tacticians</p>
 				</div>
 				<a href="/landing" class="btn btn-ghost btn-sm">Back to landing</a>
 			</div>
@@ -191,7 +198,7 @@
 						onpaste={pasteDigits}
 						required
 					/>
-					<p class="mt-2 text-xs uppercase tracking-[0.24em] text-neutral-content/50">Numbers only • 4 to 8 digits</p>
+					<p class="mt-2 text-xs uppercase tracking-[0.24em] text-neutral-content/70">Numbers only • 4 to 8 digits</p>
 				</div>
 
 				<button class="btn btn-warning mt-2 w-full min-h-12 font-bold uppercase tracking-[0.18em] text-warning-content" type="submit" disabled={loading}>
@@ -201,7 +208,7 @@
 
 			<div class="mt-6 flex flex-col gap-3 border-t border-neutral-content/10 pt-5">
 				<a class="btn btn-outline border-neutral-content/15 text-neutral-content hover:bg-base-100/10" href="/welcome">Create a new account</a>
-				<a class="text-center text-xs uppercase tracking-[0.28em] text-neutral-content/50 transition-colors hover:text-neutral-content/80" href="/landing">
+				<a class="text-center text-xs uppercase tracking-[0.28em] text-neutral-content/70 transition-colors hover:text-neutral-content/80" href="/landing">
 					Learn more about the app
 				</a>
 			</div>
@@ -210,10 +217,10 @@
 
 	<footer class="bg-neutral py-8">
 		<div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-			<div class="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/60 sm:p-6">
+			<div class="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/70 sm:p-6">
 				<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">Colophon</p>
 				<p class="mt-3">© 2026 GBF Roster Manager. Built with privacy and high performance in mind.</p>
-				<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/45">
+				<p class="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/70">
 					Cloudflare Pages • D1 SQLite • Drizzle ORM • SvelteKit
 				</p>
 			</div>

@@ -303,8 +303,11 @@
 </script>
 
 <svelte:head>
-	<title>Database Backup | GBF Roster Manager</title>
-	<meta name="description" content="Export and destructive restore utilities for portable Cloudflare D1 local and production sqlite backups." />
+	<title>Backup | Mikhagbf</title>
+	<meta
+		name="description"
+		content="Export and restore your GBF roster database."
+	/>
 </svelte:head>
 
 <div class="max-w-7xl space-y-6">

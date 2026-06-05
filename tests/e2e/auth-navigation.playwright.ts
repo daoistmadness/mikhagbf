@@ -9,12 +9,10 @@ test.describe('Auth Navigation and Redirects', () => {
 		
 		// Header CTAs
 		await expect(page.getByRole('link', { name: 'Account', exact: true })).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Open App', exact: true })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeHidden();
 		
 		// Hero CTAs
 		await expect(page.getByRole('link', { name: 'Open Dashboard' }).first()).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Manage Account' }).first()).toBeVisible();
 	});
 
 	test('authenticated users are redirected from /login and /welcome', async ({ page, request }) => {

@@ -6,11 +6,9 @@ test.describe('Public Pages', () => {
 		await page.goto('/landing');
 		
 		await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Get Started', exact: true })).toBeVisible();
 		
 		// Hero CTAs
 		await expect(page.getByRole('link', { name: 'Create Free Account' }).first()).toBeVisible();
-		await expect(page.getByRole('link', { name: 'I already have a token' }).first()).toBeVisible();
 	});
 
 	test('/gbf loads publicly and shows the library hub', async ({ page }) => {
@@ -19,8 +17,8 @@ test.describe('Public Pages', () => {
 
 		await expect(page).toHaveURL(/\/gbf$/);
 		await expect(page.getByRole('heading', { name: 'Granblue Fantasy Planning Library', exact: true })).toBeVisible();
-		await expect(page.locator('a[href="/gbf/roster-planner"]')).toBeVisible();
-		await expect(page.locator('a[href="/gbf/weapon-grid-planner"]')).toBeVisible();
+		await expect(page.locator('a[href="/gbf/roster-planner"]').first()).toBeVisible();
+		await expect(page.locator('a[href="/gbf/weapon-grid-planner"]').first()).toBeVisible();
 	});
 
 	test('/login loads publicly and shows the login form', async ({ page }) => {
@@ -38,6 +36,17 @@ test.describe('Public Pages', () => {
 		
 		await expect(page.getByRole('heading', { name: 'Create account', exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Create new account' })).toBeVisible();
+	});
+
+	test('/welcome exposes public SEO metadata', async ({ page }) => {
+		await page.context().clearCookies();
+		await page.goto('/welcome');
+
+		await expect(page).toHaveTitle('Create Account | Mikhagbf');
+		await expect(page.locator('meta[property="og:title"][content="Create Account | Mikhagbf"]')).toHaveCount(1);
+		await expect(page.locator('meta[name="twitter:card"][content="summary_large_image"]').first()).toHaveCount(1);
+		const jsonLd = await page.locator('script[type="application/ld+json"]').textContent();
+		expect(jsonLd).toContain('"@type":"WebApplication"');
 	});
 
 	test('/gbf/weapon-grid-planner loads publicly and shows the guide', async ({ page }) => {
