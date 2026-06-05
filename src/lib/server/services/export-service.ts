@@ -22,6 +22,7 @@ import {
 } from '../../../../schema';
 import { getRecurringTasks } from '$lib/server/recurring-tasks';
 import { evaluateHighlanderGrid } from '$lib/server/services/highlander';
+import { ensureProgressionSeeded } from '$lib/server/services/registration-service';
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
@@ -265,6 +266,7 @@ function buildExportProfile(
 }
 
 export async function buildRosterExport(db: AppDb, userId: string, includeUnowned: boolean = false, includeCharacterDetails = false) {
+  await ensureProgressionSeeded(db, userId);
   const [allCharacters, weaponRows, summonRows, profileRow, uniteRow, eternalsRows, evokersRows, sandboxZoneRows, proudQuestRows] = await Promise.all([
     db
       .select({

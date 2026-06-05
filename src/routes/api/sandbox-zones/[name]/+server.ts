@@ -9,6 +9,7 @@ import * as v from 'valibot';
 import { and, eq } from 'drizzle-orm';
 import { sandboxZones } from '../../../../../schema';
 import { _serializeSandboxZoneRow } from '../+server';
+import { ensureProgressionSeeded } from '$lib/server/services/registration-service';
 
 // Note: Keep SandboxZoneUpdateSchema unexported. SvelteKit endpoint route files (+server.ts)
 // strictly validate named exports; exporting non-handler utilities will break the build.
@@ -40,6 +41,7 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 	const db = getDb(env);
 	const userId = locals.user!.id;
 
+	await ensureProgressionSeeded(db, userId);
 	const existing = await db.select().from(sandboxZones).where(and(eq(sandboxZones.userId, userId), eq(sandboxZones.name, name))).get();
 	if (!existing) {
 		return apiError(404, 'NOT_FOUND', `Sandbox zone "${name}" not found.`);

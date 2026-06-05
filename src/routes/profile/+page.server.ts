@@ -8,6 +8,7 @@ import { _serializeEvokerRow } from '../api/evokers/+server';
 import { _serializeSandboxZoneRow } from '../api/sandbox-zones/+server';
 import { _serializeProudQuestRow } from '../api/proud-quests/+server';
 import { getPublicExportStatus } from '$lib/server/services/public-export-service';
+import { ensureProgressionSeeded } from '$lib/server/services/registration-service';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -19,6 +20,8 @@ export const load: PageServerLoad = async (event) => {
 
 	const db = getDb(env);
 	const userId = locals.user!.id;
+
+	await ensureProgressionSeeded(db, userId);
 
 	const [profileRow, exportPayload, uniteRow, eternalsRows, evokersRows, sandboxZoneRows, proudQuestRows, publicExportStatus] = await Promise.all([
 		db.select().from(accountProfile).where(eq(accountProfile.userId, userId)).get(),
