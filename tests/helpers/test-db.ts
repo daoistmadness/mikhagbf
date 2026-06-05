@@ -21,21 +21,16 @@ import {
 	weapons
 } from '../../schema';
 
-import { ETERNAL_NAMES, EVOKER_NAMES } from '../../src/lib/server/progression-constants';
+import {
+	ETERNAL_NAMES,
+	EVOKER_NAMES,
+	PROUD_QUEST_NAMES,
+	SANDBOX_ZONE_ROWS
+} from '../../src/lib/server/progression-constants';
 
 export type TestDb = ReturnType<typeof createTestDb>;
 export const TEST_USER_ID = 'test-user-00000000-0000-4000-8000-000000000001';
 export const OTHER_USER_ID = 'test-user-00000000-0000-4000-8000-000000000002';
-
-const SANDBOX_ZONE_ROWS = [
-	{ name: 'Zone Mundus', element: 'Fire' as const },
-	{ name: 'Zone Replicard', element: 'Water' as const },
-	{ name: 'Zone Eletio', element: 'Earth' as const },
-	{ name: 'Zone Faym', element: 'Wind' as const },
-	{ name: 'Zone Liber', element: 'Light' as const },
-	{ name: 'Zone Corruption', element: 'Dark' as const }
-];
-const PROUD_QUEST_NAMES = ['Fire Proud', 'Water Proud', 'Earth Proud', 'Wind Proud', 'Light Proud', 'Dark Proud'];
 
 export function createTestDb() {
 	const sqlite = new Database(':memory:');

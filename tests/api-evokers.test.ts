@@ -47,12 +47,12 @@ describe('api-evokers endpoint contracts', () => {
 		const list = (await response.json()) as any[];
 		expect(list.length).toBe(10);
 
-		// Caim should be first
-		expect(list[0].name).toBe('Caim');
-		// Nier second
-		expect(list[1].name).toBe('Nier');
-		// Mugen last
-		expect(list[9].name).toBe('Mugen');
+		// Maria Theresa should be first
+		expect(list[0].name).toBe('Maria Theresa');
+		// Caim second
+		expect(list[1].name).toBe('Caim');
+		// Katzelia last
+		expect(list[9].name).toBe('Katzelia');
 	});
 
 	test('Case B: GET serializes booleans correctly', async () => {

@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { AppDb } from '$lib/db';
+import { resolveSiteOrigin } from '$lib/site';
 import { users } from '../../../../schema';
 import { generateUniqueSlug } from '../slug';
 
@@ -21,7 +22,7 @@ export async function resolvePublicExportUserId(db: AppDb, slug: string) {
 
 export function buildPublicExportUrl(origin: string, slug: string | null): string | null {
 	if (!slug) return null;
-	return `${origin}/share/${slug}`;
+	return `${resolveSiteOrigin(origin)}/share/${slug}`;
 }
 
 export async function getPublicExportStatus(db: AppDb, userId: string, origin: string): Promise<PublicExportStatus> {

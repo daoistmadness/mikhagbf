@@ -21,7 +21,7 @@ const defaults = [
   ['sandbox-aap-dump', 'Dump Sandbox AAP / Farm Lusters', 'Spend active AAP in Replicard Sandbox Zones to farm Evoker uncap materials and New World Foundation weapon progress.', 'daily', 'general', 'medium', 150, 45],
   ['host-ultimate-bahamut-impossible', 'Host Ultimate Bahamut Impossible', 'Optional daily host for a Gold Brick chance from the host chest.', 'daily', 'high_rank', 'medium', 130, 50],
   ['clear-six-dragon-advent', 'Clear Six-Dragon Advent solo quests', 'Farm Elemental Quartz when it is still useful for progression.', 'daily', 'high_rank', 'medium', 151, 60],
-  ['perform-rupie-draws', 'Perform 101 Rupie Draws', 'Low-priority draw routine for Plus Marks and supplemental fodder.', 'daily', 'low_priority', 'low', null, 70],
+  ['perform-rupie-draws', 'Perform 100 Rupie Draws', 'Low-priority draw routine for Plus Marks and supplemental fodder.', 'daily', 'low_priority', 'low', null, 70],
   ['clear-clash-pro', 'Clear Clash Pro', 'Low-priority Pro clear that can be worthwhile for resource efficiency.', 'daily', 'pro_skip', 'low', null, 80],
   ['clear-magna-ii-pro', 'Clear Magna II Pro Skip', 'Clear the daily Magna II Pro skip for quick elemental anima and quartz.', 'daily', 'pro_skip', 'high', 120, 85],
   ['clear-angel-halo-pro', 'Clear Angel Halo Pro', 'Collect Eternals recruit and uncap materials.', 'daily', 'pro_skip', 'low', null, 90],

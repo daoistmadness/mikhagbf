@@ -385,20 +385,20 @@ describe('export service contract', () => {
 		expect(exportPayload).toHaveProperty('eternals');
 		expect(exportPayload).toHaveProperty('evokers');
 
-		expect(exportPayload.eternals.length).toBe(12);
+		expect(exportPayload.eternals.length).toBe(10);
 		expect(exportPayload.evokers.length).toBe(10);
 
 		// Canonical seeded order check
-		expect(exportPayload.eternals[0].name).toBe('Seox');
+		expect(exportPayload.eternals[0].name).toBe('Anre');
 		expect(exportPayload.eternals[1].name).toBe('Tweyen');
-		expect(exportPayload.eternals[11].name).toBe('Mahira');
+		expect(exportPayload.eternals[9].name).toBe('Niyon');
 
-		expect(exportPayload.evokers[0].name).toBe('Caim');
-		expect(exportPayload.evokers[1].name).toBe('Nier');
-		expect(exportPayload.evokers[9].name).toBe('Mugen');
+		expect(exportPayload.evokers[0].name).toBe('Maria Theresa');
+		expect(exportPayload.evokers[1].name).toBe('Caim');
+		expect(exportPayload.evokers[9].name).toBe('Katzelia');
 
 		// Boolean serialization check
-		const seox = exportPayload.eternals[0];
+		const seox = exportPayload.eternals.find((eternal) => eternal.name === 'Seox')!;
 		expect(seox.obtained).toBe(true);
 		expect(seox.domain_weapon).toBe(true);
 		expect(seox.domain_weapon_flb).toBe(true);
@@ -409,7 +409,7 @@ describe('export service contract', () => {
 		expect(tweyen.domain_weapon).toBe(false);
 		expect(tweyen.transcendence_stage).toBe(0);
 
-		const caim = exportPayload.evokers[0];
+		const caim = exportPayload.evokers.find((evoker) => evoker.name === 'Caim')!;
 		expect(caim.obtained).toBe(true);
 		expect(caim.uncap_stage).toBe(4);
 		expect(caim.domain_summon).toBe(true);

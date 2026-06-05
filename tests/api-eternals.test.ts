@@ -36,7 +36,7 @@ beforeEach(async () => {
 });
 
 describe('api-eternals endpoint contracts', () => {
-	test('Case A: GET returns all 12 Eternals in canonical order', async () => {
+	test('Case A: GET returns all 10 Eternals in canonical order', async () => {
 		const handlers = await eternalsHandlers;
 		const response = await handlers.GET({
 			locals: eventLocals,
@@ -45,14 +45,14 @@ describe('api-eternals endpoint contracts', () => {
 
 		expect(response.status).toBe(200);
 		const list = (await response.json()) as any[];
-		expect(list.length).toBe(12);
+		expect(list.length).toBe(10);
 
-		// Seox should be first
-		expect(list[0].name).toBe('Seox');
+		// Anre should be first
+		expect(list[0].name).toBe('Anre');
 		// Tweyen second
 		expect(list[1].name).toBe('Tweyen');
-		// Mahira last
-		expect(list[11].name).toBe('Mahira');
+		// Niyon last
+		expect(list[9].name).toBe('Niyon');
 	});
 
 	test('Case B: GET serializes booleans correctly', async () => {

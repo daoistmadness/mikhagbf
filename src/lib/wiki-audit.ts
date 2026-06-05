@@ -63,7 +63,7 @@ export const WIKI_AUDIT_MAX_ATTEMPTS = 4;
 export const WIKI_AUDIT_TIMEOUT_MS = 20_000;
 export const WIKI_AUDIT_BACKOFF_MS = 600;
 export const WIKI_AUDIT_USER_AGENT =
-	'mikhagbf-sync-tool/1.0 (+https://gbf-account-manager.pages.dev)';
+	'mikhagbf-sync-tool/1.0 (+https://gbfroster.mikuy.my.id)';
 export const WIKI_RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 export const WIKI_CARGO_CONFIG = {
