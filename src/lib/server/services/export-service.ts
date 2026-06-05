@@ -26,7 +26,7 @@ import { ensureProgressionSeeded } from '$lib/server/services/registration-servi
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
-const EXPORT_SCHEMA_VERSION = '2.1.0';
+export const EXPORT_SCHEMA_VERSION = '2.1.0';
 
 type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; augmentation: string | null; weaponCopyId: number | null; keySkill2: string | null; keySkill3: string | null; weaponId: number; weapon: typeof weapons.$inferSelect };
 type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; summonCopyId: number | null; summon: typeof summons.$inferSelect };

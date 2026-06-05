@@ -9,7 +9,7 @@ import {
 } from '$lib/server/auth';
 
 const PUBLIC_PAGE_PREFIXES = ['/login', '/welcome', '/share', '/landing', '/gbf', '/sitemap.xml', '/robots.txt'];
-const PUBLIC_API_PATHS = new Set(['/api/auth/register', '/api/auth/set-pin', '/api/auth/login']);
+const PUBLIC_API_PATHS = new Set(['/api/auth/register', '/api/auth/set-pin', '/api/auth/login', '/api/health']);
 
 function isPublicPath(pathname: string) {
 	if (PUBLIC_API_PATHS.has(pathname)) return true;

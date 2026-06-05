@@ -7,27 +7,27 @@
 	const features = [
 		{
 			code: 'CHR',
-			title: 'Structured Roster Tracking',
+			title: 'Roster & Progression Tracking',
 			description:
-				'Manage owned characters, weapons, and summons with awakening levels, transcendence stages, and notes.'
+				'Track characters, weapons, summons, and progression (Eternals, Evokers, Sandbox zones, and Proud clears) in one unified dashboard.'
 		},
 		{
 			code: 'GRD',
 			title: 'Grid & Team Planning',
 			description:
-				'Build precise layouts for all 6 elements. Optimize weapon keys, mainhands, support summon combinations, and front/backline positioning.'
+				'Build precise layouts for all elements. Optimize weapon keys, mainhands, summons, frontline/backline characters, and plan GW/Unite and Fight readiness.'
 		},
 		{
 			code: 'RPT',
-			title: 'Recurring Tasks',
+			title: 'Tasks & Sandbox Checks',
 			description:
-				'Never miss daily host checks, weekly skips, or monthly chores. Set priority levels and customize templates to fit your progression goals.'
+				'Never miss daily host checks, weekly skips, or monthly chores. Setup custom tasks to track Sandbox farming or proud quest clears.'
 		},
 		{
 			code: 'API',
 			title: 'Export for AI Analysis',
 			description:
-				'Export structured roster JSON for external AI analysis, planning workflows, and long-term account review.'
+				'Export structured roster JSON safely for external AI analysis, planning workflows, and long-term account review.'
 		},
 		{
 			code: 'PUB',
@@ -142,7 +142,7 @@
 						The private roster planner for <span class="text-primary">Granblue Fantasy</span> tacticians
 					</h1>
 					<p class="max-w-3xl text-lg leading-8 text-neutral-content/72">
-						Plan grids, teams, weapons, summons, recurring tasks, and structured roster exports in one private GBF workspace.
+						Track characters, weapons, summons, grids, teams, and progression (Sandbox, Evokers, Eternals, Proud clears, and tasks) in a private, secure workspace.
 					</p>
 				</div>
 				<div class="flex flex-wrap items-center gap-4">
