@@ -125,12 +125,35 @@ describe('GBF wiki mapping helpers', () => {
 		expect(mapWeaponSeries('Class Champion')).toBe('CCW');
 	});
 
+	test('mapWeaponSeries includes expanded classifications', () => {
+		for (const series of [
+			'Draconic',
+			'Ancestral',
+			'Ennead',
+			'Astral',
+			'Seraphic',
+			'Revenant',
+			'NWF',
+			'World',
+			'Superlative',
+			'Illustrious'
+		] as const) {
+			expect(mapWeaponSeries(series)).toBe(series);
+		}
+	});
+
 	test('mapWeaponType maps sabre to Sword', () => {
 		expect(mapWeaponType('sabre')).toBe('Sword');
 	});
 
 	test('mapSummonSeries maps Six Dragon to Six Dragons', () => {
 		expect(mapSummonSeries('Six Dragon')).toBe('Six Dragons');
+	});
+
+	test('mapSummonSeries includes expanded classifications', () => {
+		for (const series of ['Arcarum', 'Primarch', 'Beast', 'Seasonal', 'Event', 'Collab'] as const) {
+			expect(mapSummonSeries(series)).toBe(series);
+		}
 	});
 });
 

@@ -13,6 +13,8 @@ const VALID_TRANSCENDENCE_STAGES = [0, 515, 520, 525, 530, 535] as const;
 const EternalUpdateSchema = v.object({
 	obtained: v.optional(v.boolean()),
 	uncap_stage: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(5))),
+	revenant_weapon: v.optional(v.boolean()),
+	revenant_weapon_flb: v.optional(v.boolean()),
 	domain_weapon: v.optional(v.boolean()),
 	domain_weapon_flb: v.optional(v.boolean()),
 	transcendence_stage: v.optional(v.picklist(VALID_TRANSCENDENCE_STAGES))
@@ -55,14 +57,16 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 
 	const fields = result.output;
 	const now = Date.now();
+	const revenantWeapon = fields.revenant_weapon ?? fields.domain_weapon;
+	const revenantWeaponFlb = fields.revenant_weapon_flb ?? fields.domain_weapon_flb;
 
 	const insertValues = {
 		userId,
 		name,
 		obtained: fields.obtained !== undefined ? (fields.obtained ? 1 : 0) : existing.obtained,
 		uncapStage: fields.uncap_stage !== undefined ? fields.uncap_stage : existing.uncapStage,
-		domainWeapon: fields.domain_weapon !== undefined ? (fields.domain_weapon ? 1 : 0) : existing.domainWeapon,
-		domainWeaponFlb: fields.domain_weapon_flb !== undefined ? (fields.domain_weapon_flb ? 1 : 0) : existing.domainWeaponFlb,
+		revenantWeapon: revenantWeapon !== undefined ? (revenantWeapon ? 1 : 0) : existing.revenantWeapon,
+		revenantWeaponFlb: revenantWeaponFlb !== undefined ? (revenantWeaponFlb ? 1 : 0) : existing.revenantWeaponFlb,
 		transcendenceStage: fields.transcendence_stage !== undefined ? fields.transcendence_stage : existing.transcendenceStage,
 		updatedAt: now
 	};
@@ -72,8 +76,8 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 	};
 	if (fields.obtained !== undefined) updateValues.obtained = fields.obtained ? 1 : 0;
 	if (fields.uncap_stage !== undefined) updateValues.uncapStage = fields.uncap_stage;
-	if (fields.domain_weapon !== undefined) updateValues.domainWeapon = fields.domain_weapon ? 1 : 0;
-	if (fields.domain_weapon_flb !== undefined) updateValues.domainWeaponFlb = fields.domain_weapon_flb ? 1 : 0;
+	if (revenantWeapon !== undefined) updateValues.revenantWeapon = revenantWeapon ? 1 : 0;
+	if (revenantWeaponFlb !== undefined) updateValues.revenantWeaponFlb = revenantWeaponFlb ? 1 : 0;
 	if (fields.transcendence_stage !== undefined) updateValues.transcendenceStage = fields.transcendence_stage;
 
 	await db

@@ -11,8 +11,10 @@ export function _serializeEternalRow(row: EternalSelect) {
 		name: row.name,
 		obtained: Boolean(row.obtained),
 		uncap_stage: row.uncapStage,
-		domain_weapon: Boolean(row.domainWeapon),
-		domain_weapon_flb: Boolean(row.domainWeaponFlb),
+		revenant_weapon: Boolean(row.revenantWeapon),
+		revenant_weapon_flb: Boolean(row.revenantWeaponFlb),
+		domain_weapon: Boolean(row.revenantWeapon),
+		domain_weapon_flb: Boolean(row.revenantWeaponFlb),
 		transcendence_stage: row.transcendenceStage,
 		updated_at: row.updatedAt
 	};

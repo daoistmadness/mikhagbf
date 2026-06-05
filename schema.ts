@@ -46,6 +46,16 @@ export const weaponSeries = [
   'Revans',
   'Exo',
   'CCW',
+  'Draconic',
+  'Ancestral',
+  'Ennead',
+  'Astral',
+  'Seraphic',
+  'Revenant',
+  'NWF',
+  'World',
+  'Superlative',
+  'Illustrious',
   'Other'
 ] as const;
 
@@ -60,6 +70,12 @@ export const summonSeries = [
   'Archangel',
   'Six Dragons',
   'Dynamis',
+  'Arcarum',
+  'Primarch',
+  'Beast',
+  'Seasonal',
+  'Event',
+  'Collab',
   'Other'
 ] as const;
 
@@ -352,8 +368,8 @@ export const eternals = sqliteTable('eternals', {
   name: text('name').notNull(),
   obtained: integer('obtained').notNull().default(0),
   uncapStage: integer('uncap_stage').notNull().default(0),
-  domainWeapon: integer('domain_weapon').notNull().default(0),
-  domainWeaponFlb: integer('domain_weapon_flb').notNull().default(0),
+  revenantWeapon: integer('revenant_weapon').notNull().default(0),
+  revenantWeaponFlb: integer('revenant_weapon_flb').notNull().default(0),
   transcendenceStage: integer('transcendence_stage').notNull().default(0),
   updatedAt: integer('updated_at')
 }, (table) => ({
@@ -366,8 +382,8 @@ export const evokers = sqliteTable('evokers', {
   name: text('name').notNull(),
   obtained: integer('obtained').notNull().default(0),
   uncapStage: integer('uncap_stage').notNull().default(0),
-  domainSummon: integer('domain_summon').notNull().default(0),
-  providenceKeyStage: integer('providence_key_stage').notNull().default(0),
+  sephiraDomain: integer('sephira_domain').notNull().default(0),
+  nwfWeaponStage: integer('nwf_weapon_stage').notNull().default(0),
   updatedAt: integer('updated_at')
 }, (table) => ({
   userNameUnique: uniqueIndex('evokers_user_id_name_unique').on(table.userId, table.name)

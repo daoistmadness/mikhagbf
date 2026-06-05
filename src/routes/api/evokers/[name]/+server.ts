@@ -11,6 +11,8 @@ import { _serializeEvokerRow } from '../+server';
 const EvokerUpdateSchema = v.object({
 	obtained: v.optional(v.boolean()),
 	uncap_stage: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(5))),
+	sephira_domain: v.optional(v.boolean()),
+	nwf_weapon_stage: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3))),
 	domain_summon: v.optional(v.boolean()),
 	providence_key_stage: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3)))
 });
@@ -52,14 +54,16 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 
 	const fields = result.output;
 	const now = Date.now();
+	const sephiraDomain = fields.sephira_domain ?? fields.domain_summon;
+	const nwfWeaponStage = fields.nwf_weapon_stage ?? fields.providence_key_stage;
 
 	const insertValues = {
 		userId,
 		name,
 		obtained: fields.obtained !== undefined ? (fields.obtained ? 1 : 0) : existing.obtained,
 		uncapStage: fields.uncap_stage !== undefined ? fields.uncap_stage : existing.uncapStage,
-		domainSummon: fields.domain_summon !== undefined ? (fields.domain_summon ? 1 : 0) : existing.domainSummon,
-		providenceKeyStage: fields.providence_key_stage !== undefined ? fields.providence_key_stage : existing.providenceKeyStage,
+		sephiraDomain: sephiraDomain !== undefined ? (sephiraDomain ? 1 : 0) : existing.sephiraDomain,
+		nwfWeaponStage: nwfWeaponStage !== undefined ? nwfWeaponStage : existing.nwfWeaponStage,
 		updatedAt: now
 	};
 
@@ -68,8 +72,8 @@ export const PUT: RequestHandler = async ({ params, request, platform, locals })
 	};
 	if (fields.obtained !== undefined) updateValues.obtained = fields.obtained ? 1 : 0;
 	if (fields.uncap_stage !== undefined) updateValues.uncapStage = fields.uncap_stage;
-	if (fields.domain_summon !== undefined) updateValues.domainSummon = fields.domain_summon ? 1 : 0;
-	if (fields.providence_key_stage !== undefined) updateValues.providenceKeyStage = fields.providence_key_stage;
+	if (sephiraDomain !== undefined) updateValues.sephiraDomain = sephiraDomain ? 1 : 0;
+	if (nwfWeaponStage !== undefined) updateValues.nwfWeaponStage = nwfWeaponStage;
 
 	await db
 		.insert(evokers)

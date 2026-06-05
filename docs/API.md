@@ -90,10 +90,10 @@ Fields: `tier` (string or null). Valid tier values are `'Tier 1'`, `'Tier 2'`, `
 
 ### Eternals
 
-- `GET /api/eternals` — Returns all 12 Eternal progression rows ordered by canonical seed order. Always returns `200`. Rows are pre-seeded by migration; if somehow absent, returns an empty array.
+- `GET /api/eternals` — Returns all 10 Eternal progression rows ordered by canonical seed order. Always returns `200`. Rows are pre-seeded by migration; if somehow absent, returns an empty array.
 - `PUT /api/eternals/:name` — Upserts progression fields for a single Eternal by name. `:name` must match a canonical Eternal name exactly (URL-encoded). Returns the full updated row on success.
 
-Fields (all optional on `PUT`): `obtained` (boolean), `uncap_stage` (integer 0–5), `domain_weapon` (boolean), `domain_weapon_flb` (boolean), `transcendence_stage` (integer; valid values: `0`, `515`, `520`, `525`, `530`, `535`). `updated_at` is server-managed (Unix ms) and is never accepted from the client.
+Fields (all optional on `PUT`): `obtained` (boolean), `uncap_stage` (integer 0–5), `revenant_weapon` (boolean), `revenant_weapon_flb` (boolean), `transcendence_stage` (integer; valid values: `0`, `515`, `520`, `525`, `530`, `535`). Deprecated aliases `domain_weapon` and `domain_weapon_flb` are still accepted and returned during the 2.1 compatibility window. `updated_at` is server-managed (Unix ms) and is never accepted from the client.
 
 Singleton enforcement: rows are seeded at migration time keyed by name. Updates use `onConflictDoUpdate` on the primary key.
 
@@ -102,7 +102,7 @@ Singleton enforcement: rows are seeded at migration time keyed by name. Updates 
 - `GET /api/evokers` — Returns all 10 Evoker progression rows ordered by canonical seed order. Always returns `200`. Rows are pre-seeded by migration; if somehow absent, returns an empty array.
 - `PUT /api/evokers/:name` — Upserts progression fields for a single Evoker by name. `:name` must match a canonical Evoker name exactly (URL-encoded). Returns the full updated row on success.
 
-Fields (all optional on `PUT`): `obtained` (boolean), `uncap_stage` (integer 0–5), `domain_summon` (boolean), `providence_key_stage` (integer 0–6). `updated_at` is server-managed (Unix ms) and is never accepted from the client.
+Fields (all optional on `PUT`): `obtained` (boolean), `uncap_stage` (integer 0–5), `sephira_domain` (boolean), `nwf_weapon_stage` (integer 0–3). Deprecated aliases `domain_summon` and `providence_key_stage` are still accepted and returned during the 2.1 compatibility window. `updated_at` is server-managed (Unix ms) and is never accepted from the client.
 
 Singleton enforcement: rows are seeded at migration time keyed by name. Updates use `onConflictDoUpdate` on the primary key.
 
@@ -194,15 +194,15 @@ Raw AI-ready roster export for the same public share slug. Returns the same JSON
 
 These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. The HTML public profile at `/share/[slug]` ignores them and always renders the share showcase.
 
-**Schema Version:** `2.0.0`
+**Schema Version:** `2.1.0`
 
 #### Key Object Structures
 
 - **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, and important `notes` regarding interpreting the payload.
 - **`profile`**: Stored account context plus derived account-size/progression counts for downstream AI advisors. This key appears after `meta` and before `readiness_summary`. Stored fields include `rank`, `default_mc_class`, `master_level`, `hard_mode_unlocked`, and `notes`. `profile.derived` values are computed from the same export snapshot as the rest of the payload, so they are internally consistent with the exported data but should not be treated as separate live database counts.
 - **`unite_and_fight`**: Stored Unite & Fight tier representation for downstream AI advisors. This key appears after `profile` and before `eternals`. Structure: `{ "tier": string | null }`. The `updated_at` timestamp is intentionally omitted from the export payload.
-- **`eternals`**: Array of 12 Eternal progression objects in canonical seed order. Boolean fields (`obtained`, `domain_weapon`, `domain_weapon_flb`) are serialized as booleans; `transcendence_stage` is an integer. `id` and `updated_at` are intentionally omitted. This key appears after `unite_and_fight` and before `evokers`.
-- **`evokers`**: Array of 10 Evoker progression objects in canonical seed order. Boolean fields (`obtained`, `domain_summon`) are serialized as booleans; `uncap_stage` and `providence_key_stage` are integers. `id` and `updated_at` are intentionally omitted. This key appears after `eternals` and before `sandbox_zones`.
+- **`eternals`**: Array of 10 Eternal progression objects in canonical seed order. Boolean fields (`obtained`, `revenant_weapon`, `revenant_weapon_flb`) are serialized as booleans; `transcendence_stage` is an integer. Deprecated aliases `domain_weapon` and `domain_weapon_flb` are included for now. `id` and `updated_at` are intentionally omitted. This key appears after `unite_and_fight` and before `evokers`.
+- **`evokers`**: Array of 10 Evoker progression objects in canonical seed order. Boolean fields (`obtained`, `sephira_domain`) are serialized as booleans; `uncap_stage` and `nwf_weapon_stage` are integers. Deprecated aliases `domain_summon` and `providence_key_stage` are included for now. `id` and `updated_at` are intentionally omitted. This key appears after `eternals` and before `sandbox_zones`.
 - **`sandbox_zones` / `proud_quests`**: Progression trackers for Replicard Sandbox and Proud free quest clear state. These keys appear after `evokers` and before `readiness_summary`.
 - **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, a derived `overall_status`, and AI export checks generated from the exported account state.
 - **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`.
@@ -227,7 +227,7 @@ These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. T
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
   - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, `is_essential`, and `slot_role`.
 - **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
-- **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `2.0.0`; they appear as first-class progression arrays before `readiness_summary`.
+- **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `2.1.0`; they appear as first-class progression arrays before `readiness_summary`.
 
 ### Database Backup (`/backup`)
 
@@ -241,6 +241,8 @@ This backup system is separate from `/api/export/roster`. The roster export is o
 - `POST /api/backup/reset` - Clears current user's copy-state data or clears and seeds deterministic Wind Omega test data.
 
 Backups from the single-tenant database format are not compatible with the multi-tenant backup format. The backup payload now has `backup_type: "mikhagbf_user_backup"` and includes `meta.user_id`; imports reject backups created for a different user.
+
+Backup schema version is `8`. Imports also accept version `7` backups and map the deprecated progression columns to the renamed columns during validation.
 
 Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, and explicit restore confirmation. It is not a merge/import tool.
 

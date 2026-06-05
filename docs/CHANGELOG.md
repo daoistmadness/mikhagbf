@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 
 ### Internal
 
+- Renamed misleading Eternal/Evoker progression columns with safe D1 column-renames, expanded weapon/summon series classifications, bumped roster export schema to `2.1.0`, bumped backup schema to `8`, and retained deprecated API/export/backup aliases for compatibility.
 - Fixed the auth hook allowlist so `/sitemap.xml` and `/robots.txt` are publicly readable by search engines instead of redirecting through login.
 - Fixed the auth hook allowlist so the public `/gbf` planning library and its detail pages render for anonymous visitors instead of redirecting to `/login`.
 - Added skills/ system (drizzle-d1, api-conventions, auth-session, backup-export) for agent context management

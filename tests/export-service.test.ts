@@ -11,7 +11,7 @@ describe('export service contract', () => {
 
 		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('2.0.0');
+		expect(exportPayload.meta.schema_version).toBe('2.1.0');
 		expect(exportPayload.meta.export_type).toBe('full');
 		expect(typeof exportPayload.meta.generated_at).toBe('number');
 		expect(exportPayload.meta.notes).toContain('Complete roster export');
@@ -207,7 +207,7 @@ describe('export service contract', () => {
 
 		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('2.0.0');
+		expect(exportPayload.meta.schema_version).toBe('2.1.0');
 		expect(exportPayload).toHaveProperty('profile');
 		expect(exportPayload.profile).toMatchObject({
 			rank: null,
@@ -257,7 +257,7 @@ describe('export service contract', () => {
 
 		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('2.0.0');
+		expect(exportPayload.meta.schema_version).toBe('2.1.0');
 		expect(exportPayload.profile).toMatchObject({
 			rank: 300,
 			default_mc_class: 'Lumberjack',
@@ -317,7 +317,7 @@ describe('export service contract', () => {
 
 		// Case G: Export always includes unite_and_fight key (Case H: null tier)
 		let exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
-		expect(exportPayload.meta.schema_version).toBe('2.0.0');
+		expect(exportPayload.meta.schema_version).toBe('2.1.0');
 		expect(exportPayload).toHaveProperty('unite_and_fight');
 		expect(exportPayload.unite_and_fight).toEqual({
 			tier: null
@@ -336,9 +336,9 @@ describe('export service contract', () => {
 			tier: 'Nightmare'
 		});
 
-		// Case J: meta.schema_version is 1.5.0 for package export
+		// Case J: meta.schema_version is 2.1.0 for package export
 		const pkgExport = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire');
-		expect(pkgExport.meta.schema_version).toBe('2.0.0');
+		expect(pkgExport.meta.schema_version).toBe('2.1.0');
 
 		// Case K: progression sections appear after profile and before readiness_summary in serialized key order
 		const keys = Object.keys(exportPayload);
@@ -368,16 +368,16 @@ describe('export service contract', () => {
 		await db.update(eternals).set({
 			obtained: 1,
 			uncapStage: 5,
-			domainWeapon: 1,
-			domainWeaponFlb: 1,
+			revenantWeapon: 1,
+			revenantWeaponFlb: 1,
 			transcendenceStage: 535
 		}).where(eq(eternals.name, 'Seox'));
 
 		await db.update(evokers).set({
 			obtained: 1,
 			uncapStage: 4,
-			domainSummon: 1,
-			providenceKeyStage: 2
+			sephiraDomain: 1,
+			nwfWeaponStage: 2
 		}).where(eq(evokers.name, 'Caim'));
 
 		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
@@ -400,18 +400,23 @@ describe('export service contract', () => {
 		// Boolean serialization check
 		const seox = exportPayload.eternals.find((eternal) => eternal.name === 'Seox')!;
 		expect(seox.obtained).toBe(true);
+		expect(seox.revenant_weapon).toBe(true);
+		expect(seox.revenant_weapon_flb).toBe(true);
 		expect(seox.domain_weapon).toBe(true);
 		expect(seox.domain_weapon_flb).toBe(true);
 		expect(seox.transcendence_stage).toBe(535);
 
 		const tweyen = exportPayload.eternals[1];
 		expect(tweyen.obtained).toBe(false);
+		expect(tweyen.revenant_weapon).toBe(false);
 		expect(tweyen.domain_weapon).toBe(false);
 		expect(tweyen.transcendence_stage).toBe(0);
 
 		const caim = exportPayload.evokers.find((evoker) => evoker.name === 'Caim')!;
 		expect(caim.obtained).toBe(true);
 		expect(caim.uncap_stage).toBe(4);
+		expect(caim.sephira_domain).toBe(true);
+		expect(caim.nwf_weapon_stage).toBe(2);
 		expect(caim.domain_summon).toBe(true);
 		expect(caim.providence_key_stage).toBe(2);
 

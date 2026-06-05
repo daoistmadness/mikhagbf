@@ -116,6 +116,12 @@ describe('backup export', () => {
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_summons')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_summons')?.columns).toContain('summon_copy_id');
 		expect(BACKUP_TABLES.find((table) => table.name === 'team_characters')?.columns).toContain('slot_role');
+		expect(BACKUP_TABLES.find((table) => table.name === 'eternals')?.columns).toContain('revenant_weapon');
+		expect(BACKUP_TABLES.find((table) => table.name === 'eternals')?.columns).toContain('revenant_weapon_flb');
+		expect(BACKUP_TABLES.find((table) => table.name === 'evokers')?.columns).toContain('sephira_domain');
+		expect(BACKUP_TABLES.find((table) => table.name === 'evokers')?.columns).toContain('nwf_weapon_stage');
+		expect(BACKUP_TABLES.find((table) => table.name === 'eternals')?.columns).not.toContain('domain_weapon');
+		expect(BACKUP_TABLES.find((table) => table.name === 'evokers')?.columns).not.toContain('providence_key_stage');
 	});
 });
 
@@ -244,7 +250,7 @@ describe('backup restore safety', () => {
 		expect(batchCalls[0].some((statement) => statement.sql.includes('INSERT INTO "weapon_copies"'))).toBe(true);
 	});
 
-	test('schema version 6 backup round-trips copy bindings, key fields, transcendence_level, and augmentation columns', async () => {
+	test('current schema backup round-trips copy bindings, key fields, transcendence_level, and augmentation columns', async () => {
 		const backup = createBackup({
 			weapon_copies: [
 				{
@@ -332,5 +338,55 @@ describe('backup restore safety', () => {
 		expect(gridWeaponInsert?.args).toContain('Skill Cap');
 		expect(gridWeaponInsert?.args).toContain('Stamina');
 		expect(gridSummonInsert?.args).toContain(2);
+	});
+
+	test('schema version 7 backup maps deprecated progression columns during restore', async () => {
+		const backup = createBackup({
+			eternals: [
+				{
+					id: 1,
+					user_id: TEST_USER_ID,
+					name: 'Seox',
+					obtained: 1,
+					uncap_stage: 5,
+					domain_weapon: 1,
+					domain_weapon_flb: 1,
+					transcendence_stage: 535,
+					updated_at: 1
+				} as any
+			],
+			evokers: [
+				{
+					id: 1,
+					user_id: TEST_USER_ID,
+					name: 'Caim',
+					obtained: 1,
+					uncap_stage: 5,
+					domain_summon: 1,
+					providence_key_stage: 3,
+					updated_at: 1
+				} as any
+			]
+		});
+		(backup.meta as any).schema_version = 7;
+		const { env, batchCalls } = createFakeD1();
+
+		const result = await restoreDatabaseBackup(env, TEST_USER_ID, {
+			confirmation: RESTORE_CONFIRMATION,
+			allow_destructive_restore: true,
+			backup
+		});
+
+		expect(result.status).toBe(200);
+		const eternalInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "eternals"'));
+		const evokerInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "evokers"'));
+		expect(eternalInsert?.sql).toContain('"revenant_weapon"');
+		expect(eternalInsert?.sql).toContain('"revenant_weapon_flb"');
+		expect(eternalInsert?.sql).not.toContain('"domain_weapon"');
+		expect(evokerInsert?.sql).toContain('"sephira_domain"');
+		expect(evokerInsert?.sql).toContain('"nwf_weapon_stage"');
+		expect(evokerInsert?.sql).not.toContain('"providence_key_stage"');
+		expect(eternalInsert?.args).toContain(535);
+		expect(evokerInsert?.args).toContain(3);
 	});
 });

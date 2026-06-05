@@ -9,7 +9,8 @@ import {
 } from '../../../../schema';
 
 export const BACKUP_TYPE = 'mikhagbf_user_backup';
-export const BACKUP_SCHEMA_VERSION = 7;
+export const BACKUP_SCHEMA_VERSION = 8;
+const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [BACKUP_SCHEMA_VERSION, 7] as const;
 export const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 export const CLEAR_COPY_STATE_CONFIRMATION = 'DELETE ALL ACCOUNT COPY STATE';
 export const SEED_DUMMY_DATA_CONFIRMATION = 'SEED DUMMY TEST DATA';
@@ -135,11 +136,11 @@ export const BACKUP_TABLES = [
 	},
 	{
 		name: 'eternals',
-		columns: ['id', 'user_id', 'name', 'obtained', 'uncap_stage', 'domain_weapon', 'domain_weapon_flb', 'transcendence_stage', 'updated_at']
+		columns: ['id', 'user_id', 'name', 'obtained', 'uncap_stage', 'revenant_weapon', 'revenant_weapon_flb', 'transcendence_stage', 'updated_at']
 	},
 	{
 		name: 'evokers',
-		columns: ['id', 'user_id', 'name', 'obtained', 'uncap_stage', 'domain_summon', 'providence_key_stage', 'updated_at']
+		columns: ['id', 'user_id', 'name', 'obtained', 'uncap_stage', 'sephira_domain', 'nwf_weapon_stage', 'updated_at']
 	},
 	{
 		name: 'sandbox_zones',
@@ -193,6 +194,7 @@ type BackupTableName = (typeof BACKUP_TABLES)[number]['name'];
 type BackupScalar = string | number | boolean | null;
 type BackupRow = Record<string, BackupScalar>;
 type BackupTables = Record<BackupTableName, BackupRow[]>;
+type BackupSchemaVersion = (typeof SUPPORTED_BACKUP_SCHEMA_VERSIONS)[number];
 
 export type ResetAction = 'clear' | 'seed';
 
@@ -204,7 +206,7 @@ export type ResetRequest = {
 export type BackupPayload = {
 	meta: {
 		backup_type: typeof BACKUP_TYPE;
-		schema_version: typeof BACKUP_SCHEMA_VERSION;
+		schema_version: BackupSchemaVersion;
 		user_id: string;
 		generated_at: string;
 		source: 'cloudflare-d1';
@@ -249,6 +251,25 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isBackupScalar(value: unknown): value is BackupScalar {
 	return value === null || ['string', 'number', 'boolean'].includes(typeof value);
+}
+
+const BACKUP_V7_COLUMN_ALIASES: Partial<Record<BackupTableName, Record<string, string>>> = {
+	eternals: {
+		domain_weapon: 'revenant_weapon',
+		domain_weapon_flb: 'revenant_weapon_flb'
+	},
+	evokers: {
+		domain_summon: 'sephira_domain',
+		providence_key_stage: 'nwf_weapon_stage'
+	}
+};
+
+function expectedColumnsForBackupVersion(table: TableDefinition, schemaVersion: BackupSchemaVersion) {
+	const aliases = schemaVersion === 7 ? BACKUP_V7_COLUMN_ALIASES[table.name as BackupTableName] : undefined;
+	if (!aliases) return table.columns;
+
+	const aliasEntries = Object.entries(aliases);
+	return table.columns.map((column) => aliasEntries.find(([, currentColumn]) => currentColumn === column)?.[0] ?? column);
 }
 
 function scopedSelectSql(tableName: BackupTableName) {
@@ -347,9 +368,10 @@ function validateBackupPayload(value: unknown): ValidationResult {
 		return { ok: false, status: 400, error: 'Backup type does not match this database restore format.' };
 	}
 
-	if (meta.schema_version !== BACKUP_SCHEMA_VERSION) {
+	if (!SUPPORTED_BACKUP_SCHEMA_VERSIONS.includes(meta.schema_version as BackupSchemaVersion)) {
 		return { ok: false, status: 400, error: 'Backup schema version is not supported by this application.' };
 	}
+	const schemaVersion = meta.schema_version as BackupSchemaVersion;
 
 	if (typeof meta.user_id !== 'string' || !meta.user_id) {
 		return { ok: false, status: 400, error: 'Backup is missing user scope metadata.' };
@@ -369,7 +391,7 @@ function validateBackupPayload(value: unknown): ValidationResult {
 			return { ok: false, status: 400, error: `Backup table ${table.name} must be an array.` };
 		}
 
-		const expectedColumns = [...table.columns].sort().join('|');
+		const expectedColumns = [...expectedColumnsForBackupVersion(table, schemaVersion)].sort().join('|');
 		const normalizedRows: BackupRow[] = [];
 
 		for (const row of rows) {
@@ -386,9 +408,13 @@ function validateBackupPayload(value: unknown): ValidationResult {
 				};
 			}
 
+			const aliases = schemaVersion === 7 ? BACKUP_V7_COLUMN_ALIASES[table.name] ?? {} : {};
 			const normalizedRow: BackupRow = {};
 			for (const column of table.columns) {
-				const cell = row[column];
+				const aliasColumn = Object.entries(aliases).find(([, currentColumn]) => currentColumn === column)?.[0];
+				const hasColumn = Object.prototype.hasOwnProperty.call(row, column);
+				const hasAliasColumn = aliasColumn ? Object.prototype.hasOwnProperty.call(row, aliasColumn) : false;
+				const cell = hasColumn ? row[column] : hasAliasColumn && aliasColumn ? row[aliasColumn] : undefined;
 				if (!isBackupScalar(cell)) {
 					return {
 						ok: false,
@@ -505,10 +531,10 @@ function buildResetCopyStateStatements(env: { DB: D1Database }, userId: string) 
 		).bind(userId),
 		env.DB.prepare('UPDATE "unite_and_fight" SET "tier" = NULL WHERE "user_id" = ?').bind(userId),
 		env.DB.prepare(
-			'UPDATE "eternals" SET "obtained" = 0, "uncap_stage" = 0, "domain_weapon" = 0, "domain_weapon_flb" = 0, "transcendence_stage" = 0 WHERE "user_id" = ?'
+			'UPDATE "eternals" SET "obtained" = 0, "uncap_stage" = 0, "revenant_weapon" = 0, "revenant_weapon_flb" = 0, "transcendence_stage" = 0 WHERE "user_id" = ?'
 		).bind(userId),
 		env.DB.prepare(
-			'UPDATE "evokers" SET "obtained" = 0, "uncap_stage" = 0, "domain_summon" = 0, "providence_key_stage" = 0 WHERE "user_id" = ?'
+			'UPDATE "evokers" SET "obtained" = 0, "uncap_stage" = 0, "sephira_domain" = 0, "nwf_weapon_stage" = 0 WHERE "user_id" = ?'
 		).bind(userId),
 		env.DB.prepare(
 			'UPDATE "sandbox_zones" SET "unlocked" = 0, "boss_cleared" = 0, "host_materials_farmed" = 0 WHERE "user_id" = ?'
@@ -794,16 +820,16 @@ export async function resetUserData(db: AppDb, userId: string): Promise<void> {
 		db.update(eternals).set({
 			obtained: 0,
 			uncapStage: 0,
-			domainWeapon: 0,
-			domainWeaponFlb: 0,
+			revenantWeapon: 0,
+			revenantWeaponFlb: 0,
 			transcendenceStage: 0,
 			updatedAt: Date.now(),
 		}).where(eq(eternals.userId, userId)),
 		db.update(evokers).set({
 			obtained: 0,
 			uncapStage: 0,
-			domainSummon: 0,
-			providenceKeyStage: 0,
+			sephiraDomain: 0,
+			nwfWeaponStage: 0,
 			updatedAt: Date.now(),
 		}).where(eq(evokers.userId, userId)),
 		db.update(sandboxZones).set({ unlocked: 0, bossCleared: 0, hostMaterialsFarmed: 0, updatedAt: Date.now() }).where(eq(sandboxZones.userId, userId)),
