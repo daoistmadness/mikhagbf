@@ -11,7 +11,7 @@ describe('export service contract', () => {
 
 		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('2.1.0');
+		expect(exportPayload.meta.schema_version).toBe('2.2.0');
 		expect(exportPayload.meta.export_type).toBe('full');
 		expect(typeof exportPayload.meta.generated_at).toBe('number');
 		expect(exportPayload.meta.notes).toContain('Complete roster export');
@@ -207,7 +207,7 @@ describe('export service contract', () => {
 
 		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('2.1.0');
+		expect(exportPayload.meta.schema_version).toBe('2.2.0');
 		expect(exportPayload).toHaveProperty('profile');
 		expect(exportPayload.profile).toMatchObject({
 			rank: null,
@@ -257,7 +257,7 @@ describe('export service contract', () => {
 
 		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
 
-		expect(exportPayload.meta.schema_version).toBe('2.1.0');
+		expect(exportPayload.meta.schema_version).toBe('2.2.0');
 		expect(exportPayload.profile).toMatchObject({
 			rank: 300,
 			default_mc_class: 'Lumberjack',
@@ -317,7 +317,7 @@ describe('export service contract', () => {
 
 		// Case G: Export always includes unite_and_fight key (Case H: null tier)
 		let exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
-		expect(exportPayload.meta.schema_version).toBe('2.1.0');
+		expect(exportPayload.meta.schema_version).toBe('2.2.0');
 		expect(exportPayload).toHaveProperty('unite_and_fight');
 		expect(exportPayload.unite_and_fight).toEqual({
 			tier: null
@@ -336,9 +336,9 @@ describe('export service contract', () => {
 			tier: 'Nightmare'
 		});
 
-		// Case J: meta.schema_version is 2.1.0 for package export
+		// Case J: meta.schema_version is 2.2.0 for package export
 		const pkgExport = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire');
-		expect(pkgExport.meta.schema_version).toBe('2.1.0');
+		expect(pkgExport.meta.schema_version).toBe('2.2.0');
 
 		// Case K: progression sections appear after profile and before readiness_summary in serialized key order
 		const keys = Object.keys(exportPayload);

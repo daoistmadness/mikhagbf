@@ -69,7 +69,14 @@ export async function listCharacters(db: AppDb, params: ListCharactersParams): P
       createdAt: characters.createdAt,
       updatedAt: characters.updatedAt,
       isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+      level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+      awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+      awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+      empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+      ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+      roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+      isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
     })
     .from(characters)
     .leftJoin(
@@ -100,13 +107,23 @@ export async function createCharacter(db: AppDb, userId: string, body: Character
 
   const character = inserted[0];
 
-  const hasOwnershipData = body.is_owned !== undefined || (body.notes && body.notes.trim().length > 0);
+  const hasOwnershipData = body.is_owned !== undefined || (body.notes && body.notes.trim().length > 0) ||
+    body.level !== undefined || body.awakening_type !== undefined || body.awakening_level !== undefined ||
+    body.emp_notes !== undefined || body.ring_earring_notes !== undefined || body.role_tags !== undefined ||
+    body.is_favorite !== undefined;
   if (hasOwnershipData) {
     await db.insert(characterOwnership).values({
       userId,
       characterId: character.id,
       isOwned: body.is_owned ?? false,
-      notes: body.notes ?? ''
+      notes: body.notes ?? '',
+      level: body.level ?? 0,
+      awakeningType: body.awakening_type ?? '',
+      awakeningLevel: body.awakening_level ?? 0,
+      empNotes: body.emp_notes ?? '',
+      ringEarringNotes: body.ring_earring_notes ?? '',
+      roleTags: body.role_tags ?? '',
+      isFavorite: body.is_favorite ?? false
     });
   }
 
@@ -114,7 +131,14 @@ export async function createCharacter(db: AppDb, userId: string, body: Character
     data: {
       ...character,
       isOwned: body.is_owned ?? false,
-      notes: body.notes ?? ''
+      notes: body.notes ?? '',
+      level: body.level ?? 0,
+      awakeningType: body.awakening_type ?? '',
+      awakeningLevel: body.awakening_level ?? 0,
+      empNotes: body.emp_notes ?? '',
+      ringEarringNotes: body.ring_earring_notes ?? '',
+      roleTags: body.role_tags ?? '',
+      isFavorite: body.is_favorite ?? false
     }
   });
 }
@@ -135,7 +159,10 @@ export async function updateCharacter(db: AppDb, userId: string, body: Character
       .where(eq(characters.id, body.id));
   }
 
-  const hasOwnershipUpdates = body.is_owned !== undefined || body.notes !== undefined;
+  const hasOwnershipUpdates = body.is_owned !== undefined || body.notes !== undefined ||
+    body.level !== undefined || body.awakening_type !== undefined || body.awakening_level !== undefined ||
+    body.emp_notes !== undefined || body.ring_earring_notes !== undefined || body.role_tags !== undefined ||
+    body.is_favorite !== undefined;
   if (hasOwnershipUpdates) {
     const existing = await db
       .select()
@@ -155,6 +182,13 @@ export async function updateCharacter(db: AppDb, userId: string, body: Character
       };
       if (body.is_owned !== undefined) ownershipUpdates.isOwned = body.is_owned;
       if (body.notes !== undefined) ownershipUpdates.notes = body.notes;
+      if (body.level !== undefined) ownershipUpdates.level = body.level;
+      if (body.awakening_type !== undefined) ownershipUpdates.awakeningType = body.awakening_type;
+      if (body.awakening_level !== undefined) ownershipUpdates.awakeningLevel = body.awakening_level;
+      if (body.emp_notes !== undefined) ownershipUpdates.empNotes = body.emp_notes;
+      if (body.ring_earring_notes !== undefined) ownershipUpdates.ringEarringNotes = body.ring_earring_notes;
+      if (body.role_tags !== undefined) ownershipUpdates.roleTags = body.role_tags;
+      if (body.is_favorite !== undefined) ownershipUpdates.isFavorite = body.is_favorite;
 
       await db
         .update(characterOwnership)
@@ -165,7 +199,14 @@ export async function updateCharacter(db: AppDb, userId: string, body: Character
         userId,
         characterId: body.id,
         isOwned: body.is_owned ?? false,
-        notes: body.notes ?? ''
+        notes: body.notes ?? '',
+        level: body.level ?? 0,
+        awakeningType: body.awakening_type ?? '',
+        awakeningLevel: body.awakening_level ?? 0,
+        empNotes: body.emp_notes ?? '',
+        ringEarringNotes: body.ring_earring_notes ?? '',
+        roleTags: body.role_tags ?? '',
+        isFavorite: body.is_favorite ?? false
       });
     }
   }
@@ -181,7 +222,14 @@ export async function updateCharacter(db: AppDb, userId: string, body: Character
       createdAt: characters.createdAt,
       updatedAt: characters.updatedAt,
       isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+      level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+      awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+      awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+      empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+      ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+      roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+      isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
     })
     .from(characters)
     .leftJoin(

@@ -23,6 +23,10 @@
 		awakeningLevel: number;
 		transcendenceLevel?: number;
 		notes: string;
+		plusMarks: number;
+		axSkills: string;
+		skillLevel: number;
+		isFavorite: boolean;
 	};
 
 	type Weapon = {
@@ -166,13 +170,13 @@
 			if (searchQuery.trim()) params.set('name', searchQuery.trim());
 
 			const res = await apiFetch<PaginatedResponse>(`/api/weapons?${params.toString()}`);
-			
+
 			if (reset) {
 				weapons = res.data;
 			} else {
 				weapons = [...weapons, ...res.data];
 			}
-			
+
 			total = res.total;
 			offset = weapons.length;
 		} catch (err: any) {
@@ -239,7 +243,18 @@
 		const total = totalCopies(copies);
 		if (total === 0) return 'Not owned';
 		return sortedCopies(copies)
-			.map((copy) => `${copy.quantity} ${copy.stars}★ ${copy.quantity === 1 ? 'copy' : 'copies'}`)
+			.map((copy) => {
+				let text = `${copy.quantity} ${copy.stars}★`;
+				const extras: string[] = [];
+				if (copy.skillLevel > 1) extras.push(`SL${copy.skillLevel}`);
+				if (copy.plusMarks > 0) extras.push(`+${copy.plusMarks}`);
+				if (copy.axSkills) extras.push(copy.axSkills);
+				if (copy.isFavorite) extras.push(`★`);
+				if (extras.length > 0) {
+					text += ` (${extras.join(', ')})`;
+				}
+				return text;
+			})
 			.join(' · ');
 	}
 
@@ -344,7 +359,7 @@
 		if (!weapon || copyData.stars === undefined) return;
 
 		const originalCopies = weapon.copies.map((copy) => ({ ...copy }));
-		
+
 		try {
 			// Optimistic Update
 			if (copyData.quantity !== undefined && copyData.quantity <= 0) {
@@ -364,7 +379,11 @@
 						quantity: copyData.quantity ?? 1,
 						awakeningType: copyData.awakeningType ?? 'None',
 						awakeningLevel: copyData.awakeningType === 'None' ? 0 : copyData.awakeningLevel ?? 0,
-						notes: copyData.notes ?? ''
+						notes: copyData.notes ?? '',
+						plusMarks: copyData.plusMarks ?? 0,
+						axSkills: copyData.axSkills ?? '',
+						skillLevel: copyData.skillLevel ?? 1,
+						isFavorite: copyData.isFavorite ?? false
 					});
 				}
 			}
@@ -429,7 +448,11 @@
 			quantity: (existing?.quantity ?? 0) + 1,
 			awakeningType: existing?.awakeningType ?? 'None',
 			awakeningLevel: existing?.awakeningLevel ?? 0,
-			notes: existing?.notes ?? ''
+			notes: existing?.notes ?? '',
+			plusMarks: existing?.plusMarks ?? 0,
+			axSkills: existing?.axSkills ?? '',
+			skillLevel: existing?.skillLevel ?? 1,
+			isFavorite: existing?.isFavorite ?? false
 		});
 	}
 
@@ -597,6 +620,11 @@
 									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
 								</svg>
 								{wep.name}
+								{#if wep.copies.some(c => c.isFavorite)}
+									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 text-warning inline shrink-0" aria-hidden="true">
+										<path d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+									</svg>
+								{/if}
 							</div>
 						</td>
 						<td class="px-4 py-3 text-base-content/80">
@@ -614,8 +642,8 @@
 										<p class="text-sm font-bold text-base-content">{totalCopies(wep.copies)} total owned {totalCopies(wep.copies) === 1 ? 'copy' : 'copies'}</p>
 										<div class="flex flex-wrap gap-1">
 											{#each starLevels as stars (stars)}
-												<button 
-													on:click|stopPropagation={() => incrementCopy(wep.id, stars)} 
+												<button
+													on:click|stopPropagation={() => incrementCopy(wep.id, stars)}
 													class="btn btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-primary/10 hover:border-primary/20"
 												>+{stars}★</button>
 											{/each}
@@ -626,6 +654,8 @@
 											<tr>
 												<th class="w-32 px-4 py-2">Uncap State</th>
 												<th class="w-40 px-4 py-2">Copies Owned</th>
+												<th class="w-40 px-4 py-2">SL / Plus Marks</th>
+												<th class="w-44 px-4 py-2">AX Skills</th>
 												<th class="w-56 px-4 py-2">Awakening</th>
 												<th class="px-4 py-2">Notes</th>
 												<th class="w-36 px-4 py-2">Actions</th>
@@ -635,14 +665,62 @@
 											{#each sortedCopies(wep.copies) as copy (copy.stars)}
 												<tr>
 													<td class="px-4 py-3">
-													<StarsBadge stars={copy.stars} class="badge-sm min-w-12" />
-												</td>
+														<div class="flex items-center gap-2">
+															<StarsBadge stars={copy.stars} class="badge-sm min-w-12" />
+															<button
+																aria-label={copy.isFavorite ? "Unfavorite copy" : "Favorite copy"}
+																on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, isFavorite: !copy.isFavorite })}
+																class="btn btn-ghost btn-xs p-0 min-h-0 h-auto hover:bg-transparent"
+															>
+																<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill={copy.isFavorite ? "currentColor" : "none"} stroke="currentColor" class="w-4 h-4 {copy.isFavorite ? 'text-warning' : 'text-base-content/30 hover:text-warning'}" aria-hidden="true">
+																	<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+																</svg>
+															</button>
+														</div>
+													</td>
 													<td class="px-4 py-3">
 														<div class="flex items-center gap-2">
 															<button aria-label="Decrease {copy.stars} star weapon copies" on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity - 1 })} class="btn btn-square btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-base-200">-</button>
 															<input aria-label="{copy.stars} star weapon copy quantity" type="number" min="0" max="99" value={copy.quantity} on:change|stopPropagation={(e) => handleQuantityInput(wep.id, copy.stars, e)} class="input input-bordered input-xs w-16 text-center font-semibold" />
 															<button aria-label="Increase {copy.stars} star weapon copies" on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity + 1 })} class="btn btn-square btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-base-200">+</button>
 														</div>
+													</td>
+													<td class="px-4 py-3">
+														<div class="flex items-center gap-1">
+															<label for="desk-sl-{wep.id}-{copy.stars}" class="sr-only">Skill Level</label>
+															<input
+																id="desk-sl-{wep.id}-{copy.stars}"
+																aria-label="Skill Level"
+																type="number"
+																min="1"
+																max="20"
+																value={copy.skillLevel}
+																on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, skillLevel: Number(e.currentTarget.value) })}
+																class="input input-bordered input-xs w-12 text-center"
+															/>
+															<span class="text-base-content/40">/</span>
+															<label for="desk-pm-{wep.id}-{copy.stars}" class="sr-only">Plus Marks</label>
+															<input
+																id="desk-pm-{wep.id}-{copy.stars}"
+																aria-label="Plus Marks"
+																type="number"
+																min="0"
+																max="99"
+																value={copy.plusMarks}
+																on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, plusMarks: Number(e.currentTarget.value) })}
+																class="input input-bordered input-xs w-12 text-center"
+															/>
+														</div>
+													</td>
+													<td class="px-4 py-3">
+														<input
+															aria-label="AX Skills"
+															type="text"
+															value={copy.axSkills}
+															on:blur|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, axSkills: e.currentTarget.value })}
+															placeholder="e.g. Stamina 3"
+															class="input input-bordered input-xs w-full bg-base-100/50 focus:bg-base-100"
+														/>
 													</td>
 													<td class="px-4 py-3"><div class="flex items-center gap-1"><select value={copy.awakeningType} on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningType: e.currentTarget.value })} class="select select-bordered select-xs w-28 bg-base-100">{#each awakeningTypes as type (type)}<option value={type}>{type}</option>{/each}</select><input type="number" min="0" max="9" value={copy.awakeningLevel} disabled={copy.awakeningType === 'None'} on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningLevel: Number(e.currentTarget.value) })} class="input input-bordered input-xs w-12 text-center" /></div></td>
 													<td class="px-4 py-3"><input type="text" value={copy.notes} on:blur|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, notes: e.currentTarget.value })} placeholder="Notes..." class="input input-bordered input-xs w-full bg-base-100/50 focus:bg-base-100" /></td>
@@ -774,6 +852,11 @@
 									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
 								</svg>
 								<h2 class="truncate text-base font-semibold text-base-content">{wep.name}</h2>
+								{#if wep.copies.some(c => c.isFavorite)}
+									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 text-warning inline shrink-0" aria-hidden="true">
+										<path d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+									</svg>
+								{/if}
 							</div>
 							<div class="flex flex-wrap gap-2 text-xs text-base-content/70">
 								<ElementBadge element={wep.element} class="badge-sm" />
@@ -792,8 +875,8 @@
 							<p class="text-sm font-bold text-base-content">{totalCopies(wep.copies)} total owned {totalCopies(wep.copies) === 1 ? 'copy' : 'copies'}</p>
 							<div class="flex flex-wrap gap-1">
 								{#each starLevels as stars (stars)}
-									<button 
-										on:click|stopPropagation={() => incrementCopy(wep.id, stars)} 
+									<button
+										on:click|stopPropagation={() => incrementCopy(wep.id, stars)}
 										class="btn btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-primary/10 hover:border-primary/20"
 									>+{stars}★</button>
 								{/each}
@@ -803,7 +886,18 @@
 							{#each sortedCopies(wep.copies) as copy (copy.stars)}
 								<div class="card bg-base-200/50 border border-base-300 p-3">
 									<div class="flex flex-wrap items-start justify-between gap-3">
-										<StarsBadge stars={copy.stars} class="badge-sm" />
+										<div class="flex items-center gap-2">
+											<StarsBadge stars={copy.stars} class="badge-sm" />
+											<button
+												aria-label={copy.isFavorite ? "Unfavorite copy" : "Favorite copy"}
+												on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, isFavorite: !copy.isFavorite })}
+												class="btn btn-ghost btn-xs p-0 min-h-0 h-auto hover:bg-transparent"
+											>
+												<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill={copy.isFavorite ? "currentColor" : "none"} stroke="currentColor" class="w-4 h-4 {copy.isFavorite ? 'text-warning' : 'text-base-content/30 hover:text-warning'}" aria-hidden="true">
+													<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+												</svg>
+											</button>
+										</div>
 										<div class="flex gap-1">
 											<button
 												on:click|stopPropagation={() => activePlanKey = activePlanKey === planKey(wep, copy) ? null : planKey(wep, copy)}
@@ -817,36 +911,73 @@
 									</div>
 									<div class="mt-3 grid gap-3">
 										<div class="flex items-center gap-2">
-											<button 
-												aria-label="Decrease {copy.stars} star weapon copies" 
-												on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity - 1 })} 
+											<button
+												aria-label="Decrease {copy.stars} star weapon copies"
+												on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity - 1 })}
 												class="btn btn-square btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-base-200"
 											>-</button>
-											<input 
-												aria-label="{copy.stars} star weapon copy quantity" 
-												type="number" 
-												min="0" 
-												max="99" 
-												value={copy.quantity} 
-												on:change|stopPropagation={(e) => handleQuantityInput(wep.id, copy.stars, e)} 
-												class="input input-bordered input-sm min-h-10 min-w-0 flex-1 text-center font-semibold" 
+											<input
+												aria-label="{copy.stars} star weapon copy quantity"
+												type="number"
+												min="0"
+												max="99"
+												value={copy.quantity}
+												on:change|stopPropagation={(e) => handleQuantityInput(wep.id, copy.stars, e)}
+												class="input input-bordered input-sm min-h-10 min-w-0 flex-1 text-center font-semibold"
 											/>
-											<button 
-												aria-label="Increase {copy.stars} star weapon copies" 
-												on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity + 1 })} 
+											<button
+												aria-label="Increase {copy.stars} star weapon copies"
+												on:click|stopPropagation={() => updateCopy(wep.id, { stars: copy.stars, quantity: copy.quantity + 1 })}
 												class="btn btn-square btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-base-200"
 											>+</button>
+										</div>
+										<div class="grid grid-cols-2 gap-2">
+											<div class="flex flex-col gap-1">
+												<label for="mob-sl-{wep.id}-{copy.stars}" class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Skill Level</label>
+												<input
+													id="mob-sl-{wep.id}-{copy.stars}"
+													type="number"
+													min="1"
+													max="20"
+													value={copy.skillLevel}
+													on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, skillLevel: Number(e.currentTarget.value) })}
+													class="input input-bordered input-sm w-full bg-base-100"
+												/>
+											</div>
+											<div class="flex flex-col gap-1">
+												<label for="mob-pm-{wep.id}-{copy.stars}" class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Plus Marks</label>
+												<input
+													id="mob-pm-{wep.id}-{copy.stars}"
+													type="number"
+													min="0"
+													max="99"
+													value={copy.plusMarks}
+													on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, plusMarks: Number(e.currentTarget.value) })}
+													class="input input-bordered input-sm w-full bg-base-100"
+												/>
+											</div>
+										</div>
+										<div class="flex flex-col gap-1">
+											<label for="mob-ax-{wep.id}-{copy.stars}" class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">AX Skills</label>
+											<input
+												id="mob-ax-{wep.id}-{copy.stars}"
+												type="text"
+												value={copy.axSkills}
+												on:blur|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, axSkills: e.currentTarget.value })}
+												placeholder="e.g. Stamina 3"
+												class="input input-bordered input-sm w-full bg-base-100"
+											/>
 										</div>
 										<div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_84px]">
 											<select value={copy.awakeningType} on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningType: e.currentTarget.value })} class="select select-bordered select-sm w-full bg-base-100">{#each awakeningTypes as type (type)}<option value={type}>{type}</option>{/each}</select>
 											<input type="number" min="0" max="9" value={copy.awakeningLevel} disabled={copy.awakeningType === 'None'} on:change|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, awakeningLevel: Number(e.currentTarget.value) })} class="input input-bordered input-sm w-full text-center" />
 										</div>
-										<input 
-											type="text" 
-											value={copy.notes} 
-											on:blur|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, notes: e.currentTarget.value })} 
-											placeholder="Notes..." 
-											class="input input-bordered input-sm w-full bg-base-100/50 focus:bg-base-100" 
+										<input
+											type="text"
+											value={copy.notes}
+											on:blur|stopPropagation={(e) => updateCopy(wep.id, { stars: copy.stars, notes: e.currentTarget.value })}
+											placeholder="Notes..."
+											class="input input-bordered input-sm w-full bg-base-100/50 focus:bg-base-100"
 										/>
 									</div>
 									{#if activePlanKey === planKey(wep, copy)}
@@ -904,8 +1035,8 @@
 								<div class="rounded border border-dashed border-base-300 bg-base-100/50 px-4 py-5 text-center text-sm text-base-content/60">No copies recorded. Add a dropped 0★ copy below.</div>
 							{/if}
 						</div>
-						<button 
-							on:click|stopPropagation={() => addEmptyCopy(wep.id)} 
+						<button
+							on:click|stopPropagation={() => addEmptyCopy(wep.id)}
 							class="btn btn-ghost btn-sm text-primary hover:bg-primary/10 font-bold"
 						>+ Add dropped 0★ copy</button>
 					</div>

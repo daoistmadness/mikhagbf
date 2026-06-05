@@ -53,7 +53,7 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
     return apiError(400, 'VALIDATION_ERROR', 'Invalid JSON body.');
   }
 
-  const { stars, quantity, notes } = body;
+  const { stars, quantity, notes, plusMarks, subAuraRelevance, isFavorite } = body;
   const transcendenceLevel = normalizeTranscendenceLevel(body);
 
   if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0 || stars > 5) {
@@ -77,6 +77,9 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
   if (transcendenceLevel === null) {
     return apiError(400, 'VALIDATION_ERROR', 'Transcendence level must be between 0 and 5.');
   }
+  if (plusMarks !== undefined && (!Number.isInteger(plusMarks) || plusMarks < 0)) {
+    return apiError(400, 'VALIDATION_ERROR', 'Plus marks must be a non-negative integer.');
+  }
 
   const existingRows = await db
     .select()
@@ -87,6 +90,9 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
   const nextQuantity = quantity ?? existing?.quantity ?? 1;
   const nextTranscendenceLevel = transcendenceLevel ?? existing?.transcendenceLevel ?? 0;
   const nextNotes = notes !== undefined ? String(notes) : existing?.notes ?? '';
+  const nextPlusMarks = plusMarks !== undefined ? Number(plusMarks) : existing?.plusMarks ?? 0;
+  const nextSubAuraRelevance = subAuraRelevance !== undefined ? Boolean(subAuraRelevance) : existing?.subAuraRelevance ?? false;
+  const nextIsFavorite = isFavorite !== undefined ? Boolean(isFavorite) : existing?.isFavorite ?? false;
   const now = Date.now();
 
   const result = await db
@@ -98,6 +104,9 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
       quantity: nextQuantity,
       transcendenceLevel: nextTranscendenceLevel,
       notes: nextNotes,
+      plusMarks: nextPlusMarks,
+      subAuraRelevance: nextSubAuraRelevance,
+      isFavorite: nextIsFavorite,
       updatedAt: now
     })
     .onConflictDoUpdate({
@@ -106,6 +115,9 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
         quantity: nextQuantity,
         transcendenceLevel: nextTranscendenceLevel,
         notes: nextNotes,
+        plusMarks: nextPlusMarks,
+        subAuraRelevance: nextSubAuraRelevance,
+        isFavorite: nextIsFavorite,
         updatedAt: now
       }
     })

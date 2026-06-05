@@ -15,6 +15,13 @@ export const characterCreateSchema = v.object({
   version: v.picklist(characterVersions),
   notes: optionalTrimmedString,
   is_owned: booleanFlag,
+  level: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  awakening_type: optionalTrimmedString,
+  awakening_level: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  emp_notes: optionalTrimmedString,
+  ring_earring_notes: optionalTrimmedString,
+  role_tags: optionalTrimmedString,
+  is_favorite: booleanFlag,
 });
 
 export const characterUpdateSchema = v.object({
@@ -24,6 +31,13 @@ export const characterUpdateSchema = v.object({
   version: v.optional(v.picklist(characterVersions)),
   notes: optionalTrimmedString,
   is_owned: booleanFlag,
+  level: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  awakening_type: optionalTrimmedString,
+  awakening_level: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  emp_notes: optionalTrimmedString,
+  ring_earring_notes: optionalTrimmedString,
+  role_tags: optionalTrimmedString,
+  is_favorite: booleanFlag,
 });
 
 export const characterDeleteSchema = v.object({

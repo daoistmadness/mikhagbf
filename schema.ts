@@ -137,6 +137,13 @@ export const characterOwnership = sqliteTable('character_ownership', {
   characterId: integer('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
   isOwned: integer('is_owned', { mode: 'boolean' }).notNull().default(false),
   notes: text('notes').notNull().default(''),
+  level: integer('level').notNull().default(0),
+  awakeningType: text('awakening_type').notNull().default(''),
+  awakeningLevel: integer('awakening_level').notNull().default(0),
+  empNotes: text('emp_notes').notNull().default(''),
+  ringEarringNotes: text('ring_earring_notes').notNull().default(''),
+  roleTags: text('role_tags').notNull().default(''),
+  isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
@@ -166,6 +173,10 @@ export const weaponCopies = sqliteTable('weapon_copies', {
   transcendenceLevel: integer('transcendence_level').notNull().default(0),
   quantity: integer('quantity').notNull().default(1),
   notes: text('notes').notNull().default(''),
+  plusMarks: integer('plus_marks').notNull().default(0),
+  axSkills: text('ax_skills').notNull().default(''),
+  skillLevel: integer('skill_level').notNull().default(1),
+  isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
@@ -173,7 +184,9 @@ export const weaponCopies = sqliteTable('weapon_copies', {
   starsRange: check('weapon_copies_stars_range', sql`${table.stars} BETWEEN 0 AND 5`),
   awakeningLevelRange: check('weapon_copies_awakening_level_range', sql`${table.awakeningLevel} BETWEEN 0 AND 9`),
   transcendenceLevelRange: check('weapon_copies_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`),
-  quantityMin: check('weapon_copies_quantity_min', sql`${table.quantity} > 0`)
+  quantityMin: check('weapon_copies_quantity_min', sql`${table.quantity} > 0`),
+  plusMarksMin: check('weapon_copies_plus_marks_min', sql`${table.plusMarks} >= 0`),
+  skillLevelMin: check('weapon_copies_skill_level_min', sql`${table.skillLevel} >= 1`)
 }));
 
 export const summons = sqliteTable('summons', {
@@ -195,13 +208,17 @@ export const summonCopies = sqliteTable('summon_copies', {
   quantity: integer('quantity').notNull().default(1),
   transcendenceLevel: integer('transcendence_level').notNull().default(0),
   notes: text('notes').notNull().default(''),
+  plusMarks: integer('plus_marks').notNull().default(0),
+  subAuraRelevance: integer('sub_aura_relevance', { mode: 'boolean' }).notNull().default(false),
+  isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
   summonStarsUnique: uniqueIndex('summon_copies_user_id_summon_id_stars_unique').on(table.userId, table.summonId, table.stars),
   starsRange: check('summon_copies_stars_range', sql`${table.stars} BETWEEN 0 AND 5`),
   quantityMin: check('summon_copies_quantity_min', sql`${table.quantity} > 0`),
-  transcendenceLevelRange: check('summon_copies_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`)
+  transcendenceLevelRange: check('summon_copies_transcendence_level_range', sql`${table.transcendenceLevel} BETWEEN 0 AND 5`),
+  plusMarksMin: check('summon_copies_plus_marks_min', sql`${table.plusMarks} >= 0`)
 }));
 
 export const grids = sqliteTable('grids', {

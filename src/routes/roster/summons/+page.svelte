@@ -19,6 +19,9 @@
 		stars: number;
 		quantity: number;
 		notes: string;
+		plusMarks: number;
+		subAuraRelevance: boolean;
+		isFavorite: boolean;
 	};
 
 	type Summon = {
@@ -149,13 +152,13 @@
 			if (searchQuery.trim()) params.set('name', searchQuery.trim());
 
 			const res = await apiFetch<PaginatedResponse>(`/api/summons?${params.toString()}`);
-			
+
 			if (reset) {
 				summons = res.data;
 			} else {
 				summons = [...summons, ...res.data];
 			}
-			
+
 			total = res.total;
 			offset = summons.length;
 		} catch (err: any) {
@@ -222,7 +225,17 @@
 		const total = totalCopies(copies);
 		if (total === 0) return 'Not owned';
 		return sortedCopies(copies)
-			.map((copy) => `${copy.quantity} ${copy.stars}★ ${copy.quantity === 1 ? 'copy' : 'copies'}`)
+			.map((copy) => {
+				let text = `${copy.quantity} ${copy.stars}★`;
+				const extras: string[] = [];
+				if (copy.plusMarks > 0) extras.push(`+${copy.plusMarks}`);
+				if (copy.subAuraRelevance) extras.push(`Sub-Aura`);
+				if (copy.isFavorite) extras.push(`★`);
+				if (extras.length > 0) {
+					text += ` (${extras.join(', ')})`;
+				}
+				return text;
+			})
 			.join(' · ');
 	}
 
@@ -277,7 +290,7 @@
 		if (!summon || copyData.stars === undefined) return;
 
 		const originalCopies = summon.copies.map((copy) => ({ ...copy }));
-		
+
 		try {
 			// Optimistic Update
 			if (copyData.quantity !== undefined && copyData.quantity <= 0) {
@@ -292,7 +305,10 @@
 						summonId,
 						stars: copyData.stars,
 						quantity: copyData.quantity ?? 1,
-						notes: copyData.notes ?? ''
+						notes: copyData.notes ?? '',
+						plusMarks: copyData.plusMarks ?? 0,
+						subAuraRelevance: copyData.subAuraRelevance ?? false,
+						isFavorite: copyData.isFavorite ?? false
 					});
 				}
 			}
@@ -352,7 +368,10 @@
 		await updateCopy(summonId, {
 			stars,
 			quantity: (existing?.quantity ?? 0) + 1,
-			notes: existing?.notes ?? ''
+			notes: existing?.notes ?? '',
+			plusMarks: existing?.plusMarks ?? 0,
+			subAuraRelevance: existing?.subAuraRelevance ?? false,
+			isFavorite: existing?.isFavorite ?? false
 		});
 	}
 
@@ -504,9 +523,19 @@
 				{/if}
 				{#each summons as sum (sum.id)}
 					<tr class="cursor-pointer transition-colors hover:bg-base-200" on:click={() => toggleRow(sum.id)} on:keydown={(event) => handleRowKeydown(event, sum.id)} tabindex="0" aria-expanded={expandedIds.includes(sum.id)} aria-label={`${expandedIds.includes(sum.id) ? 'Collapse' : 'Expand'} ${sum.name} copy details`}>
-						<td class="px-4 py-3 font-medium text-base-content"><div class="flex items-center gap-2"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 transition-transform shrink-0 {expandedIds.includes(sum.id) ? 'rotate-90' : ''}" aria-hidden="true">
+						<td class="px-4 py-3 font-medium text-base-content">
+							<div class="flex items-center gap-2">
+								<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 transition-transform shrink-0 {expandedIds.includes(sum.id) ? 'rotate-90' : ''}" aria-hidden="true">
 									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
-								</svg>{sum.name}</div></td>
+								</svg>
+								{sum.name}
+								{#if sum.copies.some(c => c.isFavorite)}
+									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 text-warning inline shrink-0" aria-hidden="true">
+										<path d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+									</svg>
+								{/if}
+							</div>
+						</td>
 						<td class="px-4 py-3 text-base-content/80"><ElementBadge element={sum.element} /></td>
 						<td class="px-4 py-3 text-base-content/80">{sum.series}</td>
 						<td class="px-4 py-3 text-xs text-base-content/60"><span class="{totalCopies(sum.copies) > 0 ? 'font-medium text-base-content/80' : 'italic text-base-content/50'}">{getSummonSummary(sum.copies)}</span></td>
@@ -519,8 +548,8 @@
 										<p class="text-sm font-bold text-base-content">{totalCopies(sum.copies)} total owned {totalCopies(sum.copies) === 1 ? 'copy' : 'copies'}</p>
 										<div class="flex flex-wrap gap-1">
 											{#each starLevels as stars (stars)}
-												<button 
-													on:click|stopPropagation={() => incrementCopy(sum.id, stars)} 
+												<button
+													on:click|stopPropagation={() => incrementCopy(sum.id, stars)}
 													class="btn btn-ghost btn-xs border-base-300 bg-base-100 hover:bg-primary/10 hover:border-primary/20"
 												>+{stars}★</button>
 											{/each}
@@ -531,6 +560,8 @@
 											<tr>
 												<th class="w-32 px-4 py-2 font-semibold">Uncap State</th>
 												<th class="w-40 px-4 py-2 font-semibold">Copies Owned</th>
+												<th class="w-32 px-4 py-2 font-semibold">Plus Marks</th>
+												<th class="w-40 px-4 py-2 font-semibold">Sub-Aura Rel.</th>
 												<th class="px-4 py-2 font-semibold">Notes</th>
 												<th class="w-20 px-4 py-2 text-center font-semibold">Actions</th>
 											</tr>
@@ -539,43 +570,76 @@
 											{#each sortedCopies(sum.copies) as copy (copy.stars)}
 												<tr class="hover:bg-base-200/40 transition-colors">
 													<td class="px-4 py-3">
-														<StarsBadge stars={copy.stars} class="badge-sm min-w-12" />
+														<div class="flex items-center gap-2">
+															<StarsBadge stars={copy.stars} class="badge-sm min-w-12" />
+															<button
+																aria-label={copy.isFavorite ? "Unfavorite copy" : "Favorite copy"}
+																on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, isFavorite: !copy.isFavorite })}
+																class="btn btn-ghost btn-xs p-0 min-h-0 h-auto hover:bg-transparent"
+															>
+																<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill={copy.isFavorite ? "currentColor" : "none"} stroke="currentColor" class="w-4 h-4 {copy.isFavorite ? 'text-warning' : 'text-base-content/30 hover:text-warning'}" aria-hidden="true">
+																	<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+																</svg>
+															</button>
+														</div>
 													</td>
 													<td class="px-4 py-3">
 														<div class="flex items-center gap-1">
-															<button 
-																aria-label="Decrease {copy.stars} star summon copies" 
-																on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity - 1 })} 
+															<button
+																aria-label="Decrease {copy.stars} star summon copies"
+																on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity - 1 })}
 																class="btn btn-square btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-base-200"
 															>-</button>
-															<input 
-																aria-label="{copy.stars} star summon copy quantity" 
-																type="number" 
-																min="0" 
-																max="99" 
-																value={copy.quantity} 
-																on:change|stopPropagation={(e) => handleQuantityInput(sum.id, copy.stars, e)} 
-																class="input input-bordered input-xs w-12 text-center font-semibold" 
+															<input
+																aria-label="{copy.stars} star summon copy quantity"
+																type="number"
+																min="0"
+																max="99"
+																value={copy.quantity}
+																on:change|stopPropagation={(e) => handleQuantityInput(sum.id, copy.stars, e)}
+																class="input input-bordered input-xs w-12 text-center font-semibold"
 															/>
-															<button 
-																aria-label="Increase {copy.stars} star summon copies" 
-																on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity + 1 })} 
+															<button
+																aria-label="Increase {copy.stars} star summon copies"
+																on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity + 1 })}
 																class="btn btn-square btn-ghost btn-xs border border-base-300 bg-base-100 hover:bg-base-200"
 															>+</button>
 														</div>
 													</td>
 													<td class="px-4 py-3">
-														<input 
-															type="text" 
-															value={copy.notes} 
-															on:blur|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, notes: e.currentTarget.value })} 
-															placeholder="Notes..." 
-															class="input input-bordered input-xs w-full bg-base-100/50 focus:bg-base-100" 
+														<input
+															aria-label="Plus Marks"
+															type="number"
+															min="0"
+															max="99"
+															value={copy.plusMarks}
+															on:change|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, plusMarks: Number(e.currentTarget.value) })}
+															class="input input-bordered input-xs w-16 text-center"
+														/>
+													</td>
+													<td class="px-4 py-3">
+														<label class="flex items-center gap-2 cursor-pointer">
+															<input
+																type="checkbox"
+																checked={copy.subAuraRelevance}
+																on:change|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, subAuraRelevance: e.currentTarget.checked })}
+																class="checkbox checkbox-primary checkbox-xs"
+															/>
+															<span class="text-xs">Yes</span>
+														</label>
+													</td>
+													<td class="px-4 py-3">
+														<input
+															type="text"
+															value={copy.notes}
+															on:blur|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, notes: e.currentTarget.value })}
+															placeholder="Notes..."
+															class="input input-bordered input-xs w-full bg-base-100/50 focus:bg-base-100"
 														/>
 													</td>
 													<td class="px-4 py-3 text-center">
-														<button 
-															on:click|stopPropagation={() => deleteCopy(sum.id, copy.stars)} 
+														<button
+															on:click|stopPropagation={() => deleteCopy(sum.id, copy.stars)}
 															class="btn btn-ghost btn-xs text-error hover:bg-error/10"
 														>Delete</button>
 													</td>
@@ -583,13 +647,13 @@
 											{/each}
 											{#if sum.copies.length === 0}
 												<tr class="bg-base-200/20">
-													<td colspan="4" class="px-4 py-6 text-center text-base-content/60">No copies recorded. Add a dropped 0★ copy below.</td>
+													<td colspan="6" class="px-4 py-6 text-center text-base-content/60">No copies recorded. Add a dropped 0★ copy below.</td>
 												</tr>
 											{/if}
 											<tr class="bg-base-200/30">
-												<td colspan="4" class="px-4 py-2">
-													<button 
-														on:click|stopPropagation={() => addEmptyCopy(sum.id)} 
+												<td colspan="6" class="px-4 py-2">
+													<button
+														on:click|stopPropagation={() => addEmptyCopy(sum.id)}
 														class="btn btn-ghost btn-xs text-primary hover:bg-primary/10 font-bold"
 													>+ Add dropped 0★ copy</button>
 												</td>
@@ -650,6 +714,11 @@
 									<path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
 								</svg>
 								<h2 class="truncate text-base font-semibold text-base-content">{sum.name}</h2>
+								{#if sum.copies.some(c => c.isFavorite)}
+									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 text-warning inline shrink-0" aria-hidden="true">
+										<path d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+									</svg>
+								{/if}
 							</div>
 							<div class="flex flex-wrap gap-2 text-xs text-base-content/70">
 								<ElementBadge element={sum.element} />
@@ -667,8 +736,8 @@
 							<p class="text-sm font-bold text-base-content">{totalCopies(sum.copies)} total owned {totalCopies(sum.copies) === 1 ? 'copy' : 'copies'}</p>
 							<div class="flex flex-wrap gap-1">
 								{#each starLevels as stars (stars)}
-									<button 
-										on:click|stopPropagation={() => incrementCopy(sum.id, stars)} 
+									<button
+										on:click|stopPropagation={() => incrementCopy(sum.id, stars)}
 										class="btn btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-primary/10 hover:border-primary/20"
 									>+{stars}★</button>
 								{/each}
@@ -678,40 +747,77 @@
 							{#each sortedCopies(sum.copies) as copy (copy.stars)}
 								<div class="card bg-base-200/50 border border-base-300 p-3">
 									<div class="flex flex-wrap items-start justify-between gap-3">
-										<StarsBadge stars={copy.stars} class="badge-sm" />
-										<button 
-											on:click|stopPropagation={() => deleteCopy(sum.id, copy.stars)} 
+										<div class="flex items-center gap-2">
+											<StarsBadge stars={copy.stars} class="badge-sm" />
+											<button
+												aria-label={copy.isFavorite ? "Unfavorite copy" : "Favorite copy"}
+												on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, isFavorite: !copy.isFavorite })}
+												class="btn btn-ghost btn-xs p-0 min-h-0 h-auto hover:bg-transparent"
+											>
+												<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill={copy.isFavorite ? "currentColor" : "none"} stroke="currentColor" class="w-4 h-4 {copy.isFavorite ? 'text-warning' : 'text-base-content/30 hover:text-warning'}" aria-hidden="true">
+													<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.868 2.784c-.304-.793-1.432-.793-1.736 0l-1.748 4.57-4.887.433c-.85.075-1.19 1.123-.548 1.684l3.729 3.253-1.086 4.86c-.189.845.72 1.505 1.455 1.06L10 16.273l4.364 2.371c.735.445 1.644-.215 1.455-1.06l-1.086-4.86 3.73-3.253c.642-.56.302-1.609-.549-1.684l-4.887-.433-1.748-4.57z" />
+												</svg>
+											</button>
+										</div>
+										<button
+											on:click|stopPropagation={() => deleteCopy(sum.id, copy.stars)}
 											class="btn btn-ghost btn-sm min-h-10 text-error hover:bg-error/10"
 										>Delete</button>
 									</div>
 									<div class="mt-3 grid gap-3">
 										<div class="flex items-center gap-2">
-											<button 
-												aria-label="Decrease {copy.stars} star summon copies" 
-												on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity - 1 })} 
+											<button
+												aria-label="Decrease {copy.stars} star summon copies"
+												on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity - 1 })}
 												class="btn btn-square btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-base-200"
 											>-</button>
-											<input 
-												aria-label="{copy.stars} star summon copy quantity" 
-												type="number" 
-												min="0" 
-												max="99" 
-												value={copy.quantity} 
-												on:change|stopPropagation={(e) => handleQuantityInput(sum.id, copy.stars, e)} 
-												class="input input-bordered input-sm min-h-10 min-w-0 flex-1 text-center font-semibold" 
+											<input
+												aria-label="{copy.stars} star summon copy quantity"
+												type="number"
+												min="0"
+												max="99"
+												value={copy.quantity}
+												on:change|stopPropagation={(e) => handleQuantityInput(sum.id, copy.stars, e)}
+												class="input input-bordered input-sm min-h-10 min-w-0 flex-1 text-center font-semibold"
 											/>
-											<button 
-												aria-label="Increase {copy.stars} star summon copies" 
-												on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity + 1 })} 
+											<button
+												aria-label="Increase {copy.stars} star summon copies"
+												on:click|stopPropagation={() => updateCopy(sum.id, { stars: copy.stars, quantity: copy.quantity + 1 })}
 												class="btn btn-square btn-ghost btn-sm min-h-10 border border-base-300 bg-base-100 hover:bg-base-200"
 											>+</button>
 										</div>
-										<input 
-											type="text" 
-											value={copy.notes} 
-											on:blur|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, notes: e.currentTarget.value })} 
-											placeholder="Notes..." 
-											class="input input-bordered input-sm w-full bg-base-100/50 focus:bg-base-100" 
+										<div class="grid grid-cols-2 gap-2">
+											<div class="flex flex-col gap-1">
+												<label for="mob-plus-marks-{sum.id}-{copy.stars}" class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Plus Marks</label>
+												<input
+													id="mob-plus-marks-{sum.id}-{copy.stars}"
+													type="number"
+													min="0"
+													max="99"
+													value={copy.plusMarks}
+													on:change|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, plusMarks: Number(e.currentTarget.value) })}
+													class="input input-bordered input-sm w-full bg-base-100"
+												/>
+											</div>
+											<div class="flex flex-col gap-1">
+												<div class="text-[10px] font-bold uppercase tracking-wider text-base-content/50">Sub-Aura Rel.</div>
+												<label class="flex items-center gap-2 cursor-pointer h-10 border border-base-200 rounded px-2 hover:bg-base-200/50 bg-base-100">
+													<input
+														type="checkbox"
+														checked={copy.subAuraRelevance}
+														on:change|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, subAuraRelevance: e.currentTarget.checked })}
+														class="checkbox checkbox-primary checkbox-xs"
+													/>
+													<span class="text-xs">Yes</span>
+												</label>
+											</div>
+										</div>
+										<input
+											type="text"
+											value={copy.notes}
+											on:blur|stopPropagation={(e) => updateCopy(sum.id, { stars: copy.stars, notes: e.currentTarget.value })}
+											placeholder="Notes..."
+											class="input input-bordered input-sm w-full bg-base-100/50 focus:bg-base-100"
 										/>
 									</div>
 								</div>
@@ -720,8 +826,8 @@
 								<div class="rounded border border-dashed border-base-300 bg-base-100/50 px-4 py-5 text-center text-sm text-base-content/60">No copies recorded. Add a dropped 0★ copy below.</div>
 							{/if}
 						</div>
-						<button 
-							on:click|stopPropagation={() => addEmptyCopy(sum.id)} 
+						<button
+							on:click|stopPropagation={() => addEmptyCopy(sum.id)}
 							class="btn btn-ghost btn-sm text-primary hover:bg-primary/10 font-bold"
 						>+ Add dropped 0★ copy</button>
 					</div>

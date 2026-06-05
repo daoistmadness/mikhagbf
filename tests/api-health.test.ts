@@ -45,8 +45,8 @@ describe('/api/health API endpoint', () => {
 		expect(body.db_query_succeeds).toBe(true);
 		expect(body.db_error).toBeNull();
 		expect(body.versions).toEqual({
-			export_schema_version: '2.1.0',
-			backup_schema_version: 8
+			export_schema_version: '2.2.0',
+			backup_schema_version: 9
 		});
 	});
 

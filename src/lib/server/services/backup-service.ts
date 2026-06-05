@@ -9,8 +9,8 @@ import {
 } from '../../../../schema';
 
 export const BACKUP_TYPE = 'mikhagbf_user_backup';
-export const BACKUP_SCHEMA_VERSION = 8;
-const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [BACKUP_SCHEMA_VERSION, 7] as const;
+export const BACKUP_SCHEMA_VERSION = 9;
+const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [BACKUP_SCHEMA_VERSION, 8, 7] as const;
 export const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 export const CLEAR_COPY_STATE_CONFIRMATION = 'DELETE ALL ACCOUNT COPY STATE';
 export const SEED_DUMMY_DATA_CONFIRMATION = 'SEED DUMMY TEST DATA';
@@ -33,13 +33,17 @@ export const BACKUP_TABLES = [
 			'transcendence_level',
 			'quantity',
 			'notes',
+			'plus_marks',
+			'ax_skills',
+			'skill_level',
+			'is_favorite',
 			'created_at',
 			'updated_at'
 		]
 	},
 	{
 		name: 'summon_copies',
-		columns: ['id', 'user_id', 'summon_id', 'stars', 'quantity', 'transcendence_level', 'notes', 'created_at', 'updated_at']
+		columns: ['id', 'user_id', 'summon_id', 'stars', 'quantity', 'transcendence_level', 'notes', 'plus_marks', 'sub_aura_relevance', 'is_favorite', 'created_at', 'updated_at']
 	},
 	{
 		name: 'grids',
@@ -149,6 +153,25 @@ export const BACKUP_TABLES = [
 	{
 		name: 'proud_quests',
 		columns: ['id', 'user_id', 'name', 'cleared', 'updated_at']
+	},
+	{
+		name: 'character_ownership',
+		columns: [
+			'id',
+			'user_id',
+			'character_id',
+			'is_owned',
+			'notes',
+			'level',
+			'awakening_type',
+			'awakening_level',
+			'emp_notes',
+			'ring_earring_notes',
+			'role_tags',
+			'is_favorite',
+			'created_at',
+			'updated_at'
+		]
 	}
 ] as const satisfies readonly TableDefinition[];
 
@@ -164,6 +187,7 @@ const DELETE_ORDER = [
 	'evokers',
 	'sandbox_zones',
 	'proud_quests',
+	'character_ownership',
 	'weapon_copies',
 	'summon_copies',
 	'teams',
@@ -177,6 +201,7 @@ const INSERT_ORDER = [
 	'evokers',
 	'sandbox_zones',
 	'proud_quests',
+	'character_ownership',
 	'weapon_copies',
 	'summon_copies',
 	'grids',
@@ -264,7 +289,28 @@ const BACKUP_V7_COLUMN_ALIASES: Partial<Record<BackupTableName, Record<string, s
 	}
 };
 
+// Columns added in v9 that are absent in v8 backups — supply safe defaults on restore
+const BACKUP_V8_COLUMN_DEFAULTS: Partial<Record<BackupTableName, Record<string, BackupScalar>>> = {
+	weapon_copies: { plus_marks: 0, ax_skills: '', skill_level: 1, is_favorite: false },
+	summon_copies: { plus_marks: 0, sub_aura_relevance: false, is_favorite: false },
+	character_ownership: {} // not present in v8 at all — handled by empty rows
+};
+
+// v8 backup column sets for validation (before the v9 additions)
+const BACKUP_V8_COLUMN_OVERRIDES: Partial<Record<BackupTableName, readonly string[]>> = {
+	weapon_copies: [
+		'id', 'user_id', 'weapon_id', 'stars', 'awakening_type', 'awakening_level',
+		'transcendence_level', 'quantity', 'notes', 'created_at', 'updated_at'
+	],
+	summon_copies: ['id', 'user_id', 'summon_id', 'stars', 'quantity', 'transcendence_level', 'notes', 'created_at', 'updated_at'],
+	character_ownership: [] // not in v8 backup at all
+};
+
 function expectedColumnsForBackupVersion(table: TableDefinition, schemaVersion: BackupSchemaVersion) {
+	if (schemaVersion === 8) {
+		const override = BACKUP_V8_COLUMN_OVERRIDES[table.name as BackupTableName];
+		if (override !== undefined) return override;
+	}
 	const aliases = schemaVersion === 7 ? BACKUP_V7_COLUMN_ALIASES[table.name as BackupTableName] : undefined;
 	if (!aliases) return table.columns;
 
@@ -379,13 +425,22 @@ function validateBackupPayload(value: unknown): ValidationResult {
 
 	const expectedNames = BACKUP_TABLES.map((table) => table.name);
 	const actualNames = Object.keys(tables).sort();
-	if (actualNames.join('|') !== [...expectedNames].sort().join('|')) {
+	// v8 backups are missing character_ownership — accept if all v8 tables present
+	const v8TablesExpected = expectedNames.filter((n) => n !== 'character_ownership');
+	const isV8MissingOwnership = schemaVersion === 8 && actualNames.join('|') === [...v8TablesExpected].sort().join('|');
+	if (!isV8MissingOwnership && actualNames.join('|') !== [...expectedNames].sort().join('|')) {
 		return { ok: false, status: 400, error: 'Backup tables do not match the current database schema.' };
 	}
 
 	const normalizedTables = emptyTables();
 
 	for (const table of BACKUP_TABLES) {
+		// v8: character_ownership is absent — treat as empty
+		if (schemaVersion === 8 && table.name === 'character_ownership') {
+			normalizedTables[table.name] = [];
+			continue;
+		}
+
 		const rows = tables[table.name];
 		if (!Array.isArray(rows)) {
 			return { ok: false, status: 400, error: `Backup table ${table.name} must be an array.` };
@@ -409,12 +464,14 @@ function validateBackupPayload(value: unknown): ValidationResult {
 			}
 
 			const aliases = schemaVersion === 7 ? BACKUP_V7_COLUMN_ALIASES[table.name] ?? {} : {};
+			const v8Defaults = schemaVersion === 8 ? BACKUP_V8_COLUMN_DEFAULTS[table.name as BackupTableName] ?? {} : {};
 			const normalizedRow: BackupRow = {};
 			for (const column of table.columns) {
 				const aliasColumn = Object.entries(aliases).find(([, currentColumn]) => currentColumn === column)?.[0];
 				const hasColumn = Object.prototype.hasOwnProperty.call(row, column);
 				const hasAliasColumn = aliasColumn ? Object.prototype.hasOwnProperty.call(row, aliasColumn) : false;
-				const cell = hasColumn ? row[column] : hasAliasColumn && aliasColumn ? row[aliasColumn] : undefined;
+				const hasDefault = Object.prototype.hasOwnProperty.call(v8Defaults, column);
+				const cell = hasColumn ? row[column] : hasAliasColumn && aliasColumn ? row[aliasColumn] : hasDefault ? v8Defaults[column] : undefined;
 				if (!isBackupScalar(cell)) {
 					return {
 						ok: false,

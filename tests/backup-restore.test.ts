@@ -92,6 +92,10 @@ describe('backup export', () => {
 			transcendence_level: 3,
 			quantity: 1,
 			notes: '',
+			plus_marks: 0,
+			ax_skills: '',
+			skill_level: 1,
+			is_favorite: false,
 			created_at: 1,
 			updated_at: 1
 		};
@@ -107,7 +111,19 @@ describe('backup export', () => {
 		expect(backup.summary.table_counts.weapon_copies).toBe(1);
 		expect(backup.tables.weapon_copies[0]).toEqual(weaponCopyRow);
 		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('transcendence_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('plus_marks');
+		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('ax_skills');
+		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('skill_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'weapon_copies')?.columns).toContain('is_favorite');
 		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('transcendence_level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('plus_marks');
+		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('sub_aura_relevance');
+		expect(BACKUP_TABLES.find((table) => table.name === 'summon_copies')?.columns).toContain('is_favorite');
+		expect(BACKUP_TABLES.find((table) => table.name === 'character_ownership')?.columns).toContain('is_owned');
+		expect(BACKUP_TABLES.find((table) => table.name === 'character_ownership')?.columns).toContain('level');
+		expect(BACKUP_TABLES.find((table) => table.name === 'character_ownership')?.columns).toContain('awakening_type');
+		expect(BACKUP_TABLES.find((table) => table.name === 'character_ownership')?.columns).toContain('emp_notes');
+		expect(BACKUP_TABLES.find((table) => table.name === 'character_ownership')?.columns).toContain('is_favorite');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('transcendence_level');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('augmentation');
 		expect(BACKUP_TABLES.find((table) => table.name === 'grid_weapons')?.columns).toContain('weapon_copy_id');
@@ -198,6 +214,10 @@ describe('backup restore safety', () => {
 					transcendence_level: 3,
 					quantity: 1,
 					notes: '',
+					plus_marks: 0,
+					ax_skills: '',
+					skill_level: 1,
+					is_favorite: false,
 					created_at: 1,
 					updated_at: 1,
 					unexpected: 'nope'
@@ -226,6 +246,10 @@ describe('backup restore safety', () => {
 					transcendence_level: 3,
 					quantity: 1,
 					notes: '',
+					plus_marks: 0,
+					ax_skills: '',
+					skill_level: 1,
+					is_favorite: false,
 					created_at: 1,
 					updated_at: 1
 				}
@@ -250,7 +274,7 @@ describe('backup restore safety', () => {
 		expect(batchCalls[0].some((statement) => statement.sql.includes('INSERT INTO "weapon_copies"'))).toBe(true);
 	});
 
-	test('current schema backup round-trips copy bindings, key fields, transcendence_level, and augmentation columns', async () => {
+	test('current schema backup round-trips copy bindings, key fields, transcendence_level, augmentation, and new QoL columns', async () => {
 		const backup = createBackup({
 			weapon_copies: [
 				{
@@ -263,6 +287,10 @@ describe('backup restore safety', () => {
 					transcendence_level: 3,
 					quantity: 1,
 					notes: '',
+					plus_marks: 3,
+					ax_skills: 'Skill Cap Up',
+					skill_level: 15,
+					is_favorite: true,
 					created_at: 1,
 					updated_at: 1
 				}
@@ -276,6 +304,9 @@ describe('backup restore safety', () => {
 					quantity: 1,
 					transcendence_level: 2,
 					notes: '',
+					plus_marks: 1,
+					sub_aura_relevance: true,
+					is_favorite: false,
 					created_at: 1,
 					updated_at: 1
 				}
@@ -323,7 +354,14 @@ describe('backup restore safety', () => {
 		const gridSummonInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "grid_summons"'));
 
 		expect(weaponCopyInsert?.sql).toContain('"transcendence_level"');
+		expect(weaponCopyInsert?.sql).toContain('"plus_marks"');
+		expect(weaponCopyInsert?.sql).toContain('"ax_skills"');
+		expect(weaponCopyInsert?.sql).toContain('"skill_level"');
+		expect(weaponCopyInsert?.sql).toContain('"is_favorite"');
 		expect(summonCopyInsert?.sql).toContain('"transcendence_level"');
+		expect(summonCopyInsert?.sql).toContain('"plus_marks"');
+		expect(summonCopyInsert?.sql).toContain('"sub_aura_relevance"');
+		expect(summonCopyInsert?.sql).toContain('"is_favorite"');
 		expect(gridWeaponInsert?.sql).toContain('"transcendence_level"');
 		expect(gridWeaponInsert?.sql).toContain('"augmentation"');
 		expect(gridWeaponInsert?.sql).toContain('"weapon_copy_id"');
@@ -331,13 +369,86 @@ describe('backup restore safety', () => {
 		expect(gridWeaponInsert?.sql).toContain('"key_skill_3"');
 		expect(gridSummonInsert?.sql).toContain('"transcendence_level"');
 		expect(gridSummonInsert?.sql).toContain('"summon_copy_id"');
-		expect(weaponCopyInsert?.args).toContain(3);
-		expect(summonCopyInsert?.args).toContain(2);
+		// Verify new QoL column values round-trip
+		expect(weaponCopyInsert?.args).toContain(3); // transcendence_level
+		expect(weaponCopyInsert?.args).toContain(3); // plus_marks
+		expect(weaponCopyInsert?.args).toContain('Skill Cap Up'); // ax_skills
+		expect(weaponCopyInsert?.args).toContain(15); // skill_level
+		expect(weaponCopyInsert?.args).toContain(1); // is_favorite=true -> 1 (SQLite int)
+		expect(summonCopyInsert?.args).toContain(2); // transcendence_level
+		expect(summonCopyInsert?.args).toContain(1); // plus_marks
+		expect(summonCopyInsert?.args).toContain(1); // sub_aura_relevance=true -> 1 (SQLite int)
 		expect(gridWeaponInsert?.args).toContain(3);
 		expect(gridWeaponInsert?.args).toContain('Pendulum of Strength');
 		expect(gridWeaponInsert?.args).toContain('Skill Cap');
 		expect(gridWeaponInsert?.args).toContain('Stamina');
 		expect(gridSummonInsert?.args).toContain(2);
+	});
+
+	test('schema version 8 backup restores with default QoL column values (v8->v9 migration)', async () => {
+		const backup = createBackup({
+			weapon_copies: [
+				{
+					id: 1,
+					user_id: TEST_USER_ID,
+					weapon_id: 1,
+					stars: 5,
+					awakening_type: 'Attack',
+					awakening_level: 4,
+					transcendence_level: 3,
+					quantity: 1,
+					notes: '',
+					created_at: 1,
+					updated_at: 1
+				} as any
+			],
+			summon_copies: [
+				{
+					id: 1,
+					user_id: TEST_USER_ID,
+					summon_id: 1,
+					stars: 5,
+					quantity: 1,
+					transcendence_level: 2,
+					notes: '',
+					created_at: 1,
+					updated_at: 1
+				} as any
+			]
+		});
+		// Simulate a v8 backup by omitting character_ownership key and setting version to 8
+		delete (backup.tables as any).character_ownership;
+		(backup.meta as any).schema_version = 8;
+		const { env, batchCalls } = createFakeD1();
+
+		const result = await restoreDatabaseBackup(env, TEST_USER_ID, {
+			confirmation: RESTORE_CONFIRMATION,
+			allow_destructive_restore: true,
+			backup
+		});
+
+		expect(result.status).toBe(200);
+		const weaponCopyInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "weapon_copies"'));
+		const summonCopyInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "summon_copies"'));
+		const characterOwnershipInsert = batchCalls[0].find((statement) => statement.sql.includes('INSERT INTO "character_ownership"'));
+
+		// weapon_copies should have defaults for new columns
+		expect(weaponCopyInsert?.sql).toContain('"plus_marks"');
+		expect(weaponCopyInsert?.sql).toContain('"ax_skills"');
+		expect(weaponCopyInsert?.sql).toContain('"skill_level"');
+		expect(weaponCopyInsert?.sql).toContain('"is_favorite"');
+		expect(weaponCopyInsert?.args).toContain(0); // plus_marks default
+		expect(weaponCopyInsert?.args).toContain(''); // ax_skills default
+		expect(weaponCopyInsert?.args).toContain(1); // skill_level default
+		expect(weaponCopyInsert?.args).toContain(0); // is_favorite default=false -> 0 (SQLite int)
+		// summon_copies should have defaults for new columns
+		expect(summonCopyInsert?.sql).toContain('"plus_marks"');
+		expect(summonCopyInsert?.sql).toContain('"sub_aura_relevance"');
+		expect(summonCopyInsert?.sql).toContain('"is_favorite"');
+		expect(summonCopyInsert?.args).toContain(0); // plus_marks default
+		expect(summonCopyInsert?.args).toContain(0); // sub_aura_relevance default=false -> 0 (SQLite int)
+		// character_ownership should not have been inserted (not in v8)
+		expect(characterOwnershipInsert).toBeUndefined();
 	});
 
 	test('schema version 7 backup maps deprecated progression columns during restore', async () => {

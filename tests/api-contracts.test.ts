@@ -349,7 +349,7 @@ describe('export API contracts', () => {
 
 		expect(response.status).toBe(200);
 		const body = await response.json() as any;
-		expect(body.meta.schema_version).toBe('2.1.0');
+		expect(body.meta.schema_version).toBe('2.2.0');
 		expect(body.profile).toBeDefined();
 		expect(body.unite_and_fight).toBeDefined();
 

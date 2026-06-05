@@ -57,7 +57,7 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
     return apiError(400, 'VALIDATION_ERROR', 'Invalid JSON body.');
   }
 
-  const { stars, quantity, awakeningType, awakeningLevel, notes } = body;
+  const { stars, quantity, awakeningType, awakeningLevel, notes, plusMarks, axSkills, skillLevel, isFavorite } = body;
   const transcendenceLevel = normalizeTranscendenceLevel(body);
 
   if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 0 || stars > 5) {
@@ -87,6 +87,12 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
   if (transcendenceLevel === null) {
     return apiError(400, 'VALIDATION_ERROR', 'Transcendence level must be between 0 and 5.');
   }
+  if (plusMarks !== undefined && (!Number.isInteger(plusMarks) || plusMarks < 0)) {
+    return apiError(400, 'VALIDATION_ERROR', 'Plus marks must be a non-negative integer.');
+  }
+  if (skillLevel !== undefined && (!Number.isInteger(skillLevel) || skillLevel < 1)) {
+    return apiError(400, 'VALIDATION_ERROR', 'Skill level must be a positive integer.');
+  }
 
   const existingRows = await db
     .select()
@@ -99,6 +105,10 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
   const nextTranscendenceLevel = transcendenceLevel ?? existing?.transcendenceLevel ?? 0;
   const nextQuantity = quantity ?? existing?.quantity ?? 1;
   const nextNotes = notes !== undefined ? String(notes) : existing?.notes ?? '';
+  const nextPlusMarks = plusMarks !== undefined ? Number(plusMarks) : existing?.plusMarks ?? 0;
+  const nextAxSkills = axSkills !== undefined ? String(axSkills) : existing?.axSkills ?? '';
+  const nextSkillLevel = skillLevel !== undefined ? Number(skillLevel) : existing?.skillLevel ?? 1;
+  const nextIsFavorite = isFavorite !== undefined ? Boolean(isFavorite) : existing?.isFavorite ?? false;
   const now = Date.now();
 
   const result = await db
@@ -112,6 +122,10 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
       awakeningLevel: nextAwakeningLevel,
       transcendenceLevel: nextTranscendenceLevel,
       notes: nextNotes,
+      plusMarks: nextPlusMarks,
+      axSkills: nextAxSkills,
+      skillLevel: nextSkillLevel,
+      isFavorite: nextIsFavorite,
       updatedAt: now
     })
     .onConflictDoUpdate({
@@ -122,6 +136,10 @@ export const POST: RequestHandler = async ({ params, request, platform, locals }
         awakeningLevel: nextAwakeningLevel,
         transcendenceLevel: nextTranscendenceLevel,
         notes: nextNotes,
+        plusMarks: nextPlusMarks,
+        axSkills: nextAxSkills,
+        skillLevel: nextSkillLevel,
+        isFavorite: nextIsFavorite,
         updatedAt: now
       }
     })

@@ -27,7 +27,7 @@ import { buildGridChecklist } from './readiness-service';
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
-export const EXPORT_SCHEMA_VERSION = '2.1.0';
+export const EXPORT_SCHEMA_VERSION = '2.2.0';
 
 type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; augmentation: string | null; weaponCopyId: number | null; keySkill2: string | null; keySkill3: string | null; weaponId: number; weapon: typeof weapons.$inferSelect };
 type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; summonCopyId: number | null; summon: typeof summons.$inferSelect };
@@ -60,12 +60,24 @@ function serializeCharacter(character: any, includeCharacterDetails = false) {
   const c = {
     ...character,
     is_owned: character.isOwned,
+    awakening_type: character.awakeningType ?? '',
+    awakening_level: character.awakeningLevel ?? 0,
+    emp_notes: character.empNotes ?? '',
+    ring_earring_notes: character.ringEarringNotes ?? '',
+    role_tags: character.roleTags ?? '',
+    is_favorite: character.isFavorite ?? false,
     ...(includeCharacterDetails ? { wiki_details: character.wikiDetails } : {})
   };
   delete (c as any).isOwned;
   delete (c as any).wikiDetails;
   delete (c as any).createdAt;
   delete (c as any).updatedAt;
+  delete (c as any).awakeningType;
+  delete (c as any).awakeningLevel;
+  delete (c as any).empNotes;
+  delete (c as any).ringEarringNotes;
+  delete (c as any).roleTags;
+  delete (c as any).isFavorite;
   return c;
 }
 
@@ -138,7 +150,18 @@ function aggregateWeapons(rows: { weapon: typeof weapons.$inferSelect; copy: typ
     }
     if (row.copy) {
       const weapon = map.get(row.weapon.id);
-      weapon.copies.push({ stars: row.copy.stars, quantity: row.copy.quantity, awakening_type: row.copy.awakeningType, awakening_level: row.copy.awakeningLevel, transcendence_level: row.copy.transcendenceLevel, notes: row.copy.notes });
+      weapon.copies.push({
+        stars: row.copy.stars,
+        quantity: row.copy.quantity,
+        awakening_type: row.copy.awakeningType,
+        awakening_level: row.copy.awakeningLevel,
+        transcendence_level: row.copy.transcendenceLevel,
+        notes: row.copy.notes,
+        plus_marks: row.copy.plusMarks,
+        ax_skills: row.copy.axSkills,
+        skill_level: row.copy.skillLevel,
+        is_favorite: row.copy.isFavorite
+      });
       weapon.total_copies += row.copy.quantity;
       weapon.is_owned = weapon.total_copies > 0;
     }
@@ -157,7 +180,15 @@ function aggregateSummons(rows: { summon: typeof summons.$inferSelect; copy: typ
     }
     if (row.copy) {
       const summon = map.get(row.summon.id);
-      summon.copies.push({ stars: row.copy.stars, quantity: row.copy.quantity, transcendence_level: row.copy.transcendenceLevel, notes: row.copy.notes });
+      summon.copies.push({
+        stars: row.copy.stars,
+        quantity: row.copy.quantity,
+        transcendence_level: row.copy.transcendenceLevel,
+        notes: row.copy.notes,
+        plus_marks: row.copy.plusMarks,
+        sub_aura_relevance: row.copy.subAuraRelevance,
+        is_favorite: row.copy.isFavorite
+      });
       summon.total_copies += row.copy.quantity;
       summon.is_owned = summon.total_copies > 0;
     }
@@ -296,7 +327,14 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
         createdAt: characters.createdAt,
         updatedAt: characters.updatedAt,
         isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+        level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+        awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+        awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+        empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+        ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+        roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+        isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
       })
       .from(characters)
       .leftJoin(
