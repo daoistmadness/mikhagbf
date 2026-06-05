@@ -28,6 +28,11 @@
 		missingWeaponCopyStates: string[];
 		missingSummonCopyStates: string[];
 		warnings: string[];
+		checklist?: {
+			check: string;
+			status: 'ok' | 'info' | 'warning' | 'critical';
+			message: string;
+		}[];
 	};
 
 	type TeamSummary = {
@@ -323,7 +328,26 @@
 												</span>
 											{/if}
 										</div>
-										{#if grid.warnings.length > 0}
+										{#if grid.checklist && grid.checklist.length > 0}
+											<div class="mt-3 space-y-1.5 border-t border-base-200/50 pt-2.5">
+												{#each grid.checklist as item (item.check)}
+													<div class="flex items-center justify-between text-xs">
+														<span class="text-base-content/85">{item.check}</span>
+														<span class="badge badge-xs font-bold shrink-0 {
+															item.status === 'ok' ? 'badge-success text-[9px]' :
+															item.status === 'info' ? 'badge-info text-[9px]' :
+															item.status === 'warning' ? 'badge-warning text-[9px]' :
+															'badge-error text-[9px]'
+														}">
+															{item.status.toUpperCase()}
+														</span>
+													</div>
+													{#if item.status !== 'ok'}
+														<p class="text-[10px] text-base-content/55 leading-normal pl-1">{item.message}</p>
+													{/if}
+												{/each}
+											</div>
+										{:else if grid.warnings.length > 0}
 											<ul class="mt-2 space-y-1">
 												{#each grid.warnings as warning (warning)}
 													<li class="text-xs text-warning">- {warning}</li>

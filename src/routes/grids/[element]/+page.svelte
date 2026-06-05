@@ -12,12 +12,13 @@
 	import { simulateInvestment, type VirtualUpgrade } from '$lib/investment-simulator';
 	import { sieteRaidProfile } from '$lib/raid-db';
 	import type { ExportGridLike } from '$lib/grid-diagnostics';
+	import { buildGridChecklist } from '$lib/grid-checklist';
 
 	$: element = $page.params.element ?? '';
 
 	type WeaponCopy = { id: number; stars: number; quantity: number; awakeningType?: string; awakeningLevel?: number; transcendenceLevel?: number };
 	type Weapon = { id: number; name: string; element: string; series: string; copies: WeaponCopy[]; isHighlanderEligible: boolean };
-	
+
 	type SummonCopy = { id: number; stars: number; quantity: number; transcendenceLevel?: number };
 	type Summon = { id: number; name: string; element: string; series: string; copies: SummonCopy[] };
 
@@ -131,6 +132,47 @@
 		ineligible: ineligibleWeapons
 	};
 
+	$: currentChecklist = (() => {
+		if (!currentGrid) return [];
+
+		// Gather equipped weapons in basic + extra + mainhand
+		const wSlots = [];
+		if (gridState.weapons.mainhand[0]) {
+			wSlots.push({ slotType: 'mainhand', weaponId: gridState.weapons.mainhand[0].id, stars: gridState.weapons.mainhand[0].stars });
+		}
+		gridState.weapons.basic.forEach((slot) => {
+			if (slot) wSlots.push({ slotType: 'basic', weaponId: slot.id, stars: slot.stars });
+		});
+		gridState.weapons.extra.forEach((slot) => {
+			if (slot) wSlots.push({ slotType: 'extra', weaponId: slot.id, stars: slot.stars });
+		});
+
+		// Gather summons
+		const sSlots = [];
+		if (gridState.summons.main[0]) {
+			sSlots.push({ slotType: 'main', summonId: gridState.summons.main[0].id, stars: gridState.summons.main[0].stars });
+		}
+		if (gridState.summons.friend[0]) {
+			sSlots.push({ slotType: 'friend', summonId: gridState.summons.friend[0].id, stars: gridState.summons.friend[0].stars });
+		}
+
+		// Helper maps
+		const weaponsMap = new Map(weaponPool.map(w => [w.id, w]));
+		const summonsMap = new Map(summonPool.map(s => [s.id, s]));
+
+		return buildGridChecklist(
+			{
+				name: gridName,
+				category: gridCategory,
+				highlanderEnabled: highlanderEnabled
+			},
+			wSlots,
+			sSlots,
+			weaponsMap,
+			summonsMap
+		);
+	})();
+
 	$: visualWeaponSlots = [
 		{ label: 'MH', slotType: 'mainhand' as WeaponSlotType, slotIndex: 0, slot: gridState.weapons.mainhand[0] },
 		{ label: 'B1', slotType: 'basic' as WeaponSlotType, slotIndex: 0, slot: gridState.weapons.basic[0] },
@@ -151,7 +193,7 @@
 		loading = true;
 		error = null;
 		actionError = null;
-		
+
 		try {
 			const [listRes, wepRes, sumRes] = await Promise.all([
 				apiFetch<{ data: GridSummary[] }>(`/api/grids?element=${el}`),
@@ -178,11 +220,11 @@
 				highlanderReason = currentGrid.highlanderReason ?? '';
 				const gw = gridRes.data.weapons;
 				const gs = gridRes.data.summons;
-				
+
 				gw?.mainhand?.forEach(w => { if (w.slotIndex === 0) newState.weapons.mainhand[0] = { id: w.weapon.id, stars: w.stars, copyId: w.weaponCopyId ?? null, transcendenceLevel: w.transcendenceLevel ?? 0, keySkill2: w.keySkill2 ?? null, keySkill3: w.keySkill3 ?? null }; });
 				gw?.basic?.forEach(w => { if (w.slotIndex >= 0 && w.slotIndex < 9) newState.weapons.basic[w.slotIndex] = { id: w.weapon.id, stars: w.stars, copyId: w.weaponCopyId ?? null, transcendenceLevel: w.transcendenceLevel ?? 0, keySkill2: w.keySkill2 ?? null, keySkill3: w.keySkill3 ?? null }; });
 				gw?.extra?.forEach(w => { if (w.slotIndex >= 0 && w.slotIndex < 3) newState.weapons.extra[w.slotIndex] = { id: w.weapon.id, stars: w.stars, copyId: w.weaponCopyId ?? null, transcendenceLevel: w.transcendenceLevel ?? 0, keySkill2: w.keySkill2 ?? null, keySkill3: w.keySkill3 ?? null }; });
-				
+
 				gs?.main?.forEach(s => { if (s.slotIndex === 0) newState.summons.main[0] = { id: s.summon.id, stars: s.stars, copyId: s.summonCopyId ?? null, transcendenceLevel: s.transcendenceLevel ?? 0 }; });
 				gs?.friend?.forEach(s => { if (s.slotIndex === 0) newState.summons.friend[0] = { id: s.summon.id, stars: s.stars, copyId: s.summonCopyId ?? null, transcendenceLevel: s.transcendenceLevel ?? 0 }; });
 				gs?.sub?.forEach(s => { if (s.slotIndex >= 0 && s.slotIndex < 4) newState.summons.sub[s.slotIndex] = { id: s.summon.id, stars: s.stars, copyId: s.summonCopyId ?? null, transcendenceLevel: s.transcendenceLevel ?? 0 }; });
@@ -317,15 +359,15 @@
 		gridState = { ...gridState };
 		actionError = null;
 		setMutationState('saving', 'Updating weapon slot.');
-		
+
 		try {
 			await apiFetch(`/api/grids/${element}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ 
+				body: JSON.stringify({
 					gridId: currentGrid.id,
-					slotType, 
-					slotIndex, 
+					slotType,
+					slotIndex,
 					weaponId: selection?.id ?? null,
 					weaponCopyId: selection?.copyId ?? null,
 					stars: selection?.stars ?? 0,
@@ -354,15 +396,15 @@
 		gridState = { ...gridState };
 		actionError = null;
 		setMutationState('saving', 'Updating summon slot.');
-		
+
 		try {
 			await apiFetch(`/api/grids/${element}`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ 
+				body: JSON.stringify({
 					gridId: currentGrid.id,
-					slotType, 
-					slotIndex, 
+					slotType,
+					slotIndex,
 					summonId: selection?.id ?? null,
 					summonCopyId: selection?.copyId ?? null,
 					stars: selection?.stars ?? 0,
@@ -433,7 +475,7 @@
 	}
 
 	// Flatten pools for dropdowns
-	$: flatWeaponOptions = weaponPool.flatMap(w => 
+	$: flatWeaponOptions = weaponPool.flatMap(w =>
 		w.copies.map(c => ({
 			key: `${w.id}-${c.id}`,
 			label: `${w.name} (${c.stars}★${c.transcendenceLevel ? ` · Trans ${c.transcendenceLevel}` : ''})`,
@@ -448,7 +490,7 @@
 		return nameRank || b.stars - a.stars;
 	});
 
-	$: flatSummonOptions = summonPool.flatMap(s => 
+	$: flatSummonOptions = summonPool.flatMap(s =>
 		s.copies.map(c => ({
 			key: `${s.id}-${c.id}`,
 			label: `${s.name} (${c.stars}★${c.transcendenceLevel ? ` · Trans ${c.transcendenceLevel}` : ''})`,
@@ -965,6 +1007,37 @@
 	</dialog>
 
 	{#if currentGrid}
+		<div class="card bg-base-100 border border-base-200 shadow-sm mt-3" id="readiness-checklist-card">
+			<div class="card-body p-3 sm:p-4">
+				<h3 class="text-sm font-bold uppercase tracking-wider text-base-content/70 flex items-center gap-2">
+					<span>📊 Grid Readiness Checklist</span>
+				</h3>
+				<p class="text-[11px] text-base-content/65 leading-relaxed mb-2">
+					Advisory checks for key grid components. This is not a strict damage calculation.
+				</p>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2.5 text-xs">
+					{#each currentChecklist as item (item.check)}
+						<div class="flex flex-col gap-0.5 border-b border-base-200/50 pb-2.5 last:border-0 last:pb-0">
+							<div class="flex items-center justify-between">
+								<span class="font-medium text-base-content/85">{item.check}</span>
+								<span class="badge badge-xs font-bold shrink-0 {
+									item.status === 'ok' ? 'badge-success text-[9px]' :
+									item.status === 'info' ? 'badge-info text-[9px]' :
+									item.status === 'warning' ? 'badge-warning text-[9px]' :
+									'badge-error text-[9px]'
+								}">
+									{item.status.toUpperCase()}
+								</span>
+							</div>
+							{#if item.status !== 'ok'}
+								<p class="text-[10px] text-base-content/55 leading-normal pl-0.5 mt-0.5">{item.message}</p>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</div>
+		</div>
+
 		<div class="card bg-base-100 border border-base-200 shadow-sm mt-3" id="highlander-config-card">
 			<div class="card-body p-3 sm:p-4">
 				<h3 class="text-sm font-bold uppercase tracking-wider text-base-content/40 mb-2">Highlander Configuration</h3>

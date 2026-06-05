@@ -23,6 +23,7 @@ import {
 import { getRecurringTasks } from '$lib/server/recurring-tasks';
 import { evaluateHighlanderGrid } from '$lib/server/services/highlander';
 import { ensureProgressionSeeded } from '$lib/server/services/registration-service';
+import { buildGridChecklist } from './readiness-service';
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
@@ -83,7 +84,24 @@ function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeap
 
   const highlander = evaluateHighlanderGrid(grid.highlanderEnabled, gridWeaponRows, grid.highlanderReason);
 
-  return { id: grid.id, name: grid.name, element: grid.element, category: grid.category, created_at: grid.createdAt, updated_at: grid.updatedAt, highlander, weapons: weaponsBySlot, summons: summonsBySlot };
+  const weaponsById = new Map<number, typeof weapons.$inferSelect>();
+  for (const row of gridWeaponRows) {
+    weaponsById.set(row.weaponId, row.weapon);
+  }
+  const summonsById = new Map<number, typeof summons.$inferSelect>();
+  for (const row of gridSummonRows) {
+    summonsById.set(row.summon.id, row.summon);
+  }
+
+  const checklist = buildGridChecklist(
+    grid,
+    gridWeaponRows,
+    gridSummonRows.map((r) => ({ ...r, summonId: r.summon.id })),
+    weaponsById,
+    summonsById
+  );
+
+  return { id: grid.id, name: grid.name, element: grid.element, category: grid.category, created_at: grid.createdAt, updated_at: grid.updatedAt, highlander, weapons: weaponsBySlot, summons: summonsBySlot, checklist };
 }
 
 function serializeGridWeaponSlot(row: GridWeaponRow) {
@@ -304,7 +322,7 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
   const totalWeaponsRegistry = allWeaponsAggregated.length;
   let weaponsData = allWeaponsAggregated;
   if (!includeUnowned) weaponsData = weaponsData.filter((w) => w.is_owned);
-  
+
   const allSummonsAggregated = aggregateSummons(summonRows);
   const totalSummonsRegistry = allSummonsAggregated.length;
   let summonsData = allSummonsAggregated;

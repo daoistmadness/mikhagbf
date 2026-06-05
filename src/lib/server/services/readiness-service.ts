@@ -24,9 +24,8 @@ function copyKey(itemId: number, stars: number, transcendenceLevel: number) {
   return `${itemId}:${stars}:${transcendenceLevel}`;
 }
 
-function isHighlanderRelevant(name: string, category: string) {
-  return /caim|highlander/i.test(`${name} ${category}`);
-}
+import { buildGridChecklist, isHighlanderRelevant, type GridCheckItem } from '../../grid-checklist';
+export { buildGridChecklist, isHighlanderRelevant, type GridCheckItem };
 
 function auraMismatchWarning(
   gridName: string,
@@ -213,6 +212,14 @@ export async function buildReadinessReport(db: AppDb, userId: string) {
         else setupWarnings.push({ message: warning, fixHref: gridEditHref });
       }
 
+      const checklist = buildGridChecklist(
+        grid,
+        weaponSlots,
+        summonSlots,
+        weaponsById,
+        summonsById
+      );
+
       return {
         id: grid.id,
         name: grid.name,
@@ -227,7 +234,8 @@ export async function buildReadinessReport(db: AppDb, userId: string) {
         unboundWeaponCopyStates: unboundWeaponCopies,
         missingWeaponCopyStates: missingWeaponCopies,
         missingSummonCopyStates: missingSummonCopies,
-        warnings: gridWarnings
+        warnings: gridWarnings,
+        checklist
       };
     });
 
