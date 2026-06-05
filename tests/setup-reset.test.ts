@@ -33,7 +33,7 @@ describe('Setup Reset Utilities (Phase 5)', () => {
 		await db.insert(accountProfile).values({ userId: TEST_USER_ID, rank: 250, defaultMcClass: 'Paladin', hardModeUnlocked: 1, updatedAt: Date.now() });
 		await db.insert(uniteAndFight).values({ userId: TEST_USER_ID, tier: 'Tier 1', updatedAt: Date.now() });
 		await db.insert(eternals).values({ userId: TEST_USER_ID, name: 'Seox', obtained: 1, uncapStage: 5, transcendenceStage: 5, updatedAt: Date.now() });
-		await db.insert(evokers).values({ userId: TEST_USER_ID, name: 'Caim', obtained: 1, uncapStage: 5, providenceKeyStage: 4, updatedAt: Date.now() });
+		await db.insert(evokers).values({ userId: TEST_USER_ID, name: 'Caim', obtained: 1, uncapStage: 5, nwfWeaponStage: 3, updatedAt: Date.now() });
 		
 		await db.insert(characterOwnership).values({ userId: TEST_USER_ID, characterId: 1001, isOwned: true, updatedAt: Date.now() });
 		
@@ -94,7 +94,7 @@ describe('Setup Reset Utilities (Phase 5)', () => {
 			expect(evoker).toBeDefined();
 			expect(evoker?.obtained).toBe(0);
 			expect(evoker?.uncapStage).toBe(0);
-			expect(evoker?.providenceKeyStage).toBe(0);
+			expect(evoker?.nwfWeaponStage).toBe(0);
 		});
 		
 		it('is idempotent and can be called twice', async () => {

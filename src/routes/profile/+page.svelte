@@ -546,7 +546,7 @@
 			<details class="collapse collapse-arrow border border-base-200 bg-base-100 shadow-sm">
 				<summary class="collapse-title text-sm font-semibold flex items-center justify-between pr-12">
 					<span>Eternals Progression</span>
-					<div class="badge badge-sm badge-outline font-normal ml-auto mr-2">{eternalsObtained} / 12</div>
+					<div class="badge badge-sm badge-outline font-normal ml-auto mr-2">{eternalsObtained} / 10</div>
 				</summary>
 				<div class="collapse-content overflow-x-auto p-4 pt-0">
 					<table class="table table-sm w-full">
@@ -555,8 +555,8 @@
 								<th class="w-1/4">Name</th>
 								<th class="w-1/12 text-center">Obtained</th>
 								<th class="w-1/6 text-center">Uncap</th>
-								<th class="w-1/12 text-center">Domain Wpn</th>
-								<th class="w-1/12 text-center">Domain FLB</th>
+								<th class="w-1/12 text-center">Revenant Wpn</th>
+								<th class="w-1/12 text-center">Revenant FLB</th>
 								<th class="w-1/4">Transcendence</th>
 							</tr>
 						</thead>
@@ -587,23 +587,23 @@
 										/>
 									</td>
 									<td class="text-center py-2">
-										<label class="sr-only" for="eternal-weapon-{eternal.name}">Domain weapon status for {eternal.name}</label>
+										<label class="sr-only" for="eternal-weapon-{eternal.name}">Revenant weapon status for {eternal.name}</label>
 										<input
 											id="eternal-weapon-{eternal.name}"
 											type="checkbox"
-											checked={eternal.domain_weapon}
+											checked={eternal.revenant_weapon}
 											class="checkbox checkbox-secondary checkbox-xs"
-											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'domain_weapon', e.currentTarget.checked)}
+											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'revenant_weapon', e.currentTarget.checked)}
 										/>
 									</td>
 									<td class="text-center py-2">
-										<label class="sr-only" for="eternal-flb-{eternal.name}">Domain weapon FLB status for {eternal.name}</label>
+										<label class="sr-only" for="eternal-flb-{eternal.name}">Revenant weapon FLB status for {eternal.name}</label>
 										<input
 											id="eternal-flb-{eternal.name}"
 											type="checkbox"
-											checked={eternal.domain_weapon_flb}
+											checked={eternal.revenant_weapon_flb}
 											class="checkbox checkbox-accent checkbox-xs"
-											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'domain_weapon_flb', e.currentTarget.checked)}
+											onchange={(e) => saveToEndpoint('eternals', eternal.name, 'revenant_weapon_flb', e.currentTarget.checked)}
 										/>
 									</td>
 									<td class="py-2">
@@ -641,8 +641,8 @@
 								<th class="w-1/3">Name</th>
 								<th class="w-1/12 text-center">Obtained</th>
 								<th class="w-1/6 text-center">Uncap</th>
-								<th class="w-1/12 text-center">Summon</th>
-								<th class="w-1/3 text-center">Providence Keys</th>
+								<th class="w-1/12 text-center">Sephira Domain</th>
+								<th class="w-1/3 text-center">NWF Weapon</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -672,25 +672,25 @@
 										/>
 									</td>
 									<td class="text-center py-2">
-										<label class="sr-only" for="evoker-summon-{evoker.name}">Domain summon status for {evoker.name}</label>
+										<label class="sr-only" for="evoker-summon-{evoker.name}">Sephira domain status for {evoker.name}</label>
 										<input
 											id="evoker-summon-{evoker.name}"
 											type="checkbox"
-											checked={evoker.domain_summon}
+											checked={evoker.sephira_domain}
 											class="checkbox checkbox-secondary checkbox-xs"
-											onchange={(e) => saveToEndpoint('evokers', evoker.name, 'domain_summon', e.currentTarget.checked)}
+											onchange={(e) => saveToEndpoint('evokers', evoker.name, 'sephira_domain', e.currentTarget.checked)}
 										/>
 									</td>
 									<td class="text-center py-2">
-										<label class="sr-only" for="evoker-key-{evoker.name}">Providence keys slotted for {evoker.name}</label>
+										<label class="sr-only" for="evoker-key-{evoker.name}">NWF weapon stage for {evoker.name}</label>
 										<input
 											id="evoker-key-{evoker.name}"
 											type="number"
 											min="0"
 											max="3"
-											value={evoker.providence_key_stage}
+											value={evoker.nwf_weapon_stage}
 											class="input input-bordered input-xs w-14 text-center"
-											onblur={(e) => handleNumberBlur('evokers', evoker.name, 'providence_key_stage', e.currentTarget.value, 0, 3)}
+											onblur={(e) => handleNumberBlur('evokers', evoker.name, 'nwf_weapon_stage', e.currentTarget.value, 0, 3)}
 										/>
 									</td>
 								</tr>

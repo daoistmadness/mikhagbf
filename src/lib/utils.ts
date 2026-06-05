@@ -12,8 +12,43 @@ const characterVersions = [
   'Collab'
 ] as const;
 const weaponTypes = ['Sword', 'Dagger', 'Spear', 'Axe', 'Staff', 'Bow', 'Harp', 'Katana', 'Gun', 'Melee'] as const;
-const weaponSeries = ['Omega', 'Primal', 'Dark Opus', 'Ultima', 'Bahamut', 'Revans', 'Exo', 'CCW', 'Other'] as const;
-const summonSeries = ['Omega', 'Primal', 'Providence', 'Genesis', 'Archangel', 'Six Dragons', 'Dynamis', 'Other'] as const;
+const weaponSeries = [
+  'Omega',
+  'Primal',
+  'Dark Opus',
+  'Ultima',
+  'Bahamut',
+  'Revans',
+  'Exo',
+  'CCW',
+  'Draconic',
+  'Ancestral',
+  'Ennead',
+  'Astral',
+  'Seraphic',
+  'Revenant',
+  'NWF',
+  'World',
+  'Superlative',
+  'Illustrious',
+  'Other'
+] as const;
+const summonSeries = [
+  'Omega',
+  'Primal',
+  'Providence',
+  'Genesis',
+  'Archangel',
+  'Six Dragons',
+  'Dynamis',
+  'Arcarum',
+  'Primarch',
+  'Beast',
+  'Seasonal',
+  'Event',
+  'Collab',
+  'Other'
+] as const;
 
 /**
  * Split an array into smaller chunks
@@ -140,6 +175,18 @@ export function mapWeaponSeries(value: string | null | undefined): (typeof weapo
     case 'class champion':
     case 'Class Champion':
       return 'CCW';
+    case 'ccw':
+    case 'draconic':
+    case 'ancestral':
+    case 'ennead':
+    case 'astral':
+    case 'seraphic':
+    case 'revenant':
+    case 'nwf':
+    case 'world':
+    case 'superlative':
+    case 'illustrious':
+      return weaponSeries.find((series) => series.toLowerCase() === value?.trim().toLowerCase()) ?? 'Other';
     default:
       return 'Other';
   }
@@ -175,6 +222,13 @@ export function mapSummonSeries(value: string | null | undefined): (typeof summo
     case 'dynamis':
     case 'Dynamis':
       return 'Dynamis';
+    case 'arcarum':
+    case 'primarch':
+    case 'beast':
+    case 'seasonal':
+    case 'event':
+    case 'collab':
+      return summonSeries.find((series) => series.toLowerCase() === value?.trim().toLowerCase()) ?? 'Other';
     default:
       return 'Other';
   }

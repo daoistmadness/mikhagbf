@@ -11,8 +11,10 @@ export function _serializeEvokerRow(row: EvokerSelect) {
 		name: row.name,
 		obtained: Boolean(row.obtained),
 		uncap_stage: row.uncapStage,
-		domain_summon: Boolean(row.domainSummon),
-		providence_key_stage: row.providenceKeyStage,
+		sephira_domain: Boolean(row.sephiraDomain),
+		nwf_weapon_stage: row.nwfWeaponStage,
+		domain_summon: Boolean(row.sephiraDomain),
+		providence_key_stage: row.nwfWeaponStage,
 		updated_at: row.updatedAt
 	};
 }

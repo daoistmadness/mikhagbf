@@ -61,8 +61,8 @@ describe('api-eternals endpoint contracts', () => {
 		// Modify Seox in database
 		await activeDb.update(eternals).set({
 			obtained: 1,
-			domainWeapon: 1,
-			domainWeaponFlb: 0
+			revenantWeapon: 1,
+			revenantWeaponFlb: 0
 		}).where(eq(eternals.name, 'Seox'));
 
 		const response = await handlers.GET({
@@ -75,6 +75,8 @@ describe('api-eternals endpoint contracts', () => {
 		const seox = list.find((x) => x.name === 'Seox');
 
 		expect(seox.obtained).toBe(true);
+		expect(seox.revenant_weapon).toBe(true);
+		expect(seox.revenant_weapon_flb).toBe(false);
 		expect(seox.domain_weapon).toBe(true);
 		expect(seox.domain_weapon_flb).toBe(false);
 	});
@@ -87,8 +89,8 @@ describe('api-eternals endpoint contracts', () => {
 			request: jsonRequest({
 				obtained: true,
 				uncap_stage: 5,
-				domain_weapon: true,
-				domain_weapon_flb: true,
+				revenant_weapon: true,
+				revenant_weapon_flb: true,
 				transcendence_stage: 535
 			}),
 			locals: eventLocals,
@@ -100,6 +102,8 @@ describe('api-eternals endpoint contracts', () => {
 		expect(body.name).toBe('Seox');
 		expect(body.obtained).toBe(true);
 		expect(body.uncap_stage).toBe(5);
+		expect(body.revenant_weapon).toBe(true);
+		expect(body.revenant_weapon_flb).toBe(true);
 		expect(body.domain_weapon).toBe(true);
 		expect(body.domain_weapon_flb).toBe(true);
 		expect(body.transcendence_stage).toBe(535);
@@ -109,8 +113,8 @@ describe('api-eternals endpoint contracts', () => {
 		const row = await activeDb.select().from(eternals).where(eq(eternals.name, 'Seox')).get();
 		expect(row?.obtained).toBe(1);
 		expect(row?.uncapStage).toBe(5);
-		expect(row?.domainWeapon).toBe(1);
-		expect(row?.domainWeaponFlb).toBe(1);
+		expect(row?.revenantWeapon).toBe(1);
+		expect(row?.revenantWeaponFlb).toBe(1);
 		expect(row?.transcendenceStage).toBe(535);
 	});
 
@@ -121,8 +125,8 @@ describe('api-eternals endpoint contracts', () => {
 		await activeDb.update(eternals).set({
 			obtained: 1,
 			uncapStage: 4,
-			domainWeapon: 1,
-			domainWeaponFlb: 1,
+			revenantWeapon: 1,
+			revenantWeaponFlb: 1,
 			transcendenceStage: 0
 		}).where(eq(eternals.name, 'Seox'));
 
@@ -143,8 +147,35 @@ describe('api-eternals endpoint contracts', () => {
 		expect(body.transcendence_stage).toBe(515);
 		// Unmentioned fields preserved
 		expect(body.obtained).toBe(true);
+		expect(body.revenant_weapon).toBe(true);
+		expect(body.revenant_weapon_flb).toBe(true);
 		expect(body.domain_weapon).toBe(true);
 		expect(body.domain_weapon_flb).toBe(true);
+	});
+
+	test('Case D2: PUT deprecated domain weapon aliases still update fields', async () => {
+		const paramHandlers = await eternalsParamHandlers;
+
+		const response = await paramHandlers.PUT({
+			params: { name: 'Seox' },
+			request: jsonRequest({
+				domain_weapon: true,
+				domain_weapon_flb: true
+			}),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(response.status).toBe(200);
+		const body = (await response.json()) as any;
+		expect(body.revenant_weapon).toBe(true);
+		expect(body.revenant_weapon_flb).toBe(true);
+		expect(body.domain_weapon).toBe(true);
+		expect(body.domain_weapon_flb).toBe(true);
+
+		const row = await activeDb.select().from(eternals).where(eq(eternals.name, 'Seox')).get();
+		expect(row?.revenantWeapon).toBe(1);
+		expect(row?.revenantWeaponFlb).toBe(1);
 	});
 
 	test('Case E: PUT invalid transcendence_stage returns 400 VALIDATION_ERROR', async () => {

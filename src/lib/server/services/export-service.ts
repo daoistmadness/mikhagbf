@@ -26,7 +26,7 @@ import { ensureProgressionSeeded } from '$lib/server/services/registration-servi
 
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
-const EXPORT_SCHEMA_VERSION = '2.0.0';
+const EXPORT_SCHEMA_VERSION = '2.1.0';
 
 type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; augmentation: string | null; weaponCopyId: number | null; keySkill2: string | null; keySkill3: string | null; weaponId: number; weapon: typeof weapons.$inferSelect };
 type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; summonCopyId: number | null; summon: typeof summons.$inferSelect };
@@ -379,8 +379,10 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
     name: row.name,
     obtained: Boolean(row.obtained),
     uncap_stage: row.uncapStage,
-    domain_weapon: Boolean(row.domainWeapon),
-    domain_weapon_flb: Boolean(row.domainWeaponFlb),
+    revenant_weapon: Boolean(row.revenantWeapon),
+    revenant_weapon_flb: Boolean(row.revenantWeaponFlb),
+    domain_weapon: Boolean(row.revenantWeapon),
+    domain_weapon_flb: Boolean(row.revenantWeaponFlb),
     transcendence_stage: row.transcendenceStage
   }));
 
@@ -388,8 +390,10 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
     name: row.name,
     obtained: Boolean(row.obtained),
     uncap_stage: row.uncapStage,
-    domain_summon: Boolean(row.domainSummon),
-    providence_key_stage: row.providenceKeyStage
+    sephira_domain: Boolean(row.sephiraDomain),
+    nwf_weapon_stage: row.nwfWeaponStage,
+    domain_summon: Boolean(row.sephiraDomain),
+    providence_key_stage: row.nwfWeaponStage
   }));
 
   const formattedSandboxZones = sandboxZoneRows.map((row) => ({

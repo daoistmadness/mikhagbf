@@ -61,7 +61,7 @@ describe('api-evokers endpoint contracts', () => {
 		// Modify Caim in database
 		await activeDb.update(evokers).set({
 			obtained: 1,
-			domainSummon: 1
+			sephiraDomain: 1
 		}).where(eq(evokers.name, 'Caim'));
 
 		const response = await handlers.GET({
@@ -74,6 +74,7 @@ describe('api-evokers endpoint contracts', () => {
 		const caim = list.find((x) => x.name === 'Caim');
 
 		expect(caim.obtained).toBe(true);
+		expect(caim.sephira_domain).toBe(true);
 		expect(caim.domain_summon).toBe(true);
 	});
 
@@ -85,8 +86,8 @@ describe('api-evokers endpoint contracts', () => {
 			request: jsonRequest({
 				obtained: true,
 				uncap_stage: 5,
-				domain_summon: true,
-				providence_key_stage: 3
+				sephira_domain: true,
+				nwf_weapon_stage: 3
 			}),
 			locals: eventLocals,
 			platform: { env: { DB: {} } }
@@ -97,6 +98,8 @@ describe('api-evokers endpoint contracts', () => {
 		expect(body.name).toBe('Caim');
 		expect(body.obtained).toBe(true);
 		expect(body.uncap_stage).toBe(5);
+		expect(body.sephira_domain).toBe(true);
+		expect(body.nwf_weapon_stage).toBe(3);
 		expect(body.domain_summon).toBe(true);
 		expect(body.providence_key_stage).toBe(3);
 		expect(body.updated_at).toBeGreaterThan(0);
@@ -105,8 +108,8 @@ describe('api-evokers endpoint contracts', () => {
 		const row = await activeDb.select().from(evokers).where(eq(evokers.name, 'Caim')).get();
 		expect(row?.obtained).toBe(1);
 		expect(row?.uncapStage).toBe(5);
-		expect(row?.domainSummon).toBe(1);
-		expect(row?.providenceKeyStage).toBe(3);
+		expect(row?.sephiraDomain).toBe(1);
+		expect(row?.nwfWeaponStage).toBe(3);
 	});
 
 	test('Case D: PUT partial update preserves unmentioned fields', async () => {
@@ -116,15 +119,15 @@ describe('api-evokers endpoint contracts', () => {
 		await activeDb.update(evokers).set({
 			obtained: 1,
 			uncapStage: 4,
-			domainSummon: 1,
-			providenceKeyStage: 1
+			sephiraDomain: 1,
+			nwfWeaponStage: 1
 		}).where(eq(evokers.name, 'Caim'));
 
 		const response = await paramHandlers.PUT({
 			params: { name: 'Caim' },
 			request: jsonRequest({
 				uncap_stage: 5,
-				providence_key_stage: 3
+				nwf_weapon_stage: 3
 			}),
 			locals: eventLocals,
 			platform: { env: { DB: {} } }
@@ -134,19 +137,46 @@ describe('api-evokers endpoint contracts', () => {
 		const body = (await response.json()) as any;
 		// Checked fields updated
 		expect(body.uncap_stage).toBe(5);
+		expect(body.nwf_weapon_stage).toBe(3);
 		expect(body.providence_key_stage).toBe(3);
 		// Unmentioned fields preserved
 		expect(body.obtained).toBe(true);
+		expect(body.sephira_domain).toBe(true);
 		expect(body.domain_summon).toBe(true);
 	});
 
-	test('Case E: PUT invalid providence_key_stage returns 400 VALIDATION_ERROR', async () => {
+	test('Case D2: PUT deprecated Evoker aliases still update fields', async () => {
 		const paramHandlers = await evokersParamHandlers;
 
 		const response = await paramHandlers.PUT({
 			params: { name: 'Caim' },
 			request: jsonRequest({
-				providence_key_stage: 4 // invalid (max 3)
+				domain_summon: true,
+				providence_key_stage: 3
+			}),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(response.status).toBe(200);
+		const body = (await response.json()) as any;
+		expect(body.sephira_domain).toBe(true);
+		expect(body.nwf_weapon_stage).toBe(3);
+		expect(body.domain_summon).toBe(true);
+		expect(body.providence_key_stage).toBe(3);
+
+		const row = await activeDb.select().from(evokers).where(eq(evokers.name, 'Caim')).get();
+		expect(row?.sephiraDomain).toBe(1);
+		expect(row?.nwfWeaponStage).toBe(3);
+	});
+
+	test('Case E: PUT invalid nwf_weapon_stage returns 400 VALIDATION_ERROR', async () => {
+		const paramHandlers = await evokersParamHandlers;
+
+		const response = await paramHandlers.PUT({
+			params: { name: 'Caim' },
+			request: jsonRequest({
+				nwf_weapon_stage: 4 // invalid (max 3)
 			}),
 			locals: eventLocals,
 			platform: { env: { DB: {} } }
