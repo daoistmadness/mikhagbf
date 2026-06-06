@@ -51,6 +51,7 @@ The product model is a structured database and exporter for external AI analysis
 - `skills/auth-session.md` — token+PIN flow, bcrypt, session lifecycle
 - `skills/backup-export.md` — backup v7, export builders, public share
 - `specs/` — spec-driven workflow directory (see specs/README.md)
+- Cloudflare platform skills may be available through local `.agents/skills/` or an installed plugin, but those generated/imported artifacts are not committed project source.
 
 ## Data Model Summary
 

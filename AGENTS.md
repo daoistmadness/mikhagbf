@@ -128,7 +128,7 @@ Do not do these without explicit permission:
 
 ## Decision Memory
 
-- `SKILL.md`, `skills/`, and `.agents/skills/` (containing official Cloudflare skills: `cloudflare`, `agents-sdk`, `wrangler`, etc.) are the sources of truth for stack patterns, coding conventions, and known pitfalls. Load the relevant sub-skill before writing any code.
+- `SKILL.md` and `skills/` are the committed sources of truth for repo stack patterns, coding conventions, and known pitfalls. Cloudflare-specific skills may be available from local `.agents/skills/` or an installed plugin, but those are optional local agent-tooling artifacts rather than required repo state. Load the relevant sub-skill before writing any code when it is available.
 - This agent uses registered Cloudflare MCP servers (defined in `mcp_config.json`: `cloudflare`, `cloudflare-docs`, `cloudflare-bindings`, `cloudflare-builds`, `cloudflare-observability`) for platform operations, docs retrieval, and build/deploy actions.
 
 - `specs/` contains feature specs. Write a spec and wait for confirmation

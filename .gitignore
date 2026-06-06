@@ -9,5 +9,7 @@ test-failure.png
 scratch/
 .tmp/
 backups/
+.agents/
+skills-lock.json
 static/*
 !static/og-image.png
