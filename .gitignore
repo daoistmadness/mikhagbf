@@ -7,5 +7,7 @@ test-results/
 test-failure.png
 .sisyphus/
 scratch/
+.tmp/
+backups/
 static/*
 !static/og-image.png
