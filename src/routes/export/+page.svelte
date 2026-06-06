@@ -72,7 +72,7 @@
 
 	$: payloadStats = parsedPayload ? {
 		type: parsedPayload.meta?.export_type || '',
-		schema: parsedPayload.meta?.schema_version || '2.1.0',
+		schema: parsedPayload.meta?.schema_version || '2.2.0',
 		time: parsedPayload.meta?.generated_at ? new Date(parsedPayload.meta.generated_at).toLocaleString() : '',
 		sizeKb: exportJson ? (exportJson.length / 1024).toFixed(1) : '0.0',
 		charCount: parsedPayload.summary?.payload_stats?.characters ?? 
@@ -212,42 +212,50 @@
 			'- Do not assume a weapon or summon can be uncapped unless the payload proves the copies/resources exist.',
 			'- Mention when an upgrade requires future farming.',
 			'',
-			'3. Character identity and variants',
+			'3. QoL fields and user-authored context',
+			'- Schema 2.2.0 includes user-authored QoL fields for roster interpretation.',
+			'- Treat `is_favorite` as a user preference signal, not proof of objective meta priority.',
+			'- Treat `emp_notes`, `ring_earring_notes`, and `role_tags` as user-authored planning context. Cite them separately from game mechanics.',
+			'- Treat character `level`, `awakening_type`, and `awakening_level` as readiness signals for owned units.',
+			'- Treat weapon `skill_level`, `plus_marks`, and `ax_skills` as copy-specific readiness signals.',
+			'- Treat summon `plus_marks` and `sub_aura_relevance` as copy-specific readiness and sub-aura planning signals.',
+			'',
+			'4. Character identity and variants',
 			'- Treat `characters.name` as canonical.',
 			'- Variant names are distinct units.',
 			'- Example: `Alexiel (Grand)` and `Alexiel (Summer)` are not interchangeable.',
 			'- Do not collapse variants to a base name.',
 			'',
-			'4. Team completeness',
+			'5. Team completeness',
 			'- Inspect `teams[element].is_complete`.',
 			'- If false, inspect `missing_setup`.',
 			'- Do not call an incomplete team ready.',
 			'- Recommend exactly what is missing: MC class, MC skills, frontline, backline, grid link, etc.',
 			'',
-			'5. Highlander logic',
+			'6. Highlander logic',
 			'- Highlander checks are optional and grid-controlled.',
 			'- Only evaluate or warn about Highlander when the exported grid has `highlander.enabled: true`.',
 			'- When Highlander is disabled or absent, do not warn about duplicate weapon names and do not assume Earth/Caim requires Highlander.',
 			'- If Caim is owned but Highlander is disabled, you may mention Highlander as an optional Earth strategy, but do not frame it as mandatory.',
 			'- When Highlander is enabled, evaluate duplicate weapon names across basic and extra weapon slots. Ignore Mainhand unless the export explicitly says otherwise.',
 			'',
-			'6. Full Auto reliability',
+			'7. Full Auto reliability',
 			'- Prioritize consistency over burst.',
 			'- Favor sustain, defensive utility, debuff handling, dispel access, substitute/tank tools, veil/clarity, and auto-activation.',
 			'- Clearly separate Full Auto recommendations from manual/burst recommendations.',
 			'',
-			'7. Grid and summon reasoning',
+			'8. Grid and summon reasoning',
 			'- Review weapon slots by role, not only raw power.',
 			'- Identify weak slots.',
 			'- Give upgrade priority order.',
 			'- For summons, separate main summon, sub summons, and sub-aura summons if the payload supports it.',
 			'',
-			'8. Recurring tasks',
+			'9. Recurring tasks',
 			'- Use `recurring_tasks` when relevant.',
 			'- Identify pending daily, weekly, and monthly tasks that support the recommended upgrade path.',
 			'- Do not overfocus on tasks if the user asks only for a team composition.',
 			'',
-			'9. Honesty and uncertainty',
+			'10. Honesty and uncertainty',
 			'- If the payload lacks information, say what is missing.',
 			'- Do not hallucinate current GBF meta details as if they are in the JSON.',
 			'- Clearly label general GBF knowledge versus data confirmed from the export.'
@@ -570,7 +578,10 @@
 		category="Export"
 		description="Export structured roster data for external AI analysis. Backup and restore live on a separate page."
 	>
-		<span slot="metadata" class="badge badge-info badge-sm">External analysis</span>
+		<span slot="metadata" class="flex flex-wrap gap-2">
+			<span class="badge badge-info badge-sm">External analysis</span>
+			<span class="badge badge-primary badge-sm">Schema 2.2.0</span>
+		</span>
 	</PageHeader>
 
 	<div class="card border border-base-200 bg-base-100 shadow-sm">
@@ -659,6 +670,45 @@
 					<a href="/profile" class="btn btn-outline btn-sm mt-3 min-h-10 w-full">Open public profile</a>
 				</div>
 			</div>
+		</div>
+	</div>
+
+	<div class="card border border-base-200 bg-base-100 shadow-sm">
+		<div class="card-body gap-4 p-4 sm:p-5">
+			<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+				<div class="min-w-0">
+					<h2 class="card-title text-lg font-bold">Schema 2.2.0 QoL signals</h2>
+					<p class="text-sm leading-relaxed text-base-content/70">
+						Exports now include roster-editing context that helps external AI distinguish raw ownership from player intent, readiness, and copy quality.
+					</p>
+				</div>
+				<span class="badge badge-primary badge-outline w-fit shrink-0">AI-readable context</span>
+			</div>
+
+			<div class="grid gap-3 md:grid-cols-3">
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4">
+					<p class="font-semibold text-base-content">Characters</p>
+					<p class="mt-1 text-xs leading-relaxed text-base-content/70">
+						Level, awakening type/level, EMP notes, ring/earring notes, role tags, and favorites describe readiness and your intended roles.
+					</p>
+				</div>
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4">
+					<p class="font-semibold text-base-content">Weapon copies</p>
+					<p class="mt-1 text-xs leading-relaxed text-base-content/70">
+						Skill level, plus marks, AX skills, and favorites are copy-specific signals for grid quality and upgrade priority.
+					</p>
+				</div>
+				<div class="rounded-box border border-base-200 bg-base-200/20 p-4">
+					<p class="font-semibold text-base-content">Summon copies</p>
+					<p class="mt-1 text-xs leading-relaxed text-base-content/70">
+						Plus marks, sub-aura relevance, and favorites help AI separate useful utility summons from ordinary inventory.
+					</p>
+				</div>
+			</div>
+
+			<p class="text-xs leading-relaxed text-base-content/60">
+				Favorites, notes, and role tags are user-authored context. They should guide recommendations, but they are not a substitute for verified game mechanics.
+			</p>
 		</div>
 	</div>
 

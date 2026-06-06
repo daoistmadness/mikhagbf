@@ -194,7 +194,7 @@ Raw AI-ready roster export for the same public share slug. Returns the same JSON
 
 These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. The HTML public profile at `/share/[slug]` ignores them and always renders the share showcase.
 
-**Schema Version:** `2.1.0`
+**Schema Version:** `2.2.0`
 
 #### Key Object Structures
 
@@ -206,12 +206,17 @@ These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. T
 - **`sandbox_zones` / `proud_quests`**: Progression trackers for Replicard Sandbox and Proud free quest clear state. These keys appear after `evokers` and before `readiness_summary`.
 - **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, a derived `overall_status`, and AI export checks generated from the exported account state.
 - **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`.
-- **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case.
+- **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case. Schema `2.2.0` also includes character ownership QoL fields across full, owned-characters, characters-by-element, and element package scopes: `level`, `awakening_type`, `awakening_level`, `emp_notes`, `ring_earring_notes`, `role_tags`, and `is_favorite`.
+  - `level`, `awakening_type`, and `awakening_level`: Stored character readiness fields from the roster editor.
+  - `emp_notes`, `ring_earring_notes`, and `role_tags`: User-authored planning context for EMP investment, ring/earring notes, and team-role labels. External AI agents should cite these as user notes, not verified game mechanics.
+  - `is_favorite`: User preference signal. It can guide prioritization but does not prove objective meta priority.
   - `wiki_details`: Optional phase-1 detailed GBF Wiki payload when synced through `/sync-tool` and requested with `include_character_details=true`, containing parsed stats, charge attack, skills, and support skills. This is raw character detail JSON preserved on the character row for future normalization.
 - **`weapons` / `summons`**: Registry payload with exact copy state. By default, only owned items are exported.
   - `is_owned`: Boolean indicating possession.
   - `total_copies`: Total quantity.
-  - `copies`: Array containing `stars`, `quantity`, `transcendence_level`, `awakening_type` (weapons only), `awakening_level` (weapons only), and `notes`.
+  - Weapon `copies`: Array containing `stars`, `quantity`, `transcendence_level`, `awakening_type`, `awakening_level`, `notes`, `skill_level`, `plus_marks`, `ax_skills`, and `is_favorite`.
+  - Summon `copies`: Array containing `stars`, `quantity`, `transcendence_level`, `notes`, `plus_marks`, `sub_aura_relevance`, and `is_favorite`.
+  - Copy QoL fields are copy-specific readiness signals. External AI agents should treat weapon `skill_level`, weapon/summon `plus_marks`, weapon `ax_skills`, and summon `sub_aura_relevance` as inventory quality/context fields, not global registry metadata.
 - **`grids`**: Object keyed by element (for example `grids.Fire`, `grids.Water`). Lists weapons/summons grouped by slot.
   - Grid weapon and summon slots include `stars` and `transcendence_level`; `transcendence_level` is distinct from uncap stars and ranges from 0 to 5.
   - Grid weapon slots also include a nullable string `augmentation` field containing the name of any attached Pendulums, Gauph Keys, or Transcendence Keys.
@@ -227,7 +232,7 @@ These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. T
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
   - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, `is_essential`, and `slot_role`.
 - **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
-- **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `2.1.0`; they appear as first-class progression arrays before `readiness_summary`.
+- **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `2.1.0` and remain present in schema `2.2.0`; they appear as first-class progression arrays before `readiness_summary`.
 
 ### Database Backup (`/backup`)
 

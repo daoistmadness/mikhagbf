@@ -299,7 +299,8 @@ Default full export behavior:
 - `include_unowned=true` includes unowned weapon and summon registry rows.
 - Registry timestamps are intentionally omitted.
 - `summary.payload_stats` contains useful counts and estimated JSON byte size.
-- `meta` contains schema version, generated timestamp, export type, and interpretation notes.
+- `meta` contains schema version (`2.2.0`), generated timestamp, export type, and interpretation notes.
+- Schema `2.2.0` exports character QoL fields (`level`, awakening fields, EMP notes, ring/earring notes, role tags, favorite) and copy QoL fields for weapons/summons (`plus_marks`, favorites, weapon `skill_level`/`ax_skills`, summon `sub_aura_relevance`) for external AI interpretation.
 
 Exported teams should include:
 
