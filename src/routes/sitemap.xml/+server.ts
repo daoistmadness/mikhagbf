@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types';
+import { gbfPages } from '$lib/pseo/gbf-pages';
 import { buildCanonicalUrl } from '$lib/site';
 
 const PUBLIC_ROUTES = [
@@ -6,16 +7,8 @@ const PUBLIC_ROUTES = [
 	'/login',
 	'/welcome',
 	'/gbf',
-	'/gbf/roster-planner',
-	'/gbf/weapon-grid-planner',
-	'/gbf/team-planner',
-	'/gbf/ai-roster-analysis-export',
-	'/gbf/daily-weekly-checklist',
-	'/gbf/unite-and-fight-planner',
-	'/gbf/account-progression-tracker',
-	'/gbf/grid-notes-template',
-	'/gbf/team-notes-template'
-] as const;
+	...Object.keys(gbfPages).map((slug) => `/gbf/${slug}`)
+];
 
 export const GET: RequestHandler = async ({ url }) => {
 	const body = `<?xml version="1.0" encoding="UTF-8"?>

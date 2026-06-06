@@ -1,4 +1,36 @@
 import { expect, test } from '@playwright/test';
+import { gbfPages } from '../../src/lib/pseo/gbf-pages';
+
+const publicSitemapPaths = [
+	'/landing',
+	'/login',
+	'/welcome',
+	'/gbf',
+	...Object.keys(gbfPages).map((slug) => `/gbf/${slug}`)
+];
+
+const excludedSitemapPaths = [
+	'/',
+	'/account',
+	'/api/health',
+	'/api/export/roster',
+	'/backup',
+	'/export',
+	'/grids',
+	'/profile',
+	'/readiness',
+	'/recurring-tasks',
+	'/roster/weapons',
+	'/setup',
+	'/share/example-slug',
+	'/share/example-slug/json',
+	'/sync-tool',
+	'/teams'
+] as const;
+
+function sitemapPaths(body: string) {
+	return [...body.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
+}
 
 test.describe('Public Pages', () => {
 	test('/landing loads publicly and shows public CTAs', async ({ page }) => {
@@ -69,7 +101,14 @@ test.describe('Public Pages', () => {
 
 		const body = await response.text();
 		expect(body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
-		expect(body).toContain('/gbf');
+		const paths = sitemapPaths(body);
+
+		for (const path of publicSitemapPaths) {
+			expect(paths).toContain(path);
+		}
+		for (const path of excludedSitemapPaths) {
+			expect(paths).not.toContain(path);
+		}
 		expect(body).not.toContain('Login | Mikhagbf Roster Manager');
 	});
 
@@ -81,6 +120,7 @@ test.describe('Public Pages', () => {
 		const body = await response.text();
 		expect(body).toContain('User-agent: *');
 		expect(body).toContain('Sitemap:');
+		expect(body).toContain('Allow: /share/');
 		expect(body).not.toContain('Login | Mikhagbf Roster Manager');
 	});
 });
