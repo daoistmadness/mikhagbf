@@ -10,6 +10,9 @@
 	const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
 	const CLEAR_COPY_STATE_CONFIRMATION = 'DELETE ALL ACCOUNT COPY STATE';
 	const SEED_DUMMY_DATA_CONFIRMATION = 'SEED DUMMY TEST DATA';
+	const BACKUP_TYPE = 'mikhagbf_user_backup';
+	const CURRENT_BACKUP_SCHEMA_VERSION = 9;
+	const SUPPORTED_BACKUP_SCHEMA_VERSIONS = [CURRENT_BACKUP_SCHEMA_VERSION, 8, 7];
 
 	type TableStatus = {
 		name: string;
@@ -286,10 +289,10 @@
 	}
 
 	function validateBackupPreview(backup: BackupPayload) {
-		if (backup?.meta?.backup_type !== 'mikhagbf_d1_full_backup') {
+		if (backup?.meta?.backup_type !== BACKUP_TYPE) {
 			return 'This file is not a Mikhagbf full database backup.';
 		}
-		if (backup?.meta?.schema_version !== 6) {
+		if (!SUPPORTED_BACKUP_SCHEMA_VERSIONS.includes(backup?.meta?.schema_version ?? 0)) {
 			return 'This backup schema version is not supported by this app.';
 		}
 		if (!backup.tables || typeof backup.tables !== 'object') {
@@ -431,6 +434,9 @@
 						<h2 class="card-title text-lg text-error">Restore Full Database Backup</h2>
 						<p class="mt-1 text-sm leading-relaxed text-base-content/70">
 							Performing a <strong class="font-semibold text-error">Destructive restore</strong> will completely <strong class="font-semibold text-error">Overwrite current database</strong> contents with the selected <strong class="font-semibold text-primary">Full database backup</strong>. Note that this utility is <strong class="font-semibold text-warning">Not the AI roster export</strong>.
+						</p>
+						<p class="mt-2 text-sm leading-relaxed text-base-content/60">
+							Backup schema <strong class="font-semibold">v{CURRENT_BACKUP_SCHEMA_VERSION}</strong> is current. Older schema <strong class="font-semibold">v8</strong> and <strong class="font-semibold">v7</strong> files are accepted for compatibility, then validated server-side before any destructive restore runs.
 						</p>
 					</div>
 
