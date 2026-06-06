@@ -537,7 +537,14 @@ export async function buildOwnedCharactersExport(db: AppDb, userId: string, incl
       createdAt: characters.createdAt,
       updatedAt: characters.updatedAt,
       isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+      level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+      awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+      awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+      empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+      ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+      roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+      isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
     })
     .from(characters)
     .innerJoin(
@@ -589,7 +596,14 @@ export async function buildElementCharactersExport(db: AppDb, userId: string, el
       createdAt: characters.createdAt,
       updatedAt: characters.updatedAt,
       isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+      level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+      awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+      awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+      empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+      ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+      roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+      isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
     })
     .from(characters)
     .leftJoin(
@@ -660,7 +674,14 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
         createdAt: characters.createdAt,
         updatedAt: characters.updatedAt,
         isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`
+        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+        level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+        awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+        awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+        empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+        ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+        roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+        isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
       })
       .from(characters)
       .leftJoin(

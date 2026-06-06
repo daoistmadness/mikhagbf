@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { createTestDb, seedCoreRoster, TEST_USER_ID } from './helpers/test-db';
-import { buildElementPackageExport, buildRosterExport } from '../src/lib/server/services/export-service';
-import { grids, gridWeapons, weaponCopies } from '../schema';
+import {
+	buildElementCharactersExport,
+	buildElementPackageExport,
+	buildOwnedCharactersExport,
+	buildRosterExport
+} from '../src/lib/server/services/export-service';
+import { characterOwnership, grids, gridWeapons, weaponCopies } from '../schema';
 
 describe('export service contract', () => {
 	test('default full export includes full character registry and owned-only weapon/summon registries', async () => {
@@ -61,6 +66,66 @@ describe('export service contract', () => {
 		expect(exportPayload.characters).toHaveLength(5);
 		expect(exportPayload.weapons.map((weapon: any) => weapon.name)).toContain('Yggdrasil Sword Omega');
 		expect(exportPayload.summons.map((summon: any) => summon.name)).toContain('Yggdrasil Omega');
+	});
+
+	test('character QoL fields are consistent across character export scopes', async () => {
+		const db = createTestDb();
+		const seeded = await seedCoreRoster(db);
+		const expectedPercival = {
+			level: 100,
+			awakening_type: 'Attack',
+			awakening_level: 9,
+			emp_notes: 'EMP priority notes',
+			ring_earring_notes: 'ring and earring notes',
+			role_tags: 'buffer, dispel',
+			is_favorite: true
+		};
+		const expectedUnowned = {
+			is_owned: false,
+			level: 0,
+			awakening_type: '',
+			awakening_level: 0,
+			emp_notes: '',
+			ring_earring_notes: '',
+			role_tags: '',
+			is_favorite: false
+		};
+
+		await db
+			.update(characterOwnership)
+			.set({
+				level: 100,
+				awakeningType: 'Attack',
+				awakeningLevel: 9,
+				empNotes: 'EMP priority notes',
+				ringEarringNotes: 'ring and earring notes',
+				roleTags: 'buffer, dispel',
+				isFavorite: true
+			})
+			.where(eq(characterOwnership.characterId, seeded.characters.percival.id));
+
+		const fullExport = await buildRosterExport(db as any, TEST_USER_ID);
+		const ownedCharactersExport = await buildOwnedCharactersExport(db as any, TEST_USER_ID);
+		const elementCharactersExport = await buildElementCharactersExport(db as any, TEST_USER_ID, 'Fire');
+		const elementPackageExport = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire');
+
+		const fullPercival = fullExport.characters.find((character: any) => character.name === 'Percival');
+		const ownedPercival = ownedCharactersExport.characters.Fire.find((character: any) => character.name === 'Percival');
+		const elementPercival = elementCharactersExport.characters.find((character: any) => character.name === 'Percival');
+		const packagePercival = elementPackageExport.characters.find((character: any) => character.name === 'Percival');
+
+		expect(fullPercival).toMatchObject(expectedPercival);
+		expect(ownedPercival).toMatchObject(expectedPercival);
+		expect(elementPercival).toMatchObject(expectedPercival);
+		expect(packagePercival).toMatchObject(expectedPercival);
+
+		const fullAnila = fullExport.characters.find((character: any) => character.name === 'Anila');
+		const elementAnila = elementCharactersExport.characters.find((character: any) => character.name === 'Anila');
+		const packageAnila = elementPackageExport.characters.find((character: any) => character.name === 'Anila');
+
+		expect(fullAnila).toMatchObject(expectedUnowned);
+		expect(elementAnila).toMatchObject(expectedUnowned);
+		expect(packageAnila).toMatchObject(expectedUnowned);
 	});
 
 	test('element package includes Fire roster, team, grid, and referenced grid assets only', async () => {
