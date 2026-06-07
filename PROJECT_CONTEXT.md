@@ -347,7 +347,7 @@ POST /api/backup/import
 POST /api/backup/reset
 ```
 
-Backup/restore is separate from AI roster export. Restore is destructive and requires explicit confirmation plus schema/table/column validation. `/api/backup/reset` provides explicit-confirmation admin utilities for clearing copy-state data and seeding the deterministic Wind Omega simulator fixture without deleting canonical registry tables.
+Backup/restore is separate from AI roster export. Current backup schema is `9`; schema `8` and `7` imports remain compatibility-supported. Schema `9` backups include Phase 3B-2 QoL fields for owned characters, weapon copies, and summon copies. Restore is destructive and requires explicit confirmation plus backup type, schema, table, column, scalar value, and user-scope validation. `/api/backup/reset` provides explicit-confirmation admin utilities for clearing copy-state data and seeding the deterministic Wind Omega simulator fixture without deleting canonical registry tables.
 
 ## Testing Baseline
 

@@ -247,9 +247,15 @@ This backup system is separate from `/api/export/roster`. The roster export is o
 
 Backups from the single-tenant database format are not compatible with the multi-tenant backup format. The backup payload now has `backup_type: "mikhagbf_user_backup"` and includes `meta.user_id`; imports reject backups created for a different user.
 
-Backup schema version is `8`. Imports also accept version `7` backups and map the deprecated progression columns to the renamed columns during validation.
+Backup schema version is `9`. Schema `9` backups include the Phase 3B-2 roster QoL fields in raw table form:
 
-Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, and explicit restore confirmation. It is not a merge/import tool.
+- `weapon_copies`: `plus_marks`, `ax_skills`, `skill_level`, `is_favorite`
+- `summon_copies`: `plus_marks`, `sub_aura_relevance`, `is_favorite`
+- `character_ownership`: `level`, `awakening_type`, `awakening_level`, `emp_notes`, `ring_earring_notes`, `role_tags`, `is_favorite`
+
+Imports also accept schema `8` and `7` backups for compatibility. Schema `8` backups receive safe defaults for missing weapon/summon QoL columns and do not contain `character_ownership` rows. Schema `7` backups map deprecated progression columns to the renamed columns during validation.
+
+Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, scalar JSON values, user scope metadata, exact confirmation phrase, and destructive restore opt-in. It is not a merge/import tool.
 
 ### `POST /api/backup/reset`
 - **Request:** `{"action": "clear" | "seed", "confirmation": "DELETE ALL ACCOUNT COPY STATE" | "SEED DUMMY TEST DATA"}`
