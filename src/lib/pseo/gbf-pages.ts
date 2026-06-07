@@ -8,10 +8,16 @@ export interface GBFFAQItem {
 	answer: string;
 }
 
+export type GBFHubCategory = 'core' | 'workflow' | 'template';
+
 export interface GBFPage {
 	slug: string;
 	title: string;
 	metaDescription: string;
+	hubCategory: GBFHubCategory;
+	hubBadge: string;
+	hubTitle: string;
+	hubDescription: string;
 	h1: string;
 	intro: string;
 	sections: GBFContentSection[];
@@ -23,6 +29,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'roster-planner',
 		title: 'Private GBF Roster Planner & Progression Tracker',
 		metaDescription: 'Organize and track your Granblue Fantasy characters, weapons, and summons in a secure, privacy-first workspace. Optimize progression without public tracking.',
+		hubCategory: 'core',
+		hubBadge: 'Roster Setup',
+		hubTitle: 'Private Roster Planner & Tracker',
+		hubDescription: 'Track owned characters, uncap levels, and variants. Learn the benefits of structured database isolation over traditional spreadsheet management.',
 		h1: 'Private Granblue Fantasy Roster Planning',
 		intro: 'Managing a mature Granblue Fantasy account requires tracking hundreds of characters, uncap levels, and weapon configurations. While many players rely on public lists or shared spreadsheets, keeping your roster organized in a private, structured database reduces account-management friction and secures your progress.',
 		sections: [
@@ -62,6 +72,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'weapon-grid-planner',
 		title: 'GBF Weapon Grid Planner | Highlander Check & Key Optimizer',
 		metaDescription: 'Plan your Granblue Fantasy weapon grids with structured mainhand, basic, and extra slots. Apply automated Highlander duplicate checks and key optimization.',
+		hubCategory: 'core',
+		hubBadge: 'Grid Setup',
+		hubTitle: 'Weapon Grid Planner & Highlander Logic',
+		hubDescription: 'Plan weapon grids across mainhand, basic, and extra slots. Understand automated Highlander checks and key optimizations.',
 		h1: 'Granblue Fantasy Weapon Grid Planner',
 		intro: 'A well-optimized weapon grid is the core of any successful team in Granblue Fantasy. Planning your grid layouts—separating mainhands, basic slots, and extra slots—allows you to visualize your damage grid, verify skill combinations, and run automated audits before committing resources in-game.',
 		sections: [
@@ -101,6 +115,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'team-planner',
 		title: 'GBF Team Planner | MC Class, Skills & Front/Backline Roles',
 		metaDescription: 'Link Granblue Fantasy team compositions to weapon grids, main character classes, skills, and front/backline roles in a structured planner.',
+		hubCategory: 'core',
+		hubBadge: 'Squad Setup',
+		hubTitle: 'Team Planner & Front/Backline Roles',
+		hubDescription: 'Link element-specific grids, main character classes, sub-skills, and customize roles for tactical frontline/backline coordination.',
 		h1: 'Granblue Fantasy Team Planner',
 		intro: 'Building a team in Granblue Fantasy involves aligning character passives, weapon skills, and main character abilities. By linking your character compositions directly to elements, grids, and main character (MC) roles, you can build a complete, cohesive tactical blueprint.',
 		sections: [
@@ -140,6 +158,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'ai-roster-analysis-export',
 		title: 'Structured GBF Roster Export | Portable JSON for AI Analysis',
 		metaDescription: 'Export your Granblue Fantasy roster, grid, and team state as portable JSON for tailored progression analysis in external AI tools.',
+		hubCategory: 'workflow',
+		hubBadge: 'AI Integration',
+		hubTitle: 'Structured Export for External AI Analysis',
+		hubDescription: 'Build schema-conforming JSON exports for external AI models. Explicitly designed as a database exporter, not an in-app chatbot.',
 		h1: 'Structured GBF Export for External AI',
 		intro: 'Analyzing a complex Granblue Fantasy roster can be challenging. While the app does not contain an in-app chatbot, it provides powerful structured export tools. By converting your private account state into clean, schema-conforming JSON, you can use external AI tools to receive tailored advice.',
 		sections: [
@@ -179,6 +201,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'daily-weekly-checklist',
 		title: 'GBF Daily & Weekly Checklist | Recurring Task Organizer',
 		metaDescription: 'Plan and organize your recurring daily, weekly, and monthly Granblue Fantasy tasks. Standardize your host routine and chore lists for long-term progression.',
+		hubCategory: 'workflow',
+		hubBadge: 'Routine',
+		hubTitle: 'Daily & Weekly Checklist Manual',
+		hubDescription: 'Organize and track your daily host routines, weekly skips, and monthly shop resets without memory lag or scattered notes.',
 		h1: 'Granblue Fantasy Daily & Weekly Task Checklist',
 		intro: 'Granblue Fantasy features numerous daily hosts, weekly raids, and monthly resets that drive weapon uncaps and material gathering. Keeping these tasks organized in a structured checklist prevents progression loss and helps optimize your gaming schedule.',
 		sections: [
@@ -218,6 +244,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'unite-and-fight-planner',
 		title: 'GBF Unite and Fight Prep Planner | Event Readiness Checklist',
 		metaDescription: 'Plan your weapon grids, character setups, and team configurations for the next Unite and Fight event. Organize your preparation workflow privately.',
+		hubCategory: 'workflow',
+		hubBadge: 'Events',
+		hubTitle: 'Unite & Fight Prep Planner',
+		hubDescription: 'Prepare weapon grids, character setups, and team compositions in advance of Guild War. Focus on preparation checklists.',
 		h1: 'Granblue Fantasy Unite & Fight Preparation Planner',
 		intro: 'Unite and Fight (Guild War) is a major team-based event in Granblue Fantasy. Preparing your account for the event—evaluating grids, documenting team setups, and running backup exports—ensures your setups are verified and ready for intense raid battles.',
 		sections: [
@@ -257,6 +287,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'account-progression-tracker',
 		title: 'GBF Account Progression Tracker | Long-Term Account Audits',
 		metaDescription: 'Track your long-term Granblue Fantasy progression: roster coverage, weapon copies, summon transcendence, active grids, and custom progression notes.',
+		hubCategory: 'workflow',
+		hubBadge: 'Progression',
+		hubTitle: 'Account Progression Tracker',
+		hubDescription: 'Track long-term progression milestones, uncap goals, Evoker domains, Eternal recruitments, and custom progression notes.',
 		h1: 'Granblue Fantasy Account Progression Tracker',
 		intro: 'Granblue Fantasy is a game of incremental progression spanning months or years. Tracking your long-term progress—owned units, uncap states, grids configured, and clearing records (Eternals/Evokers)—helps you visualize account value and plan your next farming targets.',
 		sections: [
@@ -296,6 +330,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'grid-notes-template',
 		title: 'GBF Grid Notes Template | Weapon & Summon Layout Blueprint',
 		metaDescription: 'Use this practical manual planning template to document your weapon grids, mainhands, extra slots, summon configurations, and Highlander check lists.',
+		hubCategory: 'template',
+		hubBadge: 'Grid Form',
+		hubTitle: 'Grid Notes Template',
+		hubDescription: 'Copy and use a practical manual layout blueprint for documenting weapon lists, extra slots, sub-summons, and grid notes.',
 		h1: 'GBF Weapon Grid & Summon Planning Template',
 		intro: 'When designing a new weapon grid in Granblue Fantasy, documenting the purpose and layout of each slot is key. Below is a practical manual template you can use on paper, in text files, or in your private digital workspace to plan grids structurally.',
 		sections: [
@@ -335,6 +373,10 @@ export const gbfPages: Record<string, GBFPage> = {
 		slug: 'team-notes-template',
 		title: 'GBF Team Notes Template | Character Roles & MC Setup Guide',
 		metaDescription: 'Use this practical team notes planning template to organize your character positions, MC classes, sub-skills, essential units, and raid strategies.',
+		hubCategory: 'template',
+		hubBadge: 'Team Form',
+		hubTitle: 'Team Notes Template',
+		hubDescription: 'Copy and use a manual layout blueprint to document MC classes, front/backline positions, turn routines, and strategies.',
 		h1: 'GBF Team Composition & Setup Blueprint Template',
 		intro: 'Successful party layouts in Granblue Fantasy combine character skills and MC classes to handle raid triggers. This manual planning blueprint helps you document front/backline positioning, MC sub-skills, and key combat roles.',
 		sections: [

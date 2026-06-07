@@ -49,8 +49,9 @@ test.describe('Public Pages', () => {
 
 		await expect(page).toHaveURL(/\/gbf$/);
 		await expect(page.getByRole('heading', { name: 'Granblue Fantasy Planning Library', exact: true })).toBeVisible();
-		await expect(page.locator('a[href="/gbf/roster-planner"]').first()).toBeVisible();
-		await expect(page.locator('a[href="/gbf/weapon-grid-planner"]').first()).toBeVisible();
+		for (const slug of Object.keys(gbfPages)) {
+			await expect(page.locator(`a[href="/gbf/${slug}"]`).first()).toBeVisible();
+		}
 	});
 
 	test('/login loads publicly and shows the login form', async ({ page }) => {
