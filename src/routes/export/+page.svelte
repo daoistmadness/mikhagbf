@@ -88,6 +88,10 @@
                       parsedPayload.referenced_summons?.length ?? 0,
 		hasTeam: Boolean(parsedPayload.team || parsedPayload.teams),
 		hasGrid: Boolean(parsedPayload.grid || parsedPayload.grids),
+		totalOwnedWeapons: parsedPayload.summary?.payload_stats?.total_owned_weapons ?? 0,
+		allCharactersLevelZero: parsedPayload.summary?.payload_stats?.all_characters_level_zero ?? false,
+		defaultMcClassConfigured: parsedPayload.summary?.payload_stats?.default_mc_class_configured ?? false,
+		userRank: parsedPayload.profile?.rank ?? 0
 	} : null;
 
 	let copied = false;
@@ -258,7 +262,19 @@
 			'10. Honesty and uncertainty',
 			'- If the payload lacks information, say what is missing.',
 			'- Do not hallucinate current GBF meta details as if they are in the JSON.',
-			'- Clearly label general GBF knowledge versus data confirmed from the export.'
+			'- Clearly label general GBF knowledge versus data confirmed from the export.',
+			'',
+			'11. Truncation and incomplete payloads',
+			'- Verify if the payload is truncated (e.g., cuts off mid-array or ends abruptly).',
+			'- Check if `payload_stats.total_owned_weapons` is less than 60 while the user rank is 150 or higher. If either condition is met, output an explicit warning stating that the roster payload appears incomplete or sparse, and guide the user to run their browser-side sync tool to populate their inventory.',
+			'',
+			'12. Null grid and empty weapons check',
+			'- Before performing grid or weapon reviews, verify if the grid object is null or if the `referenced_weapons` array is empty.',
+			'- If so, immediately halt the grid review and instruct the user to configure a grid first in the application.',
+			'',
+			'13. Summon aura validation (Pendulum vs. Teluma)',
+			'- Before recommending specific Dark Opus (Pendulums) or Ultima (Teluma) key alterations, check the active summon aura archetypes.',
+			'- Distinguish between Primal (Optimus) boosting auras (Zephyrus, Hades, Titan, Agni, Varuna, Zeus) and Omega/Magna boosting auras (Yggdrasil Omega, Leviathan Omega, etc.). Ensure your recommendations for keys align with the active boosting aura type.'
 		].join('\n');
 	}
 
@@ -729,6 +745,31 @@
 				<p class="font-semibold text-base-content">{actionStatus.message}</p>
 			</div>
 		</div>
+	{/if}
+
+	{#if payloadStats}
+		{#if (payloadStats.totalOwnedWeapons < 60 && payloadStats.userRank >= 150) || payloadStats.allCharactersLevelZero}
+			<div class="alert alert-warning items-start shadow-sm gap-3" role="status" aria-live="polite">
+				<svg class="h-5 w-5 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+				</svg>
+				<div class="min-w-0">
+					<p class="font-bold">Export configuration issues detected</p>
+					<ul class="list-disc list-inside mt-1 text-xs space-y-1">
+						{#if payloadStats.totalOwnedWeapons < 60 && payloadStats.userRank >= 150}
+							<li>
+								<strong>Low Density Weapon Data:</strong> Your account is Rank {payloadStats.userRank}, but the export has only {payloadStats.totalOwnedWeapons} owned weapons. Downstream AI models might lack the necessary weapons data to suggest optimal grid improvements. Run a sync or mark your weapons as owned first.
+							</li>
+						{/if}
+						{#if payloadStats.allCharactersLevelZero}
+							<li>
+								<strong>Unbuilt Character Data:</strong> All characters in this export are at Level 0. Downstream AI models might assume none of your units are built or ready. Use the sync tool to import character levels from the wiki or update them.
+							</li>
+						{/if}
+					</ul>
+				</div>
+			</div>
+		{/if}
 	{/if}
 
 	<div class="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">

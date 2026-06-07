@@ -496,7 +496,10 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
         total_weapons_registry: totalWeaponsRegistry,
         summons_exported: summonsData.length,
         total_summons_registry: totalSummonsRegistry,
-        estimated_json_bytes: estimatedJsonBytes
+        estimated_json_bytes: estimatedJsonBytes,
+        total_owned_weapons: allWeaponsAggregated.filter((w) => w.is_owned).length,
+        all_characters_level_zero: formattedCharacters.length > 0 && formattedCharacters.every((c) => c.level === 0),
+        default_mc_class_configured: Boolean(profileRow?.defaultMcClass && profileRow.defaultMcClass.trim().length > 0)
       }
     },
     characters: formattedCharacters,
