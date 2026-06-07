@@ -93,10 +93,20 @@
 	<PageHeader
 		title="Account Setup"
 		category="Destructive User Utilities"
-		description="Safe and localized utilities scoped entirely to your account."
+		description="Account-scoped reset and starter utilities for first-time setup, local QA, or intentionally starting over."
 	/>
 
 	<MutationStatus state={mutationStatus} message={mutationMessage} />
+
+	<section class="alert alert-warning items-start text-sm">
+		<div>
+			<p class="font-bold">Export a backup first if this account contains data you may want to recover.</p>
+			<p>
+				These utilities are destructive and scoped to your account. They do not delete the shared character, weapon, or summon registry, but they can replace your ownership, copy, grid, team, task, and progression state.
+			</p>
+			<a href="/backup" class="btn btn-warning btn-sm mt-3 min-h-10">Open Backup Tools</a>
+		</div>
+	</section>
 
 	<section class="grid gap-6 lg:grid-cols-2">
 		<!-- Section 1: Reset to Clean Slate -->
@@ -105,7 +115,7 @@
 				<div>
 					<h2 class="card-title text-lg text-error">Reset to Clean Slate</h2>
 					<p class="mt-1 text-sm leading-relaxed text-base-content/70">
-						Permanently wipes all your copy-state, grids, teams, and progression data. The global weapon, summon, and character registry is preserved. This cannot be undone.
+						Permanently wipes your ownership, copy-state, grids, teams, recurring task state, profile, and progression data. The shared character, weapon, and summon registry is preserved so you can re-sync and rebuild. This cannot be undone from the app.
 					</p>
 				</div>
 
@@ -128,7 +138,7 @@
 						disabled={resetting || seeding}
 					/>
 					<span class="text-error-content font-medium">
-						I understand this permanently deletes all my roster data.
+						I understand this permanently deletes my account-managed roster, copy, grid, team, task, and progression data.
 					</span>
 				</label>
 
@@ -144,7 +154,7 @@
 				<div>
 					<h2 class="card-title text-lg text-warning">Create Simple Account</h2>
 					<p class="mt-1 text-sm leading-relaxed text-base-content/70">
-						Resets your account and initializes a clean Rank 120 Wind Omega starter setup. Useful for testing or starting fresh with a realistic mid-game roster.
+						First clears your current account-managed data, then initializes a clean Rank 120 Wind Omega starter setup. Use this when you want a realistic mid-game baseline for testing, onboarding, or starting fresh.
 					</p>
 				</div>
 
@@ -167,7 +177,7 @@
 						disabled={resetting || seeding}
 					/>
 					<span class="text-warning-content font-medium">
-						I understand this overwrites all my current roster data.
+						I understand this clears my current account state before creating the Rank 120 Wind Omega starter account.
 					</span>
 				</label>
 
@@ -180,9 +190,11 @@
 
 	{#if mutationStatus === 'success'}
 		<section class="mt-12 flex justify-center border-t border-base-200 pt-8 pb-4">
-			<a href="/" class="link link-primary font-semibold flex items-center gap-1">
-				Return to Dashboard →
-			</a>
+			<div class="flex flex-wrap justify-center gap-3 text-sm">
+				<a href="/" class="btn btn-primary btn-sm min-h-10">Return to Dashboard</a>
+				<a href="/sync-tool" class="btn btn-outline btn-sm min-h-10">Open Sync Tool</a>
+				<a href="/export" class="btn btn-outline btn-sm min-h-10">Open Export</a>
+			</div>
 		</section>
 	{/if}
 </div>

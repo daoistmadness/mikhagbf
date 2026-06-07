@@ -4,7 +4,7 @@
 
 # Mikhagbf Roster Manager
 
-A high-performance SvelteKit application for managing Granblue Fantasy rosters, optimized for same-origin GBF Wiki sync and AI-ready roster export.
+A high-performance SvelteKit application for managing Granblue Fantasy rosters, optimized for same-origin GBF Wiki sync, account planning, database backups, and AI-ready roster export.
 
 ## Quick Start
 
@@ -24,6 +24,18 @@ The fastest way to get started is using the unified development script:
 ./start-dev.sh reset
 ```
 
+## First-Time App Setup
+
+For a new roster account, the recommended path is:
+
+1. Create an account with Token + PIN login. No email, username, or PII is required.
+2. Save the generated 20-digit recovery token safely. It is shown once and cannot be recovered if lost.
+3. Open `/sync-tool` and import the character, weapon, and summon registry data from GBF Wiki.
+4. Mark owned characters and add weapon/summon copies. Registry re-syncs preserve user-managed ownership, copy state, and notes.
+5. Use `/setup` only when intentionally clearing account data or creating the Rank 120 Wind Omega starter account.
+6. Use `/export` when you want structured roster JSON for external AI analysis.
+7. Use `/backup` before destructive restore, setup resets, starter-account creation, or major manual changes you may want to recover.
+
 ## Tech Stack
 
 - **Framework**: [SvelteKit](https://kit.svelte.dev/) (Svelte 5)
@@ -37,15 +49,9 @@ The fastest way to get started is using the unified development script:
 
 ## Current Verified Baseline
 
-As of the latest sync and onboarding milestone (v0.3.0):
-
 - **Modernized UI**: 100% of pages and components migrated to DaisyUI theme-aware tokens.
 - **Theme Support**: Full support for `fantasy` (light) and `night` (dark) modes.
-- Characters: 656 registry rows
-- Weapons: 2,087 unique registry rows
-- Summons: 314 unique registry rows
-- Default AI export size: about 90 KB
-- Full registry export size: about 415 KB
+- Characters, weapons, and summons are imported through `/sync-tool` from GBF Wiki registry data.
 - Default export filters unowned weapons and summons
 - `?include_unowned=true` includes the full weapon/summon registry
 - Registry imports use SQL-level upsert
@@ -92,11 +98,13 @@ bun run build:analyze
 
 ## Key Workflows
 
-1. Same-origin GBF Wiki sync through `/sync-tool`, which proxies wiki requests through the app to avoid browser CORS failures.
-2. AI-ready roster export through `/api/export/roster`, with owned-only weapons and summons by default and `?include_unowned=true` for the full registry.
-3. Optional detailed character wiki sync stores parsed stats, charge attacks, skills, and support skills as JSON on character rows; AI exports include it only when `?include_character_details=true` is requested.
-4. Full database backup and destructive restore through `/backup` and `/api/backup/*`, separate from AI roster exports.
-5. Fully reactive roster management with real-time star/quantity updates and theme-aware visual feedback.
+1. Token + PIN account access with no email required. Save the generated recovery token before setting the PIN.
+2. Same-origin GBF Wiki sync through `/sync-tool`, which proxies wiki requests through the app to avoid browser CORS failures and imports registry rows while preserving user-managed ownership, copy state, and notes.
+3. AI-ready roster export through `/api/export/roster`, with owned-only weapons and summons by default and `?include_unowned=true` for the full registry.
+4. Optional detailed character wiki sync stores parsed stats, charge attacks, skills, and support skills as JSON on character rows; AI exports include it only when `?include_character_details=true` is requested.
+5. Account setup utilities through `/setup` for clearing account data or creating the Rank 120 Wind Omega starter account.
+6. Full database backup and destructive restore through `/backup` and `/api/backup/*`, separate from AI roster exports.
+7. Fully reactive roster management with real-time star/quantity updates and theme-aware visual feedback.
 
 ### Database Backup & Restore
 
@@ -105,9 +113,10 @@ The `/backup` page provides a full database backup and restore workflow for powe
 - Export downloads a portable JSON backup containing raw D1 table rows.
 - Restore performs a destructive full overwrite of the current database state.
 - Restore requires an explicit confirmation phrase and destructive-restore confirmation.
-- This is useful for moving a locally synced database state into production or preserving snapshots before major changes.
+- Export a backup before destructive restore, setup resets, starter-account creation, or major manual changes.
+- This is useful for preserving snapshots before major changes or moving a locally synced database state into another environment.
 
 This backup format is separate from `/api/export/roster`, which is optimized for AI roster analysis and should not be used for database restore.
 
 ---
-*Version 0.3.0 - Sync Hardening & Onboarding Milestone*
+*Last updated: 2026-06-07*

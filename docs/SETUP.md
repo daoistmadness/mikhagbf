@@ -59,5 +59,17 @@ bun run build
 bun run test:e2e
 ```
 
+## 6. First-Time App Data Setup
+
+After the local stack is running, create or log in to an app account:
+
+1. Open `/welcome` to create an account with Token + PIN login. No email is required.
+2. Save the generated 20-digit recovery token safely. It is shown once and cannot be recovered if lost.
+3. Open `/sync-tool` and import the character, weapon, and summon registry data from GBF Wiki.
+4. Mark owned characters and add weapon/summon copies. Registry re-syncs preserve user-managed ownership, copy state, and notes.
+5. Use `/setup` only when intentionally clearing account data or creating the Rank 120 Wind Omega starter account.
+6. Use `/export` for structured roster JSON intended for external AI analysis.
+7. Use `/backup` before destructive restore, setup resets, starter-account creation, or major manual changes you may want to recover.
+
 ---
-*Last Updated: 2026-05-15*
+*Last Updated: 2026-06-07*

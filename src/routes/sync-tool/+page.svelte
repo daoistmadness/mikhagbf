@@ -968,7 +968,7 @@
 
   <header class="border-b border-base-200 pb-6">
     <h1 class="text-3xl font-bold tracking-tight">Sync Tool</h1>
-    <p class="mt-2 text-base-content/70">Same-origin proxy fetcher for GBF Wiki data so registry sync and audit can work without browser CORS failures.</p>
+    <p class="mt-2 text-base-content/70">Import the shared character, weapon, and summon registry from GBF Wiki so your account has catalog data before you mark ownership or build grids.</p>
   </header>
 
   <!-- Browser-Side Sync Callout -->
@@ -981,7 +981,10 @@
         Why does the Sync use a proxy?
       </h2>
       <p class="text-sm text-base-content/85 leading-relaxed">
-        The app fetches GBF Wiki data through a same-origin API proxy, then imports the collected rows locally. This avoids browser CORS failures and keeps the wiki requests compatible with production while still letting you review the data before it is imported.
+        The app fetches GBF Wiki data through a same-origin API proxy, then imports the collected registry rows locally. This avoids browser CORS failures and keeps the wiki requests compatible with production while still letting you review the data before it is imported.
+      </p>
+      <p class="text-sm text-base-content/75 leading-relaxed">
+        Registry sync updates shared catalog metadata. It is designed to preserve user-managed ownership, weapon/summon copy state, and notes when you re-sync.
       </p>
       <div class="alert alert-info bg-info/5 border-info/20 text-xs p-3 flex-col sm:flex-row items-start sm:items-center gap-3">
         <span class="font-bold text-info shrink-0">Ideal Flow:</span>
@@ -998,17 +1001,18 @@
         <div>
           <h2 class="card-title text-base sm:text-lg">Start by syncing the GBF Wiki registry</h2>
           <p class="text-sm text-base-content/70">
-            This gives the app the character, weapon, and summon catalog it needs before you mark what you own.
+            This gives the app the character, weapon, and summon catalog it needs before you mark what you own, add copy details, or generate useful exports.
           </p>
         </div>
         <span class="badge badge-info badge-sm">Step 1</span>
       </div>
       <p class="text-sm text-base-content/70">
-        Use the actions below to fetch registry rows, import them into your account, and then run the audit to clean up naming or version differences.
+        Use the actions below to fetch registry rows, import them into your local database, and then run the audit to clean up naming or version differences. Re-running sync should refresh registry metadata without intentionally overwriting your account-managed ownership, copy state, or notes.
       </p>
       <div class="flex flex-wrap gap-2">
         <a href="/" class="btn btn-primary btn-sm min-h-10">Go to Dashboard</a>
         <a href="/roster/characters" class="btn btn-outline btn-sm min-h-10">Browse Characters</a>
+        <a href="/export" class="btn btn-outline btn-sm min-h-10">Open Export</a>
       </div>
     </div>
   </section>

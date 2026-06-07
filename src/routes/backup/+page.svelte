@@ -422,7 +422,7 @@
 							Generates a <strong class="font-semibold text-primary">Full database backup</strong> downloading raw table data with IDs, copy states, grids, teams, and recurring task state. Note: this file is <strong class="font-semibold text-warning">Not the AI roster export</strong>.
 						</p>
 						<p class="mt-2 text-sm text-base-content/60">
-							Schema <strong class="font-semibold">v{CURRENT_BACKUP_SCHEMA_VERSION}</strong> backups include Phase 3B-2 roster QoL fields: favorites, plus marks, weapon skill levels and AX skills, summon sub-aura relevance, and character level, awakening, note, and role-tag fields.
+							Use this before destructive restore, setup resets, starter-account creation, or major manual changes. Schema <strong class="font-semibold">v{CURRENT_BACKUP_SCHEMA_VERSION}</strong> backups include Phase 3B-2 roster QoL fields: favorites, plus marks, weapon skill levels and AX skills, summon sub-aura relevance, and character level, awakening, note, and role-tag fields.
 						</p>
 					</div>
 					<button type="button" class="btn btn-primary min-h-11 w-full" on:click={exportBackup} disabled={exporting || loading}>
