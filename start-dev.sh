@@ -115,7 +115,9 @@ check_db() {
 
   local table_check
   table_check=$($WRANGLER_CMD d1 execute "$DB_NAME" --local --persist-to "$D1_PERSIST_PATH" \
-    --command "SELECT name FROM sqlite_master WHERE type='table' AND name='characters'" 2>/dev/null | grep -c "characters" || true)
+    --command "SELECT COUNT(*) AS table_count FROM sqlite_master WHERE type='table' AND name='characters'" 2>/dev/null \
+    | grep -oP '"table_count":\s*\K\d+' | tail -1 || true)
+  table_check="${table_check:-0}"
 
   if [ "$table_check" -eq 0 ]; then
     log_warn "Database tables missing — running migrations..."
@@ -144,7 +146,8 @@ wait_for_server() {
   while true; do
     # Check both root and an API route — avoids false positives on 404
     local http_code
-    http_code=$(curl -s -o /dev/null -w "%{http_code}" "${url}" 2>/dev/null || echo "000")
+    http_code=$(curl -s -o /dev/null -w "%{http_code}" "${url}" 2>/dev/null)
+    http_code="${http_code:-000}"
 
     if [ "$http_code" != "000" ] && [ "$http_code" != "404" ]; then
       echo ""
@@ -259,7 +262,8 @@ cmd_status() {
 
   # Dev server
   local http_code
-  http_code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${PORT}" 2>/dev/null || echo "000")
+  http_code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${PORT}" 2>/dev/null)
+  http_code="${http_code:-000}"
   if [ "$http_code" != "000" ] && [ "$http_code" != "404" ]; then
     echo -e "  Dev Server : ${GREEN}RUNNING${NC} → http://localhost:${PORT} (HTTP ${http_code})"
   else
@@ -287,8 +291,9 @@ cmd_status() {
   if [ -d "$db_dir" ]; then
     local char_count
     char_count=$($WRANGLER_CMD d1 execute "$DB_NAME" --local --persist-to "$D1_PERSIST_PATH" \
-      --command "SELECT COUNT(*) FROM characters" 2>/dev/null \
-      | grep -oP '\d+' | tail -1 || echo "?")
+      --command "SELECT COUNT(*) AS character_count FROM characters" 2>/dev/null \
+      | grep -oP '"character_count":\s*\K\d+' | tail -1 || true)
+    char_count="${char_count:-?}"
     echo -e "  Local DB   : ${GREEN}INITIALIZED${NC} (~${char_count} characters)"
     echo -e "  D1 Persist : ${GREEN}${D1_PERSIST_PATH}${NC}"
   else

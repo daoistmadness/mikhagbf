@@ -12,7 +12,7 @@ import {
 let db: ReturnType<typeof createTestDb>;
 
 // Helper to seed registry items for testing
-let cane: any, primalWep: any, opus: any, draconic: any, astral: any, ultima: any, seraphic: any, nwf: any;
+let cane: any, primalWep: any, opus: any, draconic: any, astral: any, ultima: any, seraphic: any, nwf: any, lightStaff: any;
 let colossus: any, zephyrus: any, bahamut: any;
 
 beforeEach(async () => {
@@ -28,10 +28,11 @@ beforeEach(async () => {
     { name: 'Solais Astral', element: 'Fire', type: 'Sword', series: 'Astral', isHighlanderEligible: true },
     { name: 'Ultima Sword', element: 'Fire', type: 'Sword', series: 'Ultima', isHighlanderEligible: true },
     { name: 'Seraphic Harp', element: 'Fire', type: 'Harp', series: 'Seraphic', isHighlanderEligible: true },
-    { name: 'NWF Sword', element: 'Fire', type: 'Sword', series: 'NWF', isHighlanderEligible: true }
+    { name: 'NWF Sword', element: 'Fire', type: 'Sword', series: 'NWF', isHighlanderEligible: true },
+    { name: 'Altruism-Soul Staff', element: 'Light', type: 'Staff', series: 'Other', isHighlanderEligible: true }
   ];
 
-  [cane, primalWep, opus, draconic, astral, ultima, seraphic, nwf] = await db
+  [cane, primalWep, opus, draconic, astral, ultima, seraphic, nwf, lightStaff] = await db
     .insert(weapons)
     .values(weaponRows)
     .returning();
@@ -99,6 +100,24 @@ describe('Grid Readiness Checks validation rules', () => {
     const opusCheck = checklist.find(c => c.check === 'Dark Opus weapon limit');
     expect(opusCheck?.status).toBe('warning');
     expect(opusCheck?.message).toContain('Multiple Dark Opus');
+  });
+
+  test('Grid with off-element basic weapon reports warning', async () => {
+    const [grid] = await db.insert(grids).values({ userId: TEST_USER_ID, name: 'Off Element Grid', element: 'Fire' }).returning();
+    const wSlots = [
+      { slotType: 'mainhand', slotIndex: 0, weaponId: lightStaff.id, stars: 4, transcendenceLevel: 0 },
+      { slotType: 'basic', slotIndex: 3, weaponId: lightStaff.id, stars: 4, transcendenceLevel: 0 },
+      { slotType: 'extra', slotIndex: 1, weaponId: cane.id, stars: 5, transcendenceLevel: 0 }
+    ] as any[];
+    const weaponsById = new Map<number, any>([[cane.id, cane], [lightStaff.id, lightStaff]]);
+
+    const checklist = buildGridChecklist(grid, wSlots, [], weaponsById, new Map());
+    const offElementCheck = checklist.find(c => c.check === 'off_element_weapons');
+
+    expect(offElementCheck?.status).toBe('warning');
+    expect(offElementCheck?.message).toContain('Slot(s) 3');
+    expect(offElementCheck?.message).toContain('Altruism-Soul Staff');
+    expect(offElementCheck?.message).not.toContain('Slot(s) 0');
   });
 
   test('Grid with Opus + Draconic reports conflict warning', async () => {

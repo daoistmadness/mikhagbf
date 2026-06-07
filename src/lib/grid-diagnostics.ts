@@ -5,7 +5,8 @@ export type DiagnosticType =
 	| 'UNBOUND_COPY'
 	| 'MISSING_OPUS_KEY'
 	| 'AURA_MISMATCH'
-	| 'ATTACKER_ELEMENT_MISMATCH';
+	| 'ATTACKER_ELEMENT_MISMATCH'
+	| 'MISSING_PAYLOAD_CONTEXT';
 
 export type DiagnosticSeverity = 'blocker' | 'conditional';
 

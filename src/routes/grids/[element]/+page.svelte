@@ -138,13 +138,13 @@
 		// Gather equipped weapons in basic + extra + mainhand
 		const wSlots = [];
 		if (gridState.weapons.mainhand[0]) {
-			wSlots.push({ slotType: 'mainhand', weaponId: gridState.weapons.mainhand[0].id, stars: gridState.weapons.mainhand[0].stars });
+			wSlots.push({ slotType: 'mainhand', slotIndex: 0, weaponId: gridState.weapons.mainhand[0].id, stars: gridState.weapons.mainhand[0].stars });
 		}
-		gridState.weapons.basic.forEach((slot) => {
-			if (slot) wSlots.push({ slotType: 'basic', weaponId: slot.id, stars: slot.stars });
+		gridState.weapons.basic.forEach((slot, slotIndex) => {
+			if (slot) wSlots.push({ slotType: 'basic', slotIndex, weaponId: slot.id, stars: slot.stars });
 		});
-		gridState.weapons.extra.forEach((slot) => {
-			if (slot) wSlots.push({ slotType: 'extra', weaponId: slot.id, stars: slot.stars });
+		gridState.weapons.extra.forEach((slot, slotIndex) => {
+			if (slot) wSlots.push({ slotType: 'extra', slotIndex, weaponId: slot.id, stars: slot.stars });
 		});
 
 		// Gather summons
@@ -163,6 +163,7 @@
 		return buildGridChecklist(
 			{
 				name: gridName,
+				element,
 				category: gridCategory,
 				highlanderEnabled: highlanderEnabled
 			},

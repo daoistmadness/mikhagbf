@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { count, eq } from 'drizzle-orm';
 import { getDb } from '$lib/db';
+import { isD1 } from '$lib/server/db-utils';
 import { getPublicExportStatus } from '$lib/server/services/public-export-service';
 import {
 	characters,
@@ -24,27 +25,44 @@ export const load: PageServerLoad = async (event) => {
 	const db = getDb(env);
 	const userId = locals.user!.id;
 
-	const [
-		registryCharacters,
-		registryWeapons,
-		registrySummons,
-		ownedCharacters,
-		weaponCopyRows,
-		summonCopyRows,
-		gridRows,
-		teamRows,
-		publicExportStatus
-	] = await Promise.all([
-		db.select({ count: count() }).from(characters).get(),
-		db.select({ count: count() }).from(weapons).get(),
-		db.select({ count: count() }).from(summons).get(),
-		db.select({ count: count() }).from(characterOwnership).where(eq(characterOwnership.userId, userId)).get(),
-		db.select({ count: count() }).from(weaponCopies).where(eq(weaponCopies.userId, userId)).get(),
-		db.select({ count: count() }).from(summonCopies).where(eq(summonCopies.userId, userId)).get(),
-		db.select({ count: count() }).from(grids).where(eq(grids.userId, userId)).get(),
-		db.select({ count: count() }).from(teams).where(eq(teams.userId, userId)).get(),
-		getPublicExportStatus(db, userId, event.url.origin)
-	]);
+	const characterQuery = db.select({ count: count() }).from(characters);
+	const weaponsQuery = db.select({ count: count() }).from(weapons);
+	const summonsQuery = db.select({ count: count() }).from(summons);
+	const ownedCharactersQuery = db.select({ count: count() }).from(characterOwnership).where(eq(characterOwnership.userId, userId));
+	const weaponCopyRowsQuery = db.select({ count: count() }).from(weaponCopies).where(eq(weaponCopies.userId, userId));
+	const summonCopyRowsQuery = db.select({ count: count() }).from(summonCopies).where(eq(summonCopies.userId, userId));
+	const gridRowsQuery = db.select({ count: count() }).from(grids).where(eq(grids.userId, userId));
+	const teamRowsQuery = db.select({ count: count() }).from(teams).where(eq(teams.userId, userId));
+
+	const queries = [
+		characterQuery,
+		weaponsQuery,
+		summonsQuery,
+		ownedCharactersQuery,
+		weaponCopyRowsQuery,
+		summonCopyRowsQuery,
+		gridRowsQuery,
+		teamRowsQuery
+	] as const;
+
+	let countsResults: any[];
+	if (isD1(db)) {
+		countsResults = await (db as any).batch(queries);
+	} else {
+		countsResults = await Promise.all(queries);
+	}
+
+	const registryCharacters = countsResults[0][0] ?? null;
+	const registryWeapons = countsResults[1][0] ?? null;
+	const registrySummons = countsResults[2][0] ?? null;
+	const ownedCharacters = countsResults[3][0] ?? null;
+	const weaponCopyRows = countsResults[4][0] ?? null;
+	const summonCopyRows = countsResults[5][0] ?? null;
+	const gridRows = countsResults[6][0] ?? null;
+	const teamRows = countsResults[7][0] ?? null;
+
+	const publicExportStatus = await getPublicExportStatus(db, userId, event.url.origin);
+
 
 	return {
 		exportReadiness: {

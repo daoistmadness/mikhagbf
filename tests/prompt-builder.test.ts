@@ -1,0 +1,46 @@
+import { describe, expect, test } from 'bun:test';
+import { buildSystemPrompt, type PromptIntent } from '../src/lib/prompt-builder';
+
+const intents: PromptIntent[] = ['analyze', 'build-fa-team', 'review-grid', 'next-upgrades'];
+
+describe('prompt builder', () => {
+  for (const intent of intents) {
+    test(`${intent} system prompt includes ownership authority`, () => {
+      const prompt = buildSystemPrompt({ intent, model: 'openai' });
+
+      expect(prompt).toContain('Only recommend characters, weapons, or summons marked `is_owned: true`.');
+      expect(prompt).toContain('Never suggest an unowned item as an actionable recommendation.');
+    });
+  }
+
+  test('all intents include all_characters_level_zero data-gap rule', () => {
+    for (const intent of intents) {
+      const prompt = buildSystemPrompt({ intent, model: 'openai' });
+
+      expect(prompt).toContain('summary.payload_stats.all_characters_level_zero');
+      expect(prompt).toContain('State this data gap explicitly');
+    }
+  });
+
+  test('grid-relevant intents include null key skill priority rule', () => {
+    for (const intent of ['build-fa-team', 'review-grid'] as PromptIntent[]) {
+      const prompt = buildSystemPrompt({ intent, model: 'openai' });
+
+      expect(prompt).toContain('key_skill_2');
+      expect(prompt).toContain('key_skill_3');
+      expect(prompt).toContain('priority fix');
+    }
+  });
+
+  test('compact rule text is present only when includeUnownedCharacters is false', () => {
+    for (const intent of intents) {
+      const promptWithExclusion = buildSystemPrompt({ intent, model: 'openai', includeUnownedCharacters: false });
+      expect(promptWithExclusion).toContain('This export excludes unowned character registry rows');
+      expect(promptWithExclusion).toContain('Do not infer collection gaps');
+
+      const promptWithoutExclusion = buildSystemPrompt({ intent, model: 'openai', includeUnownedCharacters: true });
+      expect(promptWithoutExclusion).not.toContain('This export excludes unowned character registry rows');
+      expect(promptWithoutExclusion).not.toContain('Do not infer collection gaps');
+    }
+  });
+});

@@ -68,7 +68,7 @@ export const load: PageServerLoad = async (event) => {
 		throw error(404, 'Not found');
 	}
 
-	const exportPayload = await buildRosterExport(db, userId, false, false);
+	const exportPayload = await buildRosterExport(db, userId, { includeUnowned: false, includeCharacterDetails: false });
 	const publicShareUrl = buildPublicExportUrl(event.url.origin, slug);
 	const rawExportUrl = publicShareUrl ? `${publicShareUrl}/json` : null;
 	const canonicalUrl = buildCanonicalUrl(`/share/${slug}`, event.url.origin);

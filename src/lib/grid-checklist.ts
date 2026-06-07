@@ -6,6 +6,7 @@ export type GridCheckItem = {
 
 export interface ChecklistGrid {
   name: string;
+  element: string;
   category: string | null;
   highlanderEnabled: boolean;
 }
@@ -13,6 +14,7 @@ export interface ChecklistGrid {
 export interface ChecklistWeaponSlot {
   slotType: string;
   weaponId: number;
+  slotIndex?: number;
   stars: number;
   transcendenceLevel?: number;
 }
@@ -26,6 +28,7 @@ export interface ChecklistSummonSlot {
 
 export interface ChecklistWeapon {
   name: string;
+  element: string;
   series: string | null;
   isHighlanderEligible: boolean;
 }
@@ -95,6 +98,18 @@ export function buildGridChecklist(
       message: `Grid is fully populated with ${actualSlots} weapons.`
     });
   }
+
+  const offElementSlots = weaponSlots
+    .filter((slot) => slot.slotType === 'basic' || slot.slotType === 'extra')
+    .map((slot) => ({ slot, weapon: weaponsById.get(slot.weaponId) }))
+    .filter((entry) => entry.weapon && entry.weapon.element !== grid.element);
+  checklist.push({
+    check: 'off_element_weapons',
+    status: offElementSlots.length > 0 ? 'warning' : 'ok',
+    message: offElementSlots.length > 0
+      ? `Slot(s) ${offElementSlots.map(({ slot }) => slot.slotIndex).join(', ')} contain off-element weapons (${offElementSlots.map(({ weapon }) => weapon?.name).join(', ')}). Off-element weapons do not receive grid aura boosts.`
+      : 'All equipped weapons match the grid element.'
+  });
 
   // 5. Multiple Dark Opus Weapons
   const opusSlots = weaponSlots.filter((slot) => weaponsById.get(slot.weaponId)?.series === 'Dark Opus');

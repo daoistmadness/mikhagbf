@@ -284,7 +284,9 @@ Important options:
 
 ```text
 include_unowned=true
+include_unowned_characters=false
 include_character_details=true
+prompt_optimized=true
 scope=full
 scope=owned-characters
 scope=characters&element=Fire
@@ -297,10 +299,13 @@ Default full export behavior:
 - Characters are exported as the full registry and include `is_owned`.
 - Weapons and summons are owned-only by default.
 - `include_unowned=true` includes unowned weapon and summon registry rows.
+- `include_unowned_characters=false` reduces character array to owned-only (~63 KB vs ~247 KB).
+- `prompt_optimized=true` omits empty optional character fields from unowned rows for prompt use while keeping owned rows explicit.
 - Registry timestamps are intentionally omitted.
-- `summary.payload_stats` contains useful counts and estimated JSON byte size.
+- `summary.payload_stats` contains useful counts, estimated JSON byte size, and `unowned_characters_excluded` flag (always present).
 - `meta` contains schema version (`2.2.0`), generated timestamp, export type, and interpretation notes.
 - Schema `2.2.0` exports character QoL fields (`level`, awakening fields, EMP notes, ring/earring notes, role tags, favorite) and copy QoL fields for weapons/summons (`plus_marks`, favorites, weapon `skill_level`/`ax_skills`, summon `sub_aura_relevance`) for external AI interpretation.
+- Weapon registry objects use `is_highlander_eligible`; grid weapon and summon slots use `slot_index`; nested grid registry objects omit `createdAt` and `updatedAt`.
 
 Exported teams should include:
 

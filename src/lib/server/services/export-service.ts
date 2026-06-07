@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDb } from '$lib/db';
+import { isD1 } from '$lib/server/db-utils';
 import {
   accountProfile,
   characterOwnership,
@@ -37,6 +38,10 @@ type AiExportCheck = {
   ready: boolean;
   fixHref: string;
 };
+type ExportOptions = {
+  includeCharacterDetails?: boolean;
+  promptOptimized?: boolean;
+};
 
 function groupByGridId<T extends { gridId: number }>(rows: T[]) {
   const grouped = new Map<number, T[]>();
@@ -56,29 +61,47 @@ function byteLength(value: unknown) {
   return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
-function serializeCharacter(character: any, includeCharacterDetails = false) {
-  const c = {
-    ...character,
-    is_owned: character.isOwned,
-    awakening_type: character.awakeningType ?? '',
-    awakening_level: character.awakeningLevel ?? 0,
-    emp_notes: character.empNotes ?? '',
-    ring_earring_notes: character.ringEarringNotes ?? '',
-    role_tags: character.roleTags ?? '',
-    is_favorite: character.isFavorite ?? false,
-    ...(includeCharacterDetails ? { wiki_details: character.wikiDetails } : {})
+function hasGridContent(grid: any) {
+  return (
+    grid.weapons.mainhand.length > 0 ||
+    grid.weapons.basic.length > 0 ||
+    grid.weapons.extra.length > 0 ||
+    grid.summons.main.length > 0 ||
+    grid.summons.friend.length > 0 ||
+    grid.summons.sub.length > 0 ||
+    grid.summons.sub_aura.length > 0
+  );
+}
+
+function omitPromptNoise<T extends Record<string, unknown>>(value: T) {
+  const result = { ...value };
+  for (const key of ['notes', 'emp_notes', 'ring_earring_notes', 'role_tags'] as const) {
+    if (result[key] === null || result[key] === '') delete result[key];
+  }
+  if (result.is_favorite === false) delete result.is_favorite;
+  if (result.awakening_level === 0) delete result.awakening_level;
+  return result;
+}
+
+function serializeCharacter(character: any, options: ExportOptions = {}) {
+  const isOwned = character.isOwned;
+  const serialized = {
+    id: character.id,
+    name: character.name,
+    element: character.element,
+    version: character.version,
+    is_owned: isOwned,
+    notes: isOwned ? (character.notes ?? '') : null,
+    level: isOwned ? (character.level ?? 0) : 0,
+    awakening_type: isOwned ? (character.awakeningType ?? '') : null,
+    awakening_level: isOwned ? (character.awakeningLevel ?? 0) : 0,
+    emp_notes: isOwned ? (character.empNotes ?? '') : null,
+    ring_earring_notes: isOwned ? (character.ringEarringNotes ?? '') : null,
+    role_tags: isOwned ? (character.roleTags ?? '') : null,
+    is_favorite: isOwned ? (character.isFavorite ?? false) : false,
+    ...(options.includeCharacterDetails && 'wikiDetails' in character ? { wiki_details: character.wikiDetails } : {})
   };
-  delete (c as any).isOwned;
-  delete (c as any).wikiDetails;
-  delete (c as any).createdAt;
-  delete (c as any).updatedAt;
-  delete (c as any).awakeningType;
-  delete (c as any).awakeningLevel;
-  delete (c as any).empNotes;
-  delete (c as any).ringEarringNotes;
-  delete (c as any).roleTags;
-  delete (c as any).isFavorite;
-  return c;
+  return options.promptOptimized && !isOwned ? omitPromptNoise(serialized) : serialized;
 }
 
 function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeaponRow[], gridSummonRows: GridSummonRow[]) {
@@ -117,36 +140,48 @@ function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeap
 }
 
 function serializeGridWeaponSlot(row: GridWeaponRow) {
+  const weapon = serializeWeaponRegistryItem(row.weapon);
   return {
-    slotIndex: row.slotIndex,
+    slot_index: row.slotIndex,
     stars: row.stars,
     transcendence_level: row.transcendenceLevel,
     augmentation: row.augmentation ?? null,
     weapon_copy_id: row.weaponCopyId ?? null,
     key_skill_2: row.keySkill2 ?? null,
     key_skill_3: row.keySkill3 ?? null,
-    weapon: row.weapon
+    weapon
   };
 }
 
 function serializeGridSummonSlot(row: GridSummonRow) {
+  const summon = serializeSummonRegistryItem(row.summon);
   return {
-    slotIndex: row.slotIndex,
+    slot_index: row.slotIndex,
     stars: row.stars,
     transcendence_level: row.transcendenceLevel,
     summon_copy_id: row.summonCopyId ?? null,
-    summon: row.summon
+    summon
   };
+}
+
+function serializeWeaponRegistryItem(weapon: typeof weapons.$inferSelect) {
+  const { createdAt, updatedAt, isHighlanderEligible, ...rest } = weapon;
+  return {
+    ...rest,
+    is_highlander_eligible: isHighlanderEligible ?? null
+  };
+}
+
+function serializeSummonRegistryItem(summon: typeof summons.$inferSelect) {
+  const { createdAt, updatedAt, ...rest } = summon;
+  return rest;
 }
 
 function aggregateWeapons(rows: { weapon: typeof weapons.$inferSelect; copy: typeof weaponCopies.$inferSelect | null }[]) {
   const map = new Map<number, any>();
   for (const row of rows) {
     if (!map.has(row.weapon.id)) {
-      const w = { ...row.weapon };
-      delete (w as any).createdAt;
-      delete (w as any).updatedAt;
-      map.set(row.weapon.id, { ...w, is_owned: false, total_copies: 0, copies: [] });
+      map.set(row.weapon.id, { ...serializeWeaponRegistryItem(row.weapon), is_owned: false, total_copies: 0, copies: [] });
     }
     if (row.copy) {
       const weapon = map.get(row.weapon.id);
@@ -173,10 +208,7 @@ function aggregateSummons(rows: { summon: typeof summons.$inferSelect; copy: typ
   const map = new Map<number, any>();
   for (const row of rows) {
     if (!map.has(row.summon.id)) {
-      const s = { ...row.summon };
-      delete (s as any).createdAt;
-      delete (s as any).updatedAt;
-      map.set(row.summon.id, { ...s, is_owned: false, total_copies: 0, copies: [] });
+      map.set(row.summon.id, { ...serializeSummonRegistryItem(row.summon), is_owned: false, total_copies: 0, copies: [] });
     }
     if (row.copy) {
       const summon = map.get(row.summon.id);
@@ -271,24 +303,12 @@ function deriveProfileCounts(snapshot: {
   grids: any[];
   teams: any[];
 }) {
-  const isGridPopulated = (grid: any) => {
-    return (
-      grid.weapons.mainhand.length > 0 ||
-      grid.weapons.basic.length > 0 ||
-      grid.weapons.extra.length > 0 ||
-      grid.summons.main.length > 0 ||
-      grid.summons.friend.length > 0 ||
-      grid.summons.sub.length > 0 ||
-      grid.summons.sub_aura.length > 0
-    );
-  };
-
   return {
     total_owned_characters: snapshot.characters.filter((c) => c.is_owned).length,
     total_owned_weapons: snapshot.allWeaponsForOwnershipCounts.filter((w) => w.is_owned).length,
     total_owned_summons: snapshot.allSummonsForOwnershipCounts.filter((s) => s.is_owned).length,
-    grids_configured: snapshot.grids.filter(isGridPopulated).length,
-    grids_empty: snapshot.grids.filter((g) => !isGridPopulated(g)).length,
+    grids_configured: snapshot.grids.filter(hasGridContent).length,
+    grids_empty: snapshot.grids.filter((g) => !hasGridContent(g)).length,
     teams_complete: snapshot.teams.filter((t) => t.is_complete).length,
     teams_incomplete: snapshot.teams.filter((t) => !t.is_complete).length
   };
@@ -314,45 +334,88 @@ function buildExportProfile(
   };
 }
 
-export async function buildRosterExport(db: AppDb, userId: string, includeUnowned: boolean = false, includeCharacterDetails = false) {
+export type RosterExportOptions = {
+  includeUnowned?: boolean;
+  includeCharacterDetails?: boolean;
+  promptOptimized?: boolean;
+  includeUnownedCharacters?: boolean;
+};
+
+export async function buildRosterExport(db: AppDb, userId: string, options: RosterExportOptions = {}) {
+  const {
+    includeUnowned = false,
+    includeCharacterDetails = false,
+    promptOptimized = false,
+    includeUnownedCharacters = true
+  } = options;
   await ensureProgressionSeeded(db, userId);
-  const [allCharacters, weaponRows, summonRows, profileRow, uniteRow, eternalsRows, evokersRows, sandboxZoneRows, proudQuestRows] = await Promise.all([
-    db
-      .select({
-        id: characters.id,
-        name: characters.name,
-        element: characters.element,
-        version: characters.version,
-        wikiDetails: characters.wikiDetails,
-        createdAt: characters.createdAt,
-        updatedAt: characters.updatedAt,
-        isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
-        level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
-        awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
-        awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
-        empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
-        ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
-        roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
-        isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
-      })
-      .from(characters)
-      .leftJoin(
-        characterOwnership,
-        and(
-          eq(characterOwnership.characterId, characters.id),
-          eq(characterOwnership.userId, userId)
-        )
-      ),
-    db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, and(eq(weapons.id, weaponCopies.weaponId), eq(weaponCopies.userId, userId))),
-    db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, and(eq(summons.id, summonCopies.summonId), eq(summonCopies.userId, userId))),
-    db.select().from(accountProfile).where(eq(accountProfile.userId, userId)).limit(1).then((rows) => rows[0] ?? null),
-    db.select().from(uniteAndFight).where(eq(uniteAndFight.userId, userId)).limit(1).then((rows) => rows[0] ?? null),
-    db.select().from(eternals).where(eq(eternals.userId, userId)).orderBy(asc(eternals.id)).all(),
-    db.select().from(evokers).where(eq(evokers.userId, userId)).orderBy(asc(evokers.id)).all(),
-    db.select().from(sandboxZones).where(eq(sandboxZones.userId, userId)).orderBy(asc(sandboxZones.id)).all(),
-    db.select().from(proudQuests).where(eq(proudQuests.userId, userId)).orderBy(asc(proudQuests.id)).all()
-  ]);
+
+  const characterFields: Record<string, any> = {
+    id: characters.id,
+    name: characters.name,
+    element: characters.element,
+    version: characters.version,
+    isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+    notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+    level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+    awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+    awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+    empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+    ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+    roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+    isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
+  };
+  if (includeCharacterDetails) {
+    characterFields.wikiDetails = characters.wikiDetails;
+  }
+
+  const charactersQuery = db
+    .select(characterFields)
+    .from(characters)
+    .leftJoin(
+      characterOwnership,
+      and(
+        eq(characterOwnership.characterId, characters.id),
+        eq(characterOwnership.userId, userId)
+      )
+    );
+  const weaponsQuery = db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, and(eq(weapons.id, weaponCopies.weaponId), eq(weaponCopies.userId, userId)));
+  const summonsQuery = db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, and(eq(summons.id, summonCopies.summonId), eq(summonCopies.userId, userId)));
+  const profileQueryRaw = db.select().from(accountProfile).where(eq(accountProfile.userId, userId)).limit(1);
+  const uniteQueryRaw = db.select().from(uniteAndFight).where(eq(uniteAndFight.userId, userId)).limit(1);
+  const eternalsQuery = db.select().from(eternals).where(eq(eternals.userId, userId)).orderBy(asc(eternals.id));
+  const evokersQuery = db.select().from(evokers).where(eq(evokers.userId, userId)).orderBy(asc(evokers.id));
+  const sandboxZonesQuery = db.select().from(sandboxZones).where(eq(sandboxZones.userId, userId)).orderBy(asc(sandboxZones.id));
+  const proudQuestsQuery = db.select().from(proudQuests).where(eq(proudQuests.userId, userId)).orderBy(asc(proudQuests.id));
+
+  const queries = [
+    charactersQuery,
+    weaponsQuery,
+    summonsQuery,
+    profileQueryRaw,
+    uniteQueryRaw,
+    eternalsQuery,
+    evokersQuery,
+    sandboxZonesQuery,
+    proudQuestsQuery
+  ] as const;
+
+  let results: any[];
+  if (isD1(db)) {
+    results = await (db as any).batch(queries);
+  } else {
+    results = await Promise.all(queries);
+  }
+
+  const allCharacters = results[0];
+  const weaponRows = results[1];
+  const summonRows = results[2];
+  const profileRow = results[3][0] ?? null;
+  const uniteRow = results[4][0] ?? null;
+  const eternalsRows = results[5];
+  const evokersRows = results[6];
+  const sandboxZoneRows = results[7];
+  const proudQuestRows = results[8];
   const recurringTasks = await getRecurringTasks(db, { userId, frequency: 'all', includeDisabled: false });
   const recurringByFrequency = { daily: recurringTasks.filter((task) => task.frequency === 'daily'), weekly: recurringTasks.filter((task) => task.frequency === 'weekly'), monthly: recurringTasks.filter((task) => task.frequency === 'monthly') };
 
@@ -388,7 +451,10 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
       );
     }
   }
-  const formattedCharacters = allCharacters.map((character) => serializeCharacter(character, includeCharacterDetails));
+  let formattedCharacters = allCharacters.map((character: any) => serializeCharacter(character, { includeCharacterDetails, promptOptimized }));
+  if (!includeUnownedCharacters) {
+    formattedCharacters = formattedCharacters.filter((c: any) => c.is_owned);
+  }
   const teamsByElement = {} as Record<CombatElement, any[]>;
   for (const element of combatElements) {
     teamsByElement[element] = [];
@@ -400,9 +466,9 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
   }
 
   const incompleteTeamsCount = Array.from(teamsMap.values()).filter((team) => !team.is_complete).length;
-  const emptyGridsCount = serializedGrids.filter((grid) => grid.weapons.mainhand.length === 0).length;
+  const emptyGridsCount = serializedGrids.filter((grid) => !hasGridContent(grid)).length;
   const aiExportChecks: AiExportCheck[] = [
-    { key: 'ownedCharacters', label: 'Has owned characters', ready: formattedCharacters.some((character) => character.is_owned), fixHref: '/roster/characters' },
+    { key: 'ownedCharacters', label: 'Has owned characters', ready: formattedCharacters.some((character: any) => character.is_owned), fixHref: '/roster/characters' },
     { key: 'weaponCopyStates', label: 'Has weapon copy states', ready: weaponsData.some((weapon) => weapon.copies.length > 0), fixHref: '/roster/weapons' },
     { key: 'summonCopyStates', label: 'Has summon copy states', ready: summonsData.some((summon) => summon.copies.length > 0), fixHref: '/roster/summons' },
     { key: 'grids', label: 'Has at least one grid', ready: serializedGrids.length > 0, fixHref: '/grids' },
@@ -431,7 +497,7 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
     teams: serializedTeams
   });
 
-  const formattedEternals = eternalsRows.map((row) => ({
+  const formattedEternals = eternalsRows.map((row: any) => ({
     name: row.name,
     obtained: Boolean(row.obtained),
     uncap_stage: row.uncapStage,
@@ -442,7 +508,7 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
     transcendence_stage: row.transcendenceStage
   }));
 
-  const formattedEvokers = evokersRows.map((row) => ({
+  const formattedEvokers = evokersRows.map((row: any) => ({
     name: row.name,
     obtained: Boolean(row.obtained),
     uncap_stage: row.uncapStage,
@@ -452,7 +518,7 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
     providence_key_stage: row.nwfWeaponStage
   }));
 
-  const formattedSandboxZones = sandboxZoneRows.map((row) => ({
+  const formattedSandboxZones = sandboxZoneRows.map((row: any) => ({
     name: row.name,
     element: row.element,
     unlocked: Boolean(row.unlocked),
@@ -460,7 +526,7 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
     host_materials_farmed: Boolean(row.hostMaterialsFarmed)
   }));
 
-  const formattedProudQuests = proudQuestRows.map((row) => ({
+  const formattedProudQuests = proudQuestRows.map((row: any) => ({
     name: row.name,
     cleared: Boolean(row.cleared)
   }));
@@ -491,15 +557,17 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
       highlander_ready_grids: highlanderReadyGrids,
       payload_stats: {
         characters: formattedCharacters.length,
-        owned_characters: formattedCharacters.filter((c) => c.is_owned).length,
+        owned_characters: formattedCharacters.filter((c: any) => c.is_owned).length,
         weapons_exported: weaponsData.length,
         total_weapons_registry: totalWeaponsRegistry,
         summons_exported: summonsData.length,
         total_summons_registry: totalSummonsRegistry,
         estimated_json_bytes: estimatedJsonBytes,
+        prompt_optimized: promptOptimized,
         total_owned_weapons: allWeaponsAggregated.filter((w) => w.is_owned).length,
-        all_characters_level_zero: formattedCharacters.length > 0 && formattedCharacters.every((c) => c.level === 0),
-        default_mc_class_configured: Boolean(profileRow?.defaultMcClass && profileRow.defaultMcClass.trim().length > 0)
+        all_characters_level_zero: formattedCharacters.length > 0 && formattedCharacters.every((c: any) => c.level === 0),
+        default_mc_class_configured: Boolean(profileRow?.defaultMcClass && profileRow.defaultMcClass.trim().length > 0),
+        unowned_characters_excluded: !includeUnownedCharacters
       }
     },
     characters: formattedCharacters,
@@ -529,26 +597,39 @@ export async function buildRosterExport(db: AppDb, userId: string, includeUnowne
   return payload;
 }
 
-export async function buildOwnedCharactersExport(db: AppDb, userId: string, includeCharacterDetails = false) {
+export type OwnedCharactersExportOptions = {
+  includeCharacterDetails?: boolean;
+  promptOptimized?: boolean;
+  includeUnownedCharacters?: boolean;
+};
+
+export async function buildOwnedCharactersExport(db: AppDb, userId: string, options: OwnedCharactersExportOptions = {}) {
+  const {
+    includeCharacterDetails = false,
+    promptOptimized = false
+    // includeUnownedCharacters is a no-op here because buildOwnedCharactersExport always returns owned characters only.
+  } = options;
+  const characterFields: Record<string, any> = {
+    id: characters.id,
+    name: characters.name,
+    element: characters.element,
+    version: characters.version,
+    isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+    notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+    level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+    awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+    awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+    empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+    ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+    roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+    isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
+  };
+  if (includeCharacterDetails) {
+    characterFields.wikiDetails = characters.wikiDetails;
+  }
+
   const rows = await db
-    .select({
-      id: characters.id,
-      name: characters.name,
-      element: characters.element,
-      version: characters.version,
-      wikiDetails: characters.wikiDetails,
-      createdAt: characters.createdAt,
-      updatedAt: characters.updatedAt,
-      isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
-      level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
-      awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
-      awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
-      empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
-      ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
-      roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
-      isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
-    })
+    .select(characterFields)
     .from(characters)
     .innerJoin(
       characterOwnership,
@@ -564,7 +645,7 @@ export async function buildOwnedCharactersExport(db: AppDb, userId: string, incl
   }
   for (const character of rows) {
     if (character.element in charactersByElement) {
-      charactersByElement[character.element as CombatElement].push(serializeCharacter(character, includeCharacterDetails));
+      charactersByElement[character.element as CombatElement].push(serializeCharacter(character, { includeCharacterDetails, promptOptimized }));
     }
   }
 
@@ -582,32 +663,48 @@ export async function buildOwnedCharactersExport(db: AppDb, userId: string, incl
     },
     summary: {
       total_owned_characters: rows.length,
-      by_element: summaryByElement
+      by_element: summaryByElement,
+      payload_stats: {
+        unowned_characters_excluded: true
+      }
     },
     characters: charactersByElement
   };
 }
 
-export async function buildElementCharactersExport(db: AppDb, userId: string, element: CombatElement, includeCharacterDetails = false) {
+export type ElementCharactersExportOptions = {
+  includeCharacterDetails?: boolean;
+  promptOptimized?: boolean;
+  includeUnownedCharacters?: boolean;
+};
+
+export async function buildElementCharactersExport(db: AppDb, userId: string, element: CombatElement, options: ElementCharactersExportOptions = {}) {
+  const {
+    includeCharacterDetails = false,
+    promptOptimized = false,
+    includeUnownedCharacters = true
+  } = options;
+  const characterFields: Record<string, any> = {
+    id: characters.id,
+    name: characters.name,
+    element: characters.element,
+    version: characters.version,
+    isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+    notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+    level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+    awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+    awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+    empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+    ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+    roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+    isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
+  };
+  if (includeCharacterDetails) {
+    characterFields.wikiDetails = characters.wikiDetails;
+  }
+
   const rows = await db
-    .select({
-      id: characters.id,
-      name: characters.name,
-      element: characters.element,
-      version: characters.version,
-      wikiDetails: characters.wikiDetails,
-      createdAt: characters.createdAt,
-      updatedAt: characters.updatedAt,
-      isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-      notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
-      level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
-      awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
-      awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
-      empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
-      ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
-      roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
-      isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
-    })
+    .select(characterFields)
     .from(characters)
     .leftJoin(
       characterOwnership,
@@ -619,6 +716,11 @@ export async function buildElementCharactersExport(db: AppDb, userId: string, el
     .where(eq(characters.element, element));
   const ownedCount = rows.filter((c) => c.isOwned).length;
 
+  let elementCharacters = rows.map((character) => serializeCharacter(character, { includeCharacterDetails, promptOptimized }));
+  if (!includeUnownedCharacters) {
+    elementCharacters = elementCharacters.filter((c: any) => c.is_owned);
+  }
+
   return {
     meta: {
       schema_version: EXPORT_SCHEMA_VERSION,
@@ -629,10 +731,13 @@ export async function buildElementCharactersExport(db: AppDb, userId: string, el
     },
     summary: {
       element,
-      total_characters: rows.length,
-      owned_characters: ownedCount
+      total_characters: elementCharacters.length,
+      owned_characters: ownedCount,
+      payload_stats: {
+        unowned_characters_excluded: !includeUnownedCharacters
+      }
     },
-    characters: rows.map((character) => serializeCharacter(character, includeCharacterDetails))
+    characters: elementCharacters
   };
 }
 
@@ -665,27 +770,42 @@ export async function buildElementTeamExport(db: AppDb, userId: string, element:
   };
 }
 
-export async function buildElementPackageExport(db: AppDb, userId: string, element: CombatElement, includeUnowned: boolean = false, includeCharacterDetails = false) {
+export type ElementPackageExportOptions = {
+  includeUnowned?: boolean;
+  includeCharacterDetails?: boolean;
+  promptOptimized?: boolean;
+  includeUnownedCharacters?: boolean;
+};
+
+export async function buildElementPackageExport(db: AppDb, userId: string, element: CombatElement, options: ElementPackageExportOptions = {}) {
+  const {
+    includeUnowned = false,
+    includeCharacterDetails = false,
+    promptOptimized = false,
+    includeUnownedCharacters = true
+  } = options;
+  const characterFields: Record<string, any> = {
+    id: characters.id,
+    name: characters.name,
+    element: characters.element,
+    version: characters.version,
+    isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+    notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+    level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+    awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+    awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+    empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+    ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+    roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+    isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
+  };
+  if (includeCharacterDetails) {
+    characterFields.wikiDetails = characters.wikiDetails;
+  }
+
   const [charactersForElement, teamExport, gridsForElement] = await Promise.all([
     db
-      .select({
-        id: characters.id,
-        name: characters.name,
-        element: characters.element,
-        version: characters.version,
-        wikiDetails: characters.wikiDetails,
-        createdAt: characters.createdAt,
-        updatedAt: characters.updatedAt,
-        isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
-        notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
-        level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
-        awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
-        awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
-        empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
-        ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
-        roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
-        isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
-      })
+      .select(characterFields)
       .from(characters)
       .leftJoin(
         characterOwnership,
@@ -754,6 +874,11 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
       ]
     : [];
 
+  let pkgCharacters = charactersForElement.map((character) => serializeCharacter(character, { includeCharacterDetails, promptOptimized }));
+  if (!includeUnownedCharacters) {
+    pkgCharacters = pkgCharacters.filter((c: any) => c.is_owned);
+  }
+
   return {
     meta: {
       schema_version: EXPORT_SCHEMA_VERSION,
@@ -764,11 +889,14 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
     },
     summary: {
       element,
-      character_count: charactersForElement.length,
+      character_count: pkgCharacters.length,
       has_team: !!teamExport,
-      has_grid: !!grid
+      has_grid: !!grid,
+      payload_stats: {
+        unowned_characters_excluded: !includeUnownedCharacters
+      }
     },
-    characters: charactersForElement.map((character) => serializeCharacter(character, includeCharacterDetails)),
+    characters: pkgCharacters,
     team: teamExport ?? {
       id: 0,
       element,

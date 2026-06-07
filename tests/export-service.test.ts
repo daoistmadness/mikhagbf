@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createTestDb, seedCoreRoster, TEST_USER_ID } from './helpers/test-db';
 import {
 	buildElementCharactersExport,
@@ -61,7 +61,7 @@ describe('export service contract', () => {
 		const db = createTestDb();
 		await seedCoreRoster(db);
 
-		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID, true);
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID, { includeUnowned: true });
 
 		expect(exportPayload.characters).toHaveLength(5);
 		expect(exportPayload.weapons.map((weapon: any) => weapon.name)).toContain('Yggdrasil Sword Omega');
@@ -71,25 +71,26 @@ describe('export service contract', () => {
 	test('character QoL fields are consistent across character export scopes', async () => {
 		const db = createTestDb();
 		const seeded = await seedCoreRoster(db);
-		const expectedPercival = {
-			level: 100,
-			awakening_type: 'Attack',
-			awakening_level: 9,
-			emp_notes: 'EMP priority notes',
-			ring_earring_notes: 'ring and earring notes',
-			role_tags: 'buffer, dispel',
-			is_favorite: true
-		};
-		const expectedUnowned = {
-			is_owned: false,
-			level: 0,
-			awakening_type: '',
-			awakening_level: 0,
-			emp_notes: '',
-			ring_earring_notes: '',
-			role_tags: '',
-			is_favorite: false
-		};
+			const expectedPercival = {
+				level: 100,
+				awakening_type: 'Attack',
+				awakening_level: 9,
+				emp_notes: 'EMP priority notes',
+				ring_earring_notes: 'ring and earring notes',
+				role_tags: 'buffer, dispel',
+				is_favorite: true
+			};
+			const expectedUnowned = {
+				is_owned: false,
+				notes: null,
+				level: 0,
+				awakening_type: null,
+				awakening_level: 0,
+				emp_notes: null,
+				ring_earring_notes: null,
+				role_tags: null,
+				is_favorite: false
+			};
 
 		await db
 			.update(characterOwnership)
@@ -134,43 +135,55 @@ describe('export service contract', () => {
 
 		const exportPayload = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire');
 
-		expect(exportPayload.meta.export_type).toBe('element_package');
-		expect(exportPayload.meta.element).toBe('Fire');
-		expect(exportPayload.characters.every((character: any) => character.element === 'Fire')).toBe(true);
-		expect(exportPayload.team.name).toBe('QA Fire FA');
-		expect(exportPayload.grid?.name).toBe('QA Fire Grid');
-		expect(exportPayload.grid?.weapons.mainhand[0]).toMatchObject({
-			stars: 5,
-			transcendence_level: 3,
-			augmentation: null,
-			weapon_copy_id: null,
-			key_skill_2: null,
-			key_skill_3: null
-		});
-		expect(exportPayload.grid?.weapons.basic[0]).toMatchObject({
-			stars: 4,
-			transcendence_level: 0,
-			augmentation: 'Pendulum of Strength',
-			weapon_copy_id: null,
-			key_skill_2: null,
-			key_skill_3: null
-		});
-		expect(exportPayload.grid?.weapons.extra[0]).toMatchObject({
-			stars: 4,
-			transcendence_level: 0,
-			augmentation: null,
-			weapon_copy_id: null,
-			key_skill_2: null,
-			key_skill_3: null
-		});
-		expect(exportPayload.grid?.summons.main[0]).toMatchObject({
-			stars: 5,
-			transcendence_level: 2,
-			summon_copy_id: null
-		});
-		expect(exportPayload.referenced_weapons.map((weapon: any) => weapon.name)).toEqual(
-			expect.arrayContaining(['Colossus Cane Omega', 'Wilnas Finger', 'Al-Abad'])
-		);
+			expect(exportPayload.meta.export_type).toBe('element_package');
+			expect(exportPayload.meta.element).toBe('Fire');
+			expect(exportPayload.characters.every((character: any) => character.element === 'Fire')).toBe(true);
+			expect(exportPayload.team.name).toBe('QA Fire FA');
+			expect(exportPayload.grid?.name).toBe('QA Fire Grid');
+			expect(exportPayload.grid?.weapons.mainhand[0]).toMatchObject({
+				slot_index: 0,
+				stars: 5,
+				transcendence_level: 3,
+				augmentation: null,
+				weapon_copy_id: null,
+				key_skill_2: null,
+				key_skill_3: null
+			});
+			expect(exportPayload.grid?.weapons.mainhand[0]).not.toHaveProperty('slotIndex');
+			expect(exportPayload.grid?.weapons.mainhand[0].weapon).not.toHaveProperty('createdAt');
+			expect(exportPayload.grid?.weapons.mainhand[0].weapon).not.toHaveProperty('updatedAt');
+			expect(exportPayload.grid?.weapons.mainhand[0].weapon).not.toHaveProperty('isHighlanderEligible');
+			expect(exportPayload.grid?.weapons.mainhand[0].weapon).toHaveProperty('is_highlander_eligible');
+			expect(exportPayload.grid?.weapons.basic[0]).toMatchObject({
+				slot_index: 0,
+				stars: 4,
+				transcendence_level: 0,
+				augmentation: 'Pendulum of Strength',
+				weapon_copy_id: null,
+				key_skill_2: null,
+				key_skill_3: null
+			});
+			expect(exportPayload.grid?.weapons.extra[0]).toMatchObject({
+				slot_index: 0,
+				stars: 4,
+				transcendence_level: 0,
+				augmentation: null,
+				weapon_copy_id: null,
+				key_skill_2: null,
+				key_skill_3: null
+			});
+			expect(exportPayload.grid?.summons.main[0]).toMatchObject({
+				slot_index: 0,
+				stars: 5,
+				transcendence_level: 2,
+				summon_copy_id: null
+			});
+			expect(exportPayload.grid?.summons.main[0]).not.toHaveProperty('slotIndex');
+			expect(exportPayload.grid?.summons.main[0].summon).not.toHaveProperty('createdAt');
+			expect(exportPayload.grid?.summons.main[0].summon).not.toHaveProperty('updatedAt');
+			expect(exportPayload.referenced_weapons.map((weapon: any) => weapon.name)).toEqual(
+				expect.arrayContaining(['Colossus Cane Omega', 'Wilnas Finger', 'Al-Abad'])
+			);
 		expect(exportPayload.referenced_weapons.map((weapon: any) => weapon.name)).not.toContain('Yggdrasil Sword Omega');
 		expect(exportPayload.referenced_summons.map((summon: any) => summon.name)).toEqual(
 			expect.arrayContaining(['Colossus Omega', 'Micheal', 'Sun'])
@@ -197,11 +210,12 @@ describe('export service contract', () => {
 				mainhand_note: 'Use Colossus Cane'
 			}
 		});
-		expect(team.characters).toEqual(
-			expect.arrayContaining([
-				expect.objectContaining({
-					slot_index: 0,
-					position: 'frontline',
+
+			expect(team.characters).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({
+						slot_index: 0,
+						position: 'frontline',
 					character_name: 'Percival',
 					element: 'Fire',
 					is_essential: true,
@@ -214,10 +228,69 @@ describe('export service contract', () => {
 					element: 'Fire',
 					slot_role: 'Standard'
 				})
-			])
-		);
-		expect(team.characters.every((character: any) => !('character' in character))).toBe(true);
-	});
+				])
+			);
+			expect(team.characters.every((character: any) => !('character' in character))).toBe(true);
+		});
+
+		test('weapon registry uses snake_case Highlander key and strips timestamps', async () => {
+			const db = createTestDb();
+			await seedCoreRoster(db);
+
+			const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
+			const cane = exportPayload.weapons.find((weapon: any) => weapon.name === 'Colossus Cane Omega');
+
+			expect(cane).toHaveProperty('is_highlander_eligible');
+			expect(cane).not.toHaveProperty('isHighlanderEligible');
+			expect(cane).not.toHaveProperty('createdAt');
+			expect(cane).not.toHaveProperty('updatedAt');
+		});
+
+		test('prompt optimized export omits unowned character noise but preserves owned fields', async () => {
+			const db = createTestDb();
+			const seeded = await seedCoreRoster(db);
+			await db
+				.update(characterOwnership)
+				.set({
+					notes: '',
+					level: 100,
+					awakeningType: '',
+					awakeningLevel: 0,
+					empNotes: '',
+					ringEarringNotes: '',
+					roleTags: '',
+					isFavorite: false
+				})
+				.where(eq(characterOwnership.characterId, seeded.characters.percival.id));
+
+			const exportPayload = await buildRosterExport(db as any, TEST_USER_ID, { promptOptimized: true });
+			const percival = exportPayload.characters.find((character: any) => character.name === 'Percival');
+			const anila = exportPayload.characters.find((character: any) => character.name === 'Anila');
+
+			expect(exportPayload.summary.payload_stats.prompt_optimized).toBe(true);
+			expect(percival).toHaveProperty('notes', '');
+			expect(percival).toHaveProperty('emp_notes', '');
+			expect(percival).toHaveProperty('is_favorite', false);
+			expect(anila).not.toHaveProperty('notes');
+			expect(anila).not.toHaveProperty('emp_notes');
+			expect(anila).not.toHaveProperty('ring_earring_notes');
+			expect(anila).not.toHaveProperty('role_tags');
+			expect(anila).not.toHaveProperty('is_favorite');
+			expect(anila).not.toHaveProperty('awakening_level');
+		});
+
+		test('partially configured grid without mainhand is not counted as empty', async () => {
+			const db = createTestDb();
+			const seeded = await seedCoreRoster(db);
+			await db
+				.delete(gridWeapons)
+				.where(and(eq(gridWeapons.gridId, seeded.grids.fireGrid.id), eq(gridWeapons.slotType, 'mainhand')));
+
+			const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
+
+			expect(exportPayload.profile.derived.grids_empty).toBe(0);
+			expect(exportPayload.readiness_summary.empty_grids_count).toBe(0);
+		});
 
 	test('Highlander export remains opt-in and ignores Mainhand duplicate names', async () => {
 		const db = createTestDb();
@@ -365,7 +438,7 @@ describe('export service contract', () => {
 		// Fetch default export
 		const defaultExport = await buildRosterExport(db as any, TEST_USER_ID);
 		// Fetch with include_unowned=true
-		const fullExport = await buildRosterExport(db as any, TEST_USER_ID, true);
+		const fullExport = await buildRosterExport(db as any, TEST_USER_ID, { includeUnowned: true });
 
 		// Full export should have more weapons and summons exported
 		expect(fullExport.weapons.length).toBeGreaterThan(defaultExport.weapons.length);
@@ -463,7 +536,7 @@ describe('export service contract', () => {
 		expect(exportPayload.evokers[9].name).toBe('Katzelia');
 
 		// Boolean serialization check
-		const seox = exportPayload.eternals.find((eternal) => eternal.name === 'Seox')!;
+		const seox = exportPayload.eternals.find((eternal: any) => eternal.name === 'Seox')!;
 		expect(seox.obtained).toBe(true);
 		expect(seox.revenant_weapon).toBe(true);
 		expect(seox.revenant_weapon_flb).toBe(true);
@@ -477,7 +550,7 @@ describe('export service contract', () => {
 		expect(tweyen.domain_weapon).toBe(false);
 		expect(tweyen.transcendence_stage).toBe(0);
 
-		const caim = exportPayload.evokers.find((evoker) => evoker.name === 'Caim')!;
+		const caim = exportPayload.evokers.find((evoker: any) => evoker.name === 'Caim')!;
 		expect(caim.obtained).toBe(true);
 		expect(caim.uncap_stage).toBe(4);
 		expect(caim.sephira_domain).toBe(true);
@@ -490,5 +563,78 @@ describe('export service contract', () => {
 		expect(seox).not.toHaveProperty('updated_at');
 		expect(caim).not.toHaveProperty('id');
 		expect(caim).not.toHaveProperty('updated_at');
+	});
+
+	test('D1 batching fallback behaves correctly when batch method is absent', async () => {
+		const db = createTestDb();
+		await seedCoreRoster(db);
+
+		// The test DB (Bun SQLite) naturally does not have the `batch` method, so it triggers the fallback.
+		const hasBatch = typeof (db as any).batch === 'function';
+		expect(hasBatch).toBe(false);
+
+		const exportPayload = await buildRosterExport(db as any, TEST_USER_ID);
+		expect(exportPayload.meta.schema_version).toBe('2.2.0');
+		expect(exportPayload.characters.length).toBe(5);
+		expect(exportPayload.weapons.length).toBe(3);
+	});
+
+	test('D1 batching executes correctly when batch method is present', async () => {
+		const db = createTestDb() as any;
+		await seedCoreRoster(db);
+
+		// Mock a batch method that behaves like D1 batch
+		let batchCalled = false;
+		db.batch = async (queries: any[]) => {
+			batchCalled = true;
+			// Execute queries in Promise.all like the fallback would
+			return Promise.all(queries);
+		};
+
+		const exportPayload = await buildRosterExport(db, TEST_USER_ID);
+		expect(batchCalled).toBe(true);
+		expect(exportPayload.meta.schema_version).toBe('2.2.0');
+		expect(exportPayload.characters.length).toBe(5);
+	});
+
+	test('compact characters option filters out unowned characters and sets unowned_characters_excluded', async () => {
+		const db = createTestDb();
+		await seedCoreRoster(db);
+
+		// Default includes unowned
+		const defaultExport = await buildRosterExport(db as any, TEST_USER_ID);
+		expect(defaultExport.summary.payload_stats.unowned_characters_excluded).toBe(false);
+		expect(defaultExport.characters).toHaveLength(5);
+
+		// includeUnownedCharacters: false filters them out
+		const compactExport = await buildRosterExport(db as any, TEST_USER_ID, { includeUnownedCharacters: false });
+		expect(compactExport.summary.payload_stats.unowned_characters_excluded).toBe(true);
+		expect(compactExport.summary.payload_stats.characters).toBe(3); // only owned ones (Percival, Zeta, Alexiel Grand)
+		expect(compactExport.characters).toHaveLength(3);
+		expect(compactExport.characters.every((c: any) => c.is_owned)).toBe(true);
+
+		// Check element characters
+		const defaultElChars = await buildElementCharactersExport(db as any, TEST_USER_ID, 'Fire');
+		expect(defaultElChars.summary.payload_stats.unowned_characters_excluded).toBe(false);
+		expect(defaultElChars.characters).toHaveLength(3); // Percival, Zeta, Anila (unowned)
+
+		const compactElChars = await buildElementCharactersExport(db as any, TEST_USER_ID, 'Fire', { includeUnownedCharacters: false });
+		expect(compactElChars.summary.payload_stats.unowned_characters_excluded).toBe(true);
+		expect(compactElChars.summary.total_characters).toBe(2); // Percival, Zeta
+		expect(compactElChars.characters).toHaveLength(2);
+
+		// Check element package
+		const defaultPkg = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire');
+		expect(defaultPkg.summary.payload_stats.unowned_characters_excluded).toBe(false);
+		expect(defaultPkg.characters).toHaveLength(3);
+
+		const compactPkg = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire', { includeUnownedCharacters: false });
+		expect(compactPkg.summary.payload_stats.unowned_characters_excluded).toBe(true);
+		expect(compactPkg.summary.character_count).toBe(2);
+		expect(compactPkg.characters).toHaveLength(2);
+
+		// Check owned characters (always owned only, unowned_characters_excluded is true)
+		const ownedChars = await buildOwnedCharactersExport(db as any, TEST_USER_ID, { includeUnownedCharacters: false });
+		expect(ownedChars.summary.payload_stats.unowned_characters_excluded).toBe(true);
 	});
 });

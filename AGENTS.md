@@ -94,6 +94,8 @@ No dedicated formatting script is defined in `package.json`; match the surroundi
 - Preserve variant-aware character identity, including names such as `Alexiel (Grand)` and `Alexiel (Summer)`.
 - Keep Highlander checks opt-in and evaluate duplicate weapons only from basic and extra grid slots.
 - Keep Mainhand distinct from regular weapon slots.
+- For AI export interpretation, if `summary.payload_stats.all_characters_level_zero` is true, treat character level and awakening fields as unpopulated data gaps.
+- For AI grid interpretation, treat null `key_skill_2` or `key_skill_3` on Dark Opus, Ultima, or Draconic weapons as priority-fix signals.
 - Prefer SSR and server `load` functions for initial page data.
 - Avoid `onMount` fetches for required initial content.
 - Use DaisyUI semantic tokens and theme classes instead of hardcoded color utilities.

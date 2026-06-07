@@ -31,7 +31,7 @@ export const GET: RequestHandler = async ({ platform, params, url, getClientAddr
 
 	const includeUnowned = url.searchParams.get('include_unowned') === 'true';
 	const includeCharacterDetails = url.searchParams.get('include_character_details') === 'true';
-	const exportPayload = await buildRosterExport(db, userId, includeUnowned, includeCharacterDetails);
+	const exportPayload = await buildRosterExport(db, userId, { includeUnowned, includeCharacterDetails });
 
 	return json(exportPayload);
 };

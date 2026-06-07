@@ -181,7 +181,7 @@ Public, unauthenticated, read-only profile showcase rendered as HTML. Accessed v
 **GET** `/share/[slug]/json`
 Raw AI-ready roster export for the same public share slug. Returns the same JSON export payload used by `/api/export/roster`. Returns 404 for unknown slugs or if public export is disabled.
 
-#### Query Parameters
+#### `/api/export/roster` Query Parameters
 
 - **`scope`**: (Optional) The granularity of the export. Defaults to `full`.
   - `full`: Complete account representation.
@@ -190,9 +190,16 @@ Raw AI-ready roster export for the same public share slug. Returns the same JSON
   - `team`: Saved team for a specific element (requires `element`).
   - `element`: Compact package for one element, including roster, team, grid, and referenced items (requires `element`).
 - **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
+- **`include_unowned_characters`**: (Optional) Boolean string (`true` or `false`). Defaults to `true`. When `false`, omits unowned character registry rows from the `characters` array. Owned characters are always included.
+- **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
+- **`prompt_optimized`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, unowned character rows omit empty optional text fields, default `is_favorite: false`, and default `awakening_level: 0` while keeping owned character rows and grid/team/weapon/summon data explicit.
+
+#### `/share/[slug]/json` Query Parameters
+
+- **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
 - **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
 
-These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. The HTML public profile at `/share/[slug]` ignores them and always renders the share showcase.
+The public raw JSON route always returns the full roster export. The HTML public profile at `/share/[slug]` ignores query parameters and always renders the share showcase.
 
 **Schema Version:** `2.2.0`
 
@@ -205,7 +212,7 @@ These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. T
 - **`evokers`**: Array of 10 Evoker progression objects in canonical seed order. Boolean fields (`obtained`, `sephira_domain`) are serialized as booleans; `uncap_stage` and `nwf_weapon_stage` are integers. Deprecated aliases `domain_summon` and `providence_key_stage` are included for now. `id` and `updated_at` are intentionally omitted. This key appears after `eternals` and before `sandbox_zones`.
 - **`sandbox_zones` / `proud_quests`**: Progression trackers for Replicard Sandbox and Proud free quest clear state. These keys appear after `evokers` and before `readiness_summary`.
 - **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, a derived `overall_status`, and AI export checks generated from the exported account state.
-- **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts and the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`.
+- **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts, the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`, `prompt_optimized`, and `unowned_characters_excluded`.
 - **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case. Schema `2.2.0` also includes character ownership QoL fields across full, owned-characters, characters-by-element, and element package scopes: `level`, `awakening_type`, `awakening_level`, `emp_notes`, `ring_earring_notes`, `role_tags`, and `is_favorite`.
   - `level`, `awakening_type`, and `awakening_level`: Stored character readiness fields from the roster editor.
   - `emp_notes`, `ring_earring_notes`, and `role_tags`: User-authored planning context for EMP investment, ring/earring notes, and team-role labels. External AI agents should cite these as user notes, not verified game mechanics.
@@ -214,14 +221,16 @@ These query parameters apply to `/api/export/roster` and `/share/[slug]/json`. T
 - **`weapons` / `summons`**: Registry payload with exact copy state. By default, only owned items are exported.
   - `is_owned`: Boolean indicating possession.
   - `total_copies`: Total quantity.
+  - Weapon registry objects use `is_highlander_eligible` in snake_case. Registry timestamps are intentionally omitted.
   - Weapon `copies`: Array containing `stars`, `quantity`, `transcendence_level`, `awakening_type`, `awakening_level`, `notes`, `skill_level`, `plus_marks`, `ax_skills`, and `is_favorite`.
   - Summon `copies`: Array containing `stars`, `quantity`, `transcendence_level`, `notes`, `plus_marks`, `sub_aura_relevance`, and `is_favorite`.
   - Copy QoL fields are copy-specific readiness signals. External AI agents should treat weapon `skill_level`, weapon/summon `plus_marks`, weapon `ax_skills`, and summon `sub_aura_relevance` as inventory quality/context fields, not global registry metadata.
 - **`grids`**: Object keyed by element (for example `grids.Fire`, `grids.Water`). Lists weapons/summons grouped by slot.
-  - Grid weapon and summon slots include `stars` and `transcendence_level`; `transcendence_level` is distinct from uncap stars and ranges from 0 to 5.
+  - Grid weapon and summon slots include `slot_index`, `stars`, and `transcendence_level`; `transcendence_level` is distinct from uncap stars and ranges from 0 to 5.
   - Grid weapon slots also include a nullable string `augmentation` field containing the name of any attached Pendulums, Gauph Keys, or Transcendence Keys.
   - Grid weapon slots include `weapon_copy_id`, `key_skill_2`, and `key_skill_3`. Copy IDs bind slots to exact inventory copies when available; key fields are structured Dark Opus, Draconic, or Ultima key metadata.
   - Grid summon slots include `summon_copy_id` when the slot is bound to an exact inventory copy.
+  - Nested grid `weapon` and `summon` registry objects omit registry timestamps; nested weapons use `is_highlander_eligible`.
   - `highlander`: Object containing `enabled: boolean` (authoritative) and `reason: string | null`. Evaluates duplicate weapon names and readiness metrics **only** when `enabled` is `true`. If `enabled` is `false`, it returns a clean `{ "enabled": false }` state.
 - **`teams`**: Object keyed by element.
   - `id`: Numeric team ID.

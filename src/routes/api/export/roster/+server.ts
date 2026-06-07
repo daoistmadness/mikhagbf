@@ -41,13 +41,39 @@ export const GET: RequestHandler = async ({ platform, url, locals }) => {
   const userId = locals.user!.id;
   const includeUnowned = url.searchParams.get('include_unowned') === 'true';
   const includeCharacterDetails = url.searchParams.get('include_character_details') === 'true';
+  const promptOptimized = url.searchParams.get('prompt_optimized') === 'true';
+  const includeUnownedCharacters = url.searchParams.get('include_unowned_characters') !== 'false';
 
-  if (scope === 'full') return json(await buildRosterExport(db, userId, includeUnowned, includeCharacterDetails));
-  if (scope === 'owned-characters') return json(await buildOwnedCharactersExport(db, userId, includeCharacterDetails));
+  if (scope === 'full') {
+    return json(await buildRosterExport(db, userId, {
+      includeUnowned,
+      includeCharacterDetails,
+      promptOptimized,
+      includeUnownedCharacters
+    }));
+  }
+  if (scope === 'owned-characters') {
+    return json(await buildOwnedCharactersExport(db, userId, {
+      includeCharacterDetails,
+      promptOptimized,
+      includeUnownedCharacters
+    }));
+  }
   
   // Scopes below require element, which has been validated above
   const el = element as Element;
-  if (scope === 'characters') return json(await buildElementCharactersExport(db, userId, el, includeCharacterDetails));
+  if (scope === 'characters') {
+    return json(await buildElementCharactersExport(db, userId, el, {
+      includeCharacterDetails,
+      promptOptimized,
+      includeUnownedCharacters
+    }));
+  }
   if (scope === 'team') return json(await buildElementTeamExport(db, userId, el));
-  return json(await buildElementPackageExport(db, userId, el, includeUnowned, includeCharacterDetails));
+  return json(await buildElementPackageExport(db, userId, el, {
+    includeUnowned,
+    includeCharacterDetails,
+    promptOptimized,
+    includeUnownedCharacters
+  }));
 };
