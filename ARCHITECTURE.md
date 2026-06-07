@@ -93,7 +93,7 @@ The application focuses on being a compact source of truth for downstream agents
 - grid slots can expose exact inventory copy bindings plus structured Opus/Draconic key fields
 - team character slots expose tactical role tags for Evoker sacrifice and swap setups
 
-All user-owned export queries are scoped by the authenticated `event.locals.user.id` or identified via `publicSlug` matching (when public export is enabled) in the `/share/[slug]` route. Export schema version `2.1.0` renames misleading progression fields while retaining deprecated aliases for compatibility; profile, copy state, grids, teams, recurring tasks, and progression arrays are isolated per user.
+All user-owned export queries are scoped by the authenticated `event.locals.user.id` or identified via `publicSlug` matching (when public export is enabled) in the `/share/[slug]` route. Export schema version `2.2.0` renames misleading progression fields while retaining deprecated aliases for compatibility; profile, copy state, grids, teams, recurring tasks, and progression arrays are isolated per user.
 
 ### 3.6.1 Multi-Tenant Data Isolation
 
@@ -179,4 +179,4 @@ As of the latest sync and onboarding milestone (v0.3.0):
 - User/copy data is preserved during re-sync
 
 ---
-*Last Updated: 2026-05-18*
+*Last Updated: 2026-06-07*
