@@ -441,6 +441,8 @@ Recurring task templates are seeded automatically in-app on first load - no manu
 
 ### Deploying schema changes
 
+Follow `docs/RELEASE_CHECKLIST.md` before releasing. For production D1 migrations, back up production first, apply only intended migrations, verify columns/tables and row counts, then deploy code.
+
 ```bash
 bun run db:generate            # Generate new Drizzle migration from schema diff
 bun run db:migrate:local       # Apply locally

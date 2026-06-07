@@ -48,6 +48,6 @@ To add a new entity from the GBF Wiki (e.g., Arcarum items):
 - [ ] Code is formatted and lint-free.
 - [ ] No new dependencies added without prior discussion.
 - [ ] All schema changes include a migration file.
-- [ ] If the change depends on a new or modified migration, run `bun run db:migrate:prod` before or immediately after the Pages deploy.
+- [ ] For releases, follow `docs/RELEASE_CHECKLIST.md`. If the change depends on a production D1 migration, production D1 must be backed up, migrated, and verified before code deploy when the runbook requires the schema gate.
 - [ ] New UI elements are responsive and follow the Tailwind theme.
 - [ ] The JSON export shape has been updated if necessary.

@@ -1,0 +1,354 @@
+# Release Checklist
+
+Use this runbook for releases to `main` and production. It consolidates local verification, Cloudflare Pages deployment checks, production D1 migration gates, health checks, and smoke testing.
+
+Production URL:
+
+```text
+https://gbfroster.mikuy.my.id
+```
+
+## Core Rules
+
+- [ ] Classify the release path before running commands.
+- [ ] Do not stage unrelated files, generated state, local backups, `.tmp/`, `.agents/`, or credentials.
+- [ ] Do not change production until local verification passes.
+- [ ] For schema/D1 migration releases, do not deploy code until production D1 is backed up, migrated, and verified.
+- [ ] Stop immediately when a required local check, production backup, migration, verification, deploy, health check, or release-critical smoke check fails.
+- [ ] Do not store production tokens, PINs, D1 backups, or secrets in the repo.
+
+## 1. Classify The Release
+
+| Release path | Examples | Required production D1 gate |
+|---|---|---|
+| Docs-only | `docs/`, `specs/`, changelog, smoke checklist | No |
+| UI/runtime code | Svelte pages, components, route loads, client behavior | No, unless schema is also touched |
+| Export/API contract | `/api/export/roster`, endpoint shapes, documented API behavior | No, unless schema is also touched |
+| Backup/export | backup service, backup schema/version, restore validation, backup preview | Maybe; yes if DB schema or backup schema depends on DB columns |
+| Schema/D1 migration | `schema.ts`, `migrations/`, D1 table/column/index changes | Yes |
+
+When multiple paths apply, follow the strictest path.
+
+## 2. Preflight
+
+Run before committing, merging, deploying, or touching production.
+
+```bash
+git status --short --branch
+git log --oneline -3
+git diff --stat
+```
+
+Checklist:
+
+- [ ] Confirm the current branch and intended release commit.
+- [ ] Confirm the diff contains only intended files.
+- [ ] Confirm no local artifacts, generated state, backups, or credentials are staged.
+- [ ] Confirm required docs/specs are updated for behavior, API, schema, export, backup, deployment, or smoke-test changes.
+- [ ] Confirm the release path and verification commands below.
+
+## 3. Local Verification By Release Path
+
+### Docs-Only
+
+```bash
+git diff --check
+```
+
+Run `bun run check` too if documentation edits include syntax-sensitive examples, Svelte snippets, TypeScript snippets, or changed references that should be framework-validated.
+
+### UI/Runtime Code
+
+```bash
+bun run check
+bun run build
+bun run test
+git diff --check
+```
+
+Run targeted or full E2E when the release touches routing, authenticated flows, public pages, or browser behavior:
+
+```bash
+bun run test:e2e
+```
+
+### Export/API Contract
+
+```bash
+bun run check
+bun run test
+git diff --check
+```
+
+Also run targeted tests when relevant:
+
+```bash
+bun run test tests/export-service.test.ts
+bun run test tests/api-contracts.test.ts
+```
+
+Checklist:
+
+- [ ] Update `docs/API.md` for request/response/contract changes.
+- [ ] Update `PROJECT_CONTEXT.md` when external-agent interpretation or key contracts change.
+- [ ] Update tests proving the contract shape.
+- [ ] Manually inspect generated JSON if the export shape changes.
+
+### Backup/Export
+
+```bash
+bun run check
+bun run test tests/backup-restore.test.ts
+bun run test
+git diff --check
+```
+
+Checklist:
+
+- [ ] Update `docs/API.md` for backup/export behavior or schema version changes.
+- [ ] Update `PROJECT_CONTEXT.md` when backup/export contract summaries change.
+- [ ] Update `docs/SMOKE_TESTS.md` when production smoke expectations change.
+- [ ] Do not run destructive restore in production during routine smoke testing unless an explicit release runbook requires it and a fresh production backup exists.
+
+### Schema/D1 Migration
+
+```bash
+bun run db:generate
+bun run db:migrate:local
+bun run check
+bun run build
+bun run test
+git diff --check
+```
+
+Run E2E when practical or release-critical:
+
+```bash
+bun run test:e2e
+```
+
+Checklist:
+
+- [ ] Inspect generated migration SQL.
+- [ ] Replace unsafe D1 table rebuild SQL with explicit additive `ALTER TABLE ... ADD COLUMN ...` statements when required.
+- [ ] Confirm `migrations/` and `migrations/meta/_journal.json` are consistent.
+- [ ] Update backup schema/version and backup validation when DB columns affect backup/restore.
+- [ ] Update tests and docs in the same patch.
+
+## 4. Production D1 Migration Gate
+
+Use this section only for releases that include production D1 schema changes or production D1 repair work.
+
+### Stop Before Production If
+
+- [ ] Any local verification command failed.
+- [ ] Wrangler/Cloudflare auth is unavailable.
+- [ ] Network access to Cloudflare is unavailable.
+- [ ] The intended migration is unclear.
+- [ ] The migration includes destructive or broad table rebuild SQL that has not been explicitly approved.
+
+### Production Backup
+
+Back up production D1 before applying any production migration.
+
+Recommended backup filename format:
+
+```text
+pre-release-backup-YYYYMMDD-HHMM.sql
+```
+
+Checklist:
+
+- [ ] Confirm Cloudflare/Wrangler access works.
+- [ ] Back up production D1.
+- [ ] Store the backup privately or locally only; do not commit it.
+- [ ] Record the backup filename/path in release notes or the final report.
+
+### Apply Migration
+
+Checklist:
+
+- [ ] Apply only the intended migration file(s).
+- [ ] Do not apply unrelated pending migrations.
+- [ ] Stop immediately if migration application fails.
+- [ ] Record the migration file(s) applied.
+
+### Verify Migration
+
+Verify the production database before deploying code.
+
+Checklist:
+
+- [ ] Verify expected tables, columns, indexes, or constraints exist.
+- [ ] Verify affected existing row counts did not unexpectedly change.
+- [ ] Verify `d1_migrations` or migration journal state if needed.
+- [ ] Stop immediately if column/table/index verification or row-count verification fails.
+
+Only after backup, migration, and verification all succeed may the release continue to code merge/deploy.
+
+## 5. Merge, Push, And Deploy
+
+For normal Git-connected Cloudflare Pages releases:
+
+```bash
+git checkout main
+git pull origin main
+git merge <release-branch>
+git push origin main
+```
+
+For direct commits already on `main`:
+
+```bash
+git push origin main
+```
+
+If manual Wrangler Pages deployment is required, identify the current build output and project name before deploying. Production deploys have historically used Wrangler Pages; do not guess deployment commands during a release.
+
+Checklist:
+
+- [ ] Confirm `main` contains the intended release commit.
+- [ ] Push only after required local checks and, for schema releases, the production D1 gate succeeds.
+- [ ] Wait for Cloudflare Pages deployment success.
+- [ ] Record deployment identifier, URL, or Pages build result if available.
+- [ ] Stop if deployment fails.
+
+## 6. Production Health Checks
+
+Run after deployment succeeds.
+
+```text
+https://gbfroster.mikuy.my.id/api/health
+```
+
+Checklist:
+
+- [ ] Confirm HTTP `200`.
+- [ ] Confirm response status is `healthy`.
+- [ ] Confirm exposed schema/export/backup versions if the endpoint includes them.
+- [ ] Stop if health is unhealthy or unavailable.
+
+## 7. Anonymous Public Checks
+
+Run relevant checks after public, routing, SEO, auth boundary, or deployment changes.
+
+```text
+https://gbfroster.mikuy.my.id/sitemap.xml
+https://gbfroster.mikuy.my.id/robots.txt
+```
+
+Checklist:
+
+- [ ] `/sitemap.xml` returns `200` and XML.
+- [ ] `/robots.txt` returns `200` and plaintext rules.
+- [ ] Neither route redirects to `/login`.
+- [ ] Sitemap includes intended public URLs.
+- [ ] Sitemap excludes private app routes.
+- [ ] Sitemap excludes `/api` routes.
+- [ ] Sitemap excludes user-specific `/share/[slug]` and `/share/[slug]/json` URLs.
+- [ ] Private routes still redirect or remain protected when unauthenticated.
+
+Use `docs/SMOKE_TESTS.md` for the detailed production smoke checklist.
+
+## 8. Authenticated Production Smoke Checks
+
+Run targeted authenticated checks for the surfaces touched by the release. Use `docs/SMOKE_TESTS.md` as the source checklist.
+
+Credential safety:
+
+- [ ] Use a dedicated smoke-test account when possible.
+- [ ] Do not record production token or PIN values.
+- [ ] Do not paste credentials into commits, docs, tickets, logs, screenshots, or agent prompts.
+
+Common authenticated routes:
+
+```text
+https://gbfroster.mikuy.my.id/roster/weapons
+https://gbfroster.mikuy.my.id/roster/summons
+https://gbfroster.mikuy.my.id/roster/characters
+https://gbfroster.mikuy.my.id/export
+https://gbfroster.mikuy.my.id/backup
+```
+
+Checklist:
+
+- [ ] Login succeeds with a smoke-test account.
+- [ ] Touched authenticated pages load.
+- [ ] Touched edit flows save and persist after refresh.
+- [ ] Export schema/version and key fields match the release contract when export changed.
+- [ ] Backup schema/version, preview validation, and destructive safety copy match the release contract when backup changed.
+- [ ] Logout/private-route protection still works when auth or routing changed.
+- [ ] Stop and report if any release-critical authenticated smoke check fails.
+
+## 9. Stop Conditions
+
+Stop immediately and do not continue the release when any of these occur:
+
+- [ ] Local verification fails.
+- [ ] Unexpected unrelated files appear in the diff or staging area.
+- [ ] Cloudflare/Wrangler auth is unavailable for required production steps.
+- [ ] Production D1 backup fails.
+- [ ] Production migration fails.
+- [ ] Production column/table/index verification fails.
+- [ ] Production row-count verification shows unexpected changes.
+- [ ] Cloudflare Pages deployment fails.
+- [ ] `/api/health` is unhealthy or unavailable.
+- [ ] Anonymous public checks fail on release-critical routes.
+- [ ] Authenticated smoke checks fail on release-critical flows.
+- [ ] A production credential, backup, or secret is exposed.
+
+If a failure happens before merge/deploy, do not push `main`. If a failure happens after deploy, stop further changes and prepare rollback or fix-forward options.
+
+## 10. Rollback Notes
+
+Docs-only rollback:
+
+- Revert the docs commit or push a corrective docs patch.
+
+Code rollback:
+
+- Prefer a normal `git revert <commit>` and redeploy.
+- Do not use destructive git commands on a dirty worktree.
+
+Cloudflare Pages rollback:
+
+- Redeploy the last known-good commit or use Cloudflare Pages rollback controls if available.
+- Verify `/api/health` and relevant smoke checks after rollback.
+
+D1/schema rollback:
+
+- Do not assume schema rollback is safe.
+- Use the pre-migration production backup only with explicit approval and a tested restore plan.
+- For additive migrations, prefer forward fixes when safe.
+- Record any manual repair and verify `sqlite_master`, affected row counts, and migration journal state before redeploying.
+
+Credential exposure:
+
+- Stop using the exposed account or credential.
+- Rotate by creating a new smoke-test account or updating the relevant secret outside the repo.
+- Do not commit credentials or backup files.
+
+## 11. Final Release Report Template
+
+Use this in handoff summaries, release notes, or final agent reports.
+
+```text
+Release path:
+Branch:
+Commit:
+Local verification:
+Production D1 backup filename/path:
+Migration files applied:
+Migration verification:
+Row-count verification:
+Deploy method:
+Deployment result/id/url:
+/api/health:
+Anonymous public checks:
+Authenticated smoke checks:
+Rollback notes:
+Skipped steps and reason:
+Failures:
+```
+
+For schema/D1 releases, the production backup, migration result, column/table verification, and row-count verification fields are required. For docs-only or non-schema releases, mark them `not applicable`.
