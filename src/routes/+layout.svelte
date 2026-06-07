@@ -15,11 +15,11 @@
 
 	const navGroups = [
 		{
-			label: 'Dashboard',
+			label: 'Start',
 			links: [
-				{ href: '/', label: 'Home' },
-				{ href: '/readiness', label: 'Readiness' },
-				{ href: '/profile', label: 'Profile & Account' }
+				{ href: '/', label: 'Dashboard' },
+				{ href: '/setup', label: 'Setup' },
+				{ href: '/sync-tool', label: 'Sync' }
 			]
 		},
 		{
@@ -31,10 +31,11 @@
 			]
 		},
 		{
-			label: 'Builds',
+			label: 'Build',
 			links: [
 				{ href: '/grids', label: 'Grids' },
-				{ href: '/teams', label: 'Teams' }
+				{ href: '/teams', label: 'Teams' },
+				{ href: '/readiness', label: 'Readiness' }
 			]
 		},
 		{
@@ -42,17 +43,11 @@
 			links: [{ href: '/recurring-tasks', label: 'Tasks' }]
 		},
 		{
-			label: 'Data',
+			label: 'Output & Safety',
 			links: [
-				{ href: '/sync-tool', label: 'Sync Wiki Data' },
-				{ href: '/backup', label: 'Backup / Restore' }
-			]
-		},
-		{
-			label: 'Analysis',
-			links: [
-				{ href: '/advisor', label: 'Prompt Builder' },
-				{ href: '/export', label: 'Structured Export' }
+				{ href: '/export', label: 'Export' },
+				{ href: '/backup', label: 'Backup' },
+				{ href: '/profile', label: 'Profile' }
 			]
 		}
 	];
@@ -89,7 +84,7 @@
 		{ href: '/roster/characters', label: 'Roster' },
 		{ href: '/grids', label: 'Grids' },
 		{ href: '/recurring-tasks', label: 'Tasks' },
-		{ href: '/advisor', label: 'Prompts' }
+		{ href: '/export', label: 'Export' }
 	];
 </script>
 
@@ -97,7 +92,7 @@
 	<title>Mikhagbf | GBF Roster & Grid Manager</title>
 	<meta
 		name="description"
-		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export structured account data for external AI analysis."
 	/>
 	<link rel="canonical" href={data.canonicalUrl} />
 	<meta property="og:type" content="website" />
@@ -105,7 +100,7 @@
 	<meta property="og:title" content="Mikhagbf | GBF Roster & Grid Manager" />
 	<meta
 		property="og:description"
-		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export structured account data for external AI analysis."
 	/>
 	<meta property="og:image" content={data.ogImageUrl} />
 	<meta property="og:image:width" content="1200" />
@@ -115,7 +110,7 @@
 	<meta name="twitter:title" content="Mikhagbf | GBF Roster & Grid Manager" />
 	<meta
 		name="twitter:description"
-		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export structured account data for external AI analysis."
 	/>
 	<meta name="twitter:image" content={data.ogImageUrl} />
 	<meta name="robots" content={data.robots} />
@@ -142,7 +137,7 @@
 					</div>
 				</div>
 				<div class="navbar-end gap-2">
-					<a href="/advisor" class="btn btn-primary btn-sm min-h-10">Advisor</a>
+					<a href="/export" class="btn btn-primary btn-sm min-h-10">Export</a>
 					{#if data.user}
 						<AccountMenu />
 					{/if}
@@ -179,7 +174,7 @@
 							<p class="px-3 text-[0.6875rem] font-bold uppercase tracking-wide text-base-content/40">{group.label}</p>
 							<div class="mt-1 space-y-1">
 								{#each group.links as link (link.href)}
-									{#if group.label === 'Dashboard' && link.href === '/'}
+									{#if group.label === 'Start' && link.href === '/'}
 										<a
 											bind:this={firstNavLink}
 											href={link.href}

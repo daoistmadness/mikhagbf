@@ -185,12 +185,17 @@ test('app shell loads with stable navigation', async ({ page }) => {
 
 	await expect(page).toHaveTitle(/GBF Roster Manager|Dashboard/i);
 	await expect(page.getByRole('heading', { name: /^GBF roster manager$/i })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Setup', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Sync', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Characters', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Grids', exact: true })).toBeVisible();
 	await expect(page.locator('aside').getByRole('link', { name: 'Teams', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'Prompt Builder', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'Structured Export', exact: true })).toBeVisible();
-	await expect(page.locator('aside').getByRole('link', { name: 'Backup / Restore', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Readiness', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Export', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Backup', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
+	await expect(page.locator('aside').getByRole('link', { name: 'Prompt Builder', exact: true })).toHaveCount(0);
 });
 
 test('onboarding destinations explain the next step for a fresh account', async ({ page, request }) => {
@@ -259,7 +264,7 @@ test('dashboard onboarding checklist renders for authenticated users', async ({ 
 
 	await expect(page.getByRole('heading', { name: 'Account setup' })).toBeVisible();
 	await expect(
-		page.getByText('Follow these steps to turn a fresh account into an AI-ready GBF roster.', { exact: true })
+		page.getByText('Follow these steps to turn a fresh account into a useful GBF planning workspace.', { exact: true })
 	).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Go to Sync Tool' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Export roster' })).toBeVisible();
