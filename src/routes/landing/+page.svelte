@@ -93,14 +93,14 @@
 	<meta property="og:title" content="Mikhagbf | GBF Roster & Grid Manager" />
 	<meta
 		property="og:description"
-		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for external AI analysis."
 	/>
 	<meta property="og:url" content={data.canonicalUrl} />
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content="Mikhagbf | GBF Roster & Grid Manager" />
 	<meta
 		name="twitter:description"
-		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for AI advisor analysis."
+		content="Track your Granblue Fantasy roster, build weapon grids, manage teams, and export your account state for external AI analysis."
 	/>
 	<meta name="robots" content="index, follow" />
 </svelte:head>

@@ -565,7 +565,7 @@
 	<title>Export | Mikhagbf</title>
 	<meta
 		name="description"
-		content="Export your roster JSON for AI advisor analysis."
+		content="Export your roster JSON for external AI analysis."
 	/>
 </svelte:head>
 
@@ -948,7 +948,7 @@
 					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<div class="min-w-0">
 							<h2 class="card-title text-lg font-bold">Prompt Template Builder</h2>
-							<p class="text-xs text-base-content/70">Inject your roster payload directly into a specialized advisor template.</p>
+							<p class="text-xs text-base-content/70">Inject your roster payload directly into a specialized prompt template.</p>
 						</div>
 						{#if exportJson}
 							<div class="flex flex-col items-start gap-2 sm:items-end">

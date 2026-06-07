@@ -36,8 +36,8 @@ const PRIMARY_ROUTES = [
 	},
 	{
 		path: '/advisor',
-		heading: /External AI prompt builder/i,
-		stableText: '1. Select Tactical Template'
+		heading: /Structured roster export/i,
+		stableText: 'Generate and download JSON'
 	},
 	{
 		path: '/export',

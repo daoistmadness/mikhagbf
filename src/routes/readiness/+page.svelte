@@ -190,12 +190,12 @@
 				</div>
 				<div class="rounded-lg border border-base-200 bg-base-200/20 p-3 flex flex-col justify-between hover:border-primary/40 transition-colors">
 					<div>
-						<p class="font-bold text-xs uppercase tracking-wider text-base-content/40 mb-1">4. AI Advisor Export</p>
+						<p class="font-bold text-xs uppercase tracking-wider text-base-content/40 mb-1">4. External AI Export</p>
 						<p class="text-xs text-base-content/70 leading-relaxed">
 							Choose scoped exports (like element packages) to stay within LLM context limits.
 						</p>
 					</div>
-					<a href="/export" class="text-xs text-primary font-bold hover:underline block mt-2">Advisor Export &rarr;</a>
+					<a href="/export" class="text-xs text-primary font-bold hover:underline block mt-2">External AI Export &rarr;</a>
 				</div>
 			</div>
 		</div>

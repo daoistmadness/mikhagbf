@@ -44,4 +44,11 @@ test.describe('Auth Navigation and Redirects', () => {
 		await page.goto('/profile');
 		await expect(page).toHaveURL(/\/login/);
 	});
+
+	test('/advisor redirects authenticated users to /export', async ({ page, request }) => {
+		await createAndAuthenticateAccount(request, page.context());
+
+		await page.goto('/advisor');
+		await expect(page).toHaveURL(/\/export$/);
+	});
 });
