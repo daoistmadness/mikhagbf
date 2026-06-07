@@ -42,12 +42,12 @@
 	let statusTimer = $state<ReturnType<typeof setTimeout> | null>(null);
 
 	const quickActions = [
-		{ href: '/sync-tool', label: 'Sync', description: 'Refresh the catalog and local registry.' },
-		{ href: '/advisor', label: 'AI Advisor', description: 'Get tailored roster advice from AI.' },
-		{ href: '/grids', label: 'New Grid', description: 'Open or create a grid by element.' },
-		{ href: '/roster/characters', label: 'Manage Roster', description: 'Update owned units and notes.' },
-		{ href: '/recurring-tasks', label: 'Recurring Tasks', description: 'Track daily, weekly, and monthly chores.' },
-		{ href: '/export', label: 'AI-ready Export', description: 'Build an AI-ready roster payload.' }
+		{ href: '/sync-tool', label: 'Sync registry', description: 'Import GBF Wiki character, weapon, and summon catalog data.' },
+		{ href: '/roster/characters', label: 'Manage roster', description: 'Mark owned characters and add role or readiness notes.' },
+		{ href: '/roster/weapons', label: 'Add copy state', description: 'Record weapon and summon copies before building grids.' },
+		{ href: '/grids', label: 'Build grids', description: 'Create element grids from your real roster and copy state.' },
+		{ href: '/export', label: 'Export for analysis', description: 'Build structured roster JSON for external AI review.' },
+		{ href: '/backup', label: 'Backup data', description: 'Save a database backup before destructive changes.' }
 	];
 
 	function setStatus(next: typeof status, message = '') {
@@ -102,7 +102,7 @@
 			},
 			{
 				label: 'Token + PIN saved',
-				description: 'Login credentials are already set after authentication.',
+				description: 'Keep your one-time recovery token stored safely with your PIN. The app cannot recover a lost token.',
 				complete: true,
 				href: '/profile',
 				action: 'Review profile'
@@ -116,14 +116,14 @@
 			},
 			{
 				label: 'Mark owned characters',
-				description: 'Mark the characters you actually own so exports stay accurate.',
+				description: 'Mark owned characters and add level, awakening, role, or note context where useful.',
 				complete: ownedCharacters,
 				href: '/roster/characters',
 				action: 'Manage roster'
 			},
 			{
 				label: 'Add weapon/summon copies',
-				description: 'Record weapon and summon copy states before building grids.',
+				description: 'Record copy counts, plus marks, skill levels, AX skills, and summon utility before building grids.',
 				complete: ownedCopies,
 				href: '/roster/weapons',
 				secondaryHref: '/roster/summons',
@@ -146,12 +146,21 @@
 			},
 			{
 				label: 'Export or share roster',
-				description: 'Generate an AI-ready export or manage your public share link.',
+				description: 'Generate structured JSON for external AI analysis or manage your public share link.',
 				complete: false,
 				href: '/export',
 				secondaryHref: '/profile',
 				action: 'Export roster',
 				secondaryAction: 'Share roster'
+			},
+			{
+				label: 'Back up before destructive changes',
+				description: 'Download a backup before restore, setup reset, starter account creation, or major manual edits.',
+				complete: false,
+				href: '/backup',
+				secondaryHref: '/setup',
+				action: 'Open backup',
+				secondaryAction: 'Setup utilities'
 			}
 		];
 	});
@@ -202,14 +211,14 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<p class="text-sm font-semibold uppercase tracking-wide text-primary">Dashboard</p>
 			{#if readinessReady}
-				<span class="badge badge-success badge-sm">AI export ready</span>
+				<span class="badge badge-success badge-sm">Export ready</span>
 			{:else}
 				<span class="badge badge-warning badge-sm">Review setup gaps</span>
 			{/if}
 		</div>
 		<h1 class="text-3xl font-bold text-base-content sm:text-4xl">GBF roster manager</h1>
 		<p class="max-w-3xl text-base-content/70">
-			Track account state, build grids and teams, and generate scoped AI exports without leaving the app. The dashboard surfaces the current shape of your account instead of instructions.
+			Track account state, follow the next setup step, build grids and teams, and generate structured exports for external AI analysis.
 		</p>
 	</section>
 
@@ -220,7 +229,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div>
 					<h2 class="card-title text-lg">Account setup</h2>
-					<p class="text-sm text-base-content/60">Follow these steps to turn a fresh account into an AI-ready GBF roster.</p>
+					<p class="text-sm text-base-content/60">Follow these steps to turn a fresh account into a useful GBF planning workspace.</p>
 				</div>
 				<span class="badge badge-primary badge-sm">{onboardingCompleteCount}/{onboardingSteps.length} complete</span>
 			</div>
@@ -272,20 +281,21 @@
 				<div class="space-y-2">
 					<h2 class="card-title text-3xl font-bold justify-center">Welcome to GBF Roster Manager</h2>
 					<p class="text-base-content/70 text-lg">
-						Your account is currently empty. Get started by syncing the latest character and weapon data from the wiki, or restore a previous backup.
+						Your account is currently empty. Start by syncing GBF Wiki registry data, restore a previous backup, or intentionally create the Rank 120 Wind Omega starter account from Setup.
 					</p>
 				</div>
 
 				<div class="flex flex-col sm:flex-row gap-3 w-full justify-center pt-4">
 					<a href="/sync-tool" class="btn btn-primary btn-lg px-8">Sync Catalog from Wiki</a>
 					<a href="/backup" class="btn btn-outline btn-lg px-8">Upload Backup JSON</a>
+					<a href="/setup" class="btn btn-outline btn-lg px-8">Use Starter Setup</a>
 				</div>
 
 				<div class="divider">OR</div>
 
 				<div class="flex flex-col items-center gap-2">
-					<p class="text-sm text-base-content/50">Starting from scratch?</p>
-					<a href="/setup" class="btn btn-ghost btn-sm">Reset Account Setup</a>
+					<p class="text-sm text-base-content/50">Setup utilities are destructive and account-scoped. Export a backup first if you have data to keep.</p>
+					<a href="/backup" class="btn btn-ghost btn-sm">Download a backup first</a>
 				</div>
 			</div>
 		</section>
@@ -376,8 +386,8 @@
 						{:else}
 							<div class="rounded-lg border border-dashed border-base-300 bg-base-200/20 px-4 py-5 text-sm text-base-content/70">
 								<p class="font-semibold text-base-content">No setup blockers found.</p>
-								<p class="mt-1">Generate an AI-ready export when you need advice.</p>
-								<a href="/advisor" class="btn btn-primary btn-sm mt-3 min-h-10">AI Advisor</a>
+								<p class="mt-1">Generate a structured export when you want to review the account in an external AI tool.</p>
+								<a href="/export" class="btn btn-primary btn-sm mt-3 min-h-10">Open Export</a>
 							</div>
 						{/each}
 					</div>
