@@ -15,6 +15,10 @@ All notable changes to this project will be documented in this file.
 - **Search Engine Configuration**: Configured `robots.txt` to allow `/gbf` crawling and updated `sitemap.xml` to list all five public resources.
 - **Landing Navigation**: Integrated crawlable navigation links to `/gbf` in the `/landing` footer.
 
+### Changed
+
+- **Advisor Route Positioning Cleanup**: Converted the legacy `/advisor` route into a server-side redirect to `/export` to preserve user bookmarks. Replaced the advisor page component with a minimal template, and updated meta descriptions and links across the landing, export, and readiness pages to refer to "external AI analysis" instead of "AI advisor". Updated Playwright smoke test coverage to verify the redirect behavior.
+
 ### Internal
 
 - Renamed misleading Eternal/Evoker progression columns with safe D1 column-renames, expanded weapon/summon series classifications, bumped roster export schema to `2.1.0`, bumped backup schema to `8`, and retained deprecated API/export/backup aliases for compatibility.
