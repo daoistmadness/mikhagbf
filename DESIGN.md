@@ -447,6 +447,37 @@ Export UI should make scope and payload meaning explicit:
 
 Show payload stats after generation when available. Clarify that this export is for external AI agents, not in-app AI chat.
 
+#### Export Prompt UI Patterns
+
+**Export actions row**: "Generate Export JSON" and "Download JSON" — grouped inline on
+desktop, stacked full-width on mobile.
+
+**Prompt actions row**: "Generate Prompt", "Copy Prompt", "Download Prompt" — same grouping rule.
+
+**Prompt detail selector**: Rendered as a `select select-bordered` or segmented radio group
+above the generate action. Options: Full detail / Compact / Fast names only / Characters only.
+
+**Stale prompt warning**: When export options or scope change after a prompt is generated,
+show an `alert alert-warning` inline above the prompt output:
+> "Prompt may be stale — regenerate to reflect current options."
+
+**Large prompt warning**: When estimated prompt character count exceeds a reasonable threshold,
+show an `alert alert-warning`:
+> "This prompt is large. Consider Compact or Fast names only mode to reduce token usage."
+
+**Limitation warning**: For Compact, Fast names only, and Characters only modes, show an
+`alert alert-info` below the detail selector explaining which data is omitted.
+
+#### Readiness Panel Statuses
+
+| Status | daisyUI treatment | Notes |
+|---|---|---|
+| Good | `alert alert-success` or `badge badge-success` | All checks passed |
+| Limited | `alert alert-warning` | Partial data, non-blocking |
+| Not ready | `alert alert-error` | Missing critical data; non-blocking unless action is destructive |
+
+Fix links within readiness panels use `btn btn-sm btn-ghost` or inline text links — not `btn-error`.
+
 ### Backup and Restore
 
 Backup/restore is a high-risk surface.
@@ -558,6 +589,24 @@ Design implications:
 - Buttons and form controls should remain comfortably tappable, with `min-h-11` preferred for shared mobile navigation and high-frequency selectors.
 - Icon-only controls require accessible labels.
 - Slot cards should not rely on tiny click targets.
+
+### Mobile Action Group Pattern
+
+Action groups appear across Export, Grids, Backup, and roster filter surfaces.
+
+- **Mobile** (`< 768px`): Stack action buttons `w-full` in a `flex flex-col gap-2` container.
+- **Tablet/Desktop** (`>= 768px`): Render as a horizontal `flex flex-wrap gap-2` row.
+
+Preferred structure:
+
+```svelte
+<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+  <button class="btn btn-primary w-full sm:w-auto">Primary Action</button>
+  <button class="btn btn-secondary w-full sm:w-auto">Secondary Action</button>
+</div>
+```
+
+Apply this pattern consistently across all surfaces — do not build one-off stacking logic per page.
 
 ## Accessibility
 

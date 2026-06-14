@@ -37,7 +37,8 @@ implementing any new feature.
 
 ## Constraints
 - [ ] locals.user.id for all user-scoped queries — never request body
-- [ ] Update PROJECT_CONTEXT.md and DESIGN.md after every feature
+- [ ] Perform documentation impact check after every feature; update only the docs
+      affected by the change (see Documentation Maintenance Rule in PROJECT_CONTEXT.md)
 - [ ] Never change test skip baseline without explicit instruction
 - [ ] migrations/ is authoritative; inspect drizzle/ output before applying
 - [ ] Use rem units for font sizes — no hardcoded px typography values
@@ -254,6 +255,71 @@ git diff --check
 
 ---
 
+## Skill: UI / Mobile Change
+
+Use when editing Svelte pages or components, applying daisyUI classes, implementing
+responsive/mobile layouts, or making accessibility improvements.
+
+### Checklist
+
+- [ ] SSR preserved — no `onMount` fetch for required initial content
+- [ ] Use daisyUI semantic classes (`btn`, `badge`, `alert`, `card`, `input`, etc.)
+- [ ] No hardcoded Tailwind color utilities (`bg-red-500`, `text-slate-700`, etc.)
+- [ ] No hardcoded `px` font-size values — use `rem` or Tailwind `text-*` scale
+- [ ] Mobile (`< 768px`): single-column layouts, stacked full-width action groups
+- [ ] Tables wrapped in overflow-safe containers on mobile
+- [ ] Tap targets comfortable (`min-h-11` for high-frequency controls)
+- [ ] Icon-only buttons have accessible names (`aria-label` or `title`)
+- [ ] Both `fantasy` and `night` themes remain readable
+- [ ] Headings use correct hierarchy on the page
+- [ ] Update `docs/UI_ENGINEERING_GUIDELINES.md` if a new pattern is established
+
+### Verification
+
+```bash
+bun run check
+bun run build
+git diff --check
+```
+
+Run `bun run test:e2e` when UI behavior or interaction flows change.
+
+---
+
+## Skill: Export Prompt Workflow
+
+Use when editing the prompt builder, prompt detail levels, readiness warnings,
+generate/copy/download prompt actions, or Export page client UX.
+
+### Checklist
+
+- [ ] `/api/export/roster` contract is **not** changed (prompt is a client-side transform)
+- [ ] Generated prompt content equals downloaded prompt content — no divergence
+- [ ] Stale-prompt state is marked whenever export options, scope, or detail level change
+- [ ] Compact / Fast names only / Characters only modes include limitation warnings
+- [ ] Large prompt size triggers a visible size warning
+- [ ] Generated prompts are not stored, persisted, or logged server-side
+- [ ] `src/lib/prompt-builder.ts` remains a pure TypeScript module (no Svelte imports)
+- [ ] Update `tests/prompt-builder.test.ts` for behavior changes
+
+### Test file map
+
+| Change | Test file |
+|---|---|
+| Prompt builder logic | `tests/prompt-builder.test.ts` |
+| Export page UI smoke | `tests/smoke.playwright.ts` |
+| Export API contract | `tests/export-service.test.ts` |
+
+### Verification
+
+```bash
+bun run check
+bun run test
+git diff --check
+```
+
+---
+
 ## Quick Reference — Verification by Change Type
 
 | Change type | Commands |
@@ -264,3 +330,5 @@ git diff --check
 | New endpoint | `bun run check` · `bun run test` |
 | Backup version bump | `bun run test tests/backup-restore.test.ts` · `bun run test` |
 | Full behavior change | `bun run check` · `bun run build` · `bun run test` · `bun run test:e2e` |
+| UI / mobile change   | `bun run check` · `bun run build` · `bun run test:e2e` (if flow changes)  |
+| Prompt workflow      | `bun run check` · `bun run test` (prompt-builder.test.ts)                 |

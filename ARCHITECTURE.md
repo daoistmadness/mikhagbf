@@ -171,6 +171,20 @@ The `/gbf` route hosts a public, unauthenticated SEO-optimized planning resource
 
 AI system prompt assembly is handled by `src/lib/prompt-builder.ts`, a pure TypeScript module (no Svelte imports) that produces structured system prompts for external AI advisors. It supports four intents (`build-fa-team`, `review-grid`, `account-audit`, `next-upgrades`), five provider targets (`openai`, `gemini`, `claude`, `grok`, `universal`), and options for `promptOptimized` and `includeUnownedCharacters` modes. The module is unit-tested in `tests/prompt-builder.test.ts`.
 
+**Architecture note — client-side prompt modes are not export contract changes.**
+`/api/export/roster` remains the canonical server-side export contract. The Export page applies client-side reductions to the fetched payload to produce AI prompts at four detail levels:
+
+| Mode | Description |
+|---|---|
+| Full detail | No reduction — preserves the full export payload |
+| Compact | Omits low-value fields to reduce prompt token count |
+| Fast names only | Names/elements only; omits readiness and copy data |
+| Characters only | Character roster only; omits grids, teams, and tasks |
+
+Compact, Fast names only, and Characters only modes are prompt UX conveniences. They do **not** change the `/api/export/roster` response shape. Full detail mode preserves existing export behavior.
+
+**No private prompt persistence.** Generated prompts may contain private roster and account state. They are assembled client-side for user-initiated actions (copy/download) and are never stored, cached, or logged server-side.
+
 Feature development follows a spec-driven workflow: new features are specced under `specs/` and confirmed before implementation. `specs/README.md` documents the workflow. Agent sub-skills are in `skills/`.
 
 ## 4. Current Verified Baseline
@@ -181,8 +195,8 @@ As of the latest sync and onboarding milestone (v0.3.0):
 - Characters: 656 registry rows
 - Weapons: 2,087 unique registry rows
 - Summons: 314 unique registry rows
-- Default AI export size: about 90 KB
-- Full registry export size: about 415 KB
+- Default AI export size: ~90 KB (historical estimate; varies with roster size and `format` option)
+- Full registry export size: ~415 KB (historical estimate; `format=compact` reduces grid payload size)
 - Default export filters unowned weapons and summons
 - `?include_unowned=true` includes the full weapon/summon registry
 - Registry imports use SQL-level upsert

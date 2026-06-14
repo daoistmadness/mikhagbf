@@ -163,3 +163,92 @@ Stop and ask before proceeding when:
 - Tests fail in a way that appears unrelated to the change.
 - A requested behavior conflicts with existing docs or contracts.
 - A database migration or public API change is needed but not explicitly requested.
+
+## Task Classification
+
+Before editing any files, classify the task as one of:
+
+- UI/mobile/accessibility change
+- Export/prompt behavior change
+- API/server route change
+- Schema/migration change
+- Auth/session/security change
+- Backup/restore change
+- Documentation-only change
+- Test-only change
+
+Load the matching skill or doc before editing. If a task spans multiple categories, follow the strictest workflow among them.
+
+## Export and Prompt Workflow Rules
+
+- Preserve `/api/export/roster` JSON shape unless a contract change is explicitly approved.
+- Prompt UI changes should prefer client-side transformation unless backend export changes are required.
+- Full detail prompt mode must preserve existing behavior.
+- Compact, fast names-only, and characters-only prompt modes must include limitation warnings when readiness/copy data is omitted.
+- Downloaded prompt content must exactly match the generated prompt shown to the user.
+- Changing prompt inputs, detail level, question, scope, or export options must mark generated prompt output as stale.
+- Do not cache, persist, or log generated private roster/export prompts.
+
+## Mobile and UI Rules
+
+- Treat `< 768px` as mobile.
+- Use single-column layouts on mobile unless comparison requires horizontal scrolling.
+- Action groups should stack full-width on mobile.
+- Avoid accidental page-level horizontal overflow.
+- Tables must use safe overflow wrappers or mobile card/list alternatives.
+- Tap targets for primary controls should be comfortable on touch devices.
+- Icon-only buttons must have accessible names.
+- Use daisyUI semantic classes and theme-safe Tailwind utilities.
+- Do not add hardcoded color utilities or px font-size typography.
+
+## Git Hygiene
+
+- Do not commit unless explicitly asked.
+- When committing, stage only files related to the approved task.
+- Do not include generated artifacts, reports, local state, or unrelated formatting changes.
+- Use concise conventional commit messages when possible:
+  - `feat: ...`
+  - `fix: ...`
+  - `docs: ...`
+  - `test: ...`
+  - `refactor: ...`
+- Before committing, run `git diff --check`.
+
+## Required Final Report Format
+
+For implementation tasks, end your response with:
+
+### Files Changed
+
+### Summary
+
+### Behavior Changes
+
+### Tests Added or Updated
+
+### Documentation Impact
+
+### Verification Results
+
+### Remaining Gaps
+
+Do not claim a verification command passed unless it actually ran. If a command was skipped, unavailable, or failed for unrelated reasons, say so explicitly.
+
+## Tooling Failure Policy
+
+- If optional MCP tooling is unavailable, continue with local repo verification when possible.
+- Clearly report optional tool failures separately from required verification failures.
+- Do not treat optional remote tool failure as implementation failure if local checks pass.
+- Do not claim MCP-based fixes were applied unless the tool actually completed.
+
+## Spec Lifecycle
+
+For new features or behavior changes:
+
+1. Create or update a spec under `specs/`.
+2. Stop and ask for confirmation.
+3. Do not edit source files until confirmed.
+4. After implementation, update the spec if behavior changed during implementation.
+5. Commit specs separately only when asked.
+
+Small documentation-only fixes and narrow bug fixes may skip a new spec only when the user explicitly asks for direct implementation.

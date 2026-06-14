@@ -23,6 +23,17 @@ Before making any changes, run the following prompt to gather full project conte
 
 Once context is confirmed, proceed with the task.
 
+### Follow-up session (already contextual)
+
+If you are continuing work in an already-established session and already have
+`PROJECT_CONTEXT.md`, `SKILL.md`, and `schema.ts` in context, use this lighter prompt instead:
+
+> I'm continuing work on mikhagbf. Before we proceed:
+> 1. Confirm you have PROJECT_CONTEXT.md, SKILL.md, and schema.ts in context.
+> 2. Summarize the task I'm about to describe in one sentence.
+> 3. Classify it using the Task Classification in AGENTS.md and name the skill to load.
+> 4. Stop and wait for instructions.
+
 ## Project Summary
 
 Mikhagbf Roster Manager is a SvelteKit app for managing Granblue Fantasy account state: rosters, weapons, summons, grids, teams, recurring tasks, database backups, and AI-ready roster exports.
@@ -342,6 +353,34 @@ Exported grid Highlander state must be clean when disabled:
 
 When Highlander is enabled, duplicate/readiness data is derived from basic and extra weapon slots only.
 
+### Export Page — AI Prompt UX (client-side)
+
+The Export page provides a client-side prompt builder layered on top of `/api/export/roster`.
+This is **not** a change to the API contract — it is a presentation layer only.
+
+**Export actions**:
+- **Generate Export JSON** — fetches `/api/export/roster` with chosen scope/options and displays the raw JSON payload with stats.
+- **Download JSON** — saves the last generated export JSON to a `.json` file.
+
+**Prompt actions** (built client-side from the export JSON via `src/lib/prompt-builder.ts`):
+- **Generate Prompt** — assembles a system prompt from the export payload. Marked stale if any export option or scope changes after generation.
+- **Copy Prompt** — copies the generated prompt to clipboard.
+- **Download Prompt** — saves the prompt as a `.txt` file. Content must exactly match what is shown in the UI.
+
+**Prompt detail levels**:
+
+| Level | Description | Limitation warning |
+|---|---|---|
+| Full detail | Preserves full export; no data omission | None |
+| Compact | Omits rarely-used fields to reduce token size | Shown |
+| Fast names only | Character/weapon/summon names only | Shown — readiness/copy data omitted |
+| Characters only | Character roster only | Shown — grid/team/task data omitted |
+
+Rules:
+- Compact, Fast names only, and Characters only modes **must** show a limitation warning.
+- Downloaded prompt must exactly match the generated prompt displayed in the UI.
+- Generated prompts are not cached, persisted, or logged server-side.
+
 ### Sync Imports
 
 ```text
@@ -393,8 +432,8 @@ Current automated coverage includes:
 
 Live HTTP Bun tests may be opt-in with `BASE_URL`, while core API contract coverage runs against an isolated in-memory SQLite/Drizzle test database.
 
-Test skip counts:
-- `bun run test`: 16 skipped (live HTTP tests that require a running server)
+Test counts (confirmed current baseline):
+- `bun run test`: 215 pass, 16 skipped (live HTTP tests that require a running server)
 - `bun run test:e2e`: 2 skipped (auth-dependent Playwright flows)
 
 Docs-only changes normally require only:
@@ -410,7 +449,7 @@ git diff --check
 
 - Bun (package manager and script runner)
 - Wrangler CLI (bundled via devDependencies, no global install needed)
-- Node.js >=18 (required by Wrangler internals)
+- Node.js 20.19+ or 22.12+ (required by Vite 8 / Wrangler toolchain — matches Tech Stack above)
 
 ### Environment
 
@@ -465,7 +504,7 @@ bun run db:migrate:prod        # Apply to production D1 (destructive - confirm f
 
 ## Documentation Maintenance Rule
 
-Every code change must include a documentation impact check. If behavior changes, update the relevant docs in the same patch.
+Every code change must include a **documentation impact check**. Update only the docs that are genuinely affected by the behavior change. If no docs need updating, the final response must explicitly say: `Documentation impact: no doc changes required`.
 
 - If API request or response shapes change, update `docs/API.md`.
 - If architecture, storage, sync, export, or deployment behavior changes, update `ARCHITECTURE.md`.
