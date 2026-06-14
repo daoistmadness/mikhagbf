@@ -42,7 +42,7 @@
 	];
 
 	let lastExport: string | null = null;
-	let downloading = false;
+	let generating = false;
 	let downloadError: string | null = null;
 	let exportScope: ExportScope = 'full';
 	let exportElement: ExportElement = 'Fire';
@@ -59,8 +59,13 @@
 	let promptQuestion = '';
 	let copiedPrompt = false;
 	let promptCopyTimeout: ReturnType<typeof setTimeout>;
-	let previousExportParams = '';
 	let exportParamSignature = '';
+	let generatedExportSignature = '';
+	let exportGenerationError: string | null = null;
+	let generatedPrompt: string | null = null;
+	let generatedPromptSignature = '';
+	let promptGenerationError: string | null = null;
+	let promptDownloadError: string | null = null;
 
 	$: selectedScope = exportScopes.find((scope) => scope.value === exportScope) ?? exportScopes[0];
 	$: isElementSpecificIntent = promptIntent === 'build-fa-team' || promptIntent === 'improve-team' || promptIntent === 'review-grid' || promptIntent === 'next-upgrades';
@@ -69,74 +74,105 @@
 	$: scopeLabel = getScopeLabel(exportScope, exportElement);
 	$: exportWarning = getExportWarning(exportScope);
 	$: exportParamSignature = JSON.stringify({ exportScope, exportElement, includeUnowned, includeCharacterDetails, promptOptimized, excludeUnownedCharacters });
-
-	$: {
-		if (exportParamSignature !== previousExportParams) {
-			previousExportParams = exportParamSignature;
-			exportJson = null;
-		}
-	}
+	$: generatedExportIsStale = Boolean(exportJson) && generatedExportSignature !== exportParamSignature;
+	$: generatedExportHint = generatedExportIsStale
+		? 'Options changed. Generate again before downloading the latest export.'
+		: '';
+	$: promptParamSignature = JSON.stringify({
+		exportParamSignature,
+		promptIntent,
+		promptModel,
+		promptQuestion: promptQuestion.trim()
+	});
+	$: generatedPromptIsStale = Boolean(generatedPrompt) && generatedPromptSignature !== promptParamSignature;
+	$: generatedPromptHint = generatedPromptIsStale
+		? 'Prompt options changed. Generate again before copying or downloading the latest prompt.'
+		: '';
+	$: promptReadinessWarnings = buildPromptReadinessWarnings();
+	$: promptPreviewValue = generatedPrompt ?? builtPromptPreview;
+	$: generatedPromptSizeKb = generatedPrompt ? (generatedPrompt.length / 1024).toFixed(1) : '';
 
 	let showPreview = false;
 	let exportJson: string | null = null;
 	let loadingPreview = false;
 	let previewError: string | null = null;
+	let payloadStats: {
+		type: string;
+		schema: string;
+		time: string;
+		sizeKb: string;
+		charCount: number;
+		ownedCharCount: number;
+		weaponsCount: number;
+		summonsCount: number;
+		hasTeam: boolean;
+		hasGrid: boolean;
+		totalOwnedWeapons: number;
+		allCharactersLevelZero: boolean;
+		defaultMcClassConfigured: boolean;
+		promptOptimized: boolean;
+		userRank: number;
+		unownedCharactersExcluded: boolean;
+	} | null = null;
 
-	$: parsedPayload = exportJson ? (() => {
+	function readPayloadStats(json: string) {
+		const payload = (() => {
+			try {
+				return JSON.parse(json);
+			} catch {
+				return null;
+			}
+		})();
+
+		payloadStats = payload ? {
+			type: payload.meta?.export_type || '',
+			schema: payload.meta?.schema_version || '2.2.0',
+			time: payload.meta?.generated_at ? new Date(payload.meta.generated_at).toLocaleString() : '',
+			sizeKb: (json.length / 1024).toFixed(1),
+			charCount: payload.summary?.payload_stats?.characters ??
+				payload.summary?.total_owned_characters ??
+				payload.summary?.total_characters ??
+				(payload.characters ? (Array.isArray(payload.characters) ? payload.characters.length : Object.values(payload.characters).flat().length) : 0),
+			ownedCharCount: payload.summary?.payload_stats?.owned_characters ??
+				payload.summary?.total_owned_characters ??
+				payload.summary?.owned_characters ?? 0,
+			weaponsCount: payload.summary?.payload_stats?.weapons_exported ??
+				payload.referenced_weapons?.length ?? 0,
+			summonsCount: payload.summary?.payload_stats?.summons_exported ??
+				payload.referenced_summons?.length ?? 0,
+			hasTeam: Boolean(payload.team || payload.teams),
+			hasGrid: Boolean(payload.grid || payload.grids),
+			totalOwnedWeapons: payload.summary?.payload_stats?.total_owned_weapons ?? 0,
+			allCharactersLevelZero: payload.summary?.payload_stats?.all_characters_level_zero ?? false,
+			defaultMcClassConfigured: payload.summary?.payload_stats?.default_mc_class_configured ?? false,
+			promptOptimized: payload.summary?.payload_stats?.prompt_optimized ?? false,
+			userRank: payload.profile?.rank ?? 0,
+			unownedCharactersExcluded: payload.summary?.payload_stats?.unowned_characters_excluded ?? false
+		} : null;
+	}
+
+	function formatJsonForPreview(json: string) {
 		try {
-			return JSON.parse(exportJson);
+			return JSON.stringify(JSON.parse(json), null, 2);
 		} catch {
-			return null;
+			return json;
 		}
-	})() : null;
-
-	$: payloadStats = parsedPayload ? {
-		type: parsedPayload.meta?.export_type || '',
-		schema: parsedPayload.meta?.schema_version || '2.2.0',
-		time: parsedPayload.meta?.generated_at ? new Date(parsedPayload.meta.generated_at).toLocaleString() : '',
-		sizeKb: exportJson ? (exportJson.length / 1024).toFixed(1) : '0.0',
-		charCount: parsedPayload.summary?.payload_stats?.characters ??
-			parsedPayload.summary?.total_owned_characters ??
-			parsedPayload.summary?.total_characters ??
-			(parsedPayload.characters ? (Array.isArray(parsedPayload.characters) ? parsedPayload.characters.length : Object.values(parsedPayload.characters).flat().length) : 0),
-		ownedCharCount: parsedPayload.summary?.payload_stats?.owned_characters ??
-			parsedPayload.summary?.total_owned_characters ??
-			parsedPayload.summary?.owned_characters ?? 0,
-		weaponsCount: parsedPayload.summary?.payload_stats?.weapons_exported ??
-			parsedPayload.referenced_weapons?.length ?? 0,
-		summonsCount: parsedPayload.summary?.payload_stats?.summons_exported ??
-			parsedPayload.referenced_summons?.length ?? 0,
-		hasTeam: Boolean(parsedPayload.team || parsedPayload.teams),
-		hasGrid: Boolean(parsedPayload.grid || parsedPayload.grids),
-		totalOwnedWeapons: parsedPayload.summary?.payload_stats?.total_owned_weapons ?? 0,
-		allCharactersLevelZero: parsedPayload.summary?.payload_stats?.all_characters_level_zero ?? false,
-		defaultMcClassConfigured: parsedPayload.summary?.payload_stats?.default_mc_class_configured ?? false,
-		promptOptimized: parsedPayload.summary?.payload_stats?.prompt_optimized ?? false,
-		userRank: parsedPayload.profile?.rank ?? 0,
-		unownedCharactersExcluded: parsedPayload.summary?.payload_stats?.unowned_characters_excluded ?? false
-	} : null;
+	}
 
 	$: questionPlaceholder = getQuestionPlaceholder(promptIntent, selectedElementLabel, shouldShowElementSelector);
 	$: promptWarnings = getPromptWarnings(promptIntent, exportScope, selectedElementLabel);
 	$: selectedPromptModel = promptModels.find((model) => model.value === promptModel) ?? promptModels[0];
-	$: builtPrompt = exportJson ? buildFullPrompt(exportJson, {
-		model: promptModel,
-		intent: promptIntent,
-		scope: scopeLabel,
-		element: selectedElementLabel,
-		userQuestion: promptQuestion,
-		promptOptimized,
-		includeUnownedCharacters: !excludeUnownedCharacters
-	}) : '';
-	$: builtPromptPreview = exportJson ? buildFullPrompt(`// [... Roster JSON Payload: ${payloadStats?.sizeKb || '0'} KB - Click "Copy prompt" to copy full text ...]`, {
-		model: promptModel,
-		intent: promptIntent,
-		scope: scopeLabel,
-		element: selectedElementLabel,
-		userQuestion: promptQuestion,
-		promptOptimized,
-		includeUnownedCharacters: !excludeUnownedCharacters
-	}) : '';
+	$: builtPromptPreview = exportJson
+		? [
+				`Model target: ${selectedPromptModel.label}`,
+				`Intent: ${promptIntents.find((intent) => intent.value === promptIntent)?.label ?? promptIntent}`,
+				`Scope: ${scopeLabel}`,
+				selectedElementLabel ? `Element: ${selectedElementLabel}` : '',
+				`Payload: ${payloadStats?.sizeKb || '0'} KB JSON export`,
+				promptQuestion.trim() ? `Question: ${promptQuestion.trim()}` : `Question: ${questionPlaceholder}`,
+				'Full prompt text is generated only when you press "Generate prompt".'
+			].filter(Boolean).join('\n')
+		: '';
 
 	onMount(() => {
 		lastExport = localStorage.getItem('gbf_last_export');
@@ -194,45 +230,135 @@
 		return warnings;
 	}
 
-	function normalizeJson(text: string) {
+	function buildPromptReadinessWarnings() {
+		const warnings: string[] = [];
+		if (!data.exportReadiness.weapon_summon_copies_added) {
+			warnings.push('Weapon and summon copy-state data are not ready yet. Prompt guidance that depends on uncap stages or duplicate copies may be incomplete.');
+		}
+		if ((payloadStats?.totalOwnedWeapons ?? 0) === 0) {
+			warnings.push('This export reports 0 owned weapons. Inventory-based recommendations are likely too sparse for reliable copy or grid guidance.');
+		}
+		return warnings;
+	}
+
+	function buildPromptReadinessSection() {
+		if (promptReadinessWarnings.length === 0) return '';
+		return [
+			'READINESS WARNINGS',
+			...promptReadinessWarnings.map((warning) => `- ${warning}`),
+			''
+		].join('\n');
+	}
+
+	function buildGeneratedPromptText() {
+		const prompt = buildFullPrompt(exportJson ?? '', {
+			model: promptModel,
+			intent: promptIntent,
+			scope: scopeLabel,
+			element: selectedElementLabel,
+			userQuestion: promptQuestion,
+			promptOptimized,
+			includeUnownedCharacters: !excludeUnownedCharacters
+		});
+		const readinessSection = buildPromptReadinessSection();
+		return readinessSection ? `${readinessSection}${prompt}` : prompt;
+	}
+
+	function buildExportParams() {
+		const params = new URLSearchParams({ scope: exportScope });
+		if (exportScope !== 'full' && selectedScope.needsElement) {
+			params.set('element', exportElement);
+		}
+		if (includeUnowned && (exportScope === 'full' || exportScope === 'element')) {
+			params.set('include_unowned', 'true');
+		}
+		if (excludeUnownedCharacters && exportScope !== 'owned-characters') {
+			params.set('include_unowned_characters', 'false');
+		}
+		if (includeCharacterDetails && exportScope !== 'team') {
+			params.set('include_character_details', 'true');
+		}
+		if (promptOptimized) {
+			params.set('prompt_optimized', 'true');
+		}
+		return params;
+	}
+
+	function persistGeneratedExport(text: string) {
+		exportJson = text.trim();
+		generatedExportSignature = exportParamSignature;
+		readPayloadStats(exportJson);
+		showPreview = true;
+		const timestamp = new Date().toLocaleString();
+		localStorage.setItem('gbf_last_export', timestamp);
+		lastExport = timestamp;
+	}
+
+	function generatePrompt() {
+		if (!exportJson) return;
+		promptGenerationError = null;
+		promptDownloadError = null;
+
 		try {
-			return JSON.stringify(JSON.parse(text), null, 2);
-		} catch {
-			return text.trim();
+			generatedPrompt = buildGeneratedPromptText();
+			generatedPromptSignature = promptParamSignature;
+			setActionStatus('success', 'Prompt generated. Download is ready below.');
+		} catch (err: any) {
+			promptGenerationError = err.message || 'Failed to generate prompt';
+			setActionStatus('error', promptGenerationError ?? 'Failed to generate prompt');
 		}
 	}
 
-	async function downloadRoster() {
-		downloading = true;
-		downloadError = null;
-		setActionStatus('info', 'Generating export JSON and starting the download...');
-		
+	async function downloadGeneratedPrompt() {
+		if (!generatedPrompt) return;
+		promptDownloadError = null;
+
 		try {
-			const params = new URLSearchParams({ scope: exportScope });
-			if (exportScope !== 'full' && selectedScope.needsElement) {
-				params.set('element', exportElement);
-			}
-			if (includeUnowned && (exportScope === 'full' || exportScope === 'element')) {
-				params.set('include_unowned', 'true');
-			}
-			if (excludeUnownedCharacters && exportScope !== 'owned-characters') {
-				params.set('include_unowned_characters', 'false');
-			}
-			if (includeCharacterDetails && exportScope !== 'team') {
-				params.set('include_character_details', 'true');
-			}
-			if (promptOptimized) {
-				params.set('prompt_optimized', 'true');
-			}
-			const res = await fetch(`/api/export/roster?${params.toString()}`);
+			const blob = new Blob([generatedPrompt], { type: 'text/markdown' });
+			const url = window.URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = 'gbf_roster_prompt.md';
+			document.body.appendChild(a);
+			a.click();
+			window.URL.revokeObjectURL(url);
+			document.body.removeChild(a);
+			setActionStatus('success', 'Downloaded the most recently generated prompt.');
+		} catch (err: any) {
+			promptDownloadError = err.message || 'Failed to download prompt';
+			setActionStatus('error', promptDownloadError ?? 'Failed to download prompt');
+		}
+	}
+
+	async function generateExport() {
+		generating = true;
+		downloadError = null;
+		exportGenerationError = null;
+		setActionStatus('info', 'Generating export JSON...');
+
+		try {
+			const res = await fetch(`/api/export/roster?${buildExportParams().toString()}`);
 			if (!res.ok) {
 				const data = await res.json().catch(() => ({})) as { error?: unknown };
 				throw new Error(typeof data.error === 'string' ? data.error : `HTTP Error ${res.status}`);
 			}
-			
+
 			const text = await res.text();
-			exportJson = normalizeJson(text);
-			const blob = new Blob([text], { type: 'application/json' });
+			persistGeneratedExport(text);
+			setActionStatus('success', 'Export JSON generated. Download is ready below.');
+		} catch (err: any) {
+			exportGenerationError = err.message || 'Failed to generate roster JSON';
+			setActionStatus('error', exportGenerationError ?? 'Failed to generate roster JSON');
+		} finally {
+			generating = false;
+		}
+	}
+
+	async function downloadGeneratedJson() {
+		if (!exportJson) return;
+		downloadError = null;
+		try {
+			const blob = new Blob([exportJson], { type: 'application/json' });
 			const url = window.URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;
@@ -241,22 +367,20 @@
 			a.click();
 			window.URL.revokeObjectURL(url);
 			document.body.removeChild(a);
-
-			const timestamp = new Date().toLocaleString();
-			localStorage.setItem('gbf_last_export', timestamp);
-			lastExport = timestamp;
-			setActionStatus('success', 'Download started. The export JSON preview is ready below.');
+			setActionStatus('success', 'Downloaded the most recently generated export JSON.');
 		} catch (err: any) {
 			downloadError = err.message || 'Failed to download roster JSON';
 			setActionStatus('error', downloadError ?? 'Failed to download roster JSON');
-		} finally {
-			downloading = false;
 		}
 	}
 
 	async function togglePreview() {
 		showPreview = !showPreview;
 		
+		if (showPreview && exportJson && !exportJson.includes('\n')) {
+			exportJson = formatJsonForPreview(exportJson);
+		}
+
 		if (showPreview && !exportJson) {
 			loadingPreview = true;
 			previewError = null;
@@ -279,6 +403,7 @@
 				}
 				const data = await apiFetch<any>(`/api/export/roster?${params.toString()}`);
 				exportJson = JSON.stringify(data, null, 2);
+				readPayloadStats(exportJson);
 			} catch (err: any) {
 				previewError = err.message || 'Failed to fetch preview data';
 				showPreview = false;
@@ -303,9 +428,9 @@
 	}
 
 	async function copyPromptToClipboard() {
-		if (!builtPrompt) return;
+		if (!generatedPrompt) return;
 		try {
-			await navigator.clipboard.writeText(builtPrompt);
+			await navigator.clipboard.writeText(generatedPrompt);
 			copiedPrompt = true;
 			setActionStatus('success', 'Prompt copied to clipboard.');
 			if (promptCopyTimeout) clearTimeout(promptCopyTimeout);
@@ -645,29 +770,49 @@
 						</div>
 					{/if}
 
-					<div class="flex flex-col gap-2 border-t border-base-200 pt-4">
-						<button on:click={downloadRoster} disabled={downloading} class="btn btn-primary min-h-11 w-full sm:w-auto">
-							{#if downloading}
-								<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-								Downloading...
-							{:else}
+					<div class="space-y-3 border-t border-base-200 pt-4">
+						<div class="flex flex-col gap-2 sm:flex-row">
+							<button on:click={generateExport} disabled={generating} class="btn btn-primary min-h-11 w-full sm:flex-1">
+								{#if generating}
+									<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+									Generating...
+								{:else}
+									<svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+									</svg>
+									Generate export
+								{/if}
+							</button>
+							<button on:click={downloadGeneratedJson} disabled={!exportJson || generating} class="btn btn-outline min-h-11 w-full sm:flex-1">
 								<svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
 								</svg>
-								Generate and download JSON
-							{/if}
-						</button>
-						{#if downloadError}
-							<div class="alert alert-error items-start text-sm shadow-sm mt-2" role="alert">
+								Download JSON
+							</button>
+						</div>
+						{#if generatedExportHint}
+							<p class="text-xs text-base-content/60">{generatedExportHint}</p>
+						{/if}
+						{#if exportGenerationError}
+							<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
 								<div>
 									<p class="font-bold">Export could not be generated.</p>
+									<p>{exportGenerationError}</p>
+								</div>
+								<button class="btn btn-outline btn-sm shrink-0" on:click={generateExport}>Retry</button>
+							</div>
+						{/if}
+						{#if downloadError}
+							<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
+								<div>
+									<p class="font-bold">Export could not be downloaded.</p>
 									<p>{downloadError}</p>
 								</div>
-								<button class="btn btn-outline btn-sm shrink-0" on:click={downloadRoster}>Retry</button>
+								<button class="btn btn-outline btn-sm shrink-0" on:click={downloadGeneratedJson}>Retry</button>
 							</div>
 						{/if}
 						{#if lastExport}
-							<p class="text-xs text-base-content/60 mt-1">Last exported: {lastExport}</p>
+							<p class="text-xs text-base-content/60">Last generated: {lastExport}</p>
 						{/if}
 					</div>
 				</div>
@@ -775,23 +920,44 @@
 					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<div class="min-w-0">
 							<h2 class="card-title text-lg font-bold">Prompt Template Builder</h2>
-							<p class="text-xs text-base-content/70">Inject your roster payload directly into a specialized prompt template.</p>
+							<p class="text-xs text-base-content/70">Generate the final prompt once, then copy or download it depending on size.</p>
 						</div>
 						{#if exportJson}
-							<div class="flex flex-col items-start gap-2 sm:items-end">
-								<button type="button" on:click={copyPromptToClipboard} aria-label="Copy generated prompt to clipboard" class="btn {copiedPrompt ? 'btn-success text-success-content' : 'btn-primary'} btn-sm h-11 w-full font-bold sm:w-auto">
-									{#if copiedPrompt}
-										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+							<div class="flex flex-col gap-2 sm:items-end">
+								<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+									<button type="button" on:click={generatePrompt} aria-label="Generate prompt" class="btn btn-primary btn-sm h-11 w-full font-bold sm:w-auto">
+										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
 										</svg>
-										Copied prompt!
-									{:else}
-										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-5 4h5m-5 4h5m-5 4h5"></path>
+										Generate prompt
+									</button>
+									<button type="button" on:click={downloadGeneratedPrompt} disabled={!generatedPrompt} aria-label="Download prompt" class="btn btn-outline btn-sm h-11 w-full font-bold sm:w-auto">
+										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
 										</svg>
-										Copy prompt
-									{/if}
-								</button>
+										Download prompt
+									</button>
+									<button
+										type="button"
+										on:click={copyPromptToClipboard}
+										disabled={!generatedPrompt}
+										aria-label="Copy prompt"
+										class="btn {copiedPrompt ? 'btn-success text-success-content' : 'btn-secondary'} btn-sm h-11 w-full font-bold sm:w-auto"
+									>
+										{#if copiedPrompt}
+											<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+											</svg>
+											Copied prompt!
+										{:else}
+											<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m-5 4h5m-5 4h5m-5 4h5"></path>
+											</svg>
+											Copy prompt
+										{/if}
+									</button>
+								</div>
+								<p class="text-xs text-base-content/60">Copy is best for smaller prompts. Download is safer for larger outputs.</p>
 								{#if copiedPrompt}
 									<p class="text-xs font-semibold text-success">Prompt copied to clipboard.</p>
 								{/if}
@@ -844,6 +1010,61 @@
 								</div>
 							{/if}
 
+							{#if promptReadinessWarnings.length > 0}
+								<div class="alert alert-warning items-start shadow-sm" role="status" aria-live="polite">
+									<div class="min-w-0">
+										<p class="font-semibold text-base-content">Prompt readiness warnings</p>
+										<ul class="list-inside list-disc space-y-1 text-xs">
+											{#each promptReadinessWarnings as warning}
+												<li>{warning}</li>
+											{/each}
+										</ul>
+									</div>
+								</div>
+							{/if}
+
+							{#if generatedPrompt}
+								<div class="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
+									<span><strong>Generated prompt size:</strong> {generatedPromptSizeKb} KB</span>
+									{#if Number(generatedPromptSizeKb) > 40}
+										<span class="badge badge-warning badge-outline">Download recommended</span>
+									{/if}
+								</div>
+							{/if}
+
+							{#if generatedPrompt && Number(generatedPromptSizeKb) > 40}
+								<div class="alert alert-warning items-start shadow-sm" role="status" aria-live="polite">
+									<div class="min-w-0">
+										<p class="font-semibold text-base-content">Large prompt detected</p>
+										<p class="text-sm text-base-content/80">This prompt is over 40 KB. Download is recommended instead of copy/paste.</p>
+									</div>
+								</div>
+							{/if}
+
+							{#if generatedPromptHint}
+								<p class="text-xs text-base-content/60">{generatedPromptHint}</p>
+							{/if}
+
+							{#if promptGenerationError}
+								<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
+									<div>
+										<p class="font-bold">Prompt could not be generated.</p>
+										<p>{promptGenerationError}</p>
+									</div>
+									<button class="btn btn-outline btn-sm shrink-0" on:click={generatePrompt}>Retry</button>
+								</div>
+							{/if}
+
+							{#if promptDownloadError}
+								<div class="alert alert-error items-start text-sm shadow-sm" role="alert">
+									<div>
+										<p class="font-bold">Prompt could not be downloaded.</p>
+										<p>{promptDownloadError}</p>
+									</div>
+									<button class="btn btn-outline btn-sm shrink-0" on:click={downloadGeneratedPrompt}>Retry</button>
+								</div>
+							{/if}
+
 							<div class="space-y-2">
 								<label class="block text-sm font-medium text-base-content/80" for="prompt-question">Your question</label>
 								<textarea
@@ -866,7 +1087,7 @@
 									readonly
 									aria-label="Generated prompt preview"
 									class="h-[320px] w-full rounded-lg border-none bg-base-300 p-3 font-mono text-xs text-base-content shadow-inner focus:outline-none focus:ring-2 focus:ring-primary sm:h-[420px] sm:p-4 sm:text-sm"
-									value={builtPromptPreview}
+									value={promptPreviewValue}
 								></textarea>
 							</div>
 						</div>
@@ -884,9 +1105,7 @@
 								<a href="/" class="btn btn-outline btn-sm min-h-10">Go to Dashboard</a>
 							</div>
 						</div>
-							<button class="btn btn-primary btn-sm mt-3 min-h-10 w-full sm:w-auto" on:click={downloadRoster} disabled={downloading}>
-								{downloading ? 'Generating...' : 'Generate export JSON'}
-							</button>
+						<p class="mt-3 text-xs text-base-content/60">Use Generate export above once you have data to build the latest payload.</p>
 						</div>
 					{/if}
 				</div>
@@ -899,10 +1118,10 @@
 								<h2 class="card-title text-lg font-bold">JSON Preview</h2>
 								<p class="text-sm text-base-content/70">Inspect the raw payload structure before copying.</p>
 							</div>
-							<div class="grid grid-cols-2 gap-2 sm:flex">
+							<div class="grid grid-cols-1 gap-2 sm:flex">
 								{#if showPreview && exportJson}
 									<div class="flex flex-col items-stretch gap-2 sm:items-end">
-										<button on:click={copyToClipboard} aria-label="Copy export JSON to clipboard" class="btn {copied ? 'btn-success text-success-content' : 'btn-outline'} btn-sm h-11 flex-1 font-bold">
+										<button on:click={copyToClipboard} aria-label="Copy export JSON to clipboard" class="btn {copied ? 'btn-success text-success-content' : 'btn-outline'} btn-sm min-h-11 flex-1 font-bold">
 											{#if copied}
 												<svg class="h-4 w-4 mr-1 shrink-0 inline-flex items-center justify-center" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 													<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
@@ -917,7 +1136,7 @@
 										{/if}
 									</div>
 								{/if}
-								<button on:click={togglePreview} aria-expanded={showPreview} aria-controls="json-preview-textarea" class="btn btn-neutral btn-sm h-11 flex-1 font-bold">
+								<button on:click={togglePreview} aria-expanded={showPreview} aria-controls="json-preview-textarea" class="btn btn-neutral btn-sm min-h-11 flex-1 font-bold">
 									{showPreview ? 'Hide' : 'Preview'}
 								</button>
 							</div>

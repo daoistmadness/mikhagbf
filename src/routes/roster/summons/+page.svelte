@@ -419,8 +419,8 @@
 		</EmptyState>
 	{:else}
 		<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
-		<div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-			<div class="col-span-2 flex flex-col gap-1 md:col-span-1">
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 md:gap-4">
+			<div class="flex flex-col gap-1 sm:col-span-2 md:col-span-1">
 				<label for="search" class="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-base-content/50 sm:text-xs">Search Name</label>
 				<input id="search" type="text" bind:value={searchQuery} placeholder="Filter by name..." class="input input-bordered input-sm h-10 w-full sm:h-8" />
 			</div>
@@ -436,7 +436,7 @@
 					{#each seriesList as s (s)}<option value={s}>{s}</option>{/each}
 				</select>
 			</div>
-			<div class="col-span-2 flex items-center md:col-span-4">
+			<div class="flex items-center sm:col-span-2 md:col-span-4">
 				<label class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md border border-base-200 px-3 text-sm transition-colors hover:bg-base-200/50 sm:h-8">
 					<input type="checkbox" bind:checked={showOwnedOnly} class="checkbox checkbox-primary checkbox-sm" />
 					<span class="text-xs font-medium">Show owned only</span>

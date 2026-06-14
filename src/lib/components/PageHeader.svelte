@@ -25,7 +25,7 @@
 			{/if}
 		</div>
 		{#if $$slots.actions}
-			<div class="flex shrink-0 items-center gap-2">
+			<div class="flex w-full flex-col gap-2 [&>*]:w-full sm:w-auto sm:shrink-0 sm:flex-row sm:items-center sm:[&>*]:w-auto">
 				<slot name="actions" />
 			</div>
 		{/if}

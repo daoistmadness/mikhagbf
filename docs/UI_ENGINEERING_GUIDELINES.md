@@ -64,6 +64,7 @@ Detailed frontend guidance for this SvelteKit project. For project-wide rules se
 - **Avoid unnecessary `dark:*` modifiers.** daisyUI themes handle light/dark switching automatically through semantic tokens. Manual `dark:` overrides are only acceptable for edge cases that daisyUI tokens cannot express.
 - Preserve readability in both `fantasy` (light) and `night` (dark) themes. Always verify UI changes in both themes.
 - Use Tailwind utilities for layout (`flex`, `grid`), spacing (`p-*`, `m-*`, `gap-*`), and responsive design (`sm:`, `md:`, `lg:`).
+- Treat `< 768px` as the primary mobile breakpoint: keep filter panels and forms single-column first, stack page-header actions full-width, and only restore denser rows when controls remain comfortable to tap.
 - Avoid custom CSS unless Tailwind/daisyUI cannot express the design cleanly. If custom CSS is necessary, scope it tightly.
 - Avoid `!` (important) utility overrides unless there is no cleaner option. Important overrides make future maintenance harder.
 
@@ -109,4 +110,4 @@ Before completing UI work, verify the following:
 - [Tailwind CSS 4 Documentation](https://tailwindcss.com/docs)
 
 ---
-<!-- Last Updated: 2026-05-19 -->
+<!-- Last Updated: 2026-06-14 -->

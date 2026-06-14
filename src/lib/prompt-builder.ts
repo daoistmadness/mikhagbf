@@ -37,7 +37,12 @@ export function buildSystemPrompt(opts: PromptBuildOptions) {
     role,
     '',
     'Rules:',
-    buildCoreRules(opts.intent, opts.includeUnownedCharacters ?? true, opts.format ?? 'default')
+    buildCoreRules(
+      opts.intent,
+      opts.includeUnownedCharacters ?? true,
+      opts.format ?? 'default',
+      opts.userQuestion ?? ''
+    )
   ].join('\n');
 }
 
@@ -74,13 +79,23 @@ export function buildFullPrompt(rosterJson: string, opts: PromptBuildOptions) {
     element ? `Element filter: ${element}` : null,
     opts.promptOptimized ? 'Payload mode: prompt_optimized=true' : null
   ].filter(Boolean).join('\n');
-  const coreRules = buildCoreRules(opts.intent, opts.includeUnownedCharacters ?? true, opts.format ?? 'default');
+  const coreRules = buildCoreRules(
+    opts.intent,
+    opts.includeUnownedCharacters ?? true,
+    opts.format ?? 'default',
+    opts.userQuestion ?? ''
+  );
   const intentInstructions = buildIntentInstructions(opts.intent);
 
   return buildModelWrapper(opts.model, coreRules, intentInstructions, scopeSection, question, rosterJson);
 }
 
-function buildCoreRules(intent: PromptIntent, includeUnownedCharacters: boolean = true, format: 'default' | 'compact' = 'default') {
+function buildCoreRules(
+  intent: PromptIntent,
+  includeUnownedCharacters: boolean = true,
+  format: 'default' | 'compact' = 'default',
+  userQuestion = ''
+) {
   const rules = [
     '1. Ownership authority',
     '- Only recommend characters, weapons, or summons marked `is_owned: true`.',
@@ -122,11 +137,6 @@ function buildCoreRules(intent: PromptIntent, includeUnownedCharacters: boolean 
     '- If Caim is owned but Highlander is disabled, you may mention Highlander as an optional Earth strategy, but do not frame it as mandatory.',
     '- When Highlander is enabled, evaluate duplicate weapon names across basic and extra weapon slots. Ignore Mainhand unless the export explicitly says otherwise.',
     '',
-    '7. Full Auto reliability',
-    '- Prioritize consistency over burst.',
-    '- Favor sustain, defensive utility, debuff handling, dispel access, substitute/tank tools, veil/clarity, and auto-activation.',
-    '- Clearly separate Full Auto recommendations from manual/burst recommendations.',
-    '',
     '8. Grid and summon reasoning',
     '- Review weapon slots by role, not only raw power.',
     '- Identify weak slots.',
@@ -160,6 +170,20 @@ function buildCoreRules(intent: PromptIntent, includeUnownedCharacters: boolean 
     rules.splice(4, 0, '- This export excludes unowned character registry rows. Only owned characters (`is_owned: true`) are present in the `characters` array. Do not infer collection gaps or missing units from the absence of a character in this export — the unowned registry was intentionally omitted to reduce payload size.');
   }
 
+  if (shouldIncludeFullAutoRules(intent, userQuestion)) {
+    const insertIndex = rules.findIndex((line) => line === '8. Grid and summon reasoning');
+    rules.splice(
+      insertIndex >= 0 ? insertIndex : rules.length,
+      0,
+      '',
+      '7. Full Auto reliability',
+      '- Prioritize consistency over burst.',
+      '- Favor sustain, defensive utility, debuff handling, dispel access, substitute/tank tools, veil/clarity, and auto-activation.',
+      '- Clearly separate Full Auto recommendations from manual/burst recommendations.',
+      ''
+    );
+  }
+
   if (intent === 'build-fa-team' || intent === 'review-grid') {
     rules.push(
       '',
@@ -180,6 +204,17 @@ function buildCoreRules(intent: PromptIntent, includeUnownedCharacters: boolean 
   }
 
   return rules.join('\n');
+}
+
+function shouldIncludeFullAutoRules(intent: PromptIntent, userQuestion: string) {
+  if (intent !== 'build-fa-team' && intent !== 'improve-team') {
+    return false;
+  }
+
+  const normalizedQuestion = userQuestion.toLowerCase();
+  if (!normalizedQuestion) return true;
+
+  return !/\b(burst review|burst|manual review|manual)\b/.test(normalizedQuestion);
 }
 
 function buildIntentInstructions(intent: PromptIntent) {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { buildSystemPrompt, type PromptIntent } from '../src/lib/prompt-builder';
+import { buildFullPrompt, buildSystemPrompt, type PromptIntent } from '../src/lib/prompt-builder';
 
 const intents: PromptIntent[] = ['analyze', 'build-fa-team', 'review-grid', 'next-upgrades'];
 
@@ -54,5 +54,23 @@ describe('prompt builder', () => {
 		expect(defaultPrompt).not.toContain('This export uses compact format');
 		expect(defaultPrompt).not.toContain('weapon_id');
 		expect(defaultPrompt).not.toContain('summon_id');
+	});
+
+	test('full auto reliability rules are included only for full auto prompts', () => {
+		const fullAutoPrompt = buildFullPrompt('{"meta":{"schema_version":"2.2.0"}}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			userQuestion: 'Build my best Fire Full Auto team'
+		});
+		expect(fullAutoPrompt).toContain('Full Auto reliability');
+		expect(fullAutoPrompt).toContain('Prioritize consistency over burst.');
+
+		const burstPrompt = buildFullPrompt('{"meta":{"schema_version":"2.2.0"}}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			userQuestion: 'Help me with burst damage and manual raid review'
+		});
+		expect(burstPrompt).not.toContain('Full Auto reliability');
+		expect(burstPrompt).not.toContain('Prioritize consistency over burst.');
 	});
 });

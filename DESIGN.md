@@ -252,6 +252,8 @@ Use a consistent application shell:
 ### Responsive Behavior
 
 - Mobile: stack panels vertically, keep forms single-column, avoid horizontal overflow.
+- Mobile page-header actions should stack full-width; restore compact inline action rows at tablet and desktop widths.
+- Mobile filter panels should start single-column, then step up to two/four columns only when controls remain readable.
 - Tablet: allow two-column cards and filter/action rows.
 - Desktop: use tables and multi-column grids where comparison matters.
 - Wide desktop: increase content density carefully; do not stretch line lengths excessively.
@@ -553,7 +555,7 @@ Design implications:
 
 ### Touch Targets
 
-- Buttons and form controls should remain comfortably tappable.
+- Buttons and form controls should remain comfortably tappable, with `min-h-11` preferred for shared mobile navigation and high-frequency selectors.
 - Icon-only controls require accessible labels.
 - Slot cards should not rely on tiny click targets.
 

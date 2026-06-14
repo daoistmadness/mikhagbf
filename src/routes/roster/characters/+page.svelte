@@ -469,8 +469,8 @@
 	{:else}
 		<!-- Filters -->
 		<div class="sticky top-2 z-20 card bg-base-100 border border-base-200 p-3 sm:p-4 shadow-md rounded-lg">
-			<div class="grid gap-3 md:gap-4 grid-cols-2 md:grid-cols-4">
-				<div class="flex flex-col gap-1 col-span-2 md:col-span-1">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 md:gap-4">
+				<div class="flex flex-col gap-1 sm:col-span-2 md:col-span-1">
 					<label for="search" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-base-content/50 mb-0.5">Search Name</label>
 					<input
 						id="search"
@@ -496,7 +496,7 @@
 						{/each}
 					</select>
 				</div>
-				<div class="flex items-end pb-0.5 col-span-2 md:col-span-1">
+				<div class="flex items-end pb-0.5 sm:col-span-2 md:col-span-1">
 					<label class="flex h-10 sm:h-8 w-full items-center gap-3 rounded-md border border-base-200 px-3 text-sm cursor-pointer hover:bg-base-200/50 transition-colors">
 						<input type="checkbox" bind:checked={showOwnedOnly} class="checkbox checkbox-primary checkbox-sm" />
 						<span class="text-xs font-medium">Show owned only</span>

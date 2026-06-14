@@ -37,12 +37,12 @@ const PRIMARY_ROUTES = [
 	{
 		path: '/advisor',
 		heading: /Structured roster export/i,
-		stableText: 'Generate and download JSON'
+		stableText: 'Generate export'
 	},
 	{
 		path: '/export',
 		heading: /Structured roster export/i,
-		stableText: 'Generate and download JSON'
+		stableText: 'Generate export'
 	},
 	{
 		path: '/backup',
@@ -246,17 +246,30 @@ test('export controls generate feedback and download the roster JSON', async ({ 
 	await createAndAuthenticateAccount(request, page.context());
 
 	await page.goto('/export', { waitUntil: 'domcontentloaded' });
+	await expect(page.getByRole('button', { name: 'Download JSON' })).toBeDisabled();
+
+	await page.getByRole('button', { name: 'Generate export' }).click();
+	await expect(page.getByText('Export JSON generated. Download is ready below.', { exact: true })).toBeVisible();
 
 	const downloadPromise = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Generate and download JSON' }).click();
+	await page.getByRole('button', { name: 'Download JSON' }).click();
 	const download = await downloadPromise;
 
 	expect(download.suggestedFilename()).toBe('gbf_roster.json');
-	await expect(page.getByText('Download started. The export JSON preview is ready below.', { exact: true })).toBeVisible();
-
-	await page.getByRole('button', { name: 'Preview', exact: true }).click();
 	await expect(page.locator('#json-preview-textarea')).toBeVisible();
 	await expect(page.getByText('Copy JSON', { exact: true })).toBeVisible({ timeout: 10000 });
+
+	await expect(page.getByRole('button', { name: 'Download prompt' })).toBeDisabled();
+	await page.getByRole('button', { name: 'Generate prompt' }).click();
+	await expect(page.getByText('Prompt generated. Download is ready below.', { exact: true })).toBeVisible();
+	await expect(page.getByText('Generated prompt size:', { exact: false })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Copy prompt' })).toBeEnabled();
+
+	const promptDownloadPromise = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Download prompt' }).click();
+	const promptDownload = await promptDownloadPromise;
+
+	expect(promptDownload.suggestedFilename()).toBe('gbf_roster_prompt.md');
 });
 
 test('dashboard onboarding checklist renders for authenticated users', async ({ page }) => {

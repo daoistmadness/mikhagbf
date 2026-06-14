@@ -33,14 +33,14 @@
 
 <section class={`space-y-2 ${className}`} aria-label={`${label}. Current element: ${active}`}>
 	<p class="text-xs font-semibold uppercase tracking-wide text-base-content/50">{label}</p>
-	<div class="flex gap-2 overflow-x-auto pb-1 [-webkit-overflow-scrolling:touch]">
+	<div class="flex gap-2 overflow-x-auto pb-2 [-webkit-overflow-scrolling:touch] snap-x">
 		{#each elements as element (element.value)}
 			{#if hrefForElement}
 				<a
 					href={hrefForElement(element.value)}
 					aria-current={active === element.value ? 'page' : undefined}
 					aria-label={`${element.value}${active === element.value ? ', selected' : ''}`}
-					class={`btn btn-sm min-h-10 shrink-0 whitespace-nowrap rounded-full ${
+					class={`btn btn-sm min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full px-4 ${
 						active === element.value
 							? 'btn-primary'
 							: 'btn-outline border-base-300 text-base-content/80 hover:border-primary/40 hover:text-base-content'
@@ -57,7 +57,7 @@
 					onclick={() => handleSelect(element.value)}
 					aria-pressed={active === element.value}
 					aria-label={`${element.value}${active === element.value ? ', selected' : ''}`}
-					class={`btn btn-sm min-h-10 shrink-0 whitespace-nowrap rounded-full ${
+					class={`btn btn-sm min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full px-4 ${
 						active === element.value
 							? 'btn-primary'
 							: 'btn-outline border-base-300 text-base-content/80 hover:border-primary/40 hover:text-base-content'

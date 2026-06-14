@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **Mobile UI First Pass**: Improved shared page-header action stacking, element switcher tap targets, roster filter layouts, grid builder mobile controls, and `/export` prompt/JSON work so dense pages are easier to use on phones with less eager main-thread work.
 - **Advisor Route Positioning Cleanup**: Converted the legacy `/advisor` route into a server-side redirect to `/export` to preserve user bookmarks. Replaced the advisor page component with a minimal template, and updated meta descriptions and links across the landing, export, and readiness pages to refer to "external AI analysis" instead of "AI advisor". Updated Playwright smoke test coverage to verify the redirect behavior.
 
 ### Internal
@@ -50,6 +51,7 @@ All notable changes to this project will be documented in this file.
 - **Auth UX Fixes**: Improved authenticated navigation so logged-in users are redirected away from login/register pages and see app/account CTAs on the public landing page.
 - **E2E Test Refinement**: Expanded Playwright coverage to include comprehensive guest vs. authenticated behavior, server-side redirects, Account HQ structure, and full logout flows. Organized tests into specialized files (`tests/e2e/`) and introduced shared auth helpers for better isolation.
 - **Export and Share UX**: Improved the AI export page with readiness guidance, clearer scope option copy, download and clipboard feedback, and a direct path to the public share settings on Account HQ.
+- **Prompt Export UX**: Split `/export` prompt handling into separate generate/copy/download actions, added prompt size and stale-state warnings, and made large prompt downloads the default recommendation.
 - **Public Share Showcase**: Changed public share links to render a read-only GBF profile showcase by default, with raw AI-ready JSON export available separately.
 - **Release Polish**: Aligned navigation labels, player-facing share copy, E2E assertions, and architecture notes with the current token lookup and AI-ready export flows.
 

@@ -905,8 +905,8 @@
 
 	<div class="card bg-base-100 border border-base-200 shadow-sm">
 		<div class="card-body p-3 sm:p-4">
-			<div class="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3 items-end">
-				<div class="col-span-2 lg:col-span-1">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+				<div class="sm:col-span-2 lg:col-span-1">
 					<label for="grid-selector" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/40 mb-1">Selected Grid</label>
 					<select id="grid-selector" value={selectedGridId ?? ''} on:change={handleGridChange} class="select select-bordered select-sm w-full h-10 sm:h-8">
 						{#each gridList as grid (grid.id)}
@@ -914,24 +914,24 @@
 						{/each}
 					</select>
 				</div>
-				<div class="col-span-2 lg:col-span-1">
+				<div class="sm:col-span-2 lg:col-span-1">
 					<label for="grid-name" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/40 mb-1">Grid name</label>
 					<input id="grid-name" bind:value={gridName} disabled={!currentGrid} class="input input-bordered input-sm w-full h-10 sm:h-8" />
 				</div>
-				<div class="col-span-2 lg:col-span-1">
+				<div class="sm:col-span-2 lg:col-span-1">
 					<label for="grid-category" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/40 mb-1">Grid category</label>
 					<input id="grid-category" bind:value={gridCategory} disabled={!currentGrid} placeholder="FA, M3, Burst" aria-describedby="grid-category-help" class="input input-bordered input-sm w-full h-10 sm:h-8" />
 					<p id="grid-category-help" class="sr-only">Optional short label such as Full Auto, M3, or Burst.</p>
 				</div>
-				<div class="flex gap-2 col-span-1 lg:col-span-1">
-					<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="btn btn-primary btn-sm flex-1 h-10 sm:h-8 font-bold" aria-label="Save grid name and category">
+				<div class="flex gap-2 lg:col-span-1">
+					<button on:click={saveGridMeta} disabled={!currentGrid || savingMeta} class="btn btn-primary btn-sm min-h-10 flex-1 font-bold sm:h-8" aria-label="Save grid name and category">
 						{savingMeta ? 'Saving' : 'Save'}
 					</button>
-					<button on:click={createGrid} class="btn btn-outline btn-sm flex-1 h-10 sm:h-8 font-bold" aria-label={`Create new ${element} grid`}>
+					<button on:click={createGrid} class="btn btn-outline btn-sm min-h-10 flex-1 font-bold sm:h-8" aria-label={`Create new ${element} grid`}>
 						New
 					</button>
 				</div>
-				<button on:click={openDeleteDialog} disabled={!currentGrid || deleting} class="btn btn-error btn-outline btn-sm col-span-1 h-10 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 lg:col-span-1 sm:h-8" aria-label={`Review delete safety for selected ${element} grid`}>
+				<button on:click={openDeleteDialog} disabled={!currentGrid || deleting} class="btn btn-error btn-outline btn-sm min-h-10 font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 lg:col-span-1 sm:h-8" aria-label={`Review delete safety for selected ${element} grid`}>
 					{deleting ? 'Deleting' : 'Delete'}
 				</button>
 			</div>
@@ -1121,7 +1121,7 @@
 						</div>
 
 						<!-- Owned resources inputs -->
-						<div class="grid grid-cols-3 gap-2 sm:gap-3 bg-base-200/40 p-3 rounded-lg">
+						<div class="grid grid-cols-1 gap-3 bg-base-200/40 p-3 rounded-lg sm:grid-cols-3">
 							<div>
 								<label for="sim-owned-damascus" class="block text-[10px] font-bold uppercase tracking-wider text-base-content/60 mb-1">Damascus Bars Owned</label>
 								<input id="sim-owned-damascus" type="number" min="0" bind:value={ownedDamascus} class="input input-bordered input-sm w-full h-8" />
@@ -1377,7 +1377,7 @@
 					</div>
 					<span class="badge badge-outline border-base-300 bg-base-100">{totalWeaponCount}/13 filled</span>
 				</div>
-				<div class="grid grid-cols-4 gap-2 sm:gap-3" aria-label={`${element} weapon summary`}>
+				<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label={`${element} weapon summary`}>
 					{#each visualWeaponSlots as item (item.label)}
 						<button
 							type="button"
