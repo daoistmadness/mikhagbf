@@ -57,6 +57,23 @@
 			helper: 'Answers will be faster but less precise.'
 		}
 	];
+	type ReadinessPanelStatus = 'Ready' | 'Limited' | 'Not ready' | 'Not used';
+	type ReadinessPanelQuality = 'Good' | 'Limited' | 'Not ready';
+	type ReadinessPanelItem = {
+		label: string;
+		status: ReadinessPanelStatus;
+		description: string;
+		fixHref?: string;
+		fixLabel?: string;
+	};
+	type ReadinessPanelState = {
+		quality: ReadinessPanelQuality;
+		summary: string;
+		items: ReadinessPanelItem[];
+		elementName: string | null;
+		gridName: string | null;
+		teamName: string | null;
+	};
 
 	let lastExport: string | null = null;
 	let generating = false;
@@ -84,6 +101,7 @@
 	let generatedPromptSignature = '';
 	let promptGenerationError: string | null = null;
 	let promptDownloadError: string | null = null;
+	let generatedExportData: Record<string, any> | null = null;
 
 	$: selectedScope = exportScopes.find((scope) => scope.value === exportScope) ?? exportScopes[0];
 	$: isElementSpecificIntent = promptIntent === 'build-fa-team' || promptIntent === 'improve-team' || promptIntent === 'review-grid' || promptIntent === 'next-upgrades';
@@ -107,7 +125,6 @@
 	$: generatedPromptHint = generatedPromptIsStale
 		? 'Prompt options changed. Generate again before copying or downloading the latest prompt.'
 		: '';
-	$: promptReadinessWarnings = buildPromptReadinessWarnings();
 	$: promptPreviewValue = generatedPrompt ?? builtPromptPreview;
 	$: generatedPromptSizeKb = generatedPrompt ? (generatedPrompt.length / 1024).toFixed(1) : '';
 
@@ -134,15 +151,15 @@
 		unownedCharactersExcluded: boolean;
 	} | null = null;
 
-	function readPayloadStats(json: string) {
-		const payload = (() => {
-			try {
-				return JSON.parse(json);
-			} catch {
-				return null;
-			}
-		})();
+	function parsePayload(json: string) {
+		try {
+			return JSON.parse(json) as Record<string, any>;
+		} catch {
+			return null;
+		}
+	}
 
+	function readPayloadStats(payload: Record<string, any> | null, json: string) {
 		payloadStats = payload ? {
 			type: payload.meta?.export_type || '',
 			schema: payload.meta?.schema_version || '2.2.0',
@@ -170,6 +187,241 @@
 		} : null;
 	}
 
+	function countSlots(groups: Record<string, any[] | undefined> | null | undefined) {
+		if (!groups || typeof groups !== 'object') return 0;
+		return Object.values(groups).reduce((count, slots) => count + (Array.isArray(slots) ? slots.length : 0), 0);
+	}
+
+	function getReadinessCheckMap(payload: Record<string, any> | null) {
+		const checks = Array.isArray(payload?.readiness_summary?.ai_export_checks) ? payload.readiness_summary.ai_export_checks : [];
+		return new Map<string, { key: string; label: string; ready: boolean; fixHref?: string }>(
+			checks.map((check: any) => [String(check.key), check])
+		);
+	}
+
+	function getReadinessBadgeClass(status: ReadinessPanelStatus | ReadinessPanelQuality) {
+		switch (status) {
+			case 'Good':
+			case 'Ready':
+				return 'badge-success text-success-content';
+			case 'Limited':
+				return 'badge-warning';
+			case 'Not ready':
+				return 'badge-error text-error-content';
+			case 'Not used':
+				return 'badge-ghost';
+		}
+	}
+
+	function getSelectedReadinessElement(payload: Record<string, any> | null, elementLabel: string) {
+		if (!payload || !elementLabel) return null;
+		const grids = Array.isArray(payload?.grids?.[elementLabel]) ? payload.grids[elementLabel] : [];
+		const teams = Array.isArray(payload?.teams?.[elementLabel]) ? payload.teams[elementLabel] : [];
+		const linkedTeam = teams.find((team: any) => team?.linked_grid_id && grids.some((grid: any) => grid?.id === team.linked_grid_id)) ?? null;
+		const selectedGrid = linkedTeam?.linked_grid_id
+			? grids.find((grid: any) => grid?.id === linkedTeam.linked_grid_id) ?? grids[0] ?? null
+			: grids[0] ?? null;
+		return {
+			grids,
+			teams,
+			selectedGrid,
+			selectedTeam: linkedTeam ?? teams[0] ?? null
+		};
+	}
+
+	function buildReadinessPanel(
+		payload: Record<string, any> | null,
+		stats: NonNullable<typeof payloadStats> | null,
+		elementLabel: string,
+		intent: PromptIntent,
+		detail: PromptDetail
+	): ReadinessPanelState | null {
+		if (!payload || !stats) return null;
+
+		const checkMap = getReadinessCheckMap(payload);
+		const exportReadiness = data.exportReadiness;
+		const selected = getSelectedReadinessElement(payload, elementLabel);
+		const ownedCharacters = payload.summary?.payload_stats?.owned_characters ?? (exportReadiness.owned_characters_marked ? 1 : 0);
+		const allCharactersLevelZero = Boolean(payload.summary?.payload_stats?.all_characters_level_zero);
+		const hasOwnedCharacters = ownedCharacters > 0 || exportReadiness.owned_characters_marked;
+		const hasWeaponCopyStates = checkMap.size > 0 ? Boolean(checkMap.get('weaponCopyStates')?.ready) : Boolean(exportReadiness.weapon_summon_copies_added);
+		const hasSummonCopyStates = checkMap.size > 0 ? Boolean(checkMap.get('summonCopyStates')?.ready) : Boolean(exportReadiness.weapon_summon_copies_added);
+		const hasAnyGrid = checkMap.size > 0 ? Boolean(checkMap.get('grids')?.ready) : Boolean(exportReadiness.grids_created);
+		const hasAnyTeam = checkMap.size > 0 ? Boolean(checkMap.get('teams')?.ready) : Boolean(exportReadiness.teams_created);
+		const selectedGridWeaponCount = selected ? countSlots(selected.selectedGrid?.weapons) : 0;
+		const selectedGridSummonCount = selected ? countSlots(selected.selectedGrid?.summons) : 0;
+		const selectedTeamComplete = Boolean(selected?.selectedTeam?.is_complete);
+		const selectedTeamLinked = Boolean(selected?.selectedTeam?.linked_grid_id);
+		const selectedTeamReady = selectedTeamComplete && selectedTeamLinked;
+		const isCharactersOnly = detail === 'characters-only';
+		const isFastNamesOnly = detail === 'fast-names-only';
+		const isGridReview = intent === 'review-grid';
+		const isTeamReview = intent === 'build-fa-team' || intent === 'improve-team';
+		const isScopedReview = isGridReview || isTeamReview || intent === 'next-upgrades';
+
+		const items: ReadinessPanelItem[] = [];
+		let quality: ReadinessPanelQuality = 'Good';
+		let qualityRank = 0;
+		const raiseQuality = (next: ReadinessPanelQuality) => {
+			const rank = next === 'Good' ? 0 : next === 'Limited' ? 1 : 2;
+			if (rank > qualityRank) {
+				qualityRank = rank;
+				quality = next;
+			}
+		};
+
+		if (!hasOwnedCharacters) {
+			raiseQuality('Not ready');
+		}
+
+		items.push({
+			label: 'Character ownership',
+			status: hasOwnedCharacters ? 'Ready' : 'Not ready',
+			description: hasOwnedCharacters
+				? `${ownedCharacters} owned characters are available for the prompt.`
+				: 'No owned characters are available yet.',
+			fixHref: hasOwnedCharacters ? undefined : '/roster/characters',
+			fixLabel: hasOwnedCharacters ? undefined : 'Open Characters'
+		});
+
+		if (isCharactersOnly) {
+			items.push({
+				label: 'Weapon copy state',
+				status: 'Not used',
+				description: 'Characters-only prompts intentionally ignore weapon copy state.'
+			});
+			items.push({
+				label: 'Summon copy state',
+				status: 'Not used',
+				description: 'Characters-only prompts intentionally ignore summon copy state.'
+			});
+			items.push({
+				label: 'Grid readiness',
+				status: 'Not used',
+				description: 'Characters-only prompts do not need grid data.'
+			});
+			items.push({
+				label: 'Team readiness',
+				status: 'Not used',
+				description: 'Characters-only prompts do not need team data.'
+			});
+		} else {
+			items.push({
+				label: 'Weapon copy state',
+				status: hasWeaponCopyStates ? 'Ready' : 'Limited',
+				description: hasWeaponCopyStates
+					? 'Weapon copy-state rows are available for upgrade and grid context.'
+					: 'Weapon copy-state rows are missing, so weapon readiness may be incomplete.',
+				fixHref: hasWeaponCopyStates ? undefined : '/roster/weapons',
+				fixLabel: hasWeaponCopyStates ? undefined : 'Open Weapons'
+			});
+			items.push({
+				label: 'Summon copy state',
+				status: hasSummonCopyStates ? 'Ready' : 'Limited',
+				description: hasSummonCopyStates
+					? 'Summon copy-state rows are available for summon readiness context.'
+					: 'Summon copy-state rows are missing, so summon readiness may be incomplete.',
+				fixHref: hasSummonCopyStates ? undefined : '/roster/summons',
+				fixLabel: hasSummonCopyStates ? undefined : 'Open Summons'
+			});
+			items.push({
+				label: 'Grid configured',
+				status: hasAnyGrid ? 'Ready' : (isFastNamesOnly ? 'Limited' : 'Not ready'),
+				description: hasAnyGrid
+					? 'At least one grid exists in the export payload.'
+					: 'No grids are configured yet.',
+				fixHref: hasAnyGrid ? undefined : '/grids',
+				fixLabel: hasAnyGrid ? undefined : 'Open Grids'
+			});
+			items.push({
+				label: 'Selected grid weapons',
+				status: selected
+					? (selectedGridWeaponCount > 0 ? 'Ready' : (isFastNamesOnly ? 'Limited' : (isScopedReview ? 'Not ready' : 'Limited')))
+					: (selectedElementLabel ? (isFastNamesOnly ? 'Limited' : (isScopedReview ? 'Not ready' : 'Limited')) : 'Limited'),
+				description: selected
+					? selectedGridWeaponCount > 0
+						? `Selected grid "${selected.selectedGrid?.name ?? 'Unknown grid'}" has ${selectedGridWeaponCount} weapon slots and ${selectedGridSummonCount} summon slots.`
+						: `Selected grid "${selected.selectedGrid?.name ?? 'Unknown grid'}" has no weapon slots yet.`
+					: selectedElementLabel
+						? `No grid is linked to the selected ${selectedElementLabel} context.`
+						: 'No single grid is selected for this account-level prompt.',
+				fixHref: selected && selectedGridWeaponCount > 0 ? undefined : '/grids',
+				fixLabel: selected && selectedGridWeaponCount > 0 ? undefined : 'Open Grids'
+			});
+			items.push({
+				label: 'Team linked and complete',
+				status: selected
+					? (selectedTeamReady ? 'Ready' : (isFastNamesOnly ? 'Limited' : (isScopedReview ? 'Not ready' : 'Limited')))
+					: (selectedElementLabel ? (isFastNamesOnly ? 'Limited' : (isScopedReview ? 'Not ready' : 'Limited')) : 'Limited'),
+				description: selected
+					? selectedTeamReady
+						? `Team "${selected.selectedTeam?.name ?? 'Unknown team'}" is linked and complete.`
+						: selected.selectedTeam
+							? `Team "${selected.selectedTeam?.name ?? 'Unknown team'}" needs setup work before it is fully ready.`
+							: 'No linked team is available for this prompt.'
+					: selectedElementLabel
+						? `No team is linked to the selected ${selectedElementLabel} context.`
+						: 'No single team is selected for this account-level prompt.',
+				fixHref: selected && selectedTeamReady ? undefined : '/teams',
+				fixLabel: selected && selectedTeamReady ? undefined : 'Open Teams'
+			});
+		}
+
+		if (allCharactersLevelZero) {
+			raiseQuality('Limited');
+		}
+
+		items.push({
+			label: 'Character level data',
+			status: allCharactersLevelZero ? 'Limited' : 'Ready',
+			description: allCharactersLevelZero
+				? 'All character levels are zero, so the export cannot prove investment or readiness.'
+				: 'Character levels are populated and can guide prompt quality.',
+			fixHref: allCharactersLevelZero ? '/sync' : undefined,
+			fixLabel: allCharactersLevelZero ? 'Open Sync' : undefined
+		});
+
+		if (!isCharactersOnly && !isFastNamesOnly) {
+			if (!hasWeaponCopyStates || !hasSummonCopyStates) {
+				raiseQuality('Limited');
+			}
+			if (isScopedReview && selectedElementLabel && !selected) {
+				raiseQuality('Not ready');
+			}
+			if (isGridReview && selectedElementLabel && selectedGridWeaponCount === 0) {
+				raiseQuality('Not ready');
+			}
+			if (isTeamReview && selectedElementLabel && !selectedTeamReady) {
+				raiseQuality('Limited');
+			}
+			if (!selectedElementLabel && !hasAnyGrid && !hasAnyTeam) {
+				raiseQuality('Limited');
+			}
+		} else if (isFastNamesOnly) {
+			if (!selectedElementLabel && isScopedReview) {
+				raiseQuality('Limited');
+			}
+			if (!hasAnyGrid || !hasAnyTeam) {
+				raiseQuality('Limited');
+			}
+		}
+
+		const summary = quality === 'Good'
+			? 'The selected prompt has enough data for a reliable answer.'
+			: quality === 'Limited'
+				? 'Some data is missing or intentionally reduced, so the AI may answer with less precision.'
+				: 'Key roster data for this prompt type is missing. Fix the items below before generating if you want the strongest answer.';
+
+		return {
+			quality,
+			summary,
+			items,
+			elementName: selectedElementLabel || null,
+			gridName: selected?.selectedGrid?.name ?? null,
+			teamName: selected?.selectedTeam?.name ?? null
+		};
+	}
+
 	function formatJsonForPreview(json: string) {
 		try {
 			return JSON.stringify(JSON.parse(json), null, 2);
@@ -182,6 +434,8 @@
 	$: promptWarnings = getPromptWarnings(promptIntent, exportScope, selectedElementLabel);
 	$: selectedPromptModel = promptModels.find((model) => model.value === promptModel) ?? promptModels[0];
 	$: selectedPromptDetail = promptDetails.find((detail) => detail.value === promptDetail) ?? promptDetails[0];
+	$: promptReadinessWarnings = buildPromptReadinessWarnings(generatedExportData, payloadStats);
+	$: readinessPanel = buildReadinessPanel(generatedExportData, payloadStats, selectedElementLabel, promptIntent, promptDetail);
 	$: builtPromptPreview = exportJson
 		? [
 				`Detail: ${selectedPromptDetail.label}`,
@@ -251,12 +505,18 @@
 		return warnings;
 	}
 
-	function buildPromptReadinessWarnings() {
+	function buildPromptReadinessWarnings(payload: Record<string, any> | null, stats: NonNullable<typeof payloadStats> | null) {
 		const warnings: string[] = [];
-		if (!data.exportReadiness.weapon_summon_copies_added) {
+		const weaponSummonCopyReady = payload
+			? Boolean(payload.readiness_summary?.ai_export_checks?.find((check: any) => check.key === 'weaponCopyStates')?.ready)
+				&& Boolean(payload.readiness_summary?.ai_export_checks?.find((check: any) => check.key === 'summonCopyStates')?.ready)
+			: data.exportReadiness.weapon_summon_copies_added;
+		const ownedWeapons = payload?.summary?.payload_stats?.total_owned_weapons ?? stats?.totalOwnedWeapons ?? 0;
+
+		if (!weaponSummonCopyReady) {
 			warnings.push('Weapon and summon copy-state data are not ready yet. Prompt guidance that depends on uncap stages or duplicate copies may be incomplete.');
 		}
-		if ((payloadStats?.totalOwnedWeapons ?? 0) === 0) {
+		if (ownedWeapons === 0) {
 			warnings.push('This export reports 0 owned weapons. Inventory-based recommendations are likely too sparse for reliable copy or grid guidance.');
 		}
 		return warnings;
@@ -307,9 +567,11 @@
 	}
 
 	function persistGeneratedExport(text: string) {
-		exportJson = text.trim();
+		const trimmed = text.trim();
+		exportJson = trimmed;
+		generatedExportData = parsePayload(trimmed);
 		generatedExportSignature = exportParamSignature;
-		readPayloadStats(exportJson);
+		readPayloadStats(generatedExportData, trimmed);
 		showPreview = true;
 		const timestamp = new Date().toLocaleString();
 		localStorage.setItem('gbf_last_export', timestamp);
@@ -425,7 +687,8 @@
 				}
 				const data = await apiFetch<any>(`/api/export/roster?${params.toString()}`);
 				exportJson = JSON.stringify(data, null, 2);
-				readPayloadStats(exportJson);
+				generatedExportData = data;
+				readPayloadStats(generatedExportData, exportJson);
 			} catch (err: any) {
 				previewError = err.message || 'Failed to fetch preview data';
 				showPreview = false;
@@ -988,6 +1251,50 @@
 					</div>
 
 					{#if exportJson}
+						{#if readinessPanel}
+							<div class="rounded-box border border-base-200 bg-base-200/20 p-4">
+								<div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+									<div class="min-w-0">
+										<h3 class="text-sm font-semibold text-base-content">Prompt readiness</h3>
+										<p class="mt-1 text-xs leading-relaxed text-base-content/70">{readinessPanel.summary}</p>
+										{#if readinessPanel.elementName || readinessPanel.gridName || readinessPanel.teamName}
+											<p class="mt-2 text-[11px] text-base-content/60">
+												{#if readinessPanel.elementName}
+													<span><strong>Element:</strong> {readinessPanel.elementName}</span>
+												{/if}
+												{#if readinessPanel.gridName}
+													{#if readinessPanel.elementName}<span> • </span>{/if}
+													<span><strong>Grid:</strong> {readinessPanel.gridName}</span>
+												{/if}
+												{#if readinessPanel.teamName}
+													{#if readinessPanel.elementName || readinessPanel.gridName}<span> • </span>{/if}
+													<span><strong>Team:</strong> {readinessPanel.teamName}</span>
+												{/if}
+											</p>
+										{/if}
+									</div>
+									<span class="badge {getReadinessBadgeClass(readinessPanel.quality)} badge-sm border-none">
+										{readinessPanel.quality}
+									</span>
+								</div>
+
+								<div class="mt-4 grid gap-3 md:grid-cols-2">
+									{#each readinessPanel.items as item}
+										<div class="rounded-box border border-base-200 bg-base-100 p-3">
+											<div class="flex items-start justify-between gap-2">
+												<p class="text-sm font-semibold text-base-content">{item.label}</p>
+												<span class="badge {getReadinessBadgeClass(item.status)} badge-sm border-none">{item.status}</span>
+											</div>
+											<p class="mt-2 text-xs leading-relaxed text-base-content/70">{item.description}</p>
+											{#if item.fixHref && item.status !== 'Ready' && item.status !== 'Not used'}
+												<a href={item.fixHref} class="btn btn-outline btn-xs mt-3 min-h-9 w-full sm:w-auto">{item.fixLabel ?? 'Open fix page'}</a>
+											{/if}
+										</div>
+									{/each}
+								</div>
+							</div>
+						{/if}
+
 						<div class="space-y-5">
 							<div class="space-y-2">
 								<p class="text-sm font-medium text-base-content/80">Intent</p>
@@ -1051,19 +1358,6 @@
 											<li>{warning}</li>
 										{/each}
 									</ul>
-								</div>
-							{/if}
-
-							{#if promptReadinessWarnings.length > 0}
-								<div class="alert alert-warning items-start shadow-sm" role="status" aria-live="polite">
-									<div class="min-w-0">
-										<p class="font-semibold text-base-content">Prompt readiness warnings</p>
-										<ul class="list-inside list-disc space-y-1 text-xs">
-											{#each promptReadinessWarnings as warning}
-												<li>{warning}</li>
-											{/each}
-										</ul>
-									</div>
 								</div>
 							{/if}
 

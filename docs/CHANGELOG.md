@@ -53,6 +53,7 @@ All notable changes to this project will be documented in this file.
 - **Export and Share UX**: Improved the AI export page with readiness guidance, clearer scope option copy, download and clipboard feedback, and a direct path to the public share settings on Account HQ.
 - **Prompt Export UX**: Split `/export` prompt handling into separate generate/copy/download actions, added prompt size and stale-state warnings, and made large prompt downloads the default recommendation.
 - **Prompt Detail Levels**: Added `/export` prompt detail selector modes for Full detail, Compact, Fast names only, and Characters only, with prompt-size reduction, focused payload scoping, and explicit limitation warnings for the smaller modes.
+- **Export Readiness Panel**: Added a pre-prompt readiness panel on `/export` that surfaces character, weapon, summon, grid, team, and character-level readiness with direct fix links before prompt generation, while preserving the existing export and prompt workflows.
 - **Public Share Showcase**: Changed public share links to render a read-only GBF profile showcase by default, with raw AI-ready JSON export available separately.
 - **Release Polish**: Aligned navigation labels, player-facing share copy, E2E assertions, and architecture notes with the current token lookup and AI-ready export flows.
 

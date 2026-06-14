@@ -251,6 +251,20 @@ test('export controls generate feedback and download the roster JSON', async ({ 
 
 	await page.getByRole('button', { name: 'Generate export' }).click();
 	await expect(page.getByText('Export JSON generated. Download is ready below.', { exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Prompt readiness' })).toBeVisible();
+	await expect(
+		page.getByText(
+			'Key roster data for this prompt type is missing. Fix the items below before generating if you want the strongest answer.',
+			{ exact: true }
+		)
+	).toBeVisible();
+	await expect(
+		page.getByText(
+			'All character levels are zero, so the export cannot prove investment or readiness.',
+			{ exact: true }
+		)
+	).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open Sync' })).toBeVisible();
 
 	const downloadPromise = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Download JSON' }).click();
