@@ -7,40 +7,40 @@ const fireTeam = { element: 'Fire' };
 function sampleFireGrid() {
 	return {
 		element: 'Fire',
-		weapons: {
-			mainhand: [
-				{
-					slotIndex: 0,
-					weapon_copy_id: 1,
-					weapon: { id: 1, name: 'Fire Sword', element: 'Fire', series: 'Other' }
-				}
-			],
-			basic: [
-				{
-					slotIndex: 0,
-					weapon_copy_id: null, // unbound
-					stars: 4,
-					transcendenceLevel: 0,
-					keySkill2: null, // missing Opus setup
-					keySkill3: 'Stamina',
-					weapon: { id: 2, name: 'Scythe of Repudiation', element: 'Fire', series: 'Dark Opus' }
-				},
-				{
-					slotIndex: 1,
-					weapon_copy_id: null, // unbound
-					stars: 3,
-					weapon: { id: 3, name: 'Colossus Cane Omega', element: 'Fire', series: 'Omega' }
+			weapons: {
+				mainhand: [
+					{
+						slot_index: 0,
+						weapon_copy_id: 1,
+						weapon: { id: 1, name: 'Fire Sword', element: 'Fire', series: 'Other' }
+					}
+				],
+				basic: [
+					{
+						slot_index: 0,
+						weapon_copy_id: null, // unbound
+						stars: 4,
+						transcendence_level: 0,
+						key_skill_2: null, // missing Opus setup
+						key_skill_3: 'Stamina',
+						weapon: { id: 2, name: 'Scythe of Repudiation', element: 'Fire', series: 'Dark Opus' }
+					},
+					{
+						slot_index: 1,
+						weapon_copy_id: null, // unbound
+						stars: 3,
+						weapon: { id: 3, name: 'Colossus Cane Omega', element: 'Fire', series: 'Omega' }
 				}
 			],
 			extra: []
 		},
-		summons: {
-			main: [
-				{
-					slotIndex: 0,
-					summon_copy_id: null, // unbound
-					stars: 0,
-					summon: { id: 10, name: 'Agni', element: 'Fire', series: 'Primal' }
+			summons: {
+				main: [
+					{
+						slot_index: 0,
+						summon_copy_id: null, // unbound
+						stars: 0,
+						summon: { id: 10, name: 'Agni', element: 'Fire', series: 'Primal' }
 				}
 			]
 		}
@@ -58,7 +58,7 @@ describe('Damascus & Gold Brick Investment Simulator', () => {
 			[
 				{
 					slotType: 'basic',
-					slotIndex: 0,
+					slot_index: 0,
 					targetStars: 5
 				}
 			],
@@ -76,7 +76,7 @@ describe('Damascus & Gold Brick Investment Simulator', () => {
 			[
 				{
 					slotType: 'basic',
-					slotIndex: 0,
+					slot_index: 0,
 					targetStars: 5,
 					targetTransLevel: 1
 				}
@@ -97,7 +97,7 @@ describe('Damascus & Gold Brick Investment Simulator', () => {
 			[
 				{
 					slotType: 'basic',
-					slotIndex: 0,
+					slot_index: 0,
 					replaceWith: {
 						id: 99,
 						name: 'Crimson Finger',
@@ -124,7 +124,7 @@ describe('Damascus & Gold Brick Investment Simulator', () => {
 			[
 				{
 					slotType: 'main',
-					slotIndex: 0,
+					slot_index: 0,
 					targetStars: 3
 				}
 			],
@@ -140,7 +140,7 @@ describe('Damascus & Gold Brick Investment Simulator', () => {
 			[
 				{
 					slotType: 'main',
-					slotIndex: 0,
+					slot_index: 0,
 					replaceWith: {
 						id: 100,
 						name: 'Tiamat Omega',
@@ -177,18 +177,18 @@ describe('Damascus & Gold Brick Investment Simulator', () => {
 			[
 				{
 					slotType: 'basic',
-					slotIndex: 0,
+					slot_index: 0,
 					bindCopy: true,
-					keySkill2: 'Skill Cap'
+					key_skill_2: 'Skill Cap'
 				},
 				{
 					slotType: 'basic',
-					slotIndex: 1,
+					slot_index: 1,
 					bindCopy: true
 				},
 				{
 					slotType: 'main',
-					slotIndex: 0,
+					slot_index: 0,
 					replaceWith: {
 						id: 200,
 						name: 'Colossus Omega',

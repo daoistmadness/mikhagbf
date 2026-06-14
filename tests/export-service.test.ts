@@ -7,7 +7,7 @@ import {
 	buildOwnedCharactersExport,
 	buildRosterExport
 } from '../src/lib/server/services/export-service';
-import { characterOwnership, grids, gridWeapons, weaponCopies } from '../schema';
+import { characterOwnership, grids, gridSummons, gridWeapons, summons, weaponCopies, weapons } from '../schema';
 
 describe('export service contract', () => {
 	test('default full export includes full character registry and owned-only weapon/summon registries', async () => {
@@ -18,6 +18,7 @@ describe('export service contract', () => {
 
 		expect(exportPayload.meta.schema_version).toBe('2.2.0');
 		expect(exportPayload.meta.export_type).toBe('full');
+		expect(exportPayload.meta.format).toBe('nested');
 		expect(typeof exportPayload.meta.generated_at).toBe('number');
 		expect(exportPayload.meta.notes).toContain('Complete roster export');
 
@@ -54,6 +55,7 @@ describe('export service contract', () => {
 			summons_exported: 3,
 			total_summons_registry: 4
 		});
+		expect(exportPayload.summary.payload_stats.format).toBe('nested');
 		expect(exportPayload.summary.payload_stats.estimated_json_bytes).toBeGreaterThan(0);
 	});
 
@@ -66,6 +68,90 @@ describe('export service contract', () => {
 		expect(exportPayload.characters).toHaveLength(5);
 		expect(exportPayload.weapons.map((weapon: any) => weapon.name)).toContain('Yggdrasil Sword Omega');
 		expect(exportPayload.summons.map((summon: any) => summon.name)).toContain('Yggdrasil Omega');
+	});
+
+	test('compact export uses id references for resolved grid slots and falls back inline for unresolved slots', async () => {
+		const db = createTestDb();
+		const seeded = await seedCoreRoster(db);
+
+		const [unownedWeapon] = await db.insert(weapons).values({
+			name: 'Compact Unowned Weapon',
+			element: 'Fire',
+			type: 'Sword',
+			series: 'Other',
+			isHighlanderEligible: false
+		}).returning();
+		const [unownedSummon] = await db.insert(summons).values({
+			name: 'Compact Unowned Summon',
+			element: 'Fire',
+			series: 'Other'
+		}).returning();
+
+		await db
+			.update(gridWeapons)
+			.set({ weaponId: unownedWeapon.id })
+			.where(and(eq(gridWeapons.gridId, seeded.grids.fireGrid.id), eq(gridWeapons.slotType, 'basic')));
+		await db
+			.update(gridSummons)
+			.set({ summonId: unownedSummon.id })
+			.where(and(eq(gridSummons.gridId, seeded.grids.fireGrid.id), eq(gridSummons.slotType, 'main')));
+
+		const compactExport = await buildRosterExport(db as any, TEST_USER_ID, {
+			includeUnowned: false,
+			format: 'compact'
+		});
+
+		expect(compactExport.meta.format).toBe('compact');
+		expect(compactExport.summary.payload_stats.format).toBe('compact');
+
+		const grid = compactExport.grids.Fire.find((candidate: any) => candidate.id === seeded.grids.fireGrid.id);
+		expect(grid.weapons.mainhand[0]).toMatchObject({
+			slot_index: 0,
+			weapon_id: seeded.weapons.cane.id
+		});
+		expect(grid.weapons.mainhand[0]).not.toHaveProperty('weapon');
+		expect(grid.weapons.extra[0]).toMatchObject({
+			slot_index: 0,
+			weapon_id: seeded.weapons.alAbad.id
+		});
+		expect(grid.weapons.extra[0]).not.toHaveProperty('weapon');
+		expect(grid.weapons.basic[0]).toMatchObject({
+			slot_index: 0,
+			weapon: expect.objectContaining({ id: unownedWeapon.id })
+		});
+		expect(grid.weapons.basic[0]).not.toHaveProperty('weapon_id');
+		expect(grid.summons.sub[0]).toMatchObject({
+			slot_index: 0,
+			summon_id: seeded.summons.michael.id
+		});
+		expect(grid.summons.sub[0]).not.toHaveProperty('summon');
+		expect(grid.summons.main[0]).toMatchObject({
+			slot_index: 0,
+			summon: expect.objectContaining({ id: unownedSummon.id })
+		});
+		expect(grid.summons.main[0]).not.toHaveProperty('summon_id');
+
+		const defaultExport = await buildRosterExport(db as any, TEST_USER_ID);
+		const defaultGrid = defaultExport.grids.Fire.find((candidate: any) => candidate.id === seeded.grids.fireGrid.id);
+		expect(defaultGrid.weapons.basic[0]).toHaveProperty('weapon');
+		expect(defaultGrid.weapons.basic[0]).not.toHaveProperty('weapon_id');
+		expect(defaultGrid.summons.main[0]).toHaveProperty('summon');
+		expect(defaultGrid.summons.main[0]).not.toHaveProperty('summon_id');
+
+		const composableCompactExport = await buildRosterExport(db as any, TEST_USER_ID, {
+			includeUnowned: true,
+			format: 'compact'
+		});
+		const composableGrid = composableCompactExport.grids.Fire.find((candidate: any) => candidate.id === seeded.grids.fireGrid.id);
+		expect(composableGrid.weapons.basic[0]).toHaveProperty('weapon_id', unownedWeapon.id);
+		expect(composableGrid.weapons.basic[0]).not.toHaveProperty('weapon');
+		expect(composableGrid.summons.main[0]).toHaveProperty('summon_id', unownedSummon.id);
+		expect(composableGrid.summons.main[0]).not.toHaveProperty('summon');
+
+		const compactPkg = await buildElementPackageExport(db as any, TEST_USER_ID, 'Fire', { format: 'compact' });
+		expect(compactPkg.meta.format).toBe('compact');
+		expect(compactPkg.grid?.weapons.mainhand[0]).toHaveProperty('weapon_id', seeded.weapons.cane.id);
+		expect(compactPkg.grid?.summons.sub[0]).toHaveProperty('summon_id', seeded.summons.michael.id);
 	});
 
 	test('character QoL fields are consistent across character export scopes', async () => {
@@ -137,6 +223,7 @@ describe('export service contract', () => {
 
 			expect(exportPayload.meta.export_type).toBe('element_package');
 			expect(exportPayload.meta.element).toBe('Fire');
+		expect(exportPayload.meta.format).toBe('nested');
 			expect(exportPayload.characters.every((character: any) => character.element === 'Fire')).toBe(true);
 			expect(exportPayload.team.name).toBe('QA Fire FA');
 			expect(exportPayload.grid?.name).toBe('QA Fire Grid');
@@ -149,11 +236,12 @@ describe('export service contract', () => {
 				key_skill_2: null,
 				key_skill_3: null
 			});
-			expect(exportPayload.grid?.weapons.mainhand[0]).not.toHaveProperty('slotIndex');
-			expect(exportPayload.grid?.weapons.mainhand[0].weapon).not.toHaveProperty('createdAt');
-			expect(exportPayload.grid?.weapons.mainhand[0].weapon).not.toHaveProperty('updatedAt');
-			expect(exportPayload.grid?.weapons.mainhand[0].weapon).not.toHaveProperty('isHighlanderEligible');
-			expect(exportPayload.grid?.weapons.mainhand[0].weapon).toHaveProperty('is_highlander_eligible');
+			const mainhandWeapon = exportPayload.grid?.weapons.mainhand[0] as any;
+			expect(mainhandWeapon).not.toHaveProperty('slotIndex');
+			expect(mainhandWeapon.weapon).not.toHaveProperty('createdAt');
+			expect(mainhandWeapon.weapon).not.toHaveProperty('updatedAt');
+			expect(mainhandWeapon.weapon).not.toHaveProperty('isHighlanderEligible');
+			expect(mainhandWeapon.weapon).toHaveProperty('is_highlander_eligible');
 			expect(exportPayload.grid?.weapons.basic[0]).toMatchObject({
 				slot_index: 0,
 				stars: 4,
@@ -178,9 +266,10 @@ describe('export service contract', () => {
 				transcendence_level: 2,
 				summon_copy_id: null
 			});
-			expect(exportPayload.grid?.summons.main[0]).not.toHaveProperty('slotIndex');
-			expect(exportPayload.grid?.summons.main[0].summon).not.toHaveProperty('createdAt');
-			expect(exportPayload.grid?.summons.main[0].summon).not.toHaveProperty('updatedAt');
+			const mainSummon = exportPayload.grid?.summons.main[0] as any;
+			expect(mainSummon).not.toHaveProperty('slotIndex');
+			expect(mainSummon.summon).not.toHaveProperty('createdAt');
+			expect(mainSummon.summon).not.toHaveProperty('updatedAt');
 			expect(exportPayload.referenced_weapons.map((weapon: any) => weapon.name)).toEqual(
 				expect.arrayContaining(['Colossus Cane Omega', 'Wilnas Finger', 'Al-Abad'])
 			);

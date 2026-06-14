@@ -179,7 +179,7 @@ Returns a JSON representation of the player's account. The default payload is op
 Public, unauthenticated, read-only profile showcase rendered as HTML. Accessed via a generated 16-character slug if the user has enabled public export. Returns 404 for unknown slugs or if public export is disabled. Includes dynamic SEO, Open Graph, Twitter Card, and `ProfilePage` JSON-LD metadata derived from controlled roster summary fields.
 
 **GET** `/share/[slug]/json`
-Raw AI-ready roster export for the same public share slug. Returns the same JSON export payload used by `/api/export/roster`. Returns 404 for unknown slugs or if public export is disabled.
+Raw AI-ready roster export for the same public share slug. Returns the same JSON export payload used by `/api/export/roster`, including support for scoped export selectors. Returns 404 for unknown slugs or if public export is disabled.
 
 #### `/api/export/roster` Query Parameters
 
@@ -191,28 +191,47 @@ Raw AI-ready roster export for the same public share slug. Returns the same JSON
   - `element`: Compact package for one element, including roster, team, grid, and referenced items (requires `element`).
 - **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
 - **`include_unowned_characters`**: (Optional) Boolean string (`true` or `false`). Defaults to `true`. When `false`, omits unowned character registry rows from the `characters` array. Owned characters are always included.
+- **`characters`**: (Optional) String (`'all'` or `'owned'`). Defaults to `'all'`. `all` includes the full character registry, while `owned` restricts exports to owned characters only. If `include_unowned_characters` is explicitly provided, it takes precedence over `characters`.
+- **`include`**: (Optional) Comma-separated list of root-level keys to keep in the export payload. Examples: `characters,weapons`, `grids,teams`, `profile,unite_and_fight`. `meta` and `summary` are always included, even if omitted here. Unknown keys are ignored.
 - **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
 - **`prompt_optimized`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, unowned character rows omit empty optional text fields, default `is_favorite: false`, and default `awakening_level: 0` while keeping owned character rows and grid/team/weapon/summon data explicit.
+- **`format`**: (Optional) String (`'nested'` or `'compact'`). Defaults to `'nested'`. When `compact`, grid weapon slots emit `weapon_id` references and grid summon slots emit `summon_id` references instead of inline objects. Unresolved slots fall back to inline objects. `meta.format` and `summary.payload_stats.format` always reflect the active mode.
+- **`recurring_tasks`**: (Optional) String (`'full'`, `'summary'`, `'pending'`, or `'none'`). Defaults to `'full'`. `full` emits the complete recurring-task payload. `summary` keeps only the completion totals. `pending` keeps the completion totals plus only currently pending tasks. `none` removes the `recurring_tasks` block entirely.
 
 #### `/share/[slug]/json` Query Parameters
 
 - **`include_unowned`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, includes all unowned weapons and summons in the registry instead of filtering them.
+- **`include_unowned_characters`**: (Optional) Boolean string (`true` or `false`). Defaults to `true`. When `false`, omits unowned character registry rows from the `characters` array. Owned characters are always included.
+- **`characters`**: (Optional) String (`'all'` or `'owned'`). Defaults to `'all'`. `all` includes the full character registry, while `owned` restricts exports to owned characters only. If `include_unowned_characters` is explicitly provided, it takes precedence over `characters`.
+- **`scope`**: (Optional) The granularity of the export. Defaults to `full`.
+  - `full`: Complete account representation.
+  - `owned-characters`: Only owned characters, grouped by element.
+  - `characters`: Characters for a specific element (requires `element`).
+  - `team`: Saved team for a specific element (requires `element`).
+  - `element`: Compact package for one element, including roster, team, grid, and referenced items (requires `element`).
+- **`element`**: (Optional, required for `characters`, `team`, and `element` scopes) String element selector. Supported values: `Fire`, `Water`, `Earth`, `Wind`, `Light`, `Dark`, `Any`.
+- **`include`**: (Optional) Comma-separated list of root-level keys to keep in the export payload. Examples: `characters,weapons`, `grids,teams`, `profile,unite_and_fight`. `meta` and `summary` are always included, even if omitted here. Unknown keys are ignored.
 - **`include_character_details`**: (Optional) Boolean string (`true` or `false`). Defaults to `false`. When `true`, character objects include the optional detailed `wiki_details` payload synced from GBF Wiki pages.
+- **`format`**: (Optional) String (`'nested'` or `'compact'`). Defaults to `'nested'`. When `compact`, grid weapon slots emit `weapon_id` references and grid summon slots emit `summon_id` references instead of inline objects. Unresolved slots fall back to inline objects. `meta.format` and `summary.payload_stats.format` always reflect the active mode.
+- **`recurring_tasks`**: (Optional) String (`'full'`, `'summary'`, `'pending'`, or `'none'`). Defaults to `'full'`. `full` emits the complete recurring-task payload. `summary` keeps only the completion totals. `pending` keeps the completion totals plus only currently pending tasks. `none` removes the `recurring_tasks` block entirely.
 
-The public raw JSON route always returns the full roster export. The HTML public profile at `/share/[slug]` ignores query parameters and always renders the share showcase.
+Query parameter behavior matches `GET /api/export/roster` for the supported export selectors. `scope` and `element` are supported here and follow the same validation rules as the authenticated export endpoint.
+
+The public raw JSON route respects the same export selectors as `/api/export/roster`. The HTML public profile at `/share/[slug]` ignores query parameters and always renders the share showcase.
 
 **Schema Version:** `2.2.0`
 
 #### Key Object Structures
 
-- **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, and important `notes` regarding interpreting the payload.
+- **`meta`**: Contains `schema_version`, `generated_at`, `export_type`, `format`, and important `notes` regarding interpreting the payload.
 - **`profile`**: Stored account context plus derived account-size/progression counts for downstream AI advisors. This key appears after `meta` and before `readiness_summary`. Stored fields include `rank`, `default_mc_class`, `master_level`, `hard_mode_unlocked`, and `notes`. `profile.derived` values are computed from the same export snapshot as the rest of the payload, so they are internally consistent with the exported data but should not be treated as separate live database counts.
 - **`unite_and_fight`**: Stored Unite & Fight tier representation for downstream AI advisors. This key appears after `profile` and before `eternals`. Structure: `{ "tier": string | null }`. The `updated_at` timestamp is intentionally omitted from the export payload.
 - **`eternals`**: Array of 10 Eternal progression objects in canonical seed order. Boolean fields (`obtained`, `revenant_weapon`, `revenant_weapon_flb`) are serialized as booleans; `transcendence_stage` is an integer. Deprecated aliases `domain_weapon` and `domain_weapon_flb` are included for now. `id` and `updated_at` are intentionally omitted. This key appears after `unite_and_fight` and before `evokers`.
 - **`evokers`**: Array of 10 Evoker progression objects in canonical seed order. Boolean fields (`obtained`, `sephira_domain`) are serialized as booleans; `uncap_stage` and `nwf_weapon_stage` are integers. Deprecated aliases `domain_summon` and `providence_key_stage` are included for now. `id` and `updated_at` are intentionally omitted. This key appears after `eternals` and before `sandbox_zones`.
 - **`sandbox_zones` / `proud_quests`**: Progression trackers for Replicard Sandbox and Proud free quest clear state. These keys appear after `evokers` and before `readiness_summary`.
 - **`readiness_summary`**: High-level status of the account, including incomplete team count, empty grid count, a derived `overall_status`, and AI export checks generated from the exported account state.
-- **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts, the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`, `prompt_optimized`, and `unowned_characters_excluded`.
+- **`summary.payload_stats`**: Export size/count guidance for downstream agents, including registry counts, the UTF-8 byte length of the final JSON payload in `estimated_json_bytes`, `format`, `prompt_optimized`, and `unowned_characters_excluded`.
+- `include` never removes `meta` or `summary`; those blocks always remain for schema and payload statistics.
 - **`characters`**: Flat array of characters. Timestamps are intentionally omitted. Includes `is_owned` in snake_case. Schema `2.2.0` also includes character ownership QoL fields across full, owned-characters, characters-by-element, and element package scopes: `level`, `awakening_type`, `awakening_level`, `emp_notes`, `ring_earring_notes`, `role_tags`, and `is_favorite`.
   - `level`, `awakening_type`, and `awakening_level`: Stored character readiness fields from the roster editor.
   - `emp_notes`, `ring_earring_notes`, and `role_tags`: User-authored planning context for EMP investment, ring/earring notes, and team-role labels. External AI agents should cite these as user notes, not verified game mechanics.
@@ -227,6 +246,8 @@ The public raw JSON route always returns the full roster export. The HTML public
   - Copy QoL fields are copy-specific readiness signals. External AI agents should treat weapon `skill_level`, weapon/summon `plus_marks`, weapon `ax_skills`, and summon `sub_aura_relevance` as inventory quality/context fields, not global registry metadata.
 - **`grids`**: Object keyed by element (for example `grids.Fire`, `grids.Water`). Lists weapons/summons grouped by slot.
   - Grid weapon and summon slots include `slot_index`, `stars`, and `transcendence_level`; `transcendence_level` is distinct from uncap stars and ranges from 0 to 5.
+  - In compact mode, grid weapon slots use `weapon_id` instead of inline `weapon` objects, and grid summon slots use `summon_id` instead of inline `summon` objects. When a slot cannot be resolved through the top-level lookup arrays, the inline object is retained as a fallback.
+  - A null slot uses `weapon_id: null` or `summon_id: null` in compact mode instead of omitting the key.
   - Grid weapon slots also include a nullable string `augmentation` field containing the name of any attached Pendulums, Gauph Keys, or Transcendence Keys.
   - Grid weapon slots include `weapon_copy_id`, `key_skill_2`, and `key_skill_3`. Copy IDs bind slots to exact inventory copies when available; key fields are structured Dark Opus, Draconic, or Ultima key metadata.
   - Grid summon slots include `summon_copy_id` when the slot is bound to an exact inventory copy.
@@ -240,7 +261,7 @@ The public raw JSON route always returns the full roster export. The HTML public
   - `linked_grid_id`: ID of the linked grid, if any.
   - `mc`: Object containing `class`, `skills` (trimmed strings without empty values), `notes`, and `mainhand_note`.
   - `characters`: Array of characters explicitly defined with `slot_index`, `position` (`frontline`, `backline`, or `sub`), `character_id`, `character_name`, `element`, `is_essential`, and `slot_role`.
-- **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors.
+- **`recurring_tasks`**: Period-aware daily, weekly, and monthly task tracker state plus completion totals for external AI advisors. Shape depends on `recurring_tasks` query mode: `full` includes `generated_at`, `daily`, `weekly`, `monthly`, and `summary`; `summary` includes only `summary`; `pending` includes `generated_at`, filtered `daily`/`weekly`/`monthly` arrays of pending tasks, and `summary`; `none` omits the block entirely.
 - **Deprecated summary buckets**: The export no longer emits legacy placeholder arrays such as `grand_characters`, `providence_summons`, or `revans_weapons`. Note: `eternals`, `evokers`, `sandbox_zones`, and `proud_quests` **are** part of the authoritative export contract as of schema version `2.1.0` and remain present in schema `2.2.0`; they appear as first-class progression arrays before `readiness_summary`.
 
 ### Database Backup (`/backup`)

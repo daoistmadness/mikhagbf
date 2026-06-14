@@ -9,6 +9,7 @@ export interface PromptBuildOptions {
   userQuestion?: string;
   promptOptimized?: boolean;
   includeUnownedCharacters?: boolean;
+  format?: 'default' | 'compact';
 }
 
 const role = 'You are an expert Granblue Fantasy tactical advisor specializing in Full Auto team building, grid optimization, and account progression for endgame content.';
@@ -36,7 +37,7 @@ export function buildSystemPrompt(opts: PromptBuildOptions) {
     role,
     '',
     'Rules:',
-    buildCoreRules(opts.intent, opts.includeUnownedCharacters ?? true)
+    buildCoreRules(opts.intent, opts.includeUnownedCharacters ?? true, opts.format ?? 'default')
   ].join('\n');
 }
 
@@ -73,13 +74,13 @@ export function buildFullPrompt(rosterJson: string, opts: PromptBuildOptions) {
     element ? `Element filter: ${element}` : null,
     opts.promptOptimized ? 'Payload mode: prompt_optimized=true' : null
   ].filter(Boolean).join('\n');
-  const coreRules = buildCoreRules(opts.intent, opts.includeUnownedCharacters ?? true);
+  const coreRules = buildCoreRules(opts.intent, opts.includeUnownedCharacters ?? true, opts.format ?? 'default');
   const intentInstructions = buildIntentInstructions(opts.intent);
 
   return buildModelWrapper(opts.model, coreRules, intentInstructions, scopeSection, question, rosterJson);
 }
 
-function buildCoreRules(intent: PromptIntent, includeUnownedCharacters: boolean = true) {
+function buildCoreRules(intent: PromptIntent, includeUnownedCharacters: boolean = true, format: 'default' | 'compact' = 'default') {
   const rules = [
     '1. Ownership authority',
     '- Only recommend characters, weapons, or summons marked `is_owned: true`.',
@@ -165,6 +166,16 @@ function buildCoreRules(intent: PromptIntent, includeUnownedCharacters: boolean 
       '14. Null key skill priority warning',
       '- For any Dark Opus, Ultima, or Draconic weapon in the grid, inspect `key_skill_2` and `key_skill_3`. If either is `null`, flag this as a priority fix, not a minor note.',
       '- A Dark Opus without pendulum/teluma keys and an Ultima without type and proficiency keys operate at significantly reduced effectiveness. Name the specific weapon and state which key category is absent: pendulum vs teluma for Opus/Draconic; weapon-type key plus proficiency key for Ultima.'
+    );
+  }
+
+  if (format === 'compact') {
+    rules.push(
+      '',
+      '15. Compact export resolution',
+      '- This export uses compact format. Grid weapon slots contain `weapon_id` (integer) instead of an inline `weapon` object. Grid summon slots contain `summon_id` (integer) instead of an inline `summon` object.',
+      '- Resolve weapon details by matching `weapon_id` against the top-level `weapons` array (`weapons[n].id`). Resolve summon details by matching `summon_id` against the top-level `summons` array (`summons[n].id`). Slots where `weapon_id` or `summon_id` is `null` are unequipped.',
+      '- If a compact slot is missing from the top-level lookup arrays, fall back to the inline weapon or summon object for that slot.'
     );
   }
 

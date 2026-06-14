@@ -12,28 +12,28 @@ function validFireGrid() {
 	return {
 		element: 'Fire',
 		weapons: {
-			mainhand: [
-				{
-					slotIndex: 0,
-					weapon_copy_id: 10,
-					weapon: { id: 1, name: 'Fire Mainhand', element: 'Fire', series: 'Other' }
-				}
-			],
-			basic: [
-				{
-					slotIndex: 0,
-					weapon_copy_id: 11,
-					key_skill_2: 'Skill Cap',
-					key_skill_3: 'Stamina',
-					weapon: { id: 2, name: 'Fire Dark Opus', element: 'Fire', series: 'Dark Opus' }
-				}
-			],
-			extra: []
-		},
-		summons: {
-			main: [{ slotIndex: 0, summon_copy_id: 1, summon: { id: 1, name: 'Fire Omega', element: 'Fire', series: 'Omega' } }],
-			friend: [{ slotIndex: 0, summon: { id: 1, name: 'Fire Omega', element: 'Fire', series: 'Omega' } }]
-		}
+				mainhand: [
+					{
+						slot_index: 0,
+						weapon_copy_id: 10,
+						weapon: { id: 1, name: 'Fire Mainhand', element: 'Fire', series: 'Other' }
+					}
+				],
+				basic: [
+					{
+						slot_index: 0,
+						weapon_copy_id: 11,
+						key_skill_2: 'Skill Cap',
+						key_skill_3: 'Stamina',
+						weapon: { id: 2, name: 'Fire Dark Opus', element: 'Fire', series: 'Dark Opus' }
+					}
+				],
+				extra: []
+			},
+			summons: {
+				main: [{ slot_index: 0, summon_copy_id: 1, summon: { id: 1, name: 'Fire Omega', element: 'Fire', series: 'Omega' } }],
+				friend: [{ slot_index: 0, summon: { id: 1, name: 'Fire Omega', element: 'Fire', series: 'Omega' } }]
+			}
 	};
 }
 
@@ -68,11 +68,11 @@ describe('deterministic grid diagnostics', () => {
 				element: 'Wind',
 				weapons: {
 					mainhand: [
-						{ slotIndex: 0, weapon_copy_id: 2, weapon: { id: 7, name: 'Joyeuse', element: 'Wind', series: 'Other' } }
+						{ slot_index: 0, weapon_copy_id: 2, weapon: { id: 7, name: 'Joyeuse', element: 'Wind', series: 'Other' } }
 					],
 					basic: [
 						{
-							slotIndex: 0,
+							slot_index: 0,
 							weapon_copy_id: 1,
 							key_skill_2: 'Alpha',
 							key_skill_3: 'Stamina',
@@ -82,7 +82,7 @@ describe('deterministic grid diagnostics', () => {
 					extra: []
 				},
 				summons: {
-					main: [{ slotIndex: 0, summon_copy_id: 1, summon: { id: 20, name: 'Tiamat Omega', element: 'Wind', series: 'Omega' } }]
+					main: [{ slot_index: 0, summon_copy_id: 1, summon: { id: 20, name: 'Tiamat Omega', element: 'Wind', series: 'Omega' } }]
 				}
 			},
 			sieteRaidProfile
@@ -134,7 +134,7 @@ describe('deterministic grid diagnostics', () => {
 					mainhand: [],
 					basic: [
 						{
-							slotIndex: 0,
+							slot_index: 0,
 							weapon_copy_id: 1,
 							weapon: { id: 4, name: 'Primal Fire Weapon', element: 'Fire', series: 'Primal' }
 						}
@@ -142,7 +142,7 @@ describe('deterministic grid diagnostics', () => {
 					extra: []
 				},
 				summons: {
-					main: [{ slotIndex: 0, summon_copy_id: 1, summon: { id: 1, name: 'Fire Omega', element: 'Fire', series: 'Omega' } }]
+					main: [{ slot_index: 0, summon_copy_id: 1, summon: { id: 1, name: 'Fire Omega', element: 'Fire', series: 'Omega' } }]
 				}
 			},
 			sieteRaidProfile
@@ -163,11 +163,11 @@ describe('Siete omen simulator', () => {
 				weapons: {
 					mainhand: [],
 					basic: [
-						{ slotIndex: 0, weapon_copy_id: 1, weapon: { id: 844, name: 'Staff of Repudiation', element: 'Water', series: 'Dark Opus' } }
+						{ slot_index: 0, weapon_copy_id: 1, weapon: { id: 844, name: 'Staff of Repudiation', element: 'Water', series: 'Dark Opus' } }
 					],
 					extra: []
 				},
-				summons: { main: [{ slotIndex: 0, summon: { id: 20, name: 'Tiamat Omega', element: 'Wind', series: 'Omega' } }] }
+				summons: { main: [{ slot_index: 0, summon: { id: 20, name: 'Tiamat Omega', element: 'Wind', series: 'Omega' } }] }
 			}
 		);
 

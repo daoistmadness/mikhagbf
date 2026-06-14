@@ -29,6 +29,8 @@ import { buildGridChecklist } from './readiness-service';
 type CombatElement = Exclude<(typeof elements)[number], 'Any'>;
 const combatElements: CombatElement[] = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'];
 export const EXPORT_SCHEMA_VERSION = '2.2.0';
+export type ExportFormat = 'nested' | 'compact';
+export type RecurringTasksMode = 'summary' | 'pending' | 'full' | 'none';
 
 type GridWeaponRow = { gridId: number; slotType: typeof gridWeapons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; augmentation: string | null; weaponCopyId: number | null; keySkill2: string | null; keySkill3: string | null; weaponId: number; weapon: typeof weapons.$inferSelect };
 type GridSummonRow = { gridId: number; slotType: typeof gridSummons.$inferSelect.slotType; slotIndex: number; stars: number; transcendenceLevel: number; summonCopyId: number | null; summon: typeof summons.$inferSelect };
@@ -41,7 +43,9 @@ type AiExportCheck = {
 type ExportOptions = {
   includeCharacterDetails?: boolean;
   promptOptimized?: boolean;
+  format?: ExportFormat;
 };
+type RecurringTaskLike = { status: { is_completed: boolean; skipped: boolean } };
 
 function groupByGridId<T extends { gridId: number }>(rows: T[]) {
   const grouped = new Map<number, T[]>();
@@ -55,6 +59,17 @@ function groupByGridId<T extends { gridId: number }>(rows: T[]) {
 
 function countCompletedTasks<T extends { status: { is_completed: boolean } }>(tasks: T[]) {
   return tasks.reduce((count, task) => count + (task.status.is_completed ? 1 : 0), 0);
+}
+
+export function normalizeRecurringTasksMode(value: string | null | undefined): RecurringTasksMode {
+  if (value === 'summary' || value === 'pending' || value === 'full' || value === 'none') {
+    return value;
+  }
+  return 'full';
+}
+
+function isPendingRecurringTask(task: RecurringTaskLike) {
+  return !task.status.is_completed && !task.status.skipped;
 }
 
 function byteLength(value: unknown) {
@@ -104,17 +119,86 @@ function serializeCharacter(character: any, options: ExportOptions = {}) {
   return options.promptOptimized && !isOwned ? omitPromptNoise(serialized) : serialized;
 }
 
-function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeaponRow[], gridSummonRows: GridSummonRow[]) {
+function serializeGridWeaponSlot(row: GridWeaponRow, format: ExportFormat, weaponIds: Set<number>) {
+  const weapon = serializeWeaponRegistryItem(row.weapon);
+  const base = {
+    slot_index: row.slotIndex,
+    stars: row.stars,
+    transcendence_level: row.transcendenceLevel,
+    augmentation: row.augmentation ?? null,
+    weapon_copy_id: row.weaponCopyId ?? null,
+    key_skill_2: row.keySkill2 ?? null,
+    key_skill_3: row.keySkill3 ?? null
+  };
+
+  if (format === 'compact') {
+    if (weapon?.id != null && weaponIds.has(weapon.id)) {
+      return {
+        ...base,
+        weapon_id: weapon.id
+      };
+    }
+
+    return {
+      ...base,
+      weapon
+    };
+  }
+
+  return {
+    ...base,
+    weapon
+  };
+}
+
+function serializeGridSummonSlot(row: GridSummonRow, format: ExportFormat, summonIds: Set<number>) {
+  const summon = serializeSummonRegistryItem(row.summon);
+  const base = {
+    slot_index: row.slotIndex,
+    stars: row.stars,
+    transcendence_level: row.transcendenceLevel,
+    summon_copy_id: row.summonCopyId ?? null
+  };
+
+  if (format === 'compact') {
+    if (summon?.id != null && summonIds.has(summon.id)) {
+      return {
+        ...base,
+        summon_id: summon.id
+      };
+    }
+
+    return {
+      ...base,
+      summon
+    };
+  }
+
+  return {
+    ...base,
+    summon
+  };
+}
+
+function serializeGrid(
+  grid: typeof grids.$inferSelect,
+  gridWeaponRows: GridWeaponRow[],
+  gridSummonRows: GridSummonRow[],
+  options: { format?: ExportFormat; weaponIds?: Set<number>; summonIds?: Set<number> } = {}
+) {
+  const format = options.format ?? 'nested';
+  const weaponIds = options.weaponIds ?? new Set(gridWeaponRows.map((row) => row.weapon.id));
+  const summonIds = options.summonIds ?? new Set(gridSummonRows.map((row) => row.summon.id));
   const weaponsBySlot = {
-    mainhand: gridWeaponRows.filter((row) => row.slotType === 'mainhand').map(serializeGridWeaponSlot),
-    basic: gridWeaponRows.filter((row) => row.slotType === 'basic').map(serializeGridWeaponSlot),
-    extra: gridWeaponRows.filter((row) => row.slotType === 'extra').map(serializeGridWeaponSlot)
+    mainhand: gridWeaponRows.filter((row) => row.slotType === 'mainhand').map((row) => serializeGridWeaponSlot(row, format, weaponIds)),
+    basic: gridWeaponRows.filter((row) => row.slotType === 'basic').map((row) => serializeGridWeaponSlot(row, format, weaponIds)),
+    extra: gridWeaponRows.filter((row) => row.slotType === 'extra').map((row) => serializeGridWeaponSlot(row, format, weaponIds))
   };
   const summonsBySlot = {
-    main: gridSummonRows.filter((row) => row.slotType === 'main').map(serializeGridSummonSlot),
-    friend: gridSummonRows.filter((row) => row.slotType === 'friend').map(serializeGridSummonSlot),
-    sub: gridSummonRows.filter((row) => row.slotType === 'sub').map(serializeGridSummonSlot),
-    sub_aura: gridSummonRows.filter((row) => row.slotType === 'sub_aura').map(serializeGridSummonSlot)
+    main: gridSummonRows.filter((row) => row.slotType === 'main').map((row) => serializeGridSummonSlot(row, format, summonIds)),
+    friend: gridSummonRows.filter((row) => row.slotType === 'friend').map((row) => serializeGridSummonSlot(row, format, summonIds)),
+    sub: gridSummonRows.filter((row) => row.slotType === 'sub').map((row) => serializeGridSummonSlot(row, format, summonIds)),
+    sub_aura: gridSummonRows.filter((row) => row.slotType === 'sub_aura').map((row) => serializeGridSummonSlot(row, format, summonIds))
   };
 
   const highlander = evaluateHighlanderGrid(grid.highlanderEnabled, gridWeaponRows, grid.highlanderReason);
@@ -137,31 +221,6 @@ function serializeGrid(grid: typeof grids.$inferSelect, gridWeaponRows: GridWeap
   );
 
   return { id: grid.id, name: grid.name, element: grid.element, category: grid.category, created_at: grid.createdAt, updated_at: grid.updatedAt, highlander, weapons: weaponsBySlot, summons: summonsBySlot, checklist };
-}
-
-function serializeGridWeaponSlot(row: GridWeaponRow) {
-  const weapon = serializeWeaponRegistryItem(row.weapon);
-  return {
-    slot_index: row.slotIndex,
-    stars: row.stars,
-    transcendence_level: row.transcendenceLevel,
-    augmentation: row.augmentation ?? null,
-    weapon_copy_id: row.weaponCopyId ?? null,
-    key_skill_2: row.keySkill2 ?? null,
-    key_skill_3: row.keySkill3 ?? null,
-    weapon
-  };
-}
-
-function serializeGridSummonSlot(row: GridSummonRow) {
-  const summon = serializeSummonRegistryItem(row.summon);
-  return {
-    slot_index: row.slotIndex,
-    stars: row.stars,
-    transcendence_level: row.transcendenceLevel,
-    summon_copy_id: row.summonCopyId ?? null,
-    summon
-  };
 }
 
 function serializeWeaponRegistryItem(weapon: typeof weapons.$inferSelect) {
@@ -339,15 +398,38 @@ export type RosterExportOptions = {
   includeCharacterDetails?: boolean;
   promptOptimized?: boolean;
   includeUnownedCharacters?: boolean;
+  characters?: 'owned' | 'all';
+  recurringTasksMode?: RecurringTasksMode;
+  include?: string[];
+  format?: ExportFormat;
 };
+
+function resolveIncludeUnownedCharacters(options: {
+  includeUnownedCharacters?: boolean;
+  characters?: 'owned' | 'all';
+}) {
+  if (typeof options.includeUnownedCharacters === 'boolean') {
+    return options.includeUnownedCharacters;
+  }
+  if (options.characters === 'owned') {
+    return false;
+  }
+  if (options.characters === 'all') {
+    return true;
+  }
+  return true;
+}
 
 export async function buildRosterExport(db: AppDb, userId: string, options: RosterExportOptions = {}) {
   const {
     includeUnowned = false,
     includeCharacterDetails = false,
     promptOptimized = false,
-    includeUnownedCharacters = true
+    format = 'nested'
   } = options;
+  const includeUnownedCharacters = resolveIncludeUnownedCharacters(options);
+  const recurringTasksMode = options.recurringTasksMode ?? 'full';
+  const includeSet = options.include?.length ? new Set(options.include) : null;
   await ensureProgressionSeeded(db, userId);
 
   const characterFields: Record<string, any> = {
@@ -423,11 +505,13 @@ export async function buildRosterExport(db: AppDb, userId: string, options: Rost
   const totalWeaponsRegistry = allWeaponsAggregated.length;
   let weaponsData = allWeaponsAggregated;
   if (!includeUnowned) weaponsData = weaponsData.filter((w) => w.is_owned);
+  const weaponsLookup = new Set(weaponsData.map((weapon: any) => weapon.id));
 
   const allSummonsAggregated = aggregateSummons(summonRows);
   const totalSummonsRegistry = allSummonsAggregated.length;
   let summonsData = allSummonsAggregated;
   if (!includeUnowned) summonsData = summonsData.filter((s) => s.is_owned);
+  const summonsLookup = new Set(summonsData.map((summon: any) => summon.id));
 
   const gridRows = await db.select().from(grids).where(eq(grids.userId, userId)).orderBy(asc(grids.element), asc(grids.name));
   const gridIds = gridRows.map((grid) => grid.id);
@@ -437,7 +521,7 @@ export async function buildRosterExport(db: AppDb, userId: string, options: Rost
     db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential, slotRole: teamCharacters.slotRole }).from(teams).leftJoin(grids, and(eq(teams.gridId, grids.id), eq(grids.userId, userId))).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).where(eq(teams.userId, userId)).orderBy(teams.element, teams.name, teamCharacters.slotIndex)
   ]);
   const gridWeaponsByGridId = groupByGridId(allGridWeaponRows); const gridSummonsByGridId = groupByGridId(allGridSummonRows);
-  const serializedGrids = gridRows.map((grid) => serializeGrid(grid, gridWeaponsByGridId.get(grid.id) ?? [], gridSummonsByGridId.get(grid.id) ?? []));
+  const serializedGrids = gridRows.map((grid) => serializeGrid(grid, gridWeaponsByGridId.get(grid.id) ?? [], gridSummonsByGridId.get(grid.id) ?? [], { format, weaponIds: weaponsLookup, summonIds: summonsLookup }));
   const gridsByElement: Record<CombatElement, any[]> = { Fire: [], Water: [], Earth: [], Wind: [], Light: [], Dark: [] };
   for (const grid of serializedGrids) gridsByElement[grid.element as CombatElement].push(grid);
   const highlanderReady = Array.from(new Set(serializedGrids.filter((grid) => grid.highlander.enabled && grid.highlander.ready).map((grid) => grid.element as CombatElement)));
@@ -487,6 +571,22 @@ export async function buildRosterExport(db: AppDb, userId: string, options: Rost
     monthly_completed: countCompletedTasks(recurringByFrequency.monthly),
     monthly_total: recurringByFrequency.monthly.length
   };
+  const recurringTasksPayload =
+    recurringTasksMode === 'none'
+      ? null
+      : recurringTasksMode === 'summary'
+        ? { summary: recurringSummary }
+        : {
+            generated_at: generatedAt,
+            ...(recurringTasksMode === 'pending'
+              ? {
+                  daily: recurringByFrequency.daily.filter(isPendingRecurringTask),
+                  weekly: recurringByFrequency.weekly.filter(isPendingRecurringTask),
+                  monthly: recurringByFrequency.monthly.filter(isPendingRecurringTask)
+                }
+              : recurringByFrequency),
+            summary: recurringSummary
+          };
 
   const serializedTeams = Array.from(teamsMap.values());
   const profile = buildExportProfile(profileRow, {
@@ -531,56 +631,66 @@ export async function buildRosterExport(db: AppDb, userId: string, options: Rost
     cleared: Boolean(row.cleared)
   }));
 
-  const buildPayload = (estimatedJsonBytes: number) => ({
-    meta: {
-      schema_version: EXPORT_SCHEMA_VERSION,
-      export_type: 'full',
-      generated_at: generatedAt,
-      notes: 'Complete roster export'
-    },
-    profile,
-    unite_and_fight: {
-      tier: uniteRow?.tier ?? null
-    },
-    eternals: formattedEternals,
-    evokers: formattedEvokers,
-    sandbox_zones: formattedSandboxZones,
-    proud_quests: formattedProudQuests,
-    readiness_summary: {
-      overall_status: aiExportChecks.every((check) => check.ready) && incompleteTeamsCount === 0 && emptyGridsCount === 0 ? 'ok' : 'warning',
-      incomplete_teams_count: incompleteTeamsCount,
-      empty_grids_count: emptyGridsCount,
-      ai_export_checks: aiExportChecks
-    },
-    summary: {
-      highlander_ready: highlanderReady,
-      highlander_ready_grids: highlanderReadyGrids,
-      payload_stats: {
-        characters: formattedCharacters.length,
-        owned_characters: formattedCharacters.filter((c: any) => c.is_owned).length,
-        weapons_exported: weaponsData.length,
-        total_weapons_registry: totalWeaponsRegistry,
-        summons_exported: summonsData.length,
-        total_summons_registry: totalSummonsRegistry,
-        estimated_json_bytes: estimatedJsonBytes,
-        prompt_optimized: promptOptimized,
-        total_owned_weapons: allWeaponsAggregated.filter((w) => w.is_owned).length,
-        all_characters_level_zero: formattedCharacters.length > 0 && formattedCharacters.every((c: any) => c.level === 0),
-        default_mc_class_configured: Boolean(profileRow?.defaultMcClass && profileRow.defaultMcClass.trim().length > 0),
-        unowned_characters_excluded: !includeUnownedCharacters
-      }
-    },
-    characters: formattedCharacters,
-    weapons: weaponsData,
-    summons: summonsData,
-    grids: gridsByElement,
-    teams: teamsByElement,
-    recurring_tasks: {
-      generated_at: generatedAt,
-      ...recurringByFrequency,
-      summary: recurringSummary
-    }
-  });
+  const filterIncludedRootKeys = (payload: Record<string, any>) => {
+    if (!includeSet) return payload;
+
+    const filteredEntries = Object.entries(payload).filter(([key]) => {
+      if (key === 'meta' || key === 'summary') return true;
+      return includeSet.has(key);
+    });
+
+    return Object.fromEntries(filteredEntries);
+  };
+
+  const buildPayload = (estimatedJsonBytes: number) =>
+    filterIncludedRootKeys({
+      meta: {
+        schema_version: EXPORT_SCHEMA_VERSION,
+        export_type: 'full',
+        generated_at: generatedAt,
+        notes: 'Complete roster export',
+        format
+      },
+      profile,
+      unite_and_fight: {
+        tier: uniteRow?.tier ?? null
+      },
+      eternals: formattedEternals,
+      evokers: formattedEvokers,
+      sandbox_zones: formattedSandboxZones,
+      proud_quests: formattedProudQuests,
+      readiness_summary: {
+        overall_status: aiExportChecks.every((check) => check.ready) && incompleteTeamsCount === 0 && emptyGridsCount === 0 ? 'ok' : 'warning',
+        incomplete_teams_count: incompleteTeamsCount,
+        empty_grids_count: emptyGridsCount,
+        ai_export_checks: aiExportChecks
+      },
+      summary: {
+        highlander_ready: highlanderReady,
+        highlander_ready_grids: highlanderReadyGrids,
+        payload_stats: {
+          characters: formattedCharacters.length,
+          owned_characters: formattedCharacters.filter((c: any) => c.is_owned).length,
+          weapons_exported: weaponsData.length,
+          total_weapons_registry: totalWeaponsRegistry,
+          summons_exported: summonsData.length,
+          total_summons_registry: totalSummonsRegistry,
+          estimated_json_bytes: estimatedJsonBytes,
+          prompt_optimized: promptOptimized,
+          format,
+          total_owned_weapons: allWeaponsAggregated.filter((w) => w.is_owned).length,
+          all_characters_level_zero: formattedCharacters.length > 0 && formattedCharacters.every((c: any) => c.level === 0),
+          default_mc_class_configured: Boolean(profileRow?.defaultMcClass && profileRow.defaultMcClass.trim().length > 0),
+          unowned_characters_excluded: !includeUnownedCharacters
+        }
+      },
+      characters: formattedCharacters,
+      weapons: weaponsData,
+      summons: summonsData,
+      grids: gridsByElement,
+      teams: teamsByElement,
+      ...(recurringTasksPayload ? { recurring_tasks: recurringTasksPayload } : {})
+    });
 
   let payload = buildPayload(0);
   let estimatedJsonBytes = byteLength(payload);
@@ -601,14 +711,17 @@ export type OwnedCharactersExportOptions = {
   includeCharacterDetails?: boolean;
   promptOptimized?: boolean;
   includeUnownedCharacters?: boolean;
+  characters?: 'owned' | 'all';
+  format?: ExportFormat;
 };
 
 export async function buildOwnedCharactersExport(db: AppDb, userId: string, options: OwnedCharactersExportOptions = {}) {
   const {
     includeCharacterDetails = false,
-    promptOptimized = false
+    promptOptimized = false,
     // includeUnownedCharacters is a no-op here because buildOwnedCharactersExport always returns owned characters only.
   } = options;
+  const format = options.format ?? 'nested';
   const characterFields: Record<string, any> = {
     id: characters.id,
     name: characters.name,
@@ -659,12 +772,14 @@ export async function buildOwnedCharactersExport(db: AppDb, userId: string, opti
       schema_version: EXPORT_SCHEMA_VERSION,
       generated_at: Date.now(),
       export_type: 'owned_characters',
-      scope: 'owned-characters'
+      scope: 'owned-characters',
+      format
     },
     summary: {
       total_owned_characters: rows.length,
       by_element: summaryByElement,
       payload_stats: {
+        format,
         unowned_characters_excluded: true
       }
     },
@@ -676,14 +791,17 @@ export type ElementCharactersExportOptions = {
   includeCharacterDetails?: boolean;
   promptOptimized?: boolean;
   includeUnownedCharacters?: boolean;
+  characters?: 'owned' | 'all';
+  format?: ExportFormat;
 };
 
 export async function buildElementCharactersExport(db: AppDb, userId: string, element: CombatElement, options: ElementCharactersExportOptions = {}) {
   const {
     includeCharacterDetails = false,
     promptOptimized = false,
-    includeUnownedCharacters = true
   } = options;
+  const includeUnownedCharacters = resolveIncludeUnownedCharacters(options);
+  const format = options.format ?? 'nested';
   const characterFields: Record<string, any> = {
     id: characters.id,
     name: characters.name,
@@ -727,13 +845,15 @@ export async function buildElementCharactersExport(db: AppDb, userId: string, el
       generated_at: Date.now(),
       export_type: 'element_characters',
       scope: 'characters',
-      element
+      element,
+      format
     },
     summary: {
       element,
       total_characters: elementCharacters.length,
       owned_characters: ownedCount,
       payload_stats: {
+        format,
         unowned_characters_excluded: !includeUnownedCharacters
       }
     },
@@ -741,7 +861,7 @@ export async function buildElementCharactersExport(db: AppDb, userId: string, el
   };
 }
 
-export async function buildElementTeamExport(db: AppDb, userId: string, element: CombatElement) {
+export async function buildElementTeamExport(db: AppDb, userId: string, element: CombatElement, options: { format?: ExportFormat } = {}) {
   const team = await buildTeamExport(db, userId, element);
   return {
     meta: {
@@ -749,7 +869,8 @@ export async function buildElementTeamExport(db: AppDb, userId: string, element:
       generated_at: Date.now(),
       export_type: 'element_team',
       scope: 'team',
-      element
+      element,
+      format: options.format ?? 'nested'
     },
     team: team ?? {
       id: 0,
@@ -775,6 +896,8 @@ export type ElementPackageExportOptions = {
   includeCharacterDetails?: boolean;
   promptOptimized?: boolean;
   includeUnownedCharacters?: boolean;
+  characters?: 'owned' | 'all';
+  format?: ExportFormat;
 };
 
 export async function buildElementPackageExport(db: AppDb, userId: string, element: CombatElement, options: ElementPackageExportOptions = {}) {
@@ -782,8 +905,9 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
     includeUnowned = false,
     includeCharacterDetails = false,
     promptOptimized = false,
-    includeUnownedCharacters = true
+    format = 'nested'
   } = options;
+  const includeUnownedCharacters = resolveIncludeUnownedCharacters(options);
   const characterFields: Record<string, any> = {
     id: characters.id,
     name: characters.name,
@@ -819,7 +943,7 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
     db.select().from(grids).where(and(eq(grids.userId, userId), eq(grids.element, element)))
   ]);
 
-  const grid = gridsForElement[0]
+  const [gridWeaponRows, gridSummonRows] = gridsForElement[0]
     ? await Promise.all([
         db
           .select({
@@ -853,26 +977,22 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
           .innerJoin(summons, eq(gridSummons.summonId, summons.id))
           .where(eq(gridSummons.gridId, gridsForElement[0].id))
           .orderBy(gridSummons.slotType, gridSummons.slotIndex)
-      ]).then(([weaponRows, summonRows]) => serializeGrid(gridsForElement[0], weaponRows as GridWeaponRow[], summonRows as GridSummonRow[]))
+      ])
+    : [[], []];
+  const gridWeaponIds = new Set((gridWeaponRows as GridWeaponRow[]).map((row) => row.weapon.id));
+  const gridSummonIds = new Set((gridSummonRows as GridSummonRow[]).map((row) => row.summon.id));
+  const grid = gridsForElement[0]
+    ? serializeGrid(gridsForElement[0], gridWeaponRows as GridWeaponRow[], gridSummonRows as GridSummonRow[], {
+        format,
+        weaponIds: gridWeaponIds,
+        summonIds: gridSummonIds
+      })
     : null;
 
   // Extract referenced items for easier consumption
-  const referencedWeapons = grid
-    ? [
-        ...grid.weapons.mainhand.map((w: any) => w.weapon),
-        ...grid.weapons.basic.map((w: any) => w.weapon),
-        ...grid.weapons.extra.map((w: any) => w.weapon)
-      ]
-    : [];
+  const referencedWeapons = Array.from(new Map((gridWeaponRows as GridWeaponRow[]).map((row) => [row.weapon.id, row.weapon])).values());
 
-  const referencedSummons = grid
-    ? [
-        ...grid.summons.main.map((s: any) => s.summon),
-        ...grid.summons.friend.map((s: any) => s.summon),
-        ...grid.summons.sub.map((s: any) => s.summon),
-        ...grid.summons.sub_aura.map((s: any) => s.summon)
-      ]
-    : [];
+  const referencedSummons = Array.from(new Map((gridSummonRows as GridSummonRow[]).map((row) => [row.summon.id, row.summon])).values());
 
   let pkgCharacters = charactersForElement.map((character) => serializeCharacter(character, { includeCharacterDetails, promptOptimized }));
   if (!includeUnownedCharacters) {
@@ -885,7 +1005,8 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
       generated_at: Date.now(),
       export_type: 'element_package',
       scope: 'element',
-      element
+      element,
+      format
     },
     summary: {
       element,
@@ -893,6 +1014,8 @@ export async function buildElementPackageExport(db: AppDb, userId: string, eleme
       has_team: !!teamExport,
       has_grid: !!grid,
       payload_stats: {
+        format,
+        prompt_optimized: promptOptimized,
         unowned_characters_excluded: !includeUnownedCharacters
       }
     },

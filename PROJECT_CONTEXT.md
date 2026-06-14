@@ -236,9 +236,12 @@ POST /api/settings/public-export/regenerate
 
 ```text
 GET /share/[slug]
+GET /share/[slug]/json
 ```
 
-No auth required. Returns the full roster export for the matching user. Rate-limited to 10 requests per IP per minute (returns plain `429`). Returns `404` for unknown or disabled slugs.
+No auth required. `/share/[slug]` returns the read-only HTML profile showcase. `/share/[slug]/json` returns the raw JSON roster export for the matching user. Both are rate-limited to 10 requests per IP per minute (returns plain `429` for JSON / page). Returns `404` for unknown or disabled slugs.
+
+`/share/[slug]/json` query parameters mirror `/api/export/roster` for `include_unowned`, `include_character_details`, `include_unowned_characters` (default `true`, when `false` filters unowned characters), `characters`, `include`, `format`, `recurring_tasks`, `scope`, and `element`.
 
 ### Setup Utilities
 
@@ -287,6 +290,7 @@ include_unowned=true
 include_unowned_characters=false
 include_character_details=true
 prompt_optimized=true
+format=compact
 scope=full
 scope=owned-characters
 scope=characters&element=Fire
@@ -301,9 +305,14 @@ Default full export behavior:
 - `include_unowned=true` includes unowned weapon and summon registry rows.
 - `include_unowned_characters=false` reduces character array to owned-only (~63 KB vs ~247 KB).
 - `prompt_optimized=true` omits empty optional character fields from unowned rows for prompt use while keeping owned rows explicit.
+- `characters=all` includes the full character registry, while `characters=owned` restricts exports to owned characters only. The legacy `include_unowned_characters` boolean still works and overrides `characters` when explicitly provided.
+- `include=...` trims the export to the requested root-level keys, but `meta` and `summary` always remain for schema and payload statistics.
+- `format=nested` preserves the existing inline grid weapon and summon objects, while `format=compact` replaces them with `weapon_id` / `summon_id` references. Both modes keep `meta.format` plus `summary.payload_stats.format` explicit. It composes with `characters`, `include_unowned_characters`, and `prompt_optimized`.
+- `recurring_tasks=full` returns the complete recurring-task payload, `summary` returns only the completion totals, `pending` keeps the completion totals plus pending task entries only, and `none` omits `recurring_tasks` entirely.
+- Compact mode saves only a small amount on a single-grid account (~2.5 KB additional here) but scales with larger grid counts.
 - Registry timestamps are intentionally omitted.
 - `summary.payload_stats` contains useful counts, estimated JSON byte size, and `unowned_characters_excluded` flag (always present).
-- `meta` contains schema version (`2.2.0`), generated timestamp, export type, and interpretation notes.
+- `meta` contains schema version (`2.2.0`), generated timestamp, export type, format, and interpretation notes.
 - Schema `2.2.0` exports character QoL fields (`level`, awakening fields, EMP notes, ring/earring notes, role tags, favorite) and copy QoL fields for weapons/summons (`plus_marks`, favorites, weapon `skill_level`/`ax_skills`, summon `sub_aura_relevance`) for external AI interpretation.
 - Weapon registry objects use `is_highlander_eligible`; grid weapon and summon slots use `slot_index`; nested grid registry objects omit `createdAt` and `updatedAt`.
 

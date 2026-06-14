@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
 import { createTestDb, seedCoreRoster, TEST_USER_ID } from './helpers/test-db';
+import { users } from '../schema';
 
 let activeDb: ReturnType<typeof createTestDb>;
 
@@ -24,10 +26,15 @@ mock.module('$sveltejs/kit', () => ({
 	})
 }));
 
+mock.module('$env/dynamic/public', () => ({
+	env: {}
+}));
+
 const gridListHandlers = import('../src/routes/api/grids/+server');
 const gridDetailHandlers = import('../src/routes/api/grids/[element]/+server');
 const teamHandlers = import('../src/routes/api/teams/+server');
 const exportHandlers = import('../src/routes/api/export/roster/+server');
+const shareJsonHandlers = import('../src/routes/share/[slug]/json/+server');
 const eventLocals = { user: { id: TEST_USER_ID } };
 
 function expectStandardApiError(body: any) {
@@ -363,5 +370,253 @@ describe('export API contracts', () => {
 		expect(keys[5]).toBe('sandbox_zones');
 		expect(keys[6]).toBe('proud_quests');
 		expect(keys[7]).toBe('readiness_summary');
+	});
+
+	test('supports include query mode and preserves meta plus summary', async () => {
+		await seedCoreRoster(activeDb);
+		await activeDb
+			.update(users)
+			.set({ publicExport: true, publicSlug: 'share-include-contract' })
+			.where(eq(users.id, TEST_USER_ID));
+
+		const exportRoute = await exportHandlers;
+		const shareRoute = await shareJsonHandlers;
+
+		const exportResponse = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster?include=grids,teams'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(exportResponse.status).toBe(200);
+		let body = (await exportResponse.json()) as any;
+		expect(Object.keys(body)).toEqual(['meta', 'summary', 'grids', 'teams']);
+		expect(body.grids).toBeDefined();
+		expect(body.teams).toBeDefined();
+
+		const invalidResponse = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster?include=invalid_key'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(invalidResponse.status).toBe(200);
+		body = (await invalidResponse.json()) as any;
+		expect(Object.keys(body)).toEqual(['meta', 'summary']);
+		expect(body.meta).toBeDefined();
+		expect(body.summary).toBeDefined();
+
+		const shareResponse = await shareRoute.GET({
+			params: { slug: 'share-include-contract' },
+			url: new URL('http://localhost/share/share-include-contract/json?include=grids,teams'),
+			locals: eventLocals,
+			getClientAddress: () => '127.0.0.1',
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(shareResponse.status).toBe(200);
+		body = (await shareResponse.json()) as any;
+		expect(Object.keys(body)).toEqual(['meta', 'summary', 'grids', 'teams']);
+
+		const shareInvalidResponse = await shareRoute.GET({
+			params: { slug: 'share-include-contract' },
+			url: new URL('http://localhost/share/share-include-contract/json?include=invalid_key'),
+			locals: eventLocals,
+			getClientAddress: () => '127.0.0.1',
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(shareInvalidResponse.status).toBe(200);
+		body = (await shareInvalidResponse.json()) as any;
+		expect(Object.keys(body)).toEqual(['meta', 'summary']);
+	});
+
+	test('supports characters query mode and legacy include_unowned_characters override', async () => {
+		await seedCoreRoster(activeDb);
+		const exportRoute = await exportHandlers;
+
+		let response = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster?characters=owned'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(response.status).toBe(200);
+		let body = (await response.json()) as any;
+		expect(body.summary.payload_stats.unowned_characters_excluded).toBe(true);
+		expect(body.characters).toHaveLength(3);
+		expect(body.characters.every((character: any) => character.is_owned)).toBe(true);
+
+		response = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster?characters=owned&include_unowned_characters=true'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(response.status).toBe(200);
+		body = (await response.json()) as any;
+		expect(body.summary.payload_stats.unowned_characters_excluded).toBe(false);
+		expect(body.characters).toHaveLength(5);
+		expect(body.characters.some((character: any) => !character.is_owned)).toBe(true);
+	});
+
+	test('share json export supports characters query mode', async () => {
+		await seedCoreRoster(activeDb);
+		await activeDb
+			.update(users)
+			.set({ publicExport: true, publicSlug: 'share-json-contract' })
+			.where(eq(users.id, TEST_USER_ID));
+		const shareRoute = await shareJsonHandlers;
+
+		const response = await shareRoute.GET({
+			params: { slug: 'share-json-contract' },
+			url: new URL('http://localhost/share/share-json-contract/json?characters=owned'),
+			locals: eventLocals,
+			getClientAddress: () => '127.0.0.1',
+			platform: { env: { DB: {} } }
+		} as any);
+
+		expect(response.status).toBe(200);
+		const body = (await response.json()) as any;
+		expect(body.summary.payload_stats.unowned_characters_excluded).toBe(true);
+		expect(body.characters).toHaveLength(3);
+		expect(body.characters.every((character: any) => character.is_owned)).toBe(true);
+	});
+
+	test('share json export supports scope and element selectors', async () => {
+		await seedCoreRoster(activeDb);
+		await activeDb
+			.update(users)
+			.set({ publicExport: true, publicSlug: 'share-scope-contract' })
+			.where(eq(users.id, TEST_USER_ID));
+		const shareRoute = await shareJsonHandlers;
+
+		const ownedCharactersResponse = await shareRoute.GET({
+			params: { slug: 'share-scope-contract' },
+			url: new URL('http://localhost/share/share-scope-contract/json?scope=owned-characters'),
+			locals: eventLocals,
+			getClientAddress: () => '127.0.0.1',
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(ownedCharactersResponse.status).toBe(200);
+		let body = (await ownedCharactersResponse.json()) as any;
+		expect(body.meta.scope).toBe('owned-characters');
+		expect(body.summary.total_owned_characters).toBe(3);
+		expect(body.characters.Fire).toBeDefined();
+
+		const teamResponse = await shareRoute.GET({
+			params: { slug: 'share-scope-contract' },
+			url: new URL('http://localhost/share/share-scope-contract/json?scope=team&element=Fire'),
+			locals: eventLocals,
+			getClientAddress: () => '127.0.0.1',
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(teamResponse.status).toBe(200);
+		body = (await teamResponse.json()) as any;
+		expect(body.meta.scope).toBe('team');
+		expect(body.meta.element).toBe('Fire');
+		expect(body.team.element).toBe('Fire');
+
+		const missingElementResponse = await shareRoute.GET({
+			params: { slug: 'share-scope-contract' },
+			url: new URL('http://localhost/share/share-scope-contract/json?scope=team'),
+			locals: eventLocals,
+			getClientAddress: () => '127.0.0.1',
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(missingElementResponse.status).toBe(400);
+		expect((await missingElementResponse.json()) as any).toEqual({
+			error: 'Valid element is required for this export scope.',
+			code: 'VALIDATION_ERROR'
+		});
+	});
+
+	test('recurring_tasks query mode controls recurring task payload shape', async () => {
+		await seedCoreRoster(activeDb);
+		const exportRoute = await exportHandlers;
+		const shareRoute = await shareJsonHandlers;
+		const { getDailyPeriodKey, getRecurringTasks, upsertRecurringStatus } = await import('../src/lib/server/recurring-tasks');
+
+		const now = Date.now();
+		const periodKey = getDailyPeriodKey(new Date(now));
+		const seededRecurringTasks = await getRecurringTasks(activeDb as any, {
+			userId: TEST_USER_ID,
+			frequency: 'all',
+			includeDisabled: true
+		});
+		const completedTask = seededRecurringTasks.find((task: any) => task.slug === 'check-home-login-news');
+		const skippedTask = seededRecurringTasks.find((task: any) => task.slug === 'event-daily-missions');
+		await upsertRecurringStatus(activeDb as any, TEST_USER_ID, completedTask!.id, periodKey, {
+			isCompleted: true,
+			completedAt: now,
+			skipped: false,
+			skipReason: null
+		});
+		await upsertRecurringStatus(activeDb as any, TEST_USER_ID, skippedTask!.id, periodKey, {
+			isCompleted: false,
+			completedAt: null,
+			skipped: true,
+			skipReason: 'Skipped for test'
+		});
+
+		const defaultResponse = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(defaultResponse.status).toBe(200);
+		const defaultBody = (await defaultResponse.json()) as any;
+		expect(defaultBody.recurring_tasks).toHaveProperty('daily');
+		expect(defaultBody.recurring_tasks).toHaveProperty('weekly');
+		expect(defaultBody.recurring_tasks).toHaveProperty('monthly');
+		expect(defaultBody.recurring_tasks).toHaveProperty('summary');
+		expect(defaultBody.recurring_tasks.daily.map((task: any) => task.slug)).toContain('check-home-login-news');
+		expect(defaultBody.recurring_tasks.daily.map((task: any) => task.slug)).toContain('event-daily-missions');
+
+		const summaryResponse = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster?recurring_tasks=summary'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(summaryResponse.status).toBe(200);
+		const summaryBody = (await summaryResponse.json()) as any;
+		expect(summaryBody.recurring_tasks).toMatchObject({
+			summary: {
+				daily_completed: expect.any(Number),
+				weekly_completed: expect.any(Number),
+				monthly_completed: expect.any(Number)
+			}
+		});
+		expect(Object.keys(summaryBody.recurring_tasks)).toEqual(['summary']);
+
+		const pendingResponse = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster?recurring_tasks=pending'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(pendingResponse.status).toBe(200);
+		const pendingBody = (await pendingResponse.json()) as any;
+		expect(pendingBody.recurring_tasks.summary.daily_completed).toBeGreaterThanOrEqual(0);
+		expect(pendingBody.recurring_tasks.daily.map((task: any) => task.slug)).not.toContain('check-home-login-news');
+		expect(pendingBody.recurring_tasks.daily.map((task: any) => task.slug)).not.toContain('event-daily-missions');
+
+		const noneResponse = await exportRoute.GET({
+			url: new URL('http://localhost/api/export/roster?recurring_tasks=none'),
+			locals: eventLocals,
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(noneResponse.status).toBe(200);
+		const noneBody = (await noneResponse.json()) as any;
+		expect(noneBody).not.toHaveProperty('recurring_tasks');
+
+		await activeDb
+			.update(users)
+			.set({ publicExport: true, publicSlug: 'share-recurring-contract' })
+			.where(eq(users.id, TEST_USER_ID));
+		const sharePendingResponse = await shareRoute.GET({
+			params: { slug: 'share-recurring-contract' },
+			url: new URL('http://localhost/share/share-recurring-contract/json?recurring_tasks=pending'),
+			locals: eventLocals,
+			getClientAddress: () => '127.0.0.1',
+			platform: { env: { DB: {} } }
+		} as any);
+		expect(sharePendingResponse.status).toBe(200);
+		const sharePendingBody = (await sharePendingResponse.json()) as any;
+		expect(sharePendingBody.recurring_tasks.daily.map((task: any) => task.slug)).not.toContain('check-home-login-news');
+		expect(sharePendingBody.recurring_tasks.daily.map((task: any) => task.slug)).not.toContain('event-daily-missions');
 	});
 });

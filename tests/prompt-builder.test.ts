@@ -32,15 +32,27 @@ describe('prompt builder', () => {
     }
   });
 
-  test('compact rule text is present only when includeUnownedCharacters is false', () => {
-    for (const intent of intents) {
-      const promptWithExclusion = buildSystemPrompt({ intent, model: 'openai', includeUnownedCharacters: false });
-      expect(promptWithExclusion).toContain('This export excludes unowned character registry rows');
-      expect(promptWithExclusion).toContain('Do not infer collection gaps');
+	test('compact rule text is present only when includeUnownedCharacters is false', () => {
+		for (const intent of intents) {
+			const promptWithExclusion = buildSystemPrompt({ intent, model: 'openai', includeUnownedCharacters: false });
+			expect(promptWithExclusion).toContain('This export excludes unowned character registry rows');
+			expect(promptWithExclusion).toContain('Do not infer collection gaps');
 
       const promptWithoutExclusion = buildSystemPrompt({ intent, model: 'openai', includeUnownedCharacters: true });
       expect(promptWithoutExclusion).not.toContain('This export excludes unowned character registry rows');
-      expect(promptWithoutExclusion).not.toContain('Do not infer collection gaps');
-    }
-  });
+			expect(promptWithoutExclusion).not.toContain('Do not infer collection gaps');
+		}
+	});
+
+	test('compact export resolution rules appear only in compact format', () => {
+		const compactPrompt = buildSystemPrompt({ intent: 'review-grid', model: 'openai', format: 'compact' });
+		expect(compactPrompt).toContain('This export uses compact format');
+		expect(compactPrompt).toContain('weapon_id');
+		expect(compactPrompt).toContain('summon_id');
+
+		const defaultPrompt = buildSystemPrompt({ intent: 'review-grid', model: 'openai', format: 'default' });
+		expect(defaultPrompt).not.toContain('This export uses compact format');
+		expect(defaultPrompt).not.toContain('weapon_id');
+		expect(defaultPrompt).not.toContain('summon_id');
+	});
 });

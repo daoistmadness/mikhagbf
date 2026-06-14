@@ -39,28 +39,20 @@ type ExportSummon = {
 };
 
 export type ExportGridWeaponSlot = {
-	slotIndex?: number;
 	slot_index?: number;
 	stars?: number;
 	transcendence_level?: number;
-	transcendenceLevel?: number;
 	weapon_copy_id?: number | null;
-	weaponCopyId?: number | null;
 	key_skill_2?: string | null;
-	keySkill2?: string | null;
 	key_skill_3?: string | null;
-	keySkill3?: string | null;
 	weapon?: ExportWeapon | null;
 };
 
 export type ExportGridSummonSlot = {
-	slotIndex?: number;
 	slot_index?: number;
 	stars?: number;
 	transcendence_level?: number;
-	transcendenceLevel?: number;
 	summon_copy_id?: number | null;
-	summonCopyId?: number | null;
 	summon?: ExportSummon | null;
 };
 
@@ -76,15 +68,15 @@ export type ExportTeamLike = {
 
 function normalizeCopyId(slot: ExportGridWeaponSlot | ExportGridSummonSlot) {
 	const copySlot = slot as ExportGridWeaponSlot & ExportGridSummonSlot;
-	return copySlot.weapon_copy_id ?? copySlot.weaponCopyId ?? copySlot.summon_copy_id ?? copySlot.summonCopyId ?? null;
+	return copySlot.weapon_copy_id ?? copySlot.summon_copy_id ?? null;
 }
 
 function normalizeKeySkill2(slot: ExportGridWeaponSlot) {
-	return slot.key_skill_2 ?? slot.keySkill2 ?? null;
+	return slot.key_skill_2 ?? null;
 }
 
 function normalizeKeySkill3(slot: ExportGridWeaponSlot) {
-	return slot.key_skill_3 ?? slot.keySkill3 ?? null;
+	return slot.key_skill_3 ?? null;
 }
 
 function weaponSlots(grid: ExportGridLike) {
@@ -125,7 +117,7 @@ export function runGridDiagnostics(team: ExportTeamLike, grid: ExportGridLike, t
 	for (const { slotType, slot } of weaponSlots(grid)) {
 		const weapon = slot.weapon;
 		if (!weapon) continue;
-		const slotName = slotLabel(slotType, slot.slotIndex ?? slot.slot_index);
+		const slotName = slotLabel(slotType, slot.slot_index);
 
 		if (teamElement && weapon.element && weapon.element !== teamElement) {
 			diagnostics.push(diagnostic({

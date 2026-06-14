@@ -47,6 +47,20 @@ test.describe('Public Share Profile', () => {
 		expect(rawBody.meta).toBeTruthy();
 		expect(rawBody.profile).toBeTruthy();
 		expect(rawBody.summary).toBeTruthy();
+		expect(rawBody.summary.payload_stats.unowned_characters_excluded).toBe(false);
+
+		// Assert include_unowned_characters=false query parameter parity
+		const compactResponse = await page.request.get(`/share/${slug}/json?include_unowned_characters=false`);
+		expect(compactResponse.ok()).toBeTruthy();
+		const compactBody = await compactResponse.json();
+		expect(compactBody.summary.payload_stats.unowned_characters_excluded).toBe(true);
+
+		// All returned characters must be owned when include_unowned_characters=false is passed
+		if (Array.isArray(compactBody.characters)) {
+			for (const char of compactBody.characters) {
+				expect(char.is_owned).toBe(true);
+			}
+		}
 	});
 
 	test('unknown and disabled public shares return 404', async ({ page }) => {

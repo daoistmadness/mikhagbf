@@ -4,7 +4,7 @@ import type { RaidProfile } from './raid-db';
 
 export type VirtualUpgrade = {
 	slotType: 'mainhand' | 'basic' | 'extra' | 'main' | 'friend' | 'sub' | 'sub_aura';
-	slotIndex: number;
+	slot_index: number;
 	// Optionally virtually replace the equipped item
 	replaceWith?: {
 		id: number;
@@ -17,8 +17,8 @@ export type VirtualUpgrade = {
 	// Virtual transcendence (0-5)
 	targetTransLevel?: number;
 	// Virtual keys for Opus/Draconic
-	keySkill2?: string | null;
-	keySkill3?: string | null;
+	key_skill_2?: string | null;
+	key_skill_3?: string | null;
 	// Virtually bind the slot (e.g. resolve UNBOUND_COPY)
 	bindCopy?: boolean;
 };
@@ -67,15 +67,15 @@ export function simulateInvestment(
 		if (isWeapon) {
 			const typeKey = up.slotType as 'mainhand' | 'basic' | 'extra';
 			const slotList = virtualGrid.weapons?.[typeKey] ?? [];
-			let slot = slotList.find((s) => (s.slotIndex ?? s.slot_index) === up.slotIndex);
+			let slot = slotList.find((s) => s.slot_index === up.slot_index);
 
 			if (!slot) {
 				// If the slot is empty but we are virtually replacing it, initialize it
 				if (up.replaceWith) {
 					slot = {
-						slotIndex: up.slotIndex,
+						slot_index: up.slot_index,
 						stars: 0,
-						transcendenceLevel: 0,
+						transcendence_level: 0,
 						weapon_copy_id: null,
 						weapon: {
 							id: up.replaceWith.id,
@@ -101,11 +101,11 @@ export function simulateInvestment(
 				weapon.element = up.replaceWith.element;
 				weapon.series = up.replaceWith.series;
 				slot.stars = 0;
-				slot.transcendenceLevel = 0;
+				slot.transcendence_level = 0;
 			}
 
 			const currentStars = slot.stars ?? 0;
-			const currentTrans = slot.transcendenceLevel ?? slot.transcendence_level ?? 0;
+			const currentTrans = slot.transcendence_level ?? 0;
 
 			// Apply virtual stars uncap & compute brick cost
 			if (up.targetStars !== undefined && weapon) {
@@ -140,35 +140,32 @@ export function simulateInvestment(
 						goldBricksCost += 1;
 					}
 				}
-				slot.transcendenceLevel = targetTrans;
+				slot.transcendence_level = targetTrans;
 			}
 
 			// Apply key skill virtual changes
-			if (up.keySkill2 !== undefined) {
-				slot.keySkill2 = up.keySkill2;
-				slot.key_skill_2 = up.keySkill2;
+			if (up.key_skill_2 !== undefined) {
+				slot.key_skill_2 = up.key_skill_2;
 			}
-			if (up.keySkill3 !== undefined) {
-				slot.keySkill3 = up.keySkill3;
-				slot.key_skill_3 = up.keySkill3;
+			if (up.key_skill_3 !== undefined) {
+				slot.key_skill_3 = up.key_skill_3;
 			}
 
 			// Apply virtual copy binding
 			if (up.bindCopy) {
 				slot.weapon_copy_id = 99999; // mock virtual copy binding
-				slot.weaponCopyId = 99999;
 			}
 		} else if (isSummon) {
 			const typeKey = up.slotType as 'main' | 'friend' | 'sub' | 'sub_aura';
 			const slotList = virtualGrid.summons?.[typeKey] ?? [];
-			let slot = slotList.find((s) => (s.slotIndex ?? s.slot_index) === up.slotIndex);
+			let slot = slotList.find((s) => s.slot_index === up.slot_index);
 
 			if (!slot) {
 				if (up.replaceWith) {
 					slot = {
-						slotIndex: up.slotIndex,
+						slot_index: up.slot_index,
 						stars: 0,
-						transcendenceLevel: 0,
+						transcendence_level: 0,
 						summon_copy_id: null,
 						summon: {
 							id: up.replaceWith.id,
@@ -210,13 +207,12 @@ export function simulateInvestment(
 			}
 
 			if (up.targetTransLevel !== undefined) {
-				slot.transcendenceLevel = up.targetTransLevel;
+				slot.transcendence_level = up.targetTransLevel;
 			}
 
 			// Apply virtual copy binding
 			if (up.bindCopy) {
 				slot.summon_copy_id = 99999;
-				slot.summonCopyId = 99999;
 			}
 		}
 	}

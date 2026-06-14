@@ -750,41 +750,41 @@
 	function buildSimulatorGridPayload(): ExportGridLike {
 		const weapons: ExportGridLike['weapons'] = {
 			mainhand: gridState.weapons.mainhand.map((slot, idx) => {
-				if (!slot) return { slotIndex: idx };
+				if (!slot) return { slot_index: idx };
 				const wep = weaponPool.find(w => w.id === slot.id);
 				return {
-					slotIndex: idx,
+					slot_index: idx,
 					stars: slot.stars,
-					transcendenceLevel: slot.transcendenceLevel,
-					weaponCopyId: slot.copyId,
-					keySkill2: slot.keySkill2,
-					keySkill3: slot.keySkill3,
+					transcendence_level: slot.transcendenceLevel,
+					weapon_copy_id: slot.copyId,
+					key_skill_2: slot.keySkill2,
+					key_skill_3: slot.keySkill3,
 					weapon: wep ? { id: wep.id, name: wep.name, element: wep.element, series: wep.series } : null
 				};
 			}),
 			basic: gridState.weapons.basic.map((slot, idx) => {
-				if (!slot) return { slotIndex: idx };
+				if (!slot) return { slot_index: idx };
 				const wep = weaponPool.find(w => w.id === slot.id);
 				return {
-					slotIndex: idx,
+					slot_index: idx,
 					stars: slot.stars,
-					transcendenceLevel: slot.transcendenceLevel,
-					weaponCopyId: slot.copyId,
-					keySkill2: slot.keySkill2,
-					keySkill3: slot.keySkill3,
+					transcendence_level: slot.transcendenceLevel,
+					weapon_copy_id: slot.copyId,
+					key_skill_2: slot.keySkill2,
+					key_skill_3: slot.keySkill3,
 					weapon: wep ? { id: wep.id, name: wep.name, element: wep.element, series: wep.series } : null
 				};
 			}),
 			extra: gridState.weapons.extra.map((slot, idx) => {
-				if (!slot) return { slotIndex: idx };
+				if (!slot) return { slot_index: idx };
 				const wep = weaponPool.find(w => w.id === slot.id);
 				return {
-					slotIndex: idx,
+					slot_index: idx,
 					stars: slot.stars,
-					transcendenceLevel: slot.transcendenceLevel,
-					weaponCopyId: slot.copyId,
-					keySkill2: slot.keySkill2,
-					keySkill3: slot.keySkill3,
+					transcendence_level: slot.transcendenceLevel,
+					weapon_copy_id: slot.copyId,
+					key_skill_2: slot.keySkill2,
+					key_skill_3: slot.keySkill3,
 					weapon: wep ? { id: wep.id, name: wep.name, element: wep.element, series: wep.series } : null
 				};
 			})
@@ -792,46 +792,46 @@
 
 		const summons: ExportGridLike['summons'] = {
 			main: gridState.summons.main.map((slot, idx) => {
-				if (!slot) return { slotIndex: idx };
+				if (!slot) return { slot_index: idx };
 				const sum = summonPool.find(s => s.id === slot.id);
 				return {
-					slotIndex: idx,
+					slot_index: idx,
 					stars: slot.stars,
-					transcendenceLevel: slot.transcendenceLevel,
-					summonCopyId: slot.copyId,
+					transcendence_level: slot.transcendenceLevel,
+					summon_copy_id: slot.copyId,
 					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
 				};
 			}),
 			friend: gridState.summons.friend.map((slot, idx) => {
-				if (!slot) return { slotIndex: idx };
+				if (!slot) return { slot_index: idx };
 				const sum = summonPool.find(s => s.id === slot.id);
 				return {
-					slotIndex: idx,
+					slot_index: idx,
 					stars: slot.stars,
-					transcendenceLevel: slot.transcendenceLevel,
-					summonCopyId: slot.copyId,
+					transcendence_level: slot.transcendenceLevel,
+					summon_copy_id: slot.copyId,
 					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
 				};
 			}),
 			sub: gridState.summons.sub.map((slot, idx) => {
-				if (!slot) return { slotIndex: idx };
+				if (!slot) return { slot_index: idx };
 				const sum = summonPool.find(s => s.id === slot.id);
 				return {
-					slotIndex: idx,
+					slot_index: idx,
 					stars: slot.stars,
-					transcendenceLevel: slot.transcendenceLevel,
-					summonCopyId: slot.copyId,
+					transcendence_level: slot.transcendenceLevel,
+					summon_copy_id: slot.copyId,
 					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
 				};
 			}),
 			sub_aura: gridState.summons.sub_aura.map((slot, idx) => {
-				if (!slot) return { slotIndex: idx };
+				if (!slot) return { slot_index: idx };
 				const sum = summonPool.find(s => s.id === slot.id);
 				return {
-					slotIndex: idx,
+					slot_index: idx,
 					stars: slot.stars,
-					transcendenceLevel: slot.transcendenceLevel,
-					summonCopyId: slot.copyId,
+					transcendence_level: slot.transcendenceLevel,
+					summon_copy_id: slot.copyId,
 					summon: sum ? { id: sum.id, name: sum.name, element: sum.element, series: sum.series } : null
 				};
 			})
@@ -849,14 +849,14 @@
 
 		const upgradesPayload: VirtualUpgrade[] = Object.entries(virtualUpgrades).map(([key, up]) => {
 			const [slotType, slotIndexStr] = key.split('-');
-			const slotIndex = Number(slotIndexStr);
+			const slot_index = Number(slotIndexStr);
 			return {
 				slotType: slotType as any,
-				slotIndex,
+				slot_index,
 				targetStars: up.targetStars,
 				targetTransLevel: up.targetTransLevel,
-				keySkill2: up.keySkill2 || null,
-				keySkill3: up.keySkill3 || null,
+				key_skill_2: up.keySkill2 || null,
+				key_skill_3: up.keySkill3 || null,
 				bindCopy: up.bindCopy
 			};
 		});

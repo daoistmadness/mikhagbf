@@ -163,6 +163,16 @@ If a remote D1 database drifts from the repo schema, treat it as an operational 
 - After the repair, validate the migration path on a fresh local D1 state with `bun run db:migrate:local`, then run the standard check/build/test suite before the next deploy.
 - Keep legacy registry columns when dropping them would require a destructive rebuild of populated shared tables; defer that cleanup to a separate, deliberate migration.
 
+### 3.11 Public pSEO Resources Hub
+
+The `/gbf` route hosts a public, unauthenticated SEO-optimized planning resource library. Pages include `/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`, `/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, and `/gbf/team-notes-template`. These pages are static or near-static and do not require authentication. A sitemap route supports search engine discoverability.
+
+### 3.12 Prompt Builder Module
+
+AI system prompt assembly is handled by `src/lib/prompt-builder.ts`, a pure TypeScript module (no Svelte imports) that produces structured system prompts for external AI advisors. It supports four intents (`build-fa-team`, `review-grid`, `account-audit`, `next-upgrades`), five provider targets (`openai`, `gemini`, `claude`, `grok`, `universal`), and options for `promptOptimized` and `includeUnownedCharacters` modes. The module is unit-tested in `tests/prompt-builder.test.ts`.
+
+Feature development follows a spec-driven workflow: new features are specced under `specs/` and confirmed before implementation. `specs/README.md` documents the workflow. Agent sub-skills are in `skills/`.
+
 ## 4. Current Verified Baseline
 
 As of the latest sync and onboarding milestone (v0.3.0):
@@ -179,4 +189,4 @@ As of the latest sync and onboarding milestone (v0.3.0):
 - User/copy data is preserved during re-sync
 
 ---
-*Last Updated: 2026-06-07*
+*Last Updated: 2026-06-14*

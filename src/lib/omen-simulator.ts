@@ -8,7 +8,7 @@ export type TacticalSignal = {
 	kind: 'swap-setup' | 'fated-chain' | 'burst-option' | 'defensive-tag';
 	source: 'slot_role' | 'role_tags' | 'mc_skills' | 'wiki_details';
 	characterName?: string;
-	slotIndex?: number;
+	slot_index?: number;
 	evidence: string;
 };
 
@@ -72,9 +72,7 @@ type CharacterRecord = {
 	name?: string;
 	element?: string;
 	role_tags?: string;
-	roleTags?: string;
 	wiki_details?: AnyRecord;
-	wikiDetails?: AnyRecord;
 };
 
 function isRecord(value: unknown): value is AnyRecord {
@@ -193,7 +191,7 @@ function collectWikiText(details: unknown) {
 	if (!isRecord(details)) return '';
 
 	const parts: string[] = [];
-	const chargeAttack = details.charge_attack ?? details.chargeAttack;
+	const chargeAttack = details.charge_attack;
 	if (isRecord(chargeAttack)) {
 		parts.push(normalizeString(chargeAttack.name), normalizeString(chargeAttack.description));
 	}
@@ -226,18 +224,18 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 			(typeof slot.character_name === 'string' ? characterByName.get(slot.character_name) : undefined) ||
 			null;
 		const slotRole = normalizeLower(slot.slot_role);
-		const roleTags = splitTags(linkedCharacter?.role_tags ?? linkedCharacter?.roleTags).map((tag: string) => tag.toLowerCase());
-		const wikiText = collectWikiText(linkedCharacter?.wiki_details ?? linkedCharacter?.wikiDetails);
+		const roleTags = splitTags(linkedCharacter?.role_tags).map((tag: string) => tag.toLowerCase());
+		const wikiText = collectWikiText(linkedCharacter?.wiki_details);
 		const characterName = slot.character_name ?? linkedCharacter?.name ?? `Slot ${slot.slot_index ?? 0}`;
-		const slotIndex = slot.slot_index;
+		const slot_index = slot.slot_index;
 
 		if (slotRole === 'sacrifice') {
 			tacticalSignals.push({
 				kind: 'swap-setup',
 				source: 'slot_role',
 				characterName,
-				slotIndex,
-				evidence: `Team slot ${slotIndex ?? 0} is tagged as Sacrifice.`
+				slot_index,
+				evidence: `Team slot ${slot_index ?? 0} is tagged as Sacrifice.`
 			});
 		}
 
@@ -246,8 +244,8 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'swap-setup',
 				source: 'slot_role',
 				characterName,
-				slotIndex,
-				evidence: `Team slot ${slotIndex ?? 0} is tagged as Swap Target.`
+				slot_index,
+				evidence: `Team slot ${slot_index ?? 0} is tagged as Swap Target.`
 			});
 		}
 
@@ -256,7 +254,7 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'swap-setup',
 				source: 'role_tags',
 				characterName,
-				slotIndex,
+				slot_index,
 				evidence: `${characterName} has user-authored role_tags indicating a swap/sacrifice setup.`
 			});
 		}
@@ -266,7 +264,7 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'fated-chain',
 				source: 'role_tags',
 				characterName,
-				slotIndex,
+				slot_index,
 				evidence: `${characterName} has role_tags that explicitly mention Fated Chain or chain burst support.`
 			});
 		}
@@ -276,7 +274,7 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'burst-option',
 				source: 'role_tags',
 				characterName,
-				slotIndex,
+				slot_index,
 				evidence: `${characterName} has role_tags that explicitly mention burst support.`
 			});
 		}
@@ -286,7 +284,7 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'defensive-tag',
 				source: 'role_tags',
 				characterName,
-				slotIndex,
+				slot_index,
 				evidence: `${characterName} has role_tags mentioning guts or plain-damage mitigation.`
 			});
 		}
@@ -296,7 +294,7 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'fated-chain',
 				source: 'wiki_details',
 				characterName,
-				slotIndex,
+				slot_index,
 				evidence: `${characterName} wiki details explicitly mention Fated Chain or chain burst support.`
 			});
 		}
@@ -306,7 +304,7 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'burst-option',
 				source: 'wiki_details',
 				characterName,
-				slotIndex,
+				slot_index,
 				evidence: `${characterName} wiki details explicitly mention burst support.`
 			});
 		}
@@ -316,7 +314,7 @@ function buildTacticalSignals(team: ExportTeamLike | null, characters: Character
 				kind: 'defensive-tag',
 				source: 'wiki_details',
 				characterName,
-				slotIndex,
+				slot_index,
 				evidence: `${characterName} wiki details explicitly mention guts or plain-damage mitigation.`
 			});
 		}
