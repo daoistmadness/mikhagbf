@@ -7,6 +7,7 @@
 	import {
 		buildFullPrompt,
 		getQuestionPlaceholder,
+		type PromptDetail,
 		type PromptIntent,
 		type PromptModel
 	} from '$lib/prompt-builder';
@@ -40,6 +41,22 @@
 		{ value: 'grok', label: 'Grok', description: 'Direct second-opinion format with confirmed-data separation.' },
 		{ value: 'universal', label: 'Universal', description: 'Portable markdown format for any model.' }
 	];
+	const promptDetails: Array<{ value: PromptDetail; label: string; description: string; helper?: string }> = [
+		{ value: 'full', label: 'Full detail', description: 'Existing full account / high-detail behavior.' },
+		{ value: 'compact', label: 'Compact', description: 'Focused one-grid / one-element review.' },
+		{
+			value: 'fast-names-only',
+			label: 'Fast names only',
+			description: 'Quick response with base identity fields only.',
+			helper: 'Answers will be faster but less precise.'
+		},
+		{
+			value: 'characters-only',
+			label: 'Characters only',
+			description: 'Quick roster and team brainstorming.',
+			helper: 'Answers will be faster but less precise.'
+		}
+	];
 
 	let lastExport: string | null = null;
 	let generating = false;
@@ -56,6 +73,7 @@
 	let actionStatusTimeout: ReturnType<typeof setTimeout> | null = null;
 	let promptIntent: PromptIntent = 'analyze';
 	let promptModel: PromptModel = 'openai';
+	let promptDetail: PromptDetail = 'full';
 	let promptQuestion = '';
 	let copiedPrompt = false;
 	let promptCopyTimeout: ReturnType<typeof setTimeout>;
@@ -82,6 +100,7 @@
 		exportParamSignature,
 		promptIntent,
 		promptModel,
+		promptDetail,
 		promptQuestion: promptQuestion.trim()
 	});
 	$: generatedPromptIsStale = Boolean(generatedPrompt) && generatedPromptSignature !== promptParamSignature;
@@ -162,8 +181,10 @@
 	$: questionPlaceholder = getQuestionPlaceholder(promptIntent, selectedElementLabel, shouldShowElementSelector);
 	$: promptWarnings = getPromptWarnings(promptIntent, exportScope, selectedElementLabel);
 	$: selectedPromptModel = promptModels.find((model) => model.value === promptModel) ?? promptModels[0];
+	$: selectedPromptDetail = promptDetails.find((detail) => detail.value === promptDetail) ?? promptDetails[0];
 	$: builtPromptPreview = exportJson
 		? [
+				`Detail: ${selectedPromptDetail.label}`,
 				`Model target: ${selectedPromptModel.label}`,
 				`Intent: ${promptIntents.find((intent) => intent.value === promptIntent)?.label ?? promptIntent}`,
 				`Scope: ${scopeLabel}`,
@@ -258,7 +279,8 @@
 			element: selectedElementLabel,
 			userQuestion: promptQuestion,
 			promptOptimized,
-			includeUnownedCharacters: !excludeUnownedCharacters
+			includeUnownedCharacters: !excludeUnownedCharacters,
+			promptDetail
 		});
 		const readinessSection = buildPromptReadinessSection();
 		return readinessSection ? `${readinessSection}${prompt}` : prompt;
@@ -981,6 +1003,28 @@
 										</button>
 									{/each}
 								</div>
+							</div>
+
+							<div class="space-y-2">
+								<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+									<p class="text-sm font-medium text-base-content/80">Prompt detail</p>
+									<p class="text-xs text-base-content/60">{selectedPromptDetail.description}</p>
+								</div>
+								<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+									{#each promptDetails as detail}
+										<button
+											type="button"
+											on:click={() => { promptDetail = detail.value; }}
+											aria-pressed={promptDetail === detail.value}
+											class="btn btn-sm min-h-10 justify-start sm:justify-center {promptDetail === detail.value ? 'btn-secondary' : 'btn-ghost border border-base-300'}"
+										>
+											{detail.label}
+										</button>
+									{/each}
+								</div>
+								{#if selectedPromptDetail.helper}
+									<p class="px-1 text-xs text-base-content/60">{selectedPromptDetail.helper}</p>
+								{/if}
 							</div>
 
 							<div class="space-y-2">

@@ -1,5 +1,6 @@
 export type PromptIntent = 'analyze' | 'build-fa-team' | 'improve-team' | 'review-grid' | 'next-upgrades' | 'custom' | 'account-audit';
 export type PromptModel = 'openai' | 'gemini' | 'claude' | 'grok' | 'universal';
+export type PromptDetail = 'full' | 'compact' | 'fast-names-only' | 'characters-only';
 
 export interface PromptBuildOptions {
   intent: PromptIntent;
@@ -10,6 +11,7 @@ export interface PromptBuildOptions {
   promptOptimized?: boolean;
   includeUnownedCharacters?: boolean;
   format?: 'default' | 'compact';
+  promptDetail?: PromptDetail;
 }
 
 const role = 'You are an expert Granblue Fantasy tactical advisor specializing in Full Auto team building, grid optimization, and account progression for endgame content.';
@@ -49,9 +51,13 @@ export function buildSystemPrompt(opts: PromptBuildOptions) {
 export function buildUserBlock(rosterJson: string, opts: PromptBuildOptions) {
   const element = opts.element ?? '';
   const question = opts.userQuestion?.trim() || getQuestionPlaceholder(opts.intent, element, Boolean(element));
+  const promptDetail = opts.promptDetail ?? 'full';
+  const promptPayload = buildPromptPayloadJson(rosterJson, opts);
   const scopeSection = [
     `Export scope: ${opts.scope ?? 'Roster export'}`,
     element ? `Element filter: ${element}` : null,
+    promptDetail !== 'full' ? `Prompt detail: ${buildPromptDetailLabel(promptDetail)}` : null,
+    buildPromptDetailWarning(promptDetail),
     opts.promptOptimized ? 'Payload mode: prompt_optimized=true' : null
   ].filter(Boolean).join('\n');
 
@@ -66,7 +72,7 @@ export function buildUserBlock(rosterJson: string, opts: PromptBuildOptions) {
     '',
     'Roster JSON:',
     '```json',
-    rosterJson,
+    promptPayload,
     '```'
   ].join('\n');
 }
@@ -74,9 +80,13 @@ export function buildUserBlock(rosterJson: string, opts: PromptBuildOptions) {
 export function buildFullPrompt(rosterJson: string, opts: PromptBuildOptions) {
   const element = opts.element ?? '';
   const question = opts.userQuestion?.trim() || getQuestionPlaceholder(opts.intent, element, Boolean(element));
+  const promptDetail = opts.promptDetail ?? 'full';
+  const promptPayload = buildPromptPayloadJson(rosterJson, opts);
   const scopeSection = [
     `Export scope: ${opts.scope ?? 'Roster export'}`,
     element ? `Element filter: ${element}` : null,
+    promptDetail !== 'full' ? `Prompt detail: ${buildPromptDetailLabel(promptDetail)}` : null,
+    buildPromptDetailWarning(promptDetail),
     opts.promptOptimized ? 'Payload mode: prompt_optimized=true' : null
   ].filter(Boolean).join('\n');
   const coreRules = buildCoreRules(
@@ -87,7 +97,63 @@ export function buildFullPrompt(rosterJson: string, opts: PromptBuildOptions) {
   );
   const intentInstructions = buildIntentInstructions(opts.intent);
 
-  return buildModelWrapper(opts.model, coreRules, intentInstructions, scopeSection, question, rosterJson);
+  return buildModelWrapper(opts.model, coreRules, intentInstructions, scopeSection, question, promptPayload);
+}
+
+export function buildPromptDetailLabel(detail: PromptDetail) {
+  switch (detail) {
+    case 'full':
+      return 'Full detail';
+    case 'compact':
+      return 'Compact';
+    case 'fast-names-only':
+      return 'Fast names only';
+    case 'characters-only':
+      return 'Characters only';
+    default:
+      return detail;
+  }
+}
+
+export function buildPromptDetailWarning(detail: PromptDetail) {
+  switch (detail) {
+    case 'fast-names-only':
+      return 'This is a fast names-only payload. Do not judge investment, readiness, uncap state, copy availability, or exact grid strength from this payload.';
+    case 'characters-only':
+      return 'This payload is for character brainstorming only. Do not perform grid, summon, or damage-readiness review.';
+    default:
+      return '';
+  }
+}
+
+export function buildPromptPayloadJson(rosterJson: string, opts: PromptBuildOptions) {
+  const promptDetail = opts.promptDetail ?? 'full';
+  if (promptDetail === 'full') {
+    return rosterJson;
+  }
+
+  let payload: any;
+  try {
+    payload = JSON.parse(rosterJson);
+  } catch {
+    return rosterJson;
+  }
+
+  const selectedElement = resolveSelectedElement(payload, opts.element);
+
+  if (promptDetail === 'compact') {
+    return JSON.stringify(buildCompactPromptPayload(payload, selectedElement, opts.userQuestion ?? ''), null, 2);
+  }
+
+  if (promptDetail === 'fast-names-only') {
+    return JSON.stringify(buildFastNamesOnlyPromptPayload(payload, selectedElement), null, 2);
+  }
+
+  if (promptDetail === 'characters-only') {
+    return JSON.stringify(buildCharactersOnlyPromptPayload(payload, selectedElement), null, 2);
+  }
+
+  return rosterJson;
 }
 
 function buildCoreRules(
@@ -204,6 +270,326 @@ function buildCoreRules(
   }
 
   return rules.join('\n');
+}
+
+const combatElements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
+type CombatElement = (typeof combatElements)[number];
+
+function resolveSelectedElement(payload: any, explicitElement?: string) {
+  if (explicitElement && combatElements.includes(explicitElement as CombatElement)) {
+    return explicitElement as CombatElement;
+  }
+
+  if (typeof payload?.element === 'string' && combatElements.includes(payload.element as CombatElement)) {
+    return payload.element as CombatElement;
+  }
+
+  if (typeof payload?.team?.element === 'string' && combatElements.includes(payload.team.element as CombatElement)) {
+    return payload.team.element as CombatElement;
+  }
+
+  if (typeof payload?.grid?.element === 'string' && combatElements.includes(payload.grid.element as CombatElement)) {
+    return payload.grid.element as CombatElement;
+  }
+
+  for (const element of combatElements) {
+    if (Array.isArray(payload?.characters) && payload.characters.some((character: any) => character.element === element)) {
+      return element;
+    }
+    if (payload?.teams?.[element]?.length) {
+      return element;
+    }
+    if (payload?.grids?.[element]?.length) {
+      return element;
+    }
+  }
+
+  return null;
+}
+
+function getAllTeams(payload: any) {
+  if (Array.isArray(payload?.teams)) return payload.teams;
+  if (payload?.teams && typeof payload.teams === 'object') {
+    return combatElements.flatMap((element) => (Array.isArray(payload.teams[element]) ? payload.teams[element] : []));
+  }
+  return [];
+}
+
+function getAllGrids(payload: any) {
+  if (Array.isArray(payload?.grids)) return payload.grids;
+  if (payload?.grids && typeof payload.grids === 'object') {
+    return combatElements.flatMap((element) => (Array.isArray(payload.grids[element]) ? payload.grids[element] : []));
+  }
+  return [];
+}
+
+function resolveSelectedTeam(payload: any, element: CombatElement | null, selectedGrid: any) {
+  if (payload?.team && (!element || payload.team.element === element)) {
+    return payload.team;
+  }
+
+  const teams = getAllTeams(payload).filter((team: any) => !element || team.element === element);
+  if (selectedGrid) {
+    const linked = teams.find((team: any) => team.linked_grid_id === selectedGrid.id);
+    if (linked) return linked;
+  }
+
+  return teams[0] ?? null;
+}
+
+function resolveSelectedGrid(payload: any, element: CombatElement | null, selectedTeam: any) {
+  if (payload?.grid && (!element || payload.grid.element === element)) {
+    return payload.grid;
+  }
+
+  const grids = getAllGrids(payload).filter((grid: any) => !element || grid.element === element);
+  if (selectedTeam?.linked_grid_id != null) {
+    const linked = grids.find((grid: any) => grid.id === selectedTeam.linked_grid_id);
+    if (linked) return linked;
+  }
+
+  return grids[0] ?? null;
+}
+
+function resolveReferencedIds(grid: any, kind: 'weapon' | 'summon') {
+  const ids = new Set<number>();
+  if (!grid) return ids;
+
+  const slots = kind === 'weapon' ? grid.weapons : grid.summons;
+  if (!slots || typeof slots !== 'object') return ids;
+
+  for (const group of Object.values(slots) as any[]) {
+    if (!Array.isArray(group)) continue;
+    for (const slot of group) {
+      const id = kind === 'weapon' ? slot?.weapon_id ?? slot?.weapon?.id : slot?.summon_id ?? slot?.summon?.id;
+      if (typeof id === 'number') {
+        ids.add(id);
+      }
+    }
+  }
+
+  return ids;
+}
+
+function getReferencedRegistryItems(payload: any, ids: Set<number>, kind: 'weapon' | 'summon') {
+  const source = kind === 'weapon'
+    ? (Array.isArray(payload?.weapons) ? payload.weapons : Array.isArray(payload?.referenced_weapons) ? payload.referenced_weapons : [])
+    : (Array.isArray(payload?.summons) ? payload.summons : Array.isArray(payload?.referenced_summons) ? payload.referenced_summons : []);
+  const itemsById = new Map<number, any>();
+  for (const item of source) {
+    if (item && typeof item.id === 'number') {
+      itemsById.set(item.id, item);
+    }
+  }
+  return Array.from(ids).map((id) => itemsById.get(id)).filter(Boolean);
+}
+
+function buildCompactPromptPayload(payload: any, selectedElement: CombatElement | null, userQuestion: string) {
+  const selectedGrid = resolveSelectedGrid(payload, selectedElement, null);
+  const selectedTeam = resolveSelectedTeam(payload, selectedElement, selectedGrid);
+  const grid = selectedGrid ? selectedGrid : null;
+  const team = selectedTeam ? selectedTeam : null;
+  const characters = buildCompactCharacters(payload, selectedElement, team);
+  const weaponIds = resolveReferencedIds(grid, 'weapon');
+  const summonIds = resolveReferencedIds(grid, 'summon');
+  const weapons = getReferencedRegistryItems(payload, weaponIds, 'weapon');
+  const summons = getReferencedRegistryItems(payload, summonIds, 'summon');
+  const recurringTasks = buildRelevantRecurringTasks(payload.recurring_tasks, userQuestion);
+
+  return {
+    meta: payload?.meta ?? null,
+    profile: payload?.profile ?? null,
+    readiness_summary: payload?.readiness_summary ?? null,
+    element: selectedElement,
+    grid,
+    team,
+    characters,
+    weapons,
+    summons,
+    summary: {
+      payload_stats: payload?.summary?.payload_stats ?? null
+    },
+    ...(recurringTasks ? { recurring_tasks: recurringTasks } : {})
+  };
+}
+
+function buildFastNamesOnlyPromptPayload(payload: any, selectedElement: CombatElement | null) {
+  const selectedGrid = resolveSelectedGrid(payload, selectedElement, null);
+  const selectedTeam = resolveSelectedTeam(payload, selectedElement, selectedGrid);
+  const characters = buildNameOnlyCharacters(payload, selectedElement, selectedTeam);
+  const weaponIds = resolveReferencedIds(selectedGrid, 'weapon');
+  const summonIds = resolveReferencedIds(selectedGrid, 'summon');
+  const weapons = getReferencedRegistryItems(payload, weaponIds, 'weapon').map((weapon: any) => ({
+    name: weapon?.name ?? null,
+    element: weapon?.element ?? null,
+    type: weapon?.type ?? null,
+    series: weapon?.series ?? null
+  }));
+  const summons = getReferencedRegistryItems(payload, summonIds, 'summon').map((summon: any) => ({
+    name: summon?.name ?? null,
+    element: summon?.element ?? null,
+    series: summon?.series ?? null
+  }));
+
+  return {
+    meta: payload?.meta ?? null,
+    element: selectedElement,
+    grid: selectedGrid
+      ? {
+          name: selectedGrid.name ?? null,
+          element: selectedGrid.element ?? null,
+          category: selectedGrid.category ?? null,
+          weapons: buildNameOnlyGridSlots(selectedGrid?.weapons),
+          summons: buildNameOnlyGridSlots(selectedGrid?.summons)
+        }
+      : null,
+    team: selectedTeam
+      ? {
+          name: selectedTeam.name ?? null,
+          element: selectedTeam.element ?? null,
+          characters: Array.isArray(selectedTeam.characters)
+            ? selectedTeam.characters.map((character: any) => ({
+                character_name: character?.character_name ?? null,
+                element: character?.element ?? null,
+                slot_index: character?.slot_index ?? null
+              }))
+            : []
+        }
+      : null,
+    characters,
+    weapons,
+    summons
+  };
+}
+
+function buildCharactersOnlyPromptPayload(payload: any, selectedElement: CombatElement | null) {
+  const selectedTeam = resolveSelectedTeam(payload, selectedElement, null);
+  const characters = buildNameOnlyCharacters(payload, selectedElement, selectedTeam);
+
+  return {
+    meta: payload?.meta ?? null,
+    element: selectedElement,
+    team: selectedTeam
+      ? {
+          name: selectedTeam.name ?? null,
+          element: selectedTeam.element ?? null,
+          characters: Array.isArray(selectedTeam.characters)
+            ? selectedTeam.characters.map((character: any) => ({
+                character_name: character?.character_name ?? null,
+                element: character?.element ?? null,
+                slot_index: character?.slot_index ?? null
+              }))
+            : []
+        }
+      : null,
+    characters
+  };
+}
+
+function buildCompactCharacters(payload: any, selectedElement: CombatElement | null, selectedTeam: any) {
+  const characters = Array.isArray(payload?.characters) ? payload.characters : [];
+  const byId = new Map<number, any>();
+
+  for (const character of characters) {
+    if (!character || typeof character.id !== 'number') continue;
+    if (selectedElement && character.element === selectedElement && character.is_owned) {
+      byId.set(character.id, character);
+    }
+  }
+
+  if (selectedTeam?.characters?.length) {
+    const teamCharacterIds = new Set(
+      selectedTeam.characters
+        .map((character: any) => character?.character_id)
+        .filter((id: any): id is number => typeof id === 'number')
+    );
+    for (const character of characters) {
+      if (!character || typeof character.id !== 'number') continue;
+      if (teamCharacterIds.has(character.id) && character.is_owned) {
+        byId.set(character.id, character);
+      }
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+function buildNameOnlyCharacters(payload: any, selectedElement: CombatElement | null, selectedTeam: any) {
+  const characters = Array.isArray(payload?.characters) ? payload.characters : [];
+  const byId = new Map<number, any>();
+
+  for (const character of characters) {
+    if (!character || typeof character.id !== 'number') continue;
+    const isOwnedSelectedElement = !selectedElement || (character.element === selectedElement && character.is_owned);
+    if (isOwnedSelectedElement) {
+      byId.set(character.id, {
+        name: character.name ?? null,
+        element: character.element ?? null,
+        version: character.version ?? null,
+        is_owned: Boolean(character.is_owned)
+      });
+    }
+  }
+
+  if (selectedTeam?.characters?.length) {
+    const teamCharacterIds = new Set(
+      selectedTeam.characters
+        .map((character: any) => character?.character_id)
+        .filter((id: any): id is number => typeof id === 'number')
+    );
+    for (const character of characters) {
+      if (!character || typeof character.id !== 'number') continue;
+      if (teamCharacterIds.has(character.id) && character.is_owned) {
+        byId.set(character.id, {
+          name: character.name ?? null,
+          element: character.element ?? null,
+          version: character.version ?? null,
+          is_owned: true
+        });
+      }
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+function buildNameOnlyGridSlots(groups: any) {
+  if (!groups || typeof groups !== 'object') return {};
+
+  const slots: Record<string, any[]> = {};
+  for (const [groupName, groupSlots] of Object.entries(groups)) {
+    slots[groupName] = Array.isArray(groupSlots)
+      ? groupSlots.map((slot: any) => ({
+          slot_index: slot?.slot_index ?? slot?.slotIndex ?? null,
+          slot_type: slot?.slot_type ?? slot?.slotType ?? null,
+          weapon_name: slot?.weapon?.name ?? slot?.weapon_name ?? null,
+          summon_name: slot?.summon?.name ?? slot?.summon_name ?? null
+        }))
+      : [];
+  }
+
+  return slots;
+}
+
+function buildRelevantRecurringTasks(recurringTasks: any, userQuestion: string) {
+  const normalized = userQuestion.toLowerCase();
+  const wantsChecklist = /\b(checklist|check list|farm|farming|upgrade|upgrades|materials|material|progression)\b/.test(normalized);
+  if (!wantsChecklist || !recurringTasks) return null;
+
+  const summary = recurringTasks.summary ?? null;
+  const filtered: Record<string, any> = {};
+  for (const key of ['daily', 'weekly', 'monthly'] as const) {
+    const value = recurringTasks[key];
+    if (Array.isArray(value)) {
+      filtered[key] = value.filter((task: any) => !task?.status?.is_completed && !task?.status?.skipped);
+    }
+  }
+
+  return {
+    ...(recurringTasks.generated_at ? { generated_at: recurringTasks.generated_at } : {}),
+    ...filtered,
+    ...(summary ? { summary } : {})
+  };
 }
 
 function shouldIncludeFullAutoRules(intent: PromptIntent, userQuestion: string) {

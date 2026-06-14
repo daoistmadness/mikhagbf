@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_PIN, cookiePair, createAndAuthenticateAccount, createE2EAccount } from './helpers/e2e-auth';
 
@@ -264,12 +265,25 @@ test('export controls generate feedback and download the roster JSON', async ({ 
 	await expect(page.getByText('Prompt generated. Download is ready below.', { exact: true })).toBeVisible();
 	await expect(page.getByText('Generated prompt size:', { exact: false })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Copy prompt' })).toBeEnabled();
+	await page.getByRole('button', { name: 'Fast names only' }).click();
+	await expect(page.getByRole('button', { name: 'Fast names only' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByText('Prompt options changed. Generate again before copying or downloading the latest prompt.', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Generate prompt' }).click();
+	await expect(page.getByText('Prompt generated. Download is ready below.', { exact: true })).toBeVisible();
 
 	const promptDownloadPromise = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Download prompt' }).click();
 	const promptDownload = await promptDownloadPromise;
 
 	expect(promptDownload.suggestedFilename()).toBe('gbf_roster_prompt.md');
+	const promptDownloadPath = await promptDownload.path();
+	expect(promptDownloadPath).toBeTruthy();
+	const generatedPrompt = await page.getByLabel('Generated prompt preview').inputValue();
+	expect(generatedPrompt).toContain('This is a fast names-only payload. Do not judge investment, readiness, uncap state, copy availability, or exact grid strength from this payload.');
+	if (promptDownloadPath) {
+		const downloadedPrompt = await readFile(promptDownloadPath, 'utf8');
+		expect(downloadedPrompt).toBe(generatedPrompt);
+	}
 });
 
 test('dashboard onboarding checklist renders for authenticated users', async ({ page }) => {
