@@ -277,7 +277,7 @@
 						{#each safetyItems as item}
 							<div class="border-l border-warning/40 pl-4">
 								<p class="font-semibold text-neutral-content">{item.title}</p>
-								<p class="mt-1 text-sm leading-6 text-neutral-content/65">{item.text}</p>
+								<p class="mt-1 text-sm leading-6 text-neutral-content/80">{item.text}</p>
 							</div>
 						{/each}
 					</div>
