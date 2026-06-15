@@ -35,6 +35,21 @@
 - Disabled exports return `404` — identical to unknown slug, for both the HTML profile and raw JSON endpoints.
 - Rate limited: 10 requests per IP per minute.
 
+## Response Headers
+
+Public responses use a conservative Cloudflare Pages header baseline:
+
+- `Content-Security-Policy`: `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: https:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'`
+- `Strict-Transport-Security`: `max-age=31536000; includeSubDomains; preload`
+- `X-Frame-Options`: `DENY`
+- `X-Content-Type-Options`: `nosniff`
+- `Referrer-Policy`: `strict-origin-when-cross-origin`
+- `Cross-Origin-Opener-Policy`: `same-origin`
+- `Cross-Origin-Resource-Policy`: `same-origin`
+- `Permissions-Policy`: `camera=(), microphone=(), geolocation=()`
+
+The CSP keeps `'unsafe-inline'` for SvelteKit compatibility until the app is explicitly audited for a stricter nonce or hash-based policy.
+
 ## Authentication Hashing
 
 Token and PIN hashes use `bcryptjs` with cost factor 8.

@@ -217,7 +217,7 @@
 									<p class="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">{feature.code}</p>
 									<h3 class="mt-3 font-serif text-2xl text-neutral-content">{feature.title}</h3>
 								</div>
-								<span class="text-xs uppercase tracking-[0.28em] text-neutral-content/35">Node {index + 1}</span>
+								<span class="text-xs uppercase tracking-[0.28em] text-neutral-content/70">Node {index + 1}</span>
 							</div>
 							<p class="mt-4 max-w-2xl text-sm leading-7 text-neutral-content/68">{feature.description}</p>
 						</article>

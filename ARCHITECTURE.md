@@ -167,6 +167,10 @@ If a remote D1 database drifts from the repo schema, treat it as an operational 
 
 The `/gbf` route hosts a public, unauthenticated SEO-optimized planning resource library. Pages include `/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`, `/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, and `/gbf/team-notes-template`. These pages are static or near-static and do not require authentication. A sitemap route supports search engine discoverability.
 
+### 3.11.1 Admin-authored Setup Guides
+
+The `/setups` route hosts public, admin-authored GBF setup guides outside the `/gbf` pSEO hub. Guide content is file-based in `src/lib/content/setup-guides.ts` and bundled at build time for Cloudflare Pages compatibility. Only guides with `published: true` are listed, routed, or included in the sitemap. Setup guide content and optional structured setup payloads are manually authored public notes; they do not call `/api/export/roster`, read private user data, or modify `/share/[slug]`. The content architecture is file/registry-backed by design for simplicity in v1, and may transition to a D1-backed table only if content volume scales significantly or admin editing requirements justify the schema/API complexity.
+
 ### 3.12 Prompt Builder Module
 
 AI system prompt assembly is handled by `src/lib/prompt-builder.ts`, a pure TypeScript module (no Svelte imports) that produces structured system prompts for external AI advisors. It supports four intents (`build-fa-team`, `review-grid`, `account-audit`, `next-upgrades`), five provider targets (`openai`, `gemini`, `claude`, `grok`, `universal`), and options for `promptOptimized` and `includeUnownedCharacters` modes. The module is unit-tested in `tests/prompt-builder.test.ts`.

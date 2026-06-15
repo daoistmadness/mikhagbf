@@ -48,6 +48,26 @@ test.describe('Security Boundaries', () => {
 		await expect(page.locator('body')).toContainText('User-agent: *');
 	});
 
+	test('public pages send baseline security headers', async ({ page }) => {
+		await page.context().clearCookies();
+
+		const response = await page.goto('/landing');
+		expect(response?.status()).toBe(200);
+
+		const headers = response?.headers() ?? {};
+		expect(headers['content-security-policy']).toContain("default-src 'self'");
+		expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+		expect(headers['strict-transport-security']).toContain('max-age=31536000');
+		expect(headers['x-frame-options']).toBe('DENY');
+		expect(headers['x-content-type-options']).toBe('nosniff');
+		expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+		expect(headers['cross-origin-opener-policy']).toBe('same-origin');
+		expect(headers['cross-origin-resource-policy']).toBe('same-origin');
+		expect(headers['permissions-policy']).toContain('camera=()');
+		expect(headers['permissions-policy']).toContain('microphone=()');
+		expect(headers['permissions-policy']).toContain('geolocation=()');
+	});
+
 	test('unauthenticated users get 401 from private APIs', async ({ request }) => {
 		const privateApis = ['/api/profile', '/api/grids', '/api/teams', '/api/backup/status'];
 		

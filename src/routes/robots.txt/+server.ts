@@ -11,6 +11,8 @@ export const GET: RequestHandler = async ({ url }) => {
 		'Allow: /welcome',
 		'Allow: /gbf/',
 		'Allow: /gbf',
+		'Allow: /setups/',
+		'Allow: /setups',
 		'Allow: /share/',
 		'Allow: /og-image.png',
 		'Disallow: /account',

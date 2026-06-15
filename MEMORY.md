@@ -21,6 +21,7 @@ Concise durable project decisions for future agents.
 - Sessions are 30-day cookie-based with sliding refresh. Expired sessions are lazily pruned on login, not via cron.
 - New user accounts are seeded with `account_profile`, `unite_and_fight`, all 12 Eternals, all 10 Evokers, all Sandbox Zones, and all Proud Quest rows on PIN set via `registration-service.ts`.
 - Public share links use 16-character random alphanumeric slugs stored on the `users` table. Disabled or unknown slugs return `404` to prevent enumeration.
+- Admin-authored setup guides live under `/setups` from the typed registry in `src/lib/content/setup-guides.ts` with draft fixtures isolated to tests; keep them separate from `/gbf`, publish only `published: true`, never derive from private roster exports, and follow documented scaling rules (1–20 file registry, 20–50 modular, 50+ D1).
 - Rate limiting uses D1 counters keyed by IP — no external state needed. Login: 10 attempts/15 min. Share: 10 req/1 min. Expired counters are lazily pruned.
 - bcryptjs cost factor is 8 (reduced from 10) to stay within Cloudflare Workers CPU limits. See `docs/SECURITY.md` for the PBKDF2 migration path if needed.
 
@@ -29,6 +30,7 @@ Concise durable project decisions for future agents.
 - `PROJECT_CONTEXT.md` is the compact onboarding pack and documentation-maintenance rule.
 - `ARCHITECTURE.md` contains the current system design and implementation rationale.
 - `docs/API.md` defines API contracts and error codes.
+- `docs/SETUP_GUIDES.md` documents the admin-authored setup guide authoring workflow and scaling model.
 - `docs/UI_ENGINEERING_GUIDELINES.md` defines frontend and accessibility conventions.
 
 ## Update Rule

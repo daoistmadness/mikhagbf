@@ -9,6 +9,7 @@ indexable:
 - `/welcome` - account creation page
 - `/login` - account access page
 - `/gbf` and `/gbf/[slug]` - public planning library
+- `/setups` and `/setups/[slug]` - admin-authored public setup guides
 - `/share/[slug]` - public roster showcase pages
 
 The authenticated dashboard remains `/` and is not listed in the sitemap.
@@ -40,8 +41,10 @@ They use `PUBLIC_SITE_URL` when configured and fall back to the current request
 origin for local development. `/share/[slug]` URLs are not included in the
 sitemap because they are user-specific and discovered through external links.
 Public `/gbf/*` planning-resource entries are sourced from
-`src/lib/pseo/gbf-pages.ts`, which also drives the `/gbf` resource hub. Add new
-GBF planning-resource slugs there first so the hub and sitemap stay aligned.
+`src/lib/pseo/gbf-pages.ts`, which also drives the `/gbf` resource hub. Public
+`/setups/*` setup-guide entries are sourced from
+`src/lib/content/setup-guides.ts`, and only published guides are listed in the
+sitemap.
 
 ## JSON-LD
 
@@ -53,6 +56,9 @@ include user-supplied free text.
 
 - When adding a new `/gbf/*` planning resource, add it to `gbfPages`; the hub
   and sitemap derive those URLs from that registry.
+- When adding a new public setup guide, add it to `setupGuides`; keep
+  `published: false` drafts out of the public index and sitemap. See
+  [`docs/SETUP_GUIDES.md`](./SETUP_GUIDES.md) for the contributor workflow.
 - When adding another kind of public route, add it to `robots.txt` and
   `sitemap.xml`.
 - When adding a new authenticated route, disallow it in `robots.txt` and ensure

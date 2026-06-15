@@ -93,6 +93,7 @@ bun run build:analyze
 - [Architecture Overview](./ARCHITECTURE.md)
 - [API Reference](./docs/API.md)
 - [Setup Guide](./docs/SETUP.md)
+- [Admin-authored Setup Guides](./docs/SETUP_GUIDES.md)
 - [Contributing Standards](./docs/CONTRIBUTING.md)
 - [AI Agent Instructions](./AGENTS.md)
 

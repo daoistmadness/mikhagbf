@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types';
+import { listPublishedSetupGuides } from '$lib/content/setup-guides';
 import { gbfPages } from '$lib/pseo/gbf-pages';
 import { buildCanonicalUrl } from '$lib/site';
 
@@ -7,7 +8,9 @@ const PUBLIC_ROUTES = [
 	'/login',
 	'/welcome',
 	'/gbf',
-	...Object.keys(gbfPages).map((slug) => `/gbf/${slug}`)
+	...Object.keys(gbfPages).map((slug) => `/gbf/${slug}`),
+	'/setups',
+	...listPublishedSetupGuides().map((guide) => `/setups/${guide.slug}`)
 ];
 
 export const GET: RequestHandler = async ({ url }) => {

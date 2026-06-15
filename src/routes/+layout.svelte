@@ -76,7 +76,7 @@
 	}
 
 	function isAuthShell(pathname: string) {
-		return pathname === '/login' || pathname === '/welcome' || pathname === '/landing' || pathname.startsWith('/share/') || pathname.startsWith('/gbf');
+		return pathname === '/login' || pathname === '/welcome' || pathname === '/landing' || pathname.startsWith('/share/') || pathname.startsWith('/gbf') || pathname === '/setups' || pathname.startsWith('/setups/');
 	}
 
 	const bottomNav = [

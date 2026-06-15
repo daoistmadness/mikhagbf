@@ -1,7 +1,7 @@
 import type { LayoutServerLoad } from './$types';
 import { buildCanonicalUrl } from '$lib/site';
 
-const INDEXABLE_PREFIXES = ['/landing', '/login', '/welcome', '/gbf', '/share'];
+const INDEXABLE_PREFIXES = ['/landing', '/login', '/welcome', '/gbf', '/setups', '/share'];
 
 function robotsForPath(pathname: string) {
 	return INDEXABLE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))

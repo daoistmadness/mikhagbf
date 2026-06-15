@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { listPublishedSetupGuides } from '../../src/lib/content/setup-guides';
 import { gbfPages } from '../../src/lib/pseo/gbf-pages';
 
 const publicSitemapPaths = [
@@ -6,7 +7,9 @@ const publicSitemapPaths = [
 	'/login',
 	'/welcome',
 	'/gbf',
-	...Object.keys(gbfPages).map((slug) => `/gbf/${slug}`)
+	...Object.keys(gbfPages).map((slug) => `/gbf/${slug}`),
+	'/setups',
+	...listPublishedSetupGuides().map((guide) => `/setups/${guide.slug}`)
 ];
 
 const excludedSitemapPaths = [
@@ -22,6 +25,7 @@ const excludedSitemapPaths = [
 	'/recurring-tasks',
 	'/roster/weapons',
 	'/setup',
+	'/setups/draft-dark-revans-manual-notes',
 	'/share/example-slug',
 	'/share/example-slug/json',
 	'/sync-tool',
@@ -95,6 +99,29 @@ test.describe('Public Pages', () => {
 		expect(response.status()).toBe(404);
 	});
 
+	test('/setups loads publicly and lists published setup guides only', async ({ page }) => {
+		await page.context().clearCookies();
+		await page.goto('/setups');
+
+		await expect(page).toHaveURL(/\/setups$/);
+		await expect(page.getByRole('heading', { name: 'GBF Setup Guides', exact: true })).toBeVisible();
+		await expect(page.locator('a[href="/setups/water-nm200-full-auto-2026"]').first()).toBeVisible();
+		await expect(page.getByText('Draft Dark Revans Manual Notes')).toHaveCount(0);
+	});
+
+	test('/setups/[slug] loads publicly and unpublished setup guide returns 404', async ({ page, request }) => {
+		await page.context().clearCookies();
+		await page.goto('/setups/water-nm200-full-auto-2026');
+
+		await expect(page).toHaveURL(/\/setups\/water-nm200-full-auto-2026$/);
+		await expect(page).toHaveTitle('Water NM200 Full Auto Setup | GBF Setup Guide');
+		await expect(page.getByRole('heading', { name: 'Water NM200 Full Auto Setup', exact: true })).toBeVisible();
+		await expect(page.getByText('This public payload is manually authored and contains no private roster data.')).toBeVisible();
+
+		const draftResponse = await request.get('/setups/draft-dark-revans-manual-notes', { maxRedirects: 0 });
+		expect(draftResponse.status()).toBe(404);
+	});
+
 	test('/sitemap.xml loads publicly and returns sitemap XML', async ({ request }) => {
 		const response = await request.get('/sitemap.xml', { maxRedirects: 0 });
 		expect(response.status()).toBe(200);
@@ -121,6 +148,7 @@ test.describe('Public Pages', () => {
 		const body = await response.text();
 		expect(body).toContain('User-agent: *');
 		expect(body).toContain('Sitemap:');
+		expect(body).toContain('Allow: /setups');
 		expect(body).toContain('Allow: /share/');
 		expect(body).not.toContain('Login | Mikhagbf Roster Manager');
 	});

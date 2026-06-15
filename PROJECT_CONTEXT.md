@@ -198,6 +198,7 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 - AI roster export via `/api/export/roster` (full or per-scope).
 - **Public share export** via `/share/[slug]` — optional, user-controlled, unauthenticated endpoint.
 - **Public pSEO Resources Hub** at `/gbf` — public SEO-optimized planning resource library containing detail manuals and templates (`/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`, `/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, `/gbf/team-notes-template`) to support search engine discoverability.
+- **Admin-authored setup guides** at `/setups` — public curated guide library for committed team/grid notes and optional public structured setup payloads. These guides are separate from `/gbf`, file-based in `src/lib/content/setup-guides.ts`, and do not expose private roster exports or user account data.
 - Conservative omen simulation helpers under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`.
 - Client-side material planning helpers under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`.
 - Full database backup and destructive restore via `/backup` and `/api/backup/*`.
