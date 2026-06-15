@@ -139,7 +139,7 @@
 				</div>
 				<div class="space-y-5">
 					<h1 class="max-w-4xl font-serif text-5xl leading-none tracking-tight text-neutral-content sm:text-6xl lg:text-7xl">
-						The private roster planner for <span class="text-primary">Granblue Fantasy</span> tacticians
+						The private roster planner for <span class="text-warning">Granblue Fantasy</span> tacticians
 					</h1>
 					<p class="max-w-3xl text-lg leading-8 text-neutral-content/72">
 						Track characters, weapons, summons, grids, teams, and progression (Sandbox, Evokers, Eternals, Proud clears, and tasks) in a private, secure workspace.
@@ -270,7 +270,7 @@
 				<div class="rounded-box border border-neutral-content/10 bg-base-100/5 p-5 sm:p-6">
 					<p class="font-mono text-xs uppercase tracking-[0.32em] text-warning">Zero-PII Trust</p>
 					<h3 class="mt-2 font-serif text-3xl text-neutral-content">Private by design</h3>
-					<p class="mt-3 text-sm leading-7 text-neutral-content/68">
+					<p class="mt-3 text-sm leading-7 text-neutral-content/80">
 						Your account data stays in a private workspace with no personal identifiers, isolated login state, and user-controlled exports.
 					</p>
 					<div class="mt-6 space-y-4">
