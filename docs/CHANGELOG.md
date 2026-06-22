@@ -23,6 +23,8 @@ All notable changes to this project will be documented in this file.
 
 ### Internal
 
+- Applied the reviewed Bun dependency-maintenance groups for Svelte/SvelteKit security, Playwright 1.60 alignment, Tailwind/DaisyUI/PostCSS maintenance, Bun/Node type updates, Svelte Check, and Valibot. Wrangler remains unchanged pending its documented Node.js compatibility decision.
+- Documented optional, pinned Portless and agent-browser setup through a separate Node.js 24 toolchain while preserving `start-dev.sh` and direct `http://localhost:3000` fallback behavior.
 - Renamed misleading Eternal/Evoker progression columns with safe D1 column-renames, expanded weapon/summon series classifications, bumped roster export schema to `2.1.0`, bumped backup schema to `8`, and retained deprecated API/export/backup aliases for compatibility.
 - Fixed the auth hook allowlist so `/sitemap.xml` and `/robots.txt` are publicly readable by search engines instead of redirecting through login.
 - Fixed the auth hook allowlist so the public `/gbf` planning library and its detail pages render for anonymous visitors instead of redirecting to `/login`.

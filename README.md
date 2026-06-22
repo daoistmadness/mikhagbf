@@ -87,6 +87,19 @@ bun run build:analyze
 ./start-dev.sh down
 ```
 
+### Optional Named Host and Agent Browser
+
+The standard local URL remains `http://localhost:3000`; Portless and agent-browser are optional and are not project dependencies. Their current reviewed releases require a separately selected Node.js 24 toolchain. See [docs/SETUP.md](./docs/SETUP.md#7-optional-portless-and-agent-browser) for pinned installation, WSL permissions, cleanup, and browser-download details.
+
+With the local stack already running, register its fixed port without changing `start-dev.sh`:
+
+```bash
+portless alias gbf-account-manager 3000
+# https://gbf-account-manager.localhost
+```
+
+Contributors who do not install these tools continue to use `./start-dev.sh` and `http://localhost:3000` exactly as before.
+
 ## Documentation
 
 - [Project Context Pack](./PROJECT_CONTEXT.md) - Compact onboarding and operating rules for AI coding agents.
@@ -120,4 +133,4 @@ The `/backup` page provides a full database backup and restore workflow for powe
 This backup format is separate from `/api/export/roster`, which is optimized for AI roster analysis and should not be used for database restore.
 
 ---
-*Last updated: 2026-06-07*
+*Last updated: 2026-06-22*

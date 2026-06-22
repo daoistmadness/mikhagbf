@@ -84,6 +84,16 @@ Verified commands only:
 
 No dedicated formatting script is defined in `package.json`; match the surrounding file style and avoid broad reformatting.
 
+## Optional Local Agent Tooling
+
+- Portless and agent-browser are optional global workstation tools, not repository dependencies.
+- Use the separate Node.js 24 toolchain documented in `docs/SETUP.md`; do not change the repository Node baseline or update npm globally for these tools.
+- Keep `./start-dev.sh` and `http://localhost:3000` as the supported fallback.
+- With the stack running, `portless alias gbf-account-manager 3000` exposes the same Wrangler/D1 app at `https://gbf-account-manager.localhost`.
+- Basic agent-browser flow: `open`, `snapshot -i`, interact with current refs, re-snapshot after navigation, write screenshots under `/tmp`, then `close`.
+- Do not persist browser profiles, credentials, tokens, PINs, cookies, roster data, or screenshots in the repository.
+- Do not commit native executables, downloaded browser binaries, Portless state, or browser session artifacts.
+
 ## Coding Standards
 
 - Preserve API and export contracts unless the change explicitly requires a contract update.

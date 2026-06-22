@@ -56,6 +56,7 @@ Before pushing changes, ensure the project builds correctly:
 ```bash
 bun run check
 bun run build
+bun run test
 bun run test:e2e
 ```
 
@@ -71,5 +72,78 @@ After the local stack is running, create or log in to an app account:
 6. Use `/export` for structured roster JSON intended for external AI analysis.
 7. Use `/backup` before destructive restore, setup resets, starter-account creation, or major manual changes you may want to recover.
 
+## 7. Optional Portless and agent-browser
+
+Portless and agent-browser are optional workstation tools. They are not listed in `package.json`, do not change `bun.lock`, and are not required for install, build, test, local development, or deployment. The direct fallback remains:
+
+```bash
+./start-dev.sh up
+# Open http://localhost:3000
+./start-dev.sh down
+```
+
+### Separate Node.js 24 Toolchain
+
+The reviewed Portless `0.14.0` and agent-browser `0.29.1` packages require Node.js 24. Select a user-owned Node 24 installation separately from the repository baseline. This machine uses NVM; verify the active executables before installing anything globally:
+
+```bash
+nvm use 24
+node --version
+npm --version
+command -v node
+command -v npm
+```
+
+Do not use `sudo npm install -g`. Global packages are scoped to the active Node installation, so install and uninstall them under the same Node 24 version-manager context. The global npm CLI does not need to be updated.
+
+### Pinned Optional Installation
+
+```bash
+npm install -g portless@0.14.0
+npm install -g agent-browser@0.29.1
+agent-browser install
+```
+
+Portless is pre-1.0 and may create a local CA, request trust-store changes, or bind a privileged proxy port. Do not install its OS service, edit host resolution, enable LAN/tunnel sharing, or trust a CA without reviewing the prompt and cleanup impact.
+
+agent-browser's package postinstall downloads a platform-specific native executable. `agent-browser install` can additionally download Chrome for Testing. These files are global/user-local tooling and must not be committed. Existing Chrome installations may be detected and reused.
+
+### Named Host
+
+Keep `start-dev.sh` in control of build, Wrangler, D1, port 3000, and shutdown. In a second terminal:
+
+```bash
+./start-dev.sh up
+portless alias gbf-account-manager 3000
+portless list
+```
+
+The expected named URL is `https://gbf-account-manager.localhost`. If Portless setup or certificate trust is unavailable, continue with `http://localhost:3000`; no project command depends on the alias.
+
+### Optional Browser Verification
+
+Use disposable sessions and write screenshots to an ignored temporary location:
+
+```bash
+agent-browser open https://gbf-account-manager.localhost
+agent-browser snapshot -i
+agent-browser screenshot /tmp/gbf-account-manager-agent-browser.png
+agent-browser close
+```
+
+Do not save authentication profiles, tokens, PINs, cookies, roster exports, or private screenshots. Re-run `snapshot -i` after navigation before using element references. Always close the session after verification.
+
+### Cleanup
+
+```bash
+agent-browser close
+portless alias --remove gbf-account-manager
+portless proxy stop
+npm uninstall -g agent-browser
+npm uninstall -g portless
+```
+
+`portless clean` can remove Portless state, CA trust, host entries, and services, but review those effects before running it. Reselecting or reinstalling the intended Node 24 release restores its bundled npm if the global npm CLI is changed accidentally.
+
 ---
-*Last Updated: 2026-06-07*
+*Last Updated: 2026-06-22*
