@@ -49,7 +49,7 @@ This file is for coding agents working in this repository. If you are consuming 
 - `start-dev.sh` is the deterministic dev launcher for the local stack.
 - `wrangler.toml` defines the Cloudflare Pages/D1 bindings.
 - `.svelte-kit/`, `.wrangler/`, `playwright-report/`, `test-results/`, and `wrangler-state/` are generated or local-state directories and should not be edited casually.
-- `skills/` contains agent sub-skills for drizzle, API, auth, and backup patterns.
+- `skills/` contains agent sub-skills for drizzle, API, auth, backup, local-tooling, and dependency-maintenance patterns.
 - `specs/` contains feature specs for the spec-driven workflow.
 
 ## Common Commands
@@ -141,7 +141,7 @@ Do not do these without explicit permission:
 
 ## Decision Memory
 
-- `SKILL.md` and `skills/` are the committed sources of truth for repo stack patterns, coding conventions, and known pitfalls. Cloudflare-specific skills may be available from local `.agents/skills/` or an installed plugin, but those are optional local agent-tooling artifacts rather than required repo state. Load the relevant sub-skill before writing any code when it is available.
+- `SKILL.md` and `skills/` are the committed sources of truth for repo stack patterns, coding conventions, and known pitfalls. Cloudflare-specific skills may be available from local `.agents/skills/` or an installed plugin, but those are optional local agent-tooling artifacts rather than required repo state. Load `skills/local-tooling.md` for Portless, agent-browser, dev-server, browser, or local-host tasks, and `skills/dependency-maintenance.md` for package, lockfile, Node/Bun/npm, or audit tasks.
 - This agent uses registered Cloudflare MCP servers (defined in `mcp_config.json`: `cloudflare`, `cloudflare-docs`, `cloudflare-bindings`, `cloudflare-builds`, `cloudflare-observability`) for platform operations, docs retrieval, and build/deploy actions.
 
 - `specs/` contains feature specs. Write a spec and wait for confirmation

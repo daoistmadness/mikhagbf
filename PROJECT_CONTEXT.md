@@ -61,6 +61,8 @@ The product model is a structured database and exporter for external AI analysis
 - `skills/api-conventions.md` — apiOk/apiError, ErrorCode, parseJsonBody
 - `skills/auth-session.md` — token+PIN flow, bcrypt, session lifecycle
 - `skills/backup-export.md` — backup v7, export builders, public share
+- `skills/local-tooling.md` — optional local dev, Portless, agent-browser, and browser-state guidance
+- `skills/dependency-maintenance.md` — Bun package updates, lockfile review, and audit triage guidance
 - `specs/` — spec-driven workflow directory (see specs/README.md)
 - Cloudflare platform skills may be available through local `.agents/skills/` or an installed plugin, but those generated/imported artifacts are not committed project source.
 

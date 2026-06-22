@@ -21,9 +21,14 @@ Load only the sub-skill relevant to the current task:
 - Route handler / API         → skills/api-conventions.md
 - Auth / session / user       → skills/auth-session.md
 - Backup / export / public    → skills/backup-export.md
+- Local dev tooling / browser automation → skills/local-tooling.md
+- Dependency / lockfile / package update  → skills/dependency-maintenance.md
 - Cloudflare Platform / D1    → installed Cloudflare skill/plugin if available
 - Cloudflare Agents SDK      → installed Agents SDK skill/plugin if available
 - Cloudflare Wrangler        → installed Wrangler skill/plugin if available
+
+Portless, agent-browser, local certificates, and similar workstation tools are optional
+concerns, not required project runtime dependencies.
 
 Cloudflare-specific skills may exist locally under `.agents/skills/` or be
 provided by an installed plugin. These are local agent-tooling artifacts, not
