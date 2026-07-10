@@ -1,12 +1,16 @@
 export type PromptIntent = 'analyze' | 'build-fa-team' | 'improve-team' | 'review-grid' | 'next-upgrades' | 'custom' | 'account-audit';
 export type PromptModel = 'openai' | 'gemini' | 'claude' | 'grok' | 'universal';
 export type PromptDetail = 'full' | 'compact' | 'fast-names-only' | 'characters-only';
+export const GBF_ELEMENTS = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
+export type GbfElement = (typeof GBF_ELEMENTS)[number];
+export type FaTeamCoverage = 'single' | 'all';
 
 export interface PromptBuildOptions {
   intent: PromptIntent;
   model: PromptModel;
   scope?: string;
-  element?: string;
+  element?: GbfElement | string;
+  faTeamCoverage?: FaTeamCoverage;
   userQuestion?: string;
   promptOptimized?: boolean;
   includeUnownedCharacters?: boolean;
@@ -34,6 +38,13 @@ export function getQuestionPlaceholder(intent: PromptIntent, element = '', hasEl
   }
 }
 
+export function validatePromptBuildOptions(opts: PromptBuildOptions) {
+  const coverage = opts.faTeamCoverage ?? 'single';
+  if (opts.intent === 'build-fa-team' && coverage === 'single' && !GBF_ELEMENTS.includes(opts.element as GbfElement)) {
+    throw new Error('A valid element is required for single-element Full Auto team prompts.');
+  }
+}
+
 export function buildSystemPrompt(opts: PromptBuildOptions) {
   return [
     role,
@@ -49,13 +60,17 @@ export function buildSystemPrompt(opts: PromptBuildOptions) {
 }
 
 export function buildUserBlock(rosterJson: string, opts: PromptBuildOptions) {
+  validatePromptBuildOptions(opts);
   const element = opts.element ?? '';
-  const question = opts.userQuestion?.trim() || getQuestionPlaceholder(opts.intent, element, Boolean(element));
+  const isAllElementFa = opts.intent === 'build-fa-team' && opts.faTeamCoverage === 'all';
+  const question = opts.userQuestion?.trim() || (isAllElementFa
+    ? 'Review my complete account and build Full Auto recommendations for Fire, Water, Earth, Wind, Light, and Dark in one combined response.'
+    : getQuestionPlaceholder(opts.intent, element, Boolean(element)));
   const promptDetail = opts.promptDetail ?? 'full';
   const promptPayload = buildPromptPayloadJson(rosterJson, opts);
   const scopeSection = [
     `Export scope: ${opts.scope ?? 'Roster export'}`,
-    element ? `Element filter: ${element}` : null,
+    isAllElementFa ? 'Full Auto coverage: all six elements' : element ? `Element filter: ${element}` : null,
     promptDetail !== 'full' ? `Prompt detail: ${buildPromptDetailLabel(promptDetail)}` : null,
     buildPromptDetailWarning(promptDetail),
     opts.promptOptimized ? 'Payload mode: prompt_optimized=true' : null
@@ -68,7 +83,7 @@ export function buildUserBlock(rosterJson: string, opts: PromptBuildOptions) {
     question,
     '',
     'Required sectioned markdown output:',
-    buildIntentInstructions(opts.intent),
+    isAllElementFa ? buildAllElementFaInstructions(promptDetail) : buildIntentInstructions(opts.intent),
     '',
     'Roster JSON:',
     '```json',
@@ -78,26 +93,32 @@ export function buildUserBlock(rosterJson: string, opts: PromptBuildOptions) {
 }
 
 export function buildFullPrompt(rosterJson: string, opts: PromptBuildOptions) {
+  validatePromptBuildOptions(opts);
   const element = opts.element ?? '';
-  const question = opts.userQuestion?.trim() || getQuestionPlaceholder(opts.intent, element, Boolean(element));
+  const isAllElementFa = opts.intent === 'build-fa-team' && opts.faTeamCoverage === 'all';
+  const question = opts.userQuestion?.trim() || (isAllElementFa
+    ? 'Review my complete account and build Full Auto recommendations for Fire, Water, Earth, Wind, Light, and Dark in one combined response.'
+    : getQuestionPlaceholder(opts.intent, element, Boolean(element)));
   const promptDetail = opts.promptDetail ?? 'full';
   const promptPayload = buildPromptPayloadJson(rosterJson, opts);
   const scopeSection = [
     `Export scope: ${opts.scope ?? 'Roster export'}`,
-    element ? `Element filter: ${element}` : null,
+    isAllElementFa ? 'Full Auto coverage: all six elements' : element ? `Element filter: ${element}` : null,
     promptDetail !== 'full' ? `Prompt detail: ${buildPromptDetailLabel(promptDetail)}` : null,
     buildPromptDetailWarning(promptDetail),
     opts.promptOptimized ? 'Payload mode: prompt_optimized=true' : null
   ].filter(Boolean).join('\n');
-  const coreRules = buildCoreRules(
+  const baseCoreRules = buildCoreRules(
     opts.intent,
     opts.includeUnownedCharacters ?? true,
     opts.format ?? 'default',
     opts.userQuestion ?? ''
   );
+  const coreRules = isAllElementFa ? `${baseCoreRules}\n${buildAllElementFaRules()}` : baseCoreRules;
   const intentInstructions = buildIntentInstructions(opts.intent);
+  const instructions = isAllElementFa ? buildAllElementFaInstructions(promptDetail) : intentInstructions;
 
-  return buildModelWrapper(opts.model, coreRules, intentInstructions, scopeSection, question, promptPayload);
+  return buildModelWrapper(opts.model, coreRules, instructions, scopeSection, question, promptPayload);
 }
 
 export function buildPromptDetailLabel(detail: PromptDetail) {
@@ -118,9 +139,9 @@ export function buildPromptDetailLabel(detail: PromptDetail) {
 export function buildPromptDetailWarning(detail: PromptDetail) {
   switch (detail) {
     case 'fast-names-only':
-      return 'This is a fast names-only payload. Do not judge investment, readiness, uncap state, copy availability, or exact grid strength from this payload.';
+      return 'This is a fast names-only payload. Grid readiness cannot be reliably verified, exact owned-copy recommendations may be unavailable, and the generated result should be treated as a roster-level suggestion.';
     case 'characters-only':
-      return 'This payload is for character brainstorming only. Do not perform grid, summon, or damage-readiness review.';
+      return 'This payload is for character brainstorming only. Only character lineups can be suggested; grid, mainhand, and summon recommendations cannot be validated, and Full Auto readiness cannot be established from character names alone.';
     default:
       return '';
   }
@@ -128,6 +149,7 @@ export function buildPromptDetailWarning(detail: PromptDetail) {
 
 export function buildPromptPayloadJson(rosterJson: string, opts: PromptBuildOptions) {
   const promptDetail = opts.promptDetail ?? 'full';
+  const isAllElementFa = opts.intent === 'build-fa-team' && opts.faTeamCoverage === 'all';
   if (promptDetail === 'full') {
     return rosterJson;
   }
@@ -139,10 +161,16 @@ export function buildPromptPayloadJson(rosterJson: string, opts: PromptBuildOpti
     return rosterJson;
   }
 
-  const selectedElement = resolveSelectedElement(payload, opts.element);
+  const selectedElement = isAllElementFa ? null : resolveSelectedElement(payload, opts.element);
 
   if (promptDetail === 'compact') {
-    return JSON.stringify(buildCompactPromptPayload(payload, selectedElement, opts.userQuestion ?? ''), null, 2);
+    return JSON.stringify(
+      isAllElementFa
+        ? buildAllElementCompactPromptPayload(payload)
+        : buildCompactPromptPayload(payload, selectedElement, opts.userQuestion ?? ''),
+      null,
+      2
+    );
   }
 
   if (promptDetail === 'fast-names-only') {
@@ -272,8 +300,25 @@ function buildCoreRules(
   return rules.join('\n');
 }
 
-const combatElements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
-type CombatElement = (typeof combatElements)[number];
+function buildAllElementFaRules() {
+  return [
+    '',
+    '16. All-element Full Auto coverage',
+    '- Build immediately usable teams from proven owned characters first.',
+    '- Recommend owned weapon and summon adjustments before future acquisitions.',
+    '- Clearly distinguish current recommendations from future upgrade targets.',
+    '- Do not treat unowned characters as selectable team members.',
+    '- Do not treat registry-only weapons or summons as owned.',
+    '- Do not invent weapon coefficients, summon aura values, HP, damage, caps, survival thresholds, material costs, or unlisted copy state.',
+    '- Do not claim Full Auto mechanics are guaranteed when the export lacks the required character skill details. Mark such reasoning as conditional.',
+    '- Do not recommend the same unique resource in conflicting simultaneous setups without identifying the conflict.',
+    '- When no complete setup can be proven, provide the best partial lineup and explain exactly what data or ownership is missing.',
+    '- Assess Fire, Water, Earth, Wind, Light, and Dark independently from the supplied data.'
+  ].join('\n');
+}
+
+const combatElements = GBF_ELEMENTS;
+type CombatElement = GbfElement;
 
 function resolveSelectedElement(payload: any, explicitElement?: string) {
   if (explicitElement && combatElements.includes(explicitElement as CombatElement)) {
@@ -459,6 +504,22 @@ function buildFastNamesOnlyPromptPayload(payload: any, selectedElement: CombatEl
     characters,
     weapons,
     summons
+  };
+}
+
+function buildAllElementCompactPromptPayload(payload: any) {
+  return {
+    meta: payload?.meta ?? null,
+    profile: payload?.profile ?? null,
+    readiness_summary: payload?.readiness_summary ?? null,
+    characters: Array.isArray(payload?.characters) ? payload.characters.filter((character: any) => character?.is_owned) : [],
+    weapons: Array.isArray(payload?.weapons) ? payload.weapons : [],
+    summons: Array.isArray(payload?.summons) ? payload.summons : [],
+    grids: payload?.grids ?? null,
+    teams: payload?.teams ?? null,
+    summary: {
+      payload_stats: payload?.summary?.payload_stats ?? null
+    }
   };
 }
 
@@ -660,6 +721,66 @@ function buildIntentInstructions(intent: PromptIntent) {
         '7. Recommended next 7 actions'
       ].join('\n');
   }
+}
+
+function buildFaElementOutputSection(element: GbfElement) {
+  return [
+    `### ${element} Full Auto Team`,
+    '- Readiness status: choose exactly one of `Ready now`, `Usable with minor changes`, `Partial recommendation`, `Insufficient exported data`, or `Future target requiring unowned resources`.',
+    '- Recommended MC class',
+    '- Recommended MC skills',
+    '- Frontline positions',
+    '- Backline positions',
+    '- Role of each character',
+    '- Why the lineup works in Full Auto',
+    '- Existing grid to use, when suitable',
+    '- Minimal grid adjustments using owned weapons',
+    '- Main and friend summon recommendations supported by the payload',
+    '- Sub-summon recommendations supported by owned copy state',
+    '- Owned substitutions',
+    '- Missing requirements',
+    '- Uncertainties or conditional conclusions'
+  ].join('\n');
+}
+
+function buildAllElementFaInstructions(promptDetail: PromptDetail) {
+  const detailLimitations = promptDetail === 'fast-names-only'
+    ? [
+        '',
+        'Detail-level limitation:',
+        '- This fast names-only payload may not prove grid readiness or exact owned-copy recommendations. Treat recommendations as roster-level suggestions.'
+      ].join('\n')
+    : promptDetail === 'characters-only'
+      ? [
+          '',
+          'Detail-level limitation:',
+          '- This characters-only payload cannot validate grids, mainhands, summons, owned weapon copies, owned summon copies, or Full Auto readiness. Suggest character lineups only and mark readiness as unproven.'
+        ].join('\n')
+      : '';
+
+  return [
+    'Produce one combined Full Auto recommendation response. Do not ask for six exports, do not create six files, and do not split this into six independent prompts.',
+    '',
+    '## Account-Level Findings',
+    '- Strongest current elements',
+    '- Weakest current elements',
+    '- Major roster or setup gaps',
+    '- Existing grids or teams that can be reused',
+    '- Important characters or resources affecting multiple recommendations',
+    '- Missing or unreliable account data',
+    '- Any limitations caused by the selected prompt detail level',
+    '',
+    ...GBF_ELEMENTS.map(buildFaElementOutputSection).join('\n\n').split('\n'),
+    '',
+    '## Cross-Element Priority List',
+    '- Highest-value account improvements',
+    '- Which element should be improved first',
+    '- Changes that benefit multiple elements',
+    '- Existing incomplete grids or teams worth finishing',
+    '- Future targets clearly separated from immediately usable setups',
+    '- Do not invent material costs',
+    detailLimitations
+  ].filter(Boolean).join('\n');
 }
 
 function buildModelWrapper(

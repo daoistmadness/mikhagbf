@@ -45,6 +45,7 @@
     error: string | null;
     result: { inserted: number; updated: number; failed: number } | null;
     detailProgress: { current: number; total: number } | null;
+    imageProgress: { reused: number; synced: number; preserved: number; missing: number; failed: number; total: number } | null;
   };
 
   type ApiListResponse<T> = {
@@ -192,7 +193,8 @@
       rows: [],
       error: null,
       result: null,
-      detailProgress: null
+      detailProgress: null,
+      imageProgress: null
     };
   }
 
@@ -402,6 +404,257 @@
     }
   }
 
+  async function resolveImagesForImport(type: RegistryEntity, rows: any[]) {
+    const updateState = (val: Partial<SyncState>) => {
+      if (type === 'characters') characters = { ...characters, ...val };
+      else if (type === 'weapons') weapons = { ...weapons, ...val };
+      else summons = { ...summons, ...val };
+    };
+
+    const counters = {
+      reused: 0,
+      synced: 0,
+      preserved: 0,
+      missing: 0,
+      failed: 0,
+      total: rows.length
+    };
+
+    updateState({
+      imageProgress: { ...counters }
+    });
+
+    const dbRows = await fetchAuditDbRows<any>(type);
+    const dbByName = new Map<string, any>();
+    for (const r of dbRows) {
+      if (r.name) {
+        dbByName.set(r.name.toLowerCase(), r);
+      }
+    }
+
+    const FRESHNESS_LIMIT_MS = 180 * 24 * 60 * 60 * 1000;
+    const lookupQueue: Array<{ index: number; imageCandidate: string }> = [];
+    const finalPayload = new Array(rows.length);
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const title = row.title;
+      
+      let name = '';
+      if (type === 'characters') {
+        name = buildCharacterDisplayName({
+          name: title?.name,
+          link: title?.link,
+          pageName: title?._pageName,
+          series: title?.series,
+          styleName: title?.['style name'] ?? title?.style_name
+        });
+      } else {
+        name = normalizeName(title?.name) || '';
+      }
+
+      const imageCandidate = title?.image?.trim() || '';
+      const dbRow = dbByName.get(name.toLowerCase());
+
+      const isFresh = dbRow &&
+                      dbRow.imageFile &&
+                      dbRow.imageFile === imageCandidate &&
+                      dbRow.imageUrl &&
+                      dbRow.imageSyncedAt &&
+                      (Date.now() - dbRow.imageSyncedAt < FRESHNESS_LIMIT_MS);
+
+      if (!name) {
+        finalPayload[i] = row;
+        continue;
+      }
+
+      if (isFresh) {
+        const cleanRow = { ...row };
+        delete (cleanRow as any).image_file;
+        delete (cleanRow as any).image_url;
+        delete (cleanRow as any).image_synced_at;
+        finalPayload[i] = cleanRow;
+        
+        counters.reused++;
+        updateState({ imageProgress: { ...counters } });
+      } else if (!imageCandidate) {
+        const missingRow = {
+          ...row,
+          image_file: null,
+          image_url: null,
+          image_synced_at: Date.now()
+        };
+        finalPayload[i] = missingRow;
+
+        counters.missing++;
+        updateState({ imageProgress: { ...counters } });
+      } else {
+        lookupQueue.push({ index: i, imageCandidate });
+      }
+    }
+
+    if (lookupQueue.length === 0) {
+      updateState({ imageProgress: null });
+      return finalPayload;
+    }
+
+    const batches: Array<Array<{ index: number; imageCandidate: string }>> = [];
+    for (let i = 0; i < lookupQueue.length; i += 50) {
+      batches.push(lookupQueue.slice(i, i + 50));
+    }
+
+    let consecutiveFailures = 0;
+    let circuitBreakerActive = false;
+
+    async function processBatch(batch: Array<{ index: number; imageCandidate: string }>) {
+      if (circuitBreakerActive) {
+        for (const item of batch) {
+          const cleanRow = { ...rows[item.index] };
+          delete (cleanRow as any).image_file;
+          delete (cleanRow as any).image_url;
+          delete (cleanRow as any).image_synced_at;
+          finalPayload[item.index] = cleanRow;
+          
+          counters.failed++;
+        }
+        updateState({ imageProgress: { ...counters } });
+        return;
+      }
+
+      const titlesParam = batch.map(item => `File:${item.imageCandidate}`).join('|');
+      let attempt = 0;
+      let success = false;
+      let data: any = null;
+
+      while (attempt < 3 && !success) {
+        try {
+          const url = wikiProxyUrl();
+          url.searchParams.set('action', 'query');
+          url.searchParams.set('prop', 'imageinfo');
+          url.searchParams.set('iiprop', 'url');
+          url.searchParams.set('titles', titlesParam);
+          url.searchParams.set('format', 'json');
+          url.searchParams.set('origin', '*');
+
+          const response = await fetch(url.toString());
+          if (!response.ok) {
+            if (response.status === 429 || (response.status >= 500 && response.status < 600)) {
+              attempt++;
+              await sleep(600 * Math.pow(2, attempt));
+              continue;
+            } else {
+              break;
+            }
+          }
+          data = await response.json();
+          success = true;
+        } catch (err) {
+          attempt++;
+          await sleep(600 * Math.pow(2, attempt));
+        }
+      }
+
+      if (!success) {
+        consecutiveFailures++;
+        if (consecutiveFailures >= 5) {
+          circuitBreakerActive = true;
+          console.warn(`[sync-tool] Circuit breaker triggered after 5 consecutive failures for ${type}`);
+        }
+        for (const item of batch) {
+          const cleanRow = { ...rows[item.index] };
+          delete (cleanRow as any).image_file;
+          delete (cleanRow as any).image_url;
+          delete (cleanRow as any).image_synced_at;
+          finalPayload[item.index] = cleanRow;
+          
+          counters.failed++;
+        }
+        updateState({ imageProgress: { ...counters } });
+        return;
+      }
+
+      consecutiveFailures = 0;
+      const pages = data?.query?.pages || {};
+      const fileMap = new Map<string, any>();
+      for (const pageId of Object.keys(pages)) {
+        const page = pages[pageId];
+        const rawTitle = page.title || '';
+        const fileName = rawTitle.startsWith('File:') ? rawTitle.slice(5) : rawTitle;
+        fileMap.set(fileName.toLowerCase(), page);
+      }
+
+      for (const item of batch) {
+        const page = fileMap.get(item.imageCandidate.toLowerCase());
+        if (!page || page.missing !== undefined) {
+          finalPayload[item.index] = {
+            ...rows[item.index],
+            image_file: null,
+            image_url: null,
+            image_synced_at: Date.now()
+          };
+          counters.missing++;
+        } else {
+          const rawFileName = page.title.startsWith('File:') ? page.title.slice(5) : page.title;
+          const sanitized = rawFileName.replace(/ /g, '_');
+          const redirectUrl = `https://gbf.wiki/Special:Redirect/file/${encodeURIComponent(sanitized)}`;
+          
+          try {
+            const rawUrl = page.imageinfo?.[0]?.url || '';
+            const parsedRedirect = new URL(redirectUrl);
+            const isRedirectValid = parsedRedirect.protocol === 'https:' && 
+                                    parsedRedirect.hostname === 'gbf.wiki' && 
+                                    parsedRedirect.pathname.startsWith('/Special:Redirect/file/') && 
+                                    !parsedRedirect.username && !parsedRedirect.password;
+            
+            const parsedRaw = new URL(rawUrl);
+            const isRawValid = parsedRaw.protocol === 'https:' && 
+                               parsedRaw.hostname === 'gbf.wiki' && 
+                               (parsedRaw.pathname.startsWith('/images/') || parsedRaw.pathname.startsWith('/Special:Redirect/file/')) && 
+                               !parsedRaw.username && !parsedRaw.password;
+
+            if (isRedirectValid && isRawValid) {
+              finalPayload[item.index] = {
+                ...rows[item.index],
+                image_file: rawFileName,
+                image_url: redirectUrl,
+                image_synced_at: Date.now()
+              };
+              counters.synced++;
+            } else {
+              throw new Error('URL host or format invalid');
+            }
+          } catch {
+            const cleanRow = { ...rows[item.index] };
+            delete (cleanRow as any).image_file;
+            delete (cleanRow as any).image_url;
+            delete (cleanRow as any).image_synced_at;
+            finalPayload[item.index] = cleanRow;
+            
+            counters.preserved++;
+          }
+        }
+      }
+      updateState({ imageProgress: { ...counters } });
+    }
+
+    const limit = 3;
+    const activeWorkers: Promise<void>[] = [];
+    for (const batch of batches) {
+      if (activeWorkers.length >= limit) {
+        await Promise.race(activeWorkers);
+      }
+      const promise = processBatch(batch).then(() => {
+        const idx = activeWorkers.indexOf(promise);
+        if (idx !== -1) activeWorkers.splice(idx, 1);
+      });
+      activeWorkers.push(promise);
+    }
+    await Promise.all(activeWorkers);
+
+    updateState({ imageProgress: null });
+    return finalPayload;
+  }
+
   async function importToDb(type: RegistryEntity) {
     const state = type === 'characters' ? characters : type === 'weapons' ? weapons : summons;
     const updateState = (val: Partial<SyncState>) => {
@@ -413,10 +666,12 @@
     updateState({ state: 'importing', error: null });
 
     try {
+      const resolvedRows = await resolveImagesForImport(type, state.rows);
+
       const response = await fetch(`/api/sync/import/${type}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rows: state.rows })
+        body: JSON.stringify({ rows: resolvedRows })
       });
 
       if (!response.ok) {
@@ -1049,8 +1304,23 @@
               </div>
             {:else if characters.state === 'importing'}
               <div class="space-y-2">
-                <p class="text-sm text-primary font-medium animate-pulse">Importing to database...</p>
-                <progress class="progress progress-primary w-full"></progress>
+                <p class="text-sm text-primary font-medium animate-pulse">
+                  {#if characters.imageProgress}
+                    Resolving images: {characters.imageProgress.reused + characters.imageProgress.synced + characters.imageProgress.preserved + characters.imageProgress.missing + characters.imageProgress.failed} / {characters.imageProgress.total}
+                  {:else}
+                    Importing to database...
+                  {/if}
+                </p>
+                <progress class="progress progress-primary w-full" value={characters.imageProgress ? (characters.imageProgress.reused + characters.imageProgress.synced + characters.imageProgress.preserved + characters.imageProgress.missing + characters.imageProgress.failed) : undefined} max={characters.imageProgress ? characters.imageProgress.total : undefined}></progress>
+                {#if characters.imageProgress}
+                  <div class="text-[10px] grid grid-cols-2 gap-x-2 gap-y-0.5 text-base-content/70 mt-1">
+                    <span>Reused: {characters.imageProgress.reused}</span>
+                    <span>Resolved: {characters.imageProgress.synced}</span>
+                    <span>Preserved: {characters.imageProgress.preserved}</span>
+                    <span>Missing: {characters.imageProgress.missing}</span>
+                    <span class="col-span-2 text-error">Failed: {characters.imageProgress.failed}</span>
+                  </div>
+                {/if}
               </div>
             {:else if characters.state === 'done'}
               <div class="alert alert-info shadow-sm p-3 flex-col items-start gap-1">
@@ -1139,8 +1409,23 @@
               </div>
             {:else if weapons.state === 'importing'}
               <div class="space-y-2">
-                <p class="text-sm text-primary font-medium animate-pulse">Importing to database...</p>
-                <progress class="progress progress-primary w-full"></progress>
+                <p class="text-sm text-primary font-medium animate-pulse">
+                  {#if weapons.imageProgress}
+                    Resolving images: {weapons.imageProgress.reused + weapons.imageProgress.synced + weapons.imageProgress.preserved + weapons.imageProgress.missing + weapons.imageProgress.failed} / {weapons.imageProgress.total}
+                  {:else}
+                    Importing to database...
+                  {/if}
+                </p>
+                <progress class="progress progress-primary w-full" value={weapons.imageProgress ? (weapons.imageProgress.reused + weapons.imageProgress.synced + weapons.imageProgress.preserved + weapons.imageProgress.missing + weapons.imageProgress.failed) : undefined} max={weapons.imageProgress ? weapons.imageProgress.total : undefined}></progress>
+                {#if weapons.imageProgress}
+                  <div class="text-[10px] grid grid-cols-2 gap-x-2 gap-y-0.5 text-base-content/70 mt-1">
+                    <span>Reused: {weapons.imageProgress.reused}</span>
+                    <span>Resolved: {weapons.imageProgress.synced}</span>
+                    <span>Preserved: {weapons.imageProgress.preserved}</span>
+                    <span>Missing: {weapons.imageProgress.missing}</span>
+                    <span class="col-span-2 text-error">Failed: {weapons.imageProgress.failed}</span>
+                  </div>
+                {/if}
               </div>
             {:else if weapons.state === 'done'}
               <div class="alert alert-info shadow-sm p-3 flex-col items-start gap-1">
@@ -1203,8 +1488,23 @@
               </div>
             {:else if summons.state === 'importing'}
               <div class="space-y-2">
-                <p class="text-sm text-primary font-medium animate-pulse">Importing to database...</p>
-                <progress class="progress progress-primary w-full"></progress>
+                <p class="text-sm text-primary font-medium animate-pulse">
+                  {#if summons.imageProgress}
+                    Resolving images: {summons.imageProgress.reused + summons.imageProgress.synced + summons.imageProgress.preserved + summons.imageProgress.missing + summons.imageProgress.failed} / {summons.imageProgress.total}
+                  {:else}
+                    Importing to database...
+                  {/if}
+                </p>
+                <progress class="progress progress-primary w-full" value={summons.imageProgress ? (summons.imageProgress.reused + summons.imageProgress.synced + summons.imageProgress.preserved + summons.imageProgress.missing + summons.imageProgress.failed) : undefined} max={summons.imageProgress ? summons.imageProgress.total : undefined}></progress>
+                {#if summons.imageProgress}
+                  <div class="text-[10px] grid grid-cols-2 gap-x-2 gap-y-0.5 text-base-content/70 mt-1">
+                    <span>Reused: {summons.imageProgress.reused}</span>
+                    <span>Resolved: {summons.imageProgress.synced}</span>
+                    <span>Preserved: {summons.imageProgress.preserved}</span>
+                    <span>Missing: {summons.imageProgress.missing}</span>
+                    <span class="col-span-2 text-error">Failed: {summons.imageProgress.failed}</span>
+                  </div>
+                {/if}
               </div>
             {:else if summons.state === 'done'}
               <div class="alert alert-info shadow-sm p-3 flex-col items-start gap-1">

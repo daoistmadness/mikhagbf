@@ -10,6 +10,7 @@ import {
   createImportTimer,
   extractSampleNames
 } from '$lib/server/sync/import-utils';
+import { apiError } from '$lib/server/api-response';
 
 const IMPORT_TYPE = 'summons';
 const CHUNK_SIZE = 10;
@@ -24,17 +25,26 @@ type CargoSummonTitle = {
 
 type CargoSummonRow = {
   title?: CargoSummonTitle;
+  image_file?: string | null;
+  image_url?: string | null;
+  image_synced_at?: number | null;
 };
 
 type ImportBody = {
   rows: CargoSummonRow[];
 };
 
-export const POST: RequestHandler = async ({ request, platform }) => {
+export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const timer = createImportTimer();
   const env = platform?.env;
   if (!env?.DB) {
     return json({ success: false, error: 'D1 binding "DB" is not configured.' }, { status: 500 });
+  }
+
+  // Admin authorization check
+  const adminUserId = env.ADMIN_USER_ID;
+  if (!adminUserId || locals?.user?.id !== adminUserId) {
+    return apiError(403, 'FORBIDDEN', 'Administrator privileges required.');
   }
 
   let body: ImportBody;
@@ -78,13 +88,19 @@ export const POST: RequestHandler = async ({ request, platform }) => {
     const mappedElement = mapElement(title?.element);
     const mappedSeries = mapSummonSeries(title?.series);
 
-    toUpsert.push({
+    const upsertItem: any = {
       name: mappedName,
       element: mappedElement,
       series: mappedSeries,
       createdAt: now,
       updatedAt: now
-    });
+    };
+
+    if (row.image_file !== undefined) upsertItem.imageFile = row.image_file;
+    if (row.image_url !== undefined) upsertItem.imageUrl = row.image_url;
+    if (row.image_synced_at !== undefined) upsertItem.imageSyncedAt = row.image_synced_at;
+
+    toUpsert.push(upsertItem);
   }
 
   const upsertChunks = chunkArray(toUpsert, CHUNK_SIZE);
@@ -98,6 +114,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
           set: {
             element: sql`excluded.element`,
             series: sql`excluded.series`,
+            imageFile: sql`coalesce(excluded.image_file, ${summons.imageFile})`,
+            imageUrl: sql`coalesce(excluded.image_url, ${summons.imageUrl})`,
+            imageSyncedAt: sql`coalesce(excluded.image_synced_at, ${summons.imageSyncedAt})`,
             updatedAt: now
           }
         });

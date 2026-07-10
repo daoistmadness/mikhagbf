@@ -165,7 +165,8 @@ describe('GBF wiki import handlers', () => {
 
 		const response = await POST({
 			request: createRequest({ rows: fixture.cargoquery }),
-			platform: { env: { DB: {} } }
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'admin-id' } }
 		} as any);
 
 		expect(response.status).toBe(200);
@@ -181,7 +182,8 @@ describe('GBF wiki import handlers', () => {
 
 		const response = await POST({
 			request: createRequest({ rows: fixture.cargoquery }),
-			platform: { env: { DB: {} } }
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'admin-id' } }
 		} as any);
 
 		expect(response.status).toBe(200);
@@ -219,7 +221,8 @@ describe('GBF wiki import handlers', () => {
 					}
 				]
 			}),
-			platform: { env: { DB: {} } }
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'admin-id' } }
 		} as any);
 
 		expect(response.status).toBe(200);
@@ -281,7 +284,8 @@ describe('GBF wiki import handlers', () => {
 					}
 				]
 			}),
-			platform: { env: { DB: {} } }
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'admin-id' } }
 		} as any);
 
 		expect(response.status).toBe(200);
@@ -326,7 +330,8 @@ describe('GBF wiki import handlers', () => {
 					}
 				]
 			}),
-			platform: { env: { DB: {} } }
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'admin-id' } }
 		} as any);
 
 		expect(response.status).toBe(200);

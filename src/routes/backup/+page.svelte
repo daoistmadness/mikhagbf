@@ -2,9 +2,14 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
 	import { apiFetch } from '$lib/api';
+	import {
+		readResponseError,
+		type OperationName,
+		type OperationResult
+	} from '$lib/backup-operation-result';
 	import Breadcrumbs from '$lib/components/Breadcrumbs.svelte';
-	import MutationStatus from '$lib/components/MutationStatus.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	const RESTORE_CONFIRMATION = 'RESTORE FULL DATABASE BACKUP';
@@ -55,18 +60,18 @@
 	let loading = true;
 	let error: string | null = null;
 	let backupStatus: BackupStatus['data'] | null = null;
-	let mutationStatus: 'idle' | 'saving' | 'success' | 'error' = 'idle';
-	let mutationMessage = '';
-	let statusTimer: ReturnType<typeof setTimeout> | null = null;
+	let activeOperation: OperationName | null = null;
+	let operationResults: Partial<Record<OperationName, OperationResult>> = {};
+	let resultAlert: HTMLDivElement;
 	let exporting = false;
 	let importing = false;
 	let selectedFileName = '';
+	let selectedFileSize = 0;
 	let selectedBackup: BackupPayload | null = null;
 	let selectedBackupText = '';
 	let backupError: string | null = null;
 	let confirmationText = '';
 	let destructiveAccepted = false;
-	let lastRestore: RestoreResponse | null = null;
 	let fileInput: HTMLInputElement;
 	let resetConfirmationText = '';
 	let resetAccepted = false;
@@ -77,13 +82,19 @@
 	let lastResetAction: 'clear' | 'seed' | null = null;
 
 	$: sortedTables = backupStatus?.tables ?? [];
+	$: visibleOperationResults = Object.values(operationResults).filter(Boolean) as OperationResult[];
+	$: selectedBackupType = selectedBackup?.meta?.backup_type ?? '';
 	$: selectedBackupCounts = selectedBackup?.summary?.table_counts ?? null;
 	$: selectedBackupRows = selectedBackup?.summary?.total_rows ?? countBackupRows(selectedBackup);
 	$: selectedBackupGeneratedAt = selectedBackup?.meta?.generated_at ?? '';
 	$: selectedBackupSchema = selectedBackup?.meta?.schema_version ?? null;
-	$: canRestore =
+	$: selectedBackupIsPreviewValid =
 		Boolean(selectedBackup) &&
 		!backupError &&
+		selectedBackupType === BACKUP_TYPE &&
+		SUPPORTED_BACKUP_SCHEMA_VERSIONS.includes(selectedBackupSchema ?? 0);
+	$: canRestore =
+		selectedBackupIsPreviewValid &&
 		confirmationText === RESTORE_CONFIRMATION &&
 		destructiveAccepted &&
 		!importing;
@@ -100,16 +111,27 @@
 
 	onMount(loadStatus);
 
-	function setMutationStatus(next: typeof mutationStatus, message = '') {
-		mutationStatus = next;
-		mutationMessage = message;
-		if (statusTimer) clearTimeout(statusTimer);
-		if (next === 'success') {
-			statusTimer = setTimeout(() => {
-				mutationStatus = 'idle';
-				mutationMessage = '';
-			}, 3000);
+	function setOperationResult(result: OperationResult, moveFocus = false) {
+		operationResults = { ...operationResults, [result.operation]: result };
+		if (moveFocus) {
+			requestAnimationFrame(() => resultAlert?.focus());
 		}
+	}
+
+	function clearOperationResult(operation: OperationName) {
+		const nextResults = { ...operationResults };
+		delete nextResults[operation];
+		operationResults = nextResults;
+	}
+
+	function buildErrorResult(operation: OperationName, title: string, errorDetails: { message: string; code?: string }): OperationResult {
+		return {
+			operation,
+			kind: 'error',
+			title,
+			message: errorDetails.message,
+			code: errorDetails.code
+		};
 	}
 
 	async function loadStatus() {
@@ -128,13 +150,18 @@
 
 	async function exportBackup() {
 		exporting = true;
-		setMutationStatus('saving', 'Preparing full database backup.');
+		activeOperation = 'export';
+		setOperationResult({
+			operation: 'export',
+			kind: 'info',
+			title: 'Export in progress',
+			message: 'Preparing backup...'
+		});
 
 		try {
 			const response = await fetch('/api/backup/export');
 			if (!response.ok) {
-				const body = await response.json().catch(() => ({})) as { error?: string };
-				throw new Error(body.error || `Export failed with HTTP ${response.status}.`);
+				throw await readResponseError(response);
 			}
 
 			const blob = await response.blob();
@@ -148,11 +175,23 @@
 			link.click();
 			link.remove();
 			URL.revokeObjectURL(downloadUrl);
-			setMutationStatus('success', 'Full database backup exported.');
-		} catch (err: any) {
-			setMutationStatus('error', err.message || 'Backup export failed.');
+			setOperationResult(
+				{
+					operation: 'export',
+					kind: 'success',
+					title: 'Backup downloaded',
+					message: `Backup JSON downloaded as ${filename}.`
+				},
+				true
+			);
+		} catch (err) {
+			setOperationResult(
+				buildErrorResult('export', 'Export failed', normalizeError(err, 'Backup export failed.')),
+				true
+			);
 		} finally {
 			exporting = false;
+			activeOperation = null;
 		}
 	}
 
@@ -162,16 +201,18 @@
 		selectedBackup = null;
 		selectedBackupText = '';
 		backupError = null;
-		lastRestore = null;
 		confirmationText = '';
 		destructiveAccepted = false;
+		clearOperationResult('restore');
 
 		if (!file) {
 			selectedFileName = '';
+			selectedFileSize = 0;
 			return;
 		}
 
 		selectedFileName = file.name;
+		selectedFileSize = file.size;
 
 		try {
 			const text = await file.text();
@@ -188,11 +229,16 @@
 		if (!canRestore || !selectedBackup) return;
 
 		importing = true;
-		lastRestore = null;
-		setMutationStatus('saving', 'Restoring full database backup.');
+		activeOperation = 'restore';
+		setOperationResult({
+			operation: 'restore',
+			kind: 'info',
+			title: 'Restore in progress',
+			message: 'Validating and restoring your backup...'
+		});
 
 		try {
-			const response = await apiFetch<RestoreResponse>('/api/backup/import', {
+			const response = await fetch('/api/backup/import', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
@@ -201,15 +247,35 @@
 					backup: selectedBackup
 				})
 			});
+			if (!response.ok) {
+				throw await readResponseError(response);
+			}
 
-			lastRestore = response;
-			setMutationStatus('success', 'Database restore completed.');
+			const result = await response.json() as RestoreResponse;
+			setOperationResult(
+				{
+					operation: 'restore',
+					kind: 'success',
+					title: 'Restore complete',
+					message: 'Backup restored successfully. Your account data has been replaced with the uploaded backup.',
+					details: [
+						`Restored ${formatNumber(result.total_rows)} rows.`,
+						`Backup generated ${formatDate(result.backup_generated_at)}.`
+					]
+				},
+				true
+			);
 			clearSelectedBackup();
+			await invalidateAll();
 			await loadStatus();
-		} catch (err: any) {
-			setMutationStatus('error', err.message || 'Database restore failed.');
+		} catch (err) {
+			setOperationResult(
+				buildErrorResult('restore', 'Restore failed', normalizeError(err, 'Database restore failed.')),
+				true
+			);
 		} finally {
 			importing = false;
+			activeOperation = null;
 		}
 	}
 
@@ -217,39 +283,69 @@
 		const confirmation = action === 'clear' ? resetConfirmationText : seedConfirmationText;
 		if (action === 'clear' && !canResetCopyState) return;
 		if (action === 'seed' && !canSeedDummyData) return;
+		const operation: OperationName = action === 'clear' ? 'clear' : 'seed';
 
 		if (action === 'clear') {
 			resetting = true;
-			setMutationStatus('saving', 'Clearing account copy-state data.');
 		} else {
 			seeding = true;
-			setMutationStatus('saving', 'Seeding Wind Omega dummy test data.');
 		}
+		activeOperation = operation;
+		setOperationResult({
+			operation,
+			kind: 'info',
+			title: 'Update in progress',
+			message: 'Updating account...'
+		});
 		lastResetAction = null;
 
 		try {
-			await apiFetch('/api/backup/reset', {
+			const response = await fetch('/api/backup/reset', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ action, confirmation })
 			});
+			if (!response.ok) {
+				throw await readResponseError(response);
+			}
 
 			lastResetAction = action;
 			if (action === 'clear') {
 				resetConfirmationText = '';
 				resetAccepted = false;
-				setMutationStatus('success', 'Account copy-state data cleared.');
+				setOperationResult(
+					{
+						operation,
+						kind: 'success',
+						title: 'Copy-state data cleared',
+						message: 'Account copy-state data was cleared. Registry rows were preserved.'
+					},
+					true
+				);
 			} else {
 				seedConfirmationText = '';
 				seedAccepted = false;
-				setMutationStatus('success', 'Wind Omega dummy test data seeded.');
+				setOperationResult(
+					{
+						operation,
+						kind: 'success',
+						title: 'Test data seeded',
+						message: 'Wind Omega dummy test data was seeded.'
+					},
+					true
+				);
 			}
+			await invalidateAll();
 			await loadStatus();
-		} catch (err: any) {
-			setMutationStatus('error', err.message || 'Database reset operation failed.');
+		} catch (err) {
+			setOperationResult(
+				buildErrorResult(operation, action === 'clear' ? 'Clear failed' : 'Seed failed', normalizeError(err, 'Database reset operation failed.')),
+				true
+			);
 		} finally {
 			resetting = false;
 			seeding = false;
+			activeOperation = null;
 		}
 	}
 
@@ -257,6 +353,7 @@
 		selectedBackup = null;
 		selectedBackupText = '';
 		selectedFileName = '';
+		selectedFileSize = 0;
 		backupError = null;
 		confirmationText = '';
 		destructiveAccepted = false;
@@ -277,6 +374,18 @@
 
 	function formatNumber(value: number | null | undefined) {
 		return Number(value ?? 0).toLocaleString();
+	}
+
+	function formatBytes(value: number) {
+		if (!value) return '0 B';
+		const units = ['B', 'KB', 'MB', 'GB'];
+		let amount = value;
+		let unitIndex = 0;
+		while (amount >= 1024 && unitIndex < units.length - 1) {
+			amount /= 1024;
+			unitIndex += 1;
+		}
+		return `${amount.toLocaleString(undefined, { maximumFractionDigits: amount >= 10 ? 0 : 1 })} ${units[unitIndex]}`;
 	}
 
 	function buildFallbackFilename() {
@@ -303,6 +412,22 @@
 		}
 		return null;
 	}
+
+	function normalizeError(error: unknown, fallback: string) {
+		if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+			return {
+				message: error.message,
+				code: 'code' in error && typeof error.code === 'string' ? error.code : undefined
+			};
+		}
+		return { message: fallback };
+	}
+
+	function alertClass(kind: OperationResult['kind']) {
+		if (kind === 'error') return 'alert-error';
+		if (kind === 'success') return 'alert-success';
+		return 'alert-info';
+	}
 </script>
 
 <svelte:head>
@@ -326,7 +451,31 @@
 		</button>
 	</PageHeader>
 
-	<MutationStatus state={mutationStatus} message={mutationMessage} />
+	<div aria-live="polite" aria-atomic="true" aria-busy={activeOperation !== null} class="space-y-3">
+		{#each visibleOperationResults as result (result.operation)}
+			<div
+				bind:this={resultAlert}
+				class={`alert ${alertClass(result.kind)} items-start text-sm`}
+				role={result.kind === 'error' ? 'alert' : 'status'}
+				tabindex="-1"
+			>
+				<div>
+					<p class="font-bold">{result.title}</p>
+					<p>{result.message}</p>
+					{#if result.code}
+						<p class="mt-1 font-mono text-xs">Code: {result.code}</p>
+					{/if}
+					{#if result.details?.length}
+						<ul class="mt-2 list-disc space-y-1 pl-5">
+							{#each result.details as detail}
+								<li>{detail}</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+			</div>
+		{/each}
+	</div>
 
 	{#if error}
 		<div class="alert alert-error items-start text-sm" role="alert">
@@ -426,7 +575,12 @@
 						</p>
 					</div>
 					<button type="button" class="btn btn-primary min-h-11 w-full" on:click={exportBackup} disabled={exporting || loading}>
-						{exporting ? 'Exporting...' : 'Download Backup JSON'}
+						{#if exporting}
+							<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+							Preparing backup...
+						{:else}
+							Download Backup JSON
+						{/if}
 					</button>
 				</div>
 			</section>
@@ -454,13 +608,22 @@
 							accept="application/json,.json"
 							class="file-input file-input-bordered min-h-11 w-full"
 							on:change={handleFileChange}
+							disabled={importing}
 						/>
 					</label>
 
 					{#if selectedBackup}
 						<div class="rounded-md border border-base-200 bg-base-200/30 p-3 text-sm">
 							<p class="font-semibold text-base-content">{selectedFileName}</p>
-							<div class="mt-2 grid gap-2 sm:grid-cols-3">
+							<div class="mt-2 grid gap-2 sm:grid-cols-2">
+								<div>
+									<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Size</p>
+									<p class="font-semibold">{formatBytes(selectedFileSize)}</p>
+								</div>
+								<div>
+									<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Backup Type</p>
+									<p class="font-mono text-xs font-semibold break-all">{selectedBackupType || 'unknown'}</p>
+								</div>
 								<div>
 									<p class="text-xs font-bold uppercase tracking-wide text-base-content/40">Rows</p>
 									<p class="font-semibold">{formatNumber(selectedBackupRows)}</p>
@@ -489,18 +652,24 @@
 
 					{#if backupError}
 						<div class="alert alert-error items-start text-sm" role="alert">
-							<p>{backupError}</p>
+							<div>
+								<p class="font-bold">Backup preview failed</p>
+								<p>{backupError}</p>
+							</div>
 						</div>
 					{/if}
 
 					<label class="form-control">
 						<span class="label pb-1 text-sm font-semibold">Confirmation phrase</span>
+						<span class="mb-2 text-xs text-base-content/60">
+							Type <strong class="font-mono text-base-content">{RESTORE_CONFIRMATION}</strong> to enable restore.
+						</span>
 						<input
 							type="text"
 							class="input input-bordered min-h-11 font-mono text-sm"
 							placeholder={RESTORE_CONFIRMATION}
 							bind:value={confirmationText}
-							disabled={!selectedBackup || Boolean(backupError)}
+							disabled={!selectedBackup || Boolean(backupError) || importing}
 						/>
 					</label>
 
@@ -509,7 +678,7 @@
 							type="checkbox"
 							class="checkbox checkbox-error mt-0.5"
 							bind:checked={destructiveAccepted}
-							disabled={!selectedBackup || Boolean(backupError)}
+							disabled={!selectedBackup || Boolean(backupError) || importing}
 						/>
 						<span class="text-error-content font-medium">
 							I understand that performing this <strong class="font-semibold">Destructive restore</strong> will <strong class="font-semibold">Overwrite current database</strong> contents, and that this is a <strong class="font-semibold">Full database backup</strong> operation (<strong class="font-semibold">Not the AI roster export</strong>).
@@ -518,7 +687,12 @@
 
 					<div class="flex flex-col gap-2 sm:flex-row">
 						<button type="button" class="btn btn-error min-h-11 flex-1" on:click={restoreBackup} disabled={!canRestore}>
-							{importing ? 'Restoring...' : 'Restore Full Database Backup'}
+							{#if importing}
+								<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+								Restoring backup...
+							{:else}
+								Restore Full Database Backup
+							{/if}
 						</button>
 						<button type="button" class="btn btn-outline min-h-11 sm:w-auto" on:click={clearSelectedBackup} disabled={importing}>
 							Clear
@@ -547,6 +721,9 @@
 
 				<label class="form-control">
 					<span class="label pb-1 text-sm font-semibold">Confirmation phrase</span>
+					<span class="mb-2 text-xs text-base-content/60">
+						Type <strong class="font-mono text-base-content">{CLEAR_COPY_STATE_CONFIRMATION}</strong> to enable this action.
+					</span>
 					<input
 						type="text"
 						class="input input-bordered min-h-11 font-mono text-sm"
@@ -569,7 +746,12 @@
 				</label>
 
 				<button type="button" class="btn btn-error min-h-11 w-full" on:click={() => runResetAction('clear')} disabled={!canResetCopyState}>
-					{resetting ? 'Clearing...' : 'Clear Copy-State Data'}
+					{#if resetting}
+						<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+						Updating account...
+					{:else}
+						Clear Copy-State Data
+					{/if}
 				</button>
 			</div>
 		</div>
@@ -591,6 +773,9 @@
 
 				<label class="form-control">
 					<span class="label pb-1 text-sm font-semibold">Confirmation phrase</span>
+					<span class="mb-2 text-xs text-base-content/60">
+						Type <strong class="font-mono text-base-content">{SEED_DUMMY_DATA_CONFIRMATION}</strong> to enable this action.
+					</span>
 					<input
 						type="text"
 						class="input input-bordered min-h-11 font-mono text-sm"
@@ -613,23 +798,16 @@
 				</label>
 
 				<button type="button" class="btn btn-primary min-h-11 w-full" on:click={() => runResetAction('seed')} disabled={!canSeedDummyData}>
-					{seeding ? 'Seeding...' : 'Seed Dummy Test Data'}
+					{#if seeding}
+						<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+						Updating account...
+					{:else}
+						Seed Dummy Test Data
+					{/if}
 				</button>
 			</div>
 		</div>
 	</section>
-
-	{#if lastRestore}
-		<section class="alert alert-success items-start text-sm" role="status">
-			<div>
-				<p class="font-bold">Restore completed.</p>
-				<p>
-					Restored {formatNumber(lastRestore.total_rows)} rows from backup generated {formatDate(lastRestore.backup_generated_at)}.
-				</p>
-			</div>
-		</section>
-	{/if}
-
 	<section class="mt-12 flex justify-center border-t border-base-200 pt-8 pb-4">
 		<a href="/setup" class="link link-hover text-xs text-base-content/50 flex items-center gap-1">
 			Looking to reset or initialize your account? <span class="text-base-content/70">→ Account setup utilities</span>

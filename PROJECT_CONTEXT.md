@@ -74,9 +74,9 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 
 ### Registry tables (populated via Wiki sync)
 
-- **Characters** - canonical registry row per variant name (`name` unique). Columns: `element`, `version`, `wiki_details`. Ownership and notes are stored per-user in `character_ownership`.
-- **Weapons** - `name` unique. Columns: `element`, `type`, `series`, `is_highlander_eligible`.
-- **Summons** - `name` unique. Columns: `element`, `series`.
+- **Characters** - canonical registry row per variant name (`name` unique). Columns: `element`, `version`, `wiki_details`, `image_file`, `image_url`, `image_synced_at`. Ownership and notes are stored per-user in `character_ownership`.
+- **Weapons** - `name` unique. Columns: `element`, `type`, `series`, `is_highlander_eligible`, `image_file`, `image_url`, `image_synced_at`.
+- **Summons** - `name` unique. Columns: `element`, `series`, `image_file`, `image_url`, `image_synced_at`.
 
 ### Auth tables
 
@@ -369,6 +369,7 @@ This is **not** a change to the API contract — it is a presentation layer only
 - **Generate Prompt** — assembles a system prompt from the export payload. Marked stale if any export option or scope changes after generation.
 - **Copy Prompt** — copies the generated prompt to clipboard.
 - **Download Prompt** — saves the prompt as a `.txt` file. Content must exactly match what is shown in the UI.
+- **Build Full Auto Team coverage** — Single element preserves the element-specific workflow. All six elements generates one combined prompt covering Fire, Water, Earth, Wind, Light, and Dark from a full-account payload; it is prompt coverage, not a new `/api/export/roster` scope.
 
 **Prompt detail levels**:
 
@@ -380,6 +381,8 @@ This is **not** a change to the API contract — it is a presentation layer only
 | Characters only | Character roster only | Shown — grid/team/task data omitted |
 
 Rules:
+- Export scope controls which roster data `/api/export/roster` returns. Prompt coverage controls what the generated prompt asks an external AI to analyze.
+- All-element Full Auto prompt generation may refresh the loaded JSON to a suitable full-account export so the displayed payload and prompt source remain aligned.
 - Compact, Fast names only, and Characters only modes **must** show a limitation warning.
 - Downloaded prompt must exactly match the generated prompt displayed in the UI.
 - Generated prompts are not cached, persisted, or logged server-side.

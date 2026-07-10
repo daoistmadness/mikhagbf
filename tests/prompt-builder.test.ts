@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
+	GBF_ELEMENTS,
 	buildFullPrompt,
 	buildPromptPayloadJson,
 	buildSystemPrompt,
-	type PromptIntent
+	type PromptIntent,
+	type PromptModel
 } from '../src/lib/prompt-builder';
 
 const intents: PromptIntent[] = ['analyze', 'build-fa-team', 'review-grid', 'next-upgrades'];
@@ -65,6 +67,7 @@ describe('prompt builder', () => {
 		const fullAutoPrompt = buildFullPrompt('{"meta":{"schema_version":"2.2.0"}}', {
 			intent: 'build-fa-team',
 			model: 'openai',
+			element: 'Fire',
 			userQuestion: 'Build my best Fire Full Auto team'
 		});
 		expect(fullAutoPrompt).toContain('Full Auto reliability');
@@ -73,10 +76,144 @@ describe('prompt builder', () => {
 		const burstPrompt = buildFullPrompt('{"meta":{"schema_version":"2.2.0"}}', {
 			intent: 'build-fa-team',
 			model: 'openai',
+			element: 'Fire',
 			userQuestion: 'Help me with burst damage and manual raid review'
 		});
 		expect(burstPrompt).not.toContain('Full Auto reliability');
 		expect(burstPrompt).not.toContain('Prioritize consistency over burst.');
+	});
+
+	test('single-element Full Auto mode requires an element', () => {
+		expect(() => buildFullPrompt('{}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			faTeamCoverage: 'single'
+		})).toThrow('A valid element is required');
+	});
+
+	test('existing single-element Full Auto behavior remains compatible when an element is provided', () => {
+		const prompt = buildFullPrompt('{"characters":[]}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			element: 'Fire',
+			faTeamCoverage: 'single',
+			userQuestion: 'Build a Fire Full Auto team'
+		});
+
+		expect(prompt).toContain('Element filter: Fire');
+		expect(prompt).toContain('Use this Full Auto team-building output structure');
+		expect(prompt).toContain('Build a Fire Full Auto team');
+	});
+
+	test('all-element Full Auto mode does not require an element and requests one combined response', () => {
+		const prompt = buildFullPrompt('{"characters":[],"grids":{},"teams":{}}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			faTeamCoverage: 'all'
+		});
+
+		expect(prompt).toContain('Full Auto coverage: all six elements');
+		expect(prompt).toContain('Produce one combined Full Auto recommendation response');
+		expect(prompt).toContain('Do not ask for six exports');
+		expect(prompt).toContain('do not create six files');
+	});
+
+	test('all-element Full Auto prompt contains exactly the six canonical element sections', () => {
+		const prompt = buildFullPrompt('{"characters":[]}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			faTeamCoverage: 'all'
+		});
+
+		for (const element of GBF_ELEMENTS) {
+			expect(prompt).toContain(`### ${element} Full Auto Team`);
+		}
+		expect((prompt.match(/### .* Full Auto Team/g) ?? [])).toHaveLength(6);
+	});
+
+	test('all-element Full Auto prompt includes ownership, no-invention, readiness, account, and priority rules', () => {
+		const prompt = buildFullPrompt('{"characters":[]}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			faTeamCoverage: 'all'
+		});
+
+		expect(prompt).toContain('Do not treat unowned characters as selectable team members.');
+		expect(prompt).toContain('Do not treat registry-only weapons or summons as owned.');
+		expect(prompt).toContain('Do not invent weapon coefficients');
+		expect(prompt).toContain('Readiness status: choose exactly one of');
+		expect(prompt).toContain('Ready now');
+		expect(prompt).toContain('Insufficient exported data');
+		expect(prompt).toContain('## Account-Level Findings');
+		expect(prompt).toContain('## Cross-Element Priority List');
+	});
+
+	test('all model wrappers retain all-element Full Auto instructions and custom questions', () => {
+		const models: PromptModel[] = ['openai', 'gemini', 'claude', 'grok', 'universal'];
+
+		for (const model of models) {
+			const prompt = buildFullPrompt('{"characters":[]}', {
+				intent: 'build-fa-team',
+				model,
+				faTeamCoverage: 'all',
+				userQuestion: 'Prioritize FA teams for hard solo content.'
+			});
+
+			expect(prompt).toContain('Prioritize FA teams for hard solo content.');
+			expect(prompt).toContain('### Fire Full Auto Team');
+			expect(prompt).toContain('### Dark Full Auto Team');
+		}
+	});
+
+	test('all-element compact payload keeps full account buckets instead of one selected element', () => {
+		const payload = JSON.parse(buildPromptPayloadJson(
+			JSON.stringify({
+				meta: { schema_version: '2.2.0', export_type: 'full' },
+				profile: { rank: 200 },
+				readiness_summary: { overall_status: 'warning' },
+				summary: { payload_stats: { format: 'compact' } },
+				characters: [
+					{ id: 1, name: 'Percival', element: 'Fire', is_owned: true },
+					{ id: 2, name: 'Europa', element: 'Water', is_owned: true },
+					{ id: 3, name: 'Anila', element: 'Fire', is_owned: false }
+				],
+				weapons: [{ id: 10, name: 'Colossus Cane Omega' }],
+				summons: [{ id: 20, name: 'Colossus Omega' }],
+				grids: { Fire: [], Water: [], Earth: [], Wind: [], Light: [], Dark: [] },
+				teams: { Fire: [], Water: [], Earth: [], Wind: [], Light: [], Dark: [] }
+			}),
+			{
+				intent: 'build-fa-team',
+				model: 'openai',
+				faTeamCoverage: 'all',
+				promptDetail: 'compact'
+			}
+		));
+
+		expect(payload.characters.map((character: any) => character.name)).toEqual(['Percival', 'Europa']);
+		expect(Object.keys(payload.grids)).toEqual(['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark']);
+		expect(Object.keys(payload.teams)).toEqual(['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark']);
+		expect(payload.weapons[0].name).toBe('Colossus Cane Omega');
+	});
+
+	test('all-element reduced detail warnings explain omitted validation data', () => {
+		const fastPrompt = buildFullPrompt('{"characters":[]}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			faTeamCoverage: 'all',
+			promptDetail: 'fast-names-only'
+		});
+		const charactersOnlyPrompt = buildFullPrompt('{"characters":[]}', {
+			intent: 'build-fa-team',
+			model: 'openai',
+			faTeamCoverage: 'all',
+			promptDetail: 'characters-only'
+		});
+
+		expect(fastPrompt).toContain('Grid readiness cannot be reliably verified');
+		expect(fastPrompt).toContain('roster-level suggestions');
+		expect(charactersOnlyPrompt).toContain('Only character lineups can be suggested');
+		expect(charactersOnlyPrompt).toContain('Full Auto readiness cannot be established from character names alone');
 	});
 
 	test('compact prompt payload keeps focused roster and readiness data only', () => {
@@ -287,7 +424,8 @@ describe('prompt builder', () => {
 			element: 'Fire',
 			series: 'Omega'
 		});
-		expect(prompt).toContain('This is a fast names-only payload. Do not judge investment, readiness, uncap state, copy availability, or exact grid strength from this payload.');
+		expect(prompt).toContain('Grid readiness cannot be reliably verified');
+		expect(prompt).toContain('roster-level suggestion');
 		expect(prompt).toContain('Fast names only');
 		expect(prompt).toContain('Percival');
 		expect(prompt).toContain('Colossus Cane Omega');
@@ -360,7 +498,8 @@ describe('prompt builder', () => {
 				{ name: 'Percival', element: 'Fire', version: 'SSR', is_owned: true }
 			]
 		});
-		expect(prompt).toContain('This payload is for character brainstorming only. Do not perform grid, summon, or damage-readiness review.');
+		expect(prompt).toContain('Only character lineups can be suggested');
+		expect(prompt).toContain('Full Auto readiness cannot be established from character names alone');
 		expect(prompt).toContain('Characters only');
 		expect(prompt).toContain('Percival');
 	});

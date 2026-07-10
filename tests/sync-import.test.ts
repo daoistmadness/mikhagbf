@@ -35,6 +35,53 @@ beforeEach(() => {
 	activeDb = createTestDb();
 });
 
+describe('sync import authorization gating', () => {
+	test('character import fails with 403 for non-admin user', async () => {
+		const { POST } = await characterImportHandlers;
+		const response = await POST({
+			request: jsonRequest({ rows: [] }),
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'user-id' } }
+		} as any);
+
+		expect(response.status).toBe(403);
+		const data = await response.json();
+		expect(data).toMatchObject({ code: 'FORBIDDEN' });
+	});
+
+	test('character import fails with 403 when unauthenticated', async () => {
+		const { POST } = await characterImportHandlers;
+		const response = await POST({
+			request: jsonRequest({ rows: [] }),
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } }
+		} as any);
+
+		expect(response.status).toBe(403);
+	});
+
+	test('weapon import fails with 403 for non-admin user', async () => {
+		const { POST } = await weaponImportHandlers;
+		const response = await POST({
+			request: jsonRequest({ rows: [] }),
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'user-id' } }
+		} as any);
+
+		expect(response.status).toBe(403);
+	});
+
+	test('summon import fails with 403 for non-admin user', async () => {
+		const { POST } = await summonImportHandlers;
+		const response = await POST({
+			request: jsonRequest({ rows: [] }),
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'user-id' } }
+		} as any);
+
+		expect(response.status).toBe(403);
+	});
+});
+
 describe('sync import preservation', () => {
 	test('character import inserts new rows, updates metadata, preserves ownership and notes, and keeps variants separate', async () => {
 		await seedCoreRoster(activeDb);
@@ -49,7 +96,8 @@ describe('sync import preservation', () => {
 					{ title: { name: 'Alexiel', element: 'earth', rarity: 'SSR', series: 'Summer', style_name: 'Summer' } }
 				]
 			}),
-			platform: { env: { DB: {} } }
+			platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+			locals: { user: { id: 'admin-id' } }
 		} as any);
 
 		expect(response.status).toBe(200);
@@ -85,7 +133,8 @@ describe('sync import preservation', () => {
 						{ title: { name: 'New Fire Axe', element: 'fire', type: 'axe', series: 'Premium' } }
 					]
 				}),
-				platform: { env: { DB: {} } }
+				platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+				locals: { user: { id: 'admin-id' } }
 			} as any);
 			expect(response.status).toBe(200);
 		}
@@ -118,7 +167,8 @@ describe('sync import preservation', () => {
 						{ title: { name: 'New Fire Summon', element: 'fire', series: 'Primarch' } }
 					]
 				}),
-				platform: { env: { DB: {} } }
+				platform: { env: { DB: {}, ADMIN_USER_ID: 'admin-id' } },
+				locals: { user: { id: 'admin-id' } }
 			} as any);
 			expect(response.status).toBe(200);
 		}

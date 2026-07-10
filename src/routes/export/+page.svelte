@@ -7,10 +7,15 @@
 	import {
 		buildFullPrompt,
 		getQuestionPlaceholder,
+		type FaTeamCoverage,
 		type PromptDetail,
 		type PromptIntent,
 		type PromptModel
 	} from '$lib/prompt-builder';
+	import {
+		getPromptExportRequirements,
+		shouldRefreshPromptPayload
+	} from '$lib/export-prompt-requirements';
 
 	export let data: PageData;
 
@@ -91,6 +96,8 @@
 	let promptIntent: PromptIntent = 'analyze';
 	let promptModel: PromptModel = 'openai';
 	let promptDetail: PromptDetail = 'full';
+	let faTeamCoverage: FaTeamCoverage = 'single';
+	let promptElement: ExportElement = 'Fire';
 	let promptQuestion = '';
 	let copiedPrompt = false;
 	let promptCopyTimeout: ReturnType<typeof setTimeout>;
@@ -102,25 +109,24 @@
 	let promptGenerationError: string | null = null;
 	let promptDownloadError: string | null = null;
 	let generatedExportData: Record<string, any> | null = null;
+	let promptGenerating = false;
+	let promptGenerationId = 0;
+	let loadedExportProvenance: string | null = null;
 
 	$: selectedScope = exportScopes.find((scope) => scope.value === exportScope) ?? exportScopes[0];
 	$: isElementSpecificIntent = promptIntent === 'build-fa-team' || promptIntent === 'improve-team' || promptIntent === 'review-grid' || promptIntent === 'next-upgrades';
-	$: shouldShowElementSelector = selectedScope.needsElement || isElementSpecificIntent;
-	$: selectedElementLabel = shouldShowElementSelector ? exportElement : '';
+	$: isAllElementFaPrompt = promptIntent === 'build-fa-team' && faTeamCoverage === 'all';
+	$: shouldShowExportElementSelector = selectedScope.needsElement;
+	$: shouldShowPromptElementSelector = isElementSpecificIntent && !isAllElementFaPrompt;
+	$: selectedElementLabel = shouldShowPromptElementSelector ? promptElement : '';
 	$: scopeLabel = getScopeLabel(exportScope, exportElement);
 	$: exportWarning = getExportWarning(exportScope);
-	$: exportParamSignature = JSON.stringify({ exportScope, exportElement, includeUnowned, includeCharacterDetails, promptOptimized, excludeUnownedCharacters });
+	$: exportParamSignature = buildExportControlSignature();
 	$: generatedExportIsStale = Boolean(exportJson) && generatedExportSignature !== exportParamSignature;
 	$: generatedExportHint = generatedExportIsStale
 		? 'Options changed. Generate again before downloading the latest export.'
 		: '';
-	$: promptParamSignature = JSON.stringify({
-		exportParamSignature,
-		promptIntent,
-		promptModel,
-		promptDetail,
-		promptQuestion: promptQuestion.trim()
-	});
+	$: promptParamSignature = buildPromptSignature();
 	$: generatedPromptIsStale = Boolean(generatedPrompt) && generatedPromptSignature !== promptParamSignature;
 	$: generatedPromptHint = generatedPromptIsStale
 		? 'Prompt options changed. Generate again before copying or downloading the latest prompt.'
@@ -430,8 +436,10 @@
 		}
 	}
 
-	$: questionPlaceholder = getQuestionPlaceholder(promptIntent, selectedElementLabel, shouldShowElementSelector);
-	$: promptWarnings = getPromptWarnings(promptIntent, exportScope, selectedElementLabel);
+	$: questionPlaceholder = isAllElementFaPrompt
+		? 'Review my full account and build one combined Full Auto recommendation covering Fire, Water, Earth, Wind, Light, and Dark.'
+		: getQuestionPlaceholder(promptIntent, selectedElementLabel, shouldShowPromptElementSelector);
+	$: promptWarnings = getPromptWarnings(promptIntent, exportScope, selectedElementLabel, faTeamCoverage);
 	$: selectedPromptModel = promptModels.find((model) => model.value === promptModel) ?? promptModels[0];
 	$: selectedPromptDetail = promptDetails.find((detail) => detail.value === promptDetail) ?? promptDetails[0];
 	$: promptReadinessWarnings = buildPromptReadinessWarnings(generatedExportData, payloadStats);
@@ -442,6 +450,7 @@
 				`Model target: ${selectedPromptModel.label}`,
 				`Intent: ${promptIntents.find((intent) => intent.value === promptIntent)?.label ?? promptIntent}`,
 				`Scope: ${scopeLabel}`,
+				isAllElementFaPrompt ? 'Full Auto coverage: all six elements' : '',
 				selectedElementLabel ? `Element: ${selectedElementLabel}` : '',
 				`Payload: ${payloadStats?.sizeKb || '0'} KB JSON export`,
 				promptQuestion.trim() ? `Question: ${promptQuestion.trim()}` : `Question: ${questionPlaceholder}`,
@@ -461,6 +470,36 @@
 				actionStatus = null;
 			}, 3500);
 		}
+	}
+
+	function buildPromptSignature() {
+		return JSON.stringify({
+			exportParamSignature: buildExportControlSignature(),
+			promptIntent,
+			faTeamCoverage: promptIntent === 'build-fa-team' ? faTeamCoverage : 'single',
+			promptElement: isElementSpecificIntent && !isAllElementFaPrompt ? promptElement : null,
+			promptModel,
+			promptDetail,
+			promptQuestion: promptQuestion.trim()
+		});
+	}
+
+	function buildExportControlSignature(overrides: Partial<{
+		exportScope: ExportScope;
+		exportElement: ExportElement;
+		includeUnowned: boolean;
+		includeCharacterDetails: boolean;
+		promptOptimized: boolean;
+		excludeUnownedCharacters: boolean;
+	}> = {}) {
+		return JSON.stringify({
+			exportScope: overrides.exportScope ?? exportScope,
+			exportElement: overrides.exportElement ?? exportElement,
+			includeUnowned: overrides.includeUnowned ?? includeUnowned,
+			includeCharacterDetails: overrides.includeCharacterDetails ?? includeCharacterDetails,
+			promptOptimized: overrides.promptOptimized ?? promptOptimized,
+			excludeUnownedCharacters: overrides.excludeUnownedCharacters ?? excludeUnownedCharacters
+		});
 	}
 
 	function getScopeLabel(scope: ExportScope, element: ExportElement) {
@@ -485,10 +524,13 @@
 		return '';
 	}
 
-	function getPromptWarnings(intent: PromptIntent, scope: ExportScope, element: string) {
+	function getPromptWarnings(intent: PromptIntent, scope: ExportScope, element: string, coverage: FaTeamCoverage) {
 		const warnings: string[] = [];
-		if (intent === 'build-fa-team' && scope !== 'element') {
+		if (intent === 'build-fa-team' && coverage === 'single' && scope !== 'element') {
 			warnings.push('Element Package scope is better for team building.');
+		}
+		if (intent === 'build-fa-team' && coverage === 'all' && scope !== 'full') {
+			warnings.push('All-element Full Auto prompts will refresh the loaded JSON to a full-account export before generating.');
 		}
 		if (intent === 'review-grid' && scope !== 'element') {
 			warnings.push('Element Package scope is recommended for grid review.');
@@ -499,7 +541,7 @@
 		if (scope === 'full') {
 			warnings.push('Full export can create a very large prompt. For one-element questions, Element Package is usually better.');
 		}
-		if ((intent === 'build-fa-team' || intent === 'improve-team' || intent === 'review-grid' || intent === 'next-upgrades') && !element) {
+		if ((intent === 'build-fa-team' || intent === 'improve-team' || intent === 'review-grid' || intent === 'next-upgrades') && coverage !== 'all' && !element) {
 			warnings.push('Select an element above first.');
 		}
 		return warnings;
@@ -537,9 +579,11 @@
 			intent: promptIntent,
 			scope: scopeLabel,
 			element: selectedElementLabel,
+			faTeamCoverage,
 			userQuestion: promptQuestion,
 			promptOptimized,
 			includeUnownedCharacters: !excludeUnownedCharacters,
+			format: generatedExportData?.summary?.payload_stats?.format === 'compact' ? 'compact' : 'default',
 			promptDetail
 		});
 		const readinessSection = buildPromptReadinessSection();
@@ -566,11 +610,12 @@
 		return params;
 	}
 
-	function persistGeneratedExport(text: string) {
+	function persistGeneratedExport(text: string, provenance: string | null = null, signature = exportParamSignature) {
 		const trimmed = text.trim();
 		exportJson = trimmed;
 		generatedExportData = parsePayload(trimmed);
-		generatedExportSignature = exportParamSignature;
+		generatedExportSignature = signature;
+		loadedExportProvenance = provenance;
 		readPayloadStats(generatedExportData, trimmed);
 		showPreview = true;
 		const timestamp = new Date().toLocaleString();
@@ -578,18 +623,51 @@
 		lastExport = timestamp;
 	}
 
-	function generatePrompt() {
+	async function fetchPromptPayloadIfNeeded() {
+		const requirements = getPromptExportRequirements({ intent: promptIntent, faTeamCoverage, promptDetail });
+		if (!shouldRefreshPromptPayload(generatedExportData, requirements)) return;
+
+		const params = requirements.params;
+		const res = await fetch(`/api/export/roster?${params.toString()}`);
+		if (!res.ok) {
+			const data = await res.json().catch(() => ({})) as { error?: unknown };
+			throw new Error(typeof data.error === 'string' ? data.error : `HTTP Error ${res.status}`);
+		}
+
+		const text = await res.text();
+		exportScope = 'full';
+		includeUnowned = false;
+		includeCharacterDetails = true;
+		promptOptimized = true;
+		excludeUnownedCharacters = true;
+		persistGeneratedExport(
+			text,
+			'Loaded for all-element Full Auto prompting: full account, owned characters, character details, owned weapons and summons, grids, teams, compact format.',
+			buildExportControlSignature({ exportScope: 'full', includeUnowned: false, includeCharacterDetails: true, promptOptimized: true, excludeUnownedCharacters: true })
+		);
+	}
+
+	async function generatePrompt() {
 		if (!exportJson) return;
+		const currentGenerationId = ++promptGenerationId;
+		promptGenerating = true;
 		promptGenerationError = null;
 		promptDownloadError = null;
 
 		try {
+			await fetchPromptPayloadIfNeeded();
+			if (currentGenerationId !== promptGenerationId) return;
 			generatedPrompt = buildGeneratedPromptText();
-			generatedPromptSignature = promptParamSignature;
-			setActionStatus('success', 'Prompt generated. Download is ready below.');
+			generatedPromptSignature = buildPromptSignature();
+			setActionStatus('success', isAllElementFaPrompt ? 'All-element Full Auto prompt generated. Download is ready below.' : 'Prompt generated. Download is ready below.');
 		} catch (err: any) {
+			if (currentGenerationId !== promptGenerationId) return;
 			promptGenerationError = err.message || 'Failed to generate prompt';
 			setActionStatus('error', promptGenerationError ?? 'Failed to generate prompt');
+		} finally {
+			if (currentGenerationId === promptGenerationId) {
+				promptGenerating = false;
+			}
 		}
 	}
 
@@ -602,7 +680,7 @@
 			const url = window.URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;
-			a.download = 'gbf_roster_prompt.md';
+			a.download = isAllElementFaPrompt ? 'gbf-full-auto-all-elements.md' : 'gbf_roster_prompt.md';
 			document.body.appendChild(a);
 			a.click();
 			window.URL.revokeObjectURL(url);
@@ -957,7 +1035,7 @@
 						</div>
 					</div>
 
-					{#if shouldShowElementSelector}
+					{#if shouldShowExportElementSelector}
 						<div class="space-y-3 border-t border-base-200 pt-4">
 							<p class="text-sm font-semibold text-base-content/85">Filter by Element</p>
 							<div class="flex flex-wrap gap-2">
@@ -975,9 +1053,7 @@
 								{/each}
 							</div>
 							<p class="text-[11px] text-base-content/60">
-								{selectedScope.needsElement
-									? 'This export scope only pulls data for the selected element, significantly optimizing context size.'
-									: 'This prompt intent needs an element even when the selected export scope is broader.'}
+								This export scope only pulls data for the selected element, significantly optimizing context size.
 							</p>
 						</div>
 					{/if}
@@ -1159,6 +1235,11 @@
 								<span class="text-base-content/50">Includes full character registry (757 unowned)</span>
 							{/if}
 						</div>
+						{#if loadedExportProvenance}
+							<div class="alert alert-info py-2 px-3 text-xs" role="status" aria-live="polite">
+								{loadedExportProvenance}
+							</div>
+						{/if}
 					</div>
 				</div>
 			{/if}
@@ -1210,11 +1291,16 @@
 						{#if exportJson}
 							<div class="flex flex-col gap-2 sm:items-end">
 								<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-									<button type="button" on:click={generatePrompt} aria-label="Generate prompt" class="btn btn-primary btn-sm h-11 w-full font-bold sm:w-auto">
-										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-										</svg>
-										Generate prompt
+									<button type="button" on:click={generatePrompt} disabled={promptGenerating} aria-label="Generate prompt" class="btn btn-primary btn-sm h-11 w-full font-bold sm:w-auto">
+										{#if promptGenerating}
+											<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+											Generating...
+										{:else}
+											<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+											</svg>
+											{isAllElementFaPrompt ? 'Generate All-Element FA Prompt' : 'Generate prompt'}
+										{/if}
 									</button>
 									<button type="button" on:click={downloadGeneratedPrompt} disabled={!generatedPrompt} aria-label="Download prompt" class="btn btn-outline btn-sm h-11 w-full font-bold sm:w-auto">
 										<svg class="h-4 w-4 mr-1 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -1311,6 +1397,63 @@
 									{/each}
 								</div>
 							</div>
+
+							{#if promptIntent === 'build-fa-team'}
+								<fieldset class="space-y-3 rounded-box border border-base-200 bg-base-200/20 p-4">
+									<legend class="text-sm font-medium text-base-content/80">Full Auto coverage</legend>
+									<div class="grid gap-2 sm:grid-cols-2">
+										<label class="label cursor-pointer justify-start gap-3 rounded-box border border-base-200 bg-base-100 p-3">
+											<input
+												type="radio"
+												name="fa-team-coverage"
+												class="radio radio-primary radio-sm"
+												value="single"
+												bind:group={faTeamCoverage}
+											/>
+											<span class="label-text">
+												<span class="block font-semibold text-base-content">Single element</span>
+												<span class="block text-xs text-base-content/60">Generate one recommendation for the selected element.</span>
+											</span>
+										</label>
+										<label class="label cursor-pointer justify-start gap-3 rounded-box border border-base-200 bg-base-100 p-3">
+											<input
+												type="radio"
+												name="fa-team-coverage"
+												class="radio radio-primary radio-sm"
+												value="all"
+												bind:group={faTeamCoverage}
+											/>
+											<span class="label-text">
+												<span class="block font-semibold text-base-content">All six elements</span>
+												<span class="block text-xs text-base-content/60">Generate one combined Full Auto prompt.</span>
+											</span>
+										</label>
+									</div>
+									{#if faTeamCoverage === 'all'}
+										<p class="text-xs leading-relaxed text-base-content/70">
+											Review your owned roster, grids, teams, weapons, and summons and create one Full Auto recommendation section for every element.
+										</p>
+									{/if}
+								</fieldset>
+							{/if}
+
+							{#if shouldShowPromptElementSelector}
+								<div class="space-y-3">
+									<p class="text-sm font-medium text-base-content/80">Element</p>
+									<div class="flex flex-wrap gap-2" role="group" aria-label="Prompt element">
+										{#each exportElements as element}
+											<button
+												type="button"
+												on:click={() => { promptElement = element; }}
+												aria-pressed={promptElement === element}
+												class="btn btn-sm min-h-10 px-4 {promptElement === element ? 'btn-primary' : 'btn-outline border-base-300 hover:border-primary/50'}"
+											>
+												{element}
+											</button>
+										{/each}
+									</div>
+								</div>
+							{/if}
 
 							<div class="space-y-2">
 								<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">

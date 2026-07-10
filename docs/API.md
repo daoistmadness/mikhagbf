@@ -109,9 +109,13 @@ Singleton enforcement: rows are seeded at migration time keyed by name. Updates 
 ## 2. Services
 
 ### Sync
-- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync.
-- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync.
-- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync.
+- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
+- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
+- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
+
+These endpoints require admin privileges. If the caller's session user ID does not match the platform's `ADMIN_USER_ID` environment variable, they will return a `403 Forbidden` response (error code `FORBIDDEN`).
+
+The request payloads for these POST endpoints accept optional image metadata fields on each row: `image_file` (string filename), `image_url` (string resolved redirect URL), and `image_synced_at` (integer Unix millisecond timestamp). If these fields are omitted from a row, the server preserves any existing stored image values in the database.
 
 These endpoints use SQL-level Drizzle upserts keyed by canonical registry name. Registry metadata is updated, but user/copy data is preserved:
 
@@ -286,6 +290,8 @@ Backup schema version is `9`. Schema `9` backups include the Phase 3B-2 roster Q
 Imports also accept schema `8` and `7` backups for compatibility. Schema `8` backups receive safe defaults for missing weapon/summon QoL columns and do not contain `character_ownership` rows. Schema `7` backups map deprecated progression columns to the renamed columns during validation.
 
 Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, scalar JSON values, user scope metadata, exact confirmation phrase, and destructive restore opt-in. It is not a merge/import tool.
+
+The `/backup` page performs convenience-only client preview validation when a JSON file is selected. It shows filename, file size, backup type, schema version, generated date, total rows, and per-table counts, but server validation remains authoritative. Export, restore, clear, and seed actions expose visible in-progress, success, and error results; failed responses display safe user-facing messages and error codes when provided.
 
 ### `POST /api/backup/reset`
 - **Request:** `{"action": "clear" | "seed", "confirmation": "DELETE ALL ACCOUNT COPY STATE" | "SEED DUMMY TEST DATA"}`

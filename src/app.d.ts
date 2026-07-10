@@ -12,6 +12,7 @@ declare global {
 		interface Platform {
 			env: {
 				DB: D1Database;
+				ADMIN_USER_ID?: string;
 			};
 			context: ExecutionContext;
 			caches: CacheStorage;
