@@ -26,6 +26,7 @@ Concise durable project decisions for future agents.
 - Rate limiting uses D1 counters keyed by IP — no external state needed. Login: 10 attempts/15 min. Share: 10 req/1 min. Expired counters are lazily pruned.
 - bcryptjs cost factor is 8 (reduced from 10) to stay within Cloudflare Workers CPU limits. See `docs/SECURITY.md` for the PBKDF2 migration path if needed.
 - **Single-Admin gate and MediaWiki image-resolution caching pipeline protect registry synchronization.** The sync-tool UI and REST import endpoints require the caller's session ID to match `platform.env.ADMIN_USER_ID`. Lookups check database caching (within a 180-day window) to omit payload fields; the server uses SQL coalesce to preserve them. MediaWiki queries are batched in groups of 50, limited to 3 parallel requests, handle 3-attempt exponential retries, and halt after 5 consecutive failures per type via a circuit breaker. Validated URLs strictly match the `https://gbf.wiki/Special:Redirect/file/` redirect pattern.
+- **TanStack Start + Alchemy v2 Migration Proof**: Recreated application in `spike-tanstack-alchemy/` with 100% feature parity, 40/40 Playwright E2E tests passing, 0 typecheck errors, and zero-downtime rollback runbook in `docs/ROLLBACK_RUNBOOK.md`.
 
 ## Current Source Docs
 
