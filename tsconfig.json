@@ -11,5 +11,15 @@
 		"strict": true,
 		"moduleResolution": "bundler",
 		"types": ["node", "bun", "@cloudflare/workers-types"]
-	}
+	},
+	"include": [
+		".svelte-kit/ambient.d.ts",
+		".svelte-kit/env.d.ts",
+		".svelte-kit/types/**/$types.d.ts",
+		"src/**/*.ts",
+		"src/**/*.js",
+		"src/**/*.svelte",
+		"tests/**/*.ts"
+	],
+	"exclude": ["node_modules", "spike-tanstack-alchemy", "wrangler-state"]
 }

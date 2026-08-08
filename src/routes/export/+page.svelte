@@ -121,12 +121,12 @@
 	$: selectedElementLabel = shouldShowPromptElementSelector ? promptElement : '';
 	$: scopeLabel = getScopeLabel(exportScope, exportElement);
 	$: exportWarning = getExportWarning(exportScope);
-	$: exportParamSignature = buildExportControlSignature();
+	$: exportParamSignature = buildExportControlSignature({ exportScope, exportElement, includeUnowned, includeCharacterDetails, promptOptimized, excludeUnownedCharacters });
 	$: generatedExportIsStale = Boolean(exportJson) && generatedExportSignature !== exportParamSignature;
 	$: generatedExportHint = generatedExportIsStale
 		? 'Options changed. Generate again before downloading the latest export.'
 		: '';
-	$: promptParamSignature = buildPromptSignature();
+	$: promptParamSignature = buildPromptSignature(promptIntent, faTeamCoverage, promptElement, promptModel, promptDetail, promptQuestion, generatedExportSignature);
 	$: generatedPromptIsStale = Boolean(generatedPrompt) && generatedPromptSignature !== promptParamSignature;
 	$: generatedPromptHint = generatedPromptIsStale
 		? 'Prompt options changed. Generate again before copying or downloading the latest prompt.'
@@ -472,7 +472,7 @@
 		}
 	}
 
-	function buildPromptSignature() {
+	function buildPromptSignature(..._args: any[]) {
 		return JSON.stringify({
 			exportParamSignature: buildExportControlSignature(),
 			promptIntent,

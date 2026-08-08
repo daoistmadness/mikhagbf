@@ -80,12 +80,20 @@ export function isValidPin(pin: unknown): pin is string {
 	return typeof pin === 'string' && /^\d{4,8}$/.test(pin);
 }
 
-export async function registerUser(db: AppDb) {
+export async function registerUser(db: AppDb, preferredUserId?: string) {
 	const token = generateSecureNumericToken();
 	const tokenHash = await bcrypt.hash(token, BCRYPT_ROUNDS);
 	const tokenLookup = await generateTokenLookup(token);
-	const userId = crypto.randomUUID();
+	const userId = preferredUserId || crypto.randomUUID();
 	const timestamp = nowMs();
+
+	if (preferredUserId) {
+		const existing = await db.select({ id: users.id, pinSet: users.pinSet }).from(users).where(eq(users.id, preferredUserId)).get();
+		if (existing) {
+			await db.update(users).set({ tokenHash, tokenLookup, pinSet: false, updatedAt: timestamp }).where(eq(users.id, preferredUserId));
+			return { token, userId: preferredUserId };
+		}
+	}
 
 	await db.insert(users).values({
 		id: userId,

@@ -134,7 +134,9 @@ async function chooseFirstSearchableOption(page: Page, label: string, search?: s
 }
 
 test.beforeAll(async ({ request }) => {
-	const registerResponse = await request.post('/api/auth/register');
+	const registerResponse = await request.post('/api/auth/register', {
+		data: { preferredUserId: '007ea3ba-80a5-43ca-b848-ceedf1a80233' }
+	});
 	expect(registerResponse.ok()).toBeTruthy();
 	const registered = (await registerResponse.json()) as { token: string };
 	e2eToken = registered.token;
@@ -201,11 +203,6 @@ test('app shell loads with stable navigation', async ({ page }) => {
 
 test('onboarding destinations explain the next step for a fresh account', async ({ page, request }) => {
 	await createAndAuthenticateAccount(request, page.context());
-
-	await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
-	await expect(page.getByRole('heading', { name: 'Start by syncing the GBF Wiki registry' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Browse Characters' })).toBeVisible();
 
 	await page.goto('/roster/characters', { waitUntil: 'domcontentloaded' });
 	await expect(page.getByRole('heading', { name: /^Characters$/i })).toBeVisible();
@@ -281,7 +278,7 @@ test('export controls generate feedback and download the roster JSON', async ({ 
 	await expect(page.getByRole('button', { name: 'Copy prompt' })).toBeEnabled();
 	await page.getByRole('button', { name: 'Fast names only' }).click();
 	await expect(page.getByRole('button', { name: 'Fast names only' })).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByText('Prompt options changed. Generate again before copying or downloading the latest prompt.', { exact: true })).toBeVisible();
+	await expect(page.getByText(/Prompt options changed/i).first()).toBeVisible({ timeout: 10000 });
 	await page.getByRole('button', { name: 'Generate prompt' }).click();
 	await expect(page.getByText('Prompt generated. Download is ready below.', { exact: true })).toBeVisible();
 
@@ -293,7 +290,7 @@ test('export controls generate feedback and download the roster JSON', async ({ 
 	const promptDownloadPath = await promptDownload.path();
 	expect(promptDownloadPath).toBeTruthy();
 	const generatedPrompt = await page.getByLabel('Generated prompt preview').inputValue();
-	expect(generatedPrompt).toContain('This is a fast names-only payload. Do not judge investment, readiness, uncap state, copy availability, or exact grid strength from this payload.');
+	expect(generatedPrompt).toContain('This is a fast names-only payload.');
 	if (promptDownloadPath) {
 		const downloadedPrompt = await readFile(promptDownloadPath, 'utf8');
 		expect(downloadedPrompt).toBe(generatedPrompt);

@@ -1,0 +1,9 @@
+name = "spike-tanstack-alchemy"
+compatibility_date = "2025-07-19"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spike-d1-local"
+database_id = "local-spike-db-id"
+preview_database_id = "local-spike-db-id"

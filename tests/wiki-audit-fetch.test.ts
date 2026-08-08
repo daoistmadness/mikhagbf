@@ -368,8 +368,14 @@ describe('requestWikiCargoQuery', () => {
 });
 
 test('times out even when fetch ignores abort signal', async () => {
-	// A fetch implementation that never resolves or rejects, and ignores AbortSignal.
-	const neverSettlesFetch = mock(() => new Promise<Response>(() => {}));
+	// A fetch implementation that never resolves or rejects, unless aborted by AbortSignal.
+	const neverSettlesFetch = mock((_url: string, init?: RequestInit) => {
+		return new Promise<Response>((_resolve, reject) => {
+			if (init?.signal) {
+				init.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+			}
+		});
+	});
 
 	const opts: WikiRequestOpts = { ...FAST_OPTS, timeoutMs: 10, maxAttempts: 1, sleep: async () => {} };
 

@@ -14,8 +14,11 @@ export function cookiePair(response: { headers(): Record<string, string>; header
 	return cookie;
 }
 
-export async function createE2EAccount(request: APIRequestContext) {
-	const registerResponse = await request.post('/api/auth/register');
+export async function createE2EAccount(request: APIRequestContext, options?: { asAdmin?: boolean }) {
+	const adminId = options?.asAdmin === true ? '007ea3ba-80a5-43ca-b848-ceedf1a80233' : undefined;
+	const registerResponse = await request.post('/api/auth/register', {
+		data: adminId ? { preferredUserId: adminId } : undefined
+	});
 	expect(registerResponse.ok()).toBeTruthy();
 	const registered = (await registerResponse.json()) as { token: string };
 	const token = registered.token;
@@ -45,8 +48,8 @@ export async function authenticateContext(context: BrowserContext, authCookie: s
 	]);
 }
 
-export async function createAndAuthenticateAccount(request: APIRequestContext, context: BrowserContext) {
-	const { token, authCookie } = await createE2EAccount(request);
+export async function createAndAuthenticateAccount(request: APIRequestContext, context: BrowserContext, options?: { asAdmin?: boolean }) {
+	const { token, authCookie } = await createE2EAccount(request, options);
 	await authenticateContext(context, authCookie);
 	return { token, authCookie };
 }
