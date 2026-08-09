@@ -1,185 +1,87 @@
 import React from 'react';
 import { Link } from '@tanstack/react-router';
 
-const features = [
-  {
-    code: 'CHR',
-    title: 'Roster & Progression Tracking',
-    description:
-      'Track characters, weapons, summons, and progression (Eternals, Evokers, Sandbox zones, and Proud clears) in one unified dashboard.'
-  },
-  {
-    code: 'GRD',
-    title: 'Grid & Team Planning',
-    description:
-      'Build precise layouts for all elements. Optimize weapon keys, mainhands, summons, frontline/backline characters, and plan GW/Unite and Fight readiness.'
-  },
-  {
-    code: 'RPT',
-    title: 'Tasks & Sandbox Checks',
-    description:
-      'Never miss daily host checks, weekly skips, or monthly chores. Setup custom tasks to track Sandbox farming or proud quest clears.'
-  },
-  {
-    code: 'API',
-    title: 'Export for AI Analysis',
-    description:
-      'Export structured roster JSON safely for external AI analysis, planning workflows, and long-term account review.'
-  },
-  {
-    code: 'PUB',
-    title: 'Optional Public Share',
-    description:
-      'Publish securely randomized share URLs of your GBF roster snapshot without exposing usernames, emails, or personal details.'
-  }
+const capabilities = [
+  ['01', 'Roster memory', 'Keep characters, weapons, summons, progression, and notes together instead of rebuilding your account context every time you plan.'],
+  ['02', 'Build decisions', 'Connect real copy state to element grids, teams, readiness checks, and the next decision worth making.'],
+  ['03', 'Portable output', 'Export structured roster data for external AI analysis or share a read-only snapshot when you choose.']
 ] as const;
 
-const safetyItems = [
-  ['No Email Required', 'Your registration stores zero personal identifiers.'],
-  ['Token + PIN Login', 'Use a private 20-digit token and PIN without email or shared account state.'],
-  ['Optional Sharing', 'Roster exports are disabled by default and remain under your control.'],
-  ['Account-Scoped Isolation', 'Roster, grid, team, and task states are partitioned per user.']
+const workflow = [
+  ['Create', 'Open a private Token + PIN workspace.'],
+  ['Sync', 'Bring the GBF Wiki registry into your account.'],
+  ['Plan', 'Mark ownership, build grids, and shape teams.'],
+  ['Review', 'Export or share only when the account is ready.']
 ] as const;
 
-const steps = [
-  ['1', 'Create Account', 'Instantly spin up a private partition in seconds.'],
-  ['2', 'Save Token', 'Securely save your generated 20-digit numeric recovery key.'],
-  ['3', 'Sync Registry', 'Import weapons, characters, and summons via browser wiki sync.'],
-  ['4', 'Track Roster', 'Record stars, transcendence depths, keys, and teams.'],
-  ['5', 'Export or Share', 'Export structured roster JSON or distribute read-only links.']
-] as const;
+function MiniIcon({ type }: { type: 'roster' | 'grid' | 'export' | 'lock' }) {
+  const paths = {
+    roster: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
+    grid: 'M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h6v6h-6v-6Z',
+    export: 'M12 3v11m0 0 4-4m-4 4-4-4M5 20h14',
+    lock: 'M7 10V7a5 5 0 0 1 10 0v3m-9 0h8a2 2 0 0 1 2 2v7H6v-7a2 2 0 0 1 2-2Z'
+  };
+  return <svg aria-hidden="true" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7"><path strokeLinecap="round" strokeLinejoin="round" d={paths[type]} /></svg>;
+}
+
+function ProductPreview() {
+  return (
+    <div className="landing-preview app-surface-elevated overflow-hidden">
+      <div className="flex items-center justify-between border-b border-base-content/10 px-4 py-3 text-xs text-base-content/55">
+        <div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-error" /><span className="h-2 w-2 rounded-full bg-warning" /><span className="h-2 w-2 rounded-full bg-success" /></div>
+        <span className="font-mono">mikhagbf / dashboard</span>
+      </div>
+      <div className="grid gap-4 p-4 sm:p-5">
+        <div className="flex items-end justify-between gap-3"><div><p className="app-eyebrow">Account readiness</p><p className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Build from what you own.</p></div><span className="badge badge-success badge-outline">5 / 8 ready</span></div>
+        <div className="h-2 overflow-hidden rounded-full bg-base-300"><div className="h-full w-[62%] rounded-full bg-primary" /></div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {[['Characters', '42'], ['Grids', '6'], ['Teams', '4']].map(([label, value]) => <div key={label} className="rounded-xl border border-base-content/10 bg-base-100/70 p-3"><p className="text-xs text-base-content/55">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></div>)}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-primary/25 bg-primary/10 p-3"><p className="text-xs font-semibold text-primary">NEXT DECISION</p><p className="mt-1 text-sm font-medium">Add weapon copies before grid review.</p></div>
+          <div className="rounded-xl border border-base-content/10 bg-base-100/45 p-3"><p className="text-xs text-base-content/55">RECENT</p><p className="mt-1 text-sm font-medium">Fire team · Full Auto</p></div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function MarketingLanding() {
   return (
-    <main className="min-h-screen overflow-x-clip bg-neutral text-neutral-content selection:bg-primary selection:text-primary-content">
-      <header className="border-b border-neutral-content/10">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="py-3 text-[0.65rem] uppercase tracking-[0.32em] text-neutral-content/65 sm:flex sm:items-center sm:justify-between">
-            <p>Privacy-First GBF Tracking</p>
-            <p>Private workspace • Token + PIN login • Structured exports</p>
-          </div>
-          <div className="flex items-center justify-between gap-4 border-t border-neutral-content/10 py-5">
-            <div className="min-w-0">
-              <p className="font-mono text-xs uppercase tracking-[0.28em] text-warning">🌌 GBF Roster Manager</p>
-              <p className="mt-1 text-sm text-neutral-content/65">Private roster planning for Granblue Fantasy tacticians</p>
-            </div>
+    <main className="landing-shell min-h-screen overflow-x-clip bg-base-100 text-base-content">
+      <header className="border-b border-base-content/10">
+        <div className="mx-auto flex max-w-[80rem] items-center justify-between gap-5 px-4 py-5 sm:px-6 lg:px-8">
+          <Link to="/landing" className="flex items-center gap-3 rounded-xl" aria-label="Mikhagbf home">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary"><MiniIcon type="grid" /></span>
+            <span><span className="block text-base font-semibold tracking-tight sm:text-lg">Mikhagbf</span><span className="block text-xs text-base-content/55">GBF roster workspace</span></span>
+          </Link>
+          <nav aria-label="Public navigation" className="flex items-center gap-2 sm:gap-3">
+            <Link to="/gbf" className="hidden rounded-lg px-3 py-2 text-sm text-base-content/65 hover:bg-base-200 hover:text-base-content sm:inline-flex">Planning library</Link>
             <Link to="/login" className="btn btn-ghost btn-sm">Log in</Link>
-          </div>
+            <Link to="/welcome" className="btn btn-primary btn-sm"><span className="sm:hidden">Join</span><span className="hidden sm:inline">Create account</span></Link>
+          </nav>
         </div>
       </header>
 
-      <section className="border-b border-neutral-content/10">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)] lg:px-8 lg:py-20">
-          <div className="space-y-7">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="badge badge-outline border-warning/40 px-3 py-3 font-mono text-[0.65rem] uppercase tracking-[0.28em] text-warning">Now Live</span>
-              <span className="text-xs uppercase tracking-[0.32em] text-neutral-content/65">Field Manual / Account Archive / Tactical Export</span>
-            </div>
-            <div className="space-y-5">
-              <h1 className="max-w-4xl font-serif text-5xl leading-none tracking-tight text-neutral-content sm:text-6xl lg:text-7xl">
-                The private roster planner for <span className="text-warning">Granblue Fantasy</span> tacticians
-              </h1>
-              <p className="max-w-3xl text-lg leading-8 text-neutral-content/72">
-                Track characters, weapons, summons, grids, teams, and progression (Sandbox, Evokers, Eternals, Proud clears, and tasks) in a private, secure workspace.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-4">
-              <Link to="/welcome" className="btn btn-warning min-h-12 px-7 text-sm font-bold uppercase tracking-[0.18em] text-warning-content">Create Free Account</Link>
-              <p className="text-sm text-neutral-content/70">Register, sync your roster, and start planning in a private account workspace.</p>
-            </div>
-          </div>
-
-          <div className="relative min-w-0 overflow-hidden rounded-box border border-neutral-content/10 bg-base-100/5 p-5 sm:p-6">
-            <div className="pointer-events-none absolute inset-0">
-              <div className="absolute left-[18%] top-[18%] h-px w-[64%] bg-neutral-content/12" />
-              <div className="absolute left-[18%] top-[18%] h-[56%] w-px bg-neutral-content/12" />
-              <div className="absolute right-[18%] top-[18%] h-[56%] w-px bg-neutral-content/12" />
-              <div className="absolute left-[18%] bottom-[24%] h-px w-[64%] bg-neutral-content/12" />
-              <div className="absolute left-1/2 top-[18%] h-[56%] w-px -translate-x-1/2 bg-warning/30" />
-              <div className="absolute left-[18%] top-[46%] h-px w-[64%] bg-warning/20" />
-            </div>
-            <div className="relative grid gap-4 sm:grid-cols-2">
-              <div className="rounded-box border border-neutral-content/10 bg-neutral/70 p-4">
-                <p className="font-mono text-[0.65rem] uppercase tracking-[0.28em] text-warning">Registry</p>
-                <p className="mt-2 font-serif text-2xl text-neutral-content">Weapons / Summons / Characters</p>
-                <p className="mt-2 text-sm leading-6 text-neutral-content/65">Track the state of the roster with structured records for each grid.</p>
-              </div>
-              <div className="rounded-box border border-neutral-content/10 bg-neutral/70 p-4">
-                <p className="font-mono text-[0.65rem] uppercase tracking-[0.28em] text-warning">Account</p>
-                <p className="mt-2 font-serif text-2xl text-neutral-content">Token + PIN Login</p>
-                <p className="mt-2 text-sm leading-6 text-neutral-content/65">Keep the workspace private with Token + PIN access.</p>
-              </div>
-              <div className="rounded-box border border-neutral-content/10 bg-neutral/70 p-4 sm:col-span-2">
-                <p className="font-mono text-[0.65rem] uppercase tracking-[0.28em] text-warning">Operational Promise</p>
-                <p className="mt-2 font-serif text-2xl text-neutral-content">The workspace stays focused on the current state of your account, ready for planning and export.</p>
-              </div>
-            </div>
-          </div>
+      <section className="mx-auto grid max-w-[80rem] gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,0.9fr)_minmax(28rem,1.1fr)] lg:items-center lg:px-8 lg:py-28">
+        <div className="space-y-8">
+          <div className="space-y-3"><p className="app-eyebrow">Private tactical planning</p><p className="text-sm text-base-content/55">For Granblue Fantasy players who are tired of losing the thread.</p></div>
+          <div className="space-y-6"><h1 className="max-w-3xl text-5xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-6xl lg:text-7xl">The private roster planner for <span className="text-primary">Granblue Fantasy tacticians</span></h1><p className="max-w-xl text-lg leading-8 text-base-content/70">Keep your roster, copy state, grids, teams, and progression in one calm workspace — then turn that record into the next decision.</p></div>
+          <div className="flex flex-wrap items-center gap-3"><Link to="/welcome" className="btn btn-primary min-h-12 px-6">Create Free Account</Link><Link to="/login" className="btn btn-outline min-h-12 px-6">Sign in with Token + PIN</Link></div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-base-content/55"><span className="inline-flex items-center gap-2"><MiniIcon type="lock" /> No email required</span><span className="inline-flex items-center gap-2"><MiniIcon type="export" /> Your exports stay yours</span></div>
         </div>
+        <ProductPreview />
       </section>
 
-      <section className="border-b border-neutral-content/10">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-18">
-          <div className="grid gap-10 lg:grid-cols-[minmax(16rem,0.32fr)_minmax(0,1fr)]">
-            <div className="space-y-4">
-              <p className="font-mono text-xs uppercase tracking-[0.32em] text-warning">Features</p>
-              <h2 className="font-serif text-4xl leading-tight text-neutral-content sm:text-5xl">Everything needed to track and plan your account</h2>
-              <p className="max-w-sm text-sm leading-7 text-neutral-content/65">Track the record, map the equipment, and keep each export aligned to the exact state of the account.</p>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {features.map((feature, index) => (
-                <article key={feature.code} className={`rounded-box border border-neutral-content/10 bg-base-100/5 p-5 ${index === 1 || index > 2 ? 'md:col-span-2' : ''}`}>
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">{feature.code}</p>
-                      <h3 className="mt-3 font-serif text-2xl text-neutral-content">{feature.title}</h3>
-                    </div>
-                    <span className="text-xs uppercase tracking-[0.28em] text-neutral-content/70">Node {index + 1}</span>
-                  </div>
-                  <p className="mt-4 max-w-2xl text-sm leading-7 text-neutral-content/68">{feature.description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+      <section className="border-y border-base-content/10 bg-base-200/55"><div className="mx-auto grid max-w-[80rem] gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[0.7fr_1.3fr] lg:px-8"><div><p className="app-eyebrow">A record you can use</p><h2 className="mt-3 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">Less account archaeology. More actual planning.</h2></div><p className="max-w-2xl text-lg leading-8 text-base-content/65">Mikhagbf keeps canonical registry data separate from your owned state, so a Wiki sync can refresh the catalog without erasing the decisions you made about your account.</p></div></section>
 
-      <section className="border-b border-neutral-content/10 bg-base-100/5">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(18rem,0.75fr)] lg:px-8 lg:py-18">
-          <div className="rounded-box border border-neutral-content/10 bg-neutral p-5 sm:p-6">
-            <p className="font-mono text-xs uppercase tracking-[0.32em] text-warning">Structured Roster Export</p>
-            <h2 className="mt-2 font-serif text-3xl text-neutral-content sm:text-4xl">Export portable JSON for external AI analysis</h2>
-            <p className="mt-5 text-sm leading-7 text-neutral-content/72">Export structured roster and account data as portable JSON for external AI analysis, planning workflows, and long-term optimization.</p>
-            <div className="mt-5 rounded-box border border-neutral-content/10 bg-base-100/5 p-4">
-              <p className="font-mono text-xs text-warning">GET /api/export/roster</p>
-              <div className="mt-3 flex flex-wrap gap-2 text-sm text-neutral-content/70">
-                {['scope=full', 'scope=owned-characters', 'scope=characters&element=Fire', 'scope=team&element=Fire', 'include_unowned=true'].map((label) => <span key={label} className="badge badge-outline border-neutral-content/15 px-3 py-3 text-neutral-content">{label}</span>)}
-              </div>
-            </div>
-          </div>
-          <div className="rounded-box border border-neutral-content/10 bg-base-100/5 p-5 sm:p-6">
-            <p className="font-mono text-xs uppercase tracking-[0.32em] text-warning">Zero-PII Trust</p>
-            <h3 className="mt-2 font-serif text-3xl text-neutral-content">Private by design</h3>
-            <p className="mt-3 text-sm leading-7 text-neutral-content/80">Your account data stays in a private workspace with no personal identifiers, isolated login state, and user-controlled exports.</p>
-            <div className="mt-6 space-y-4">
-              {safetyItems.map(([title, text]) => <div key={title} className="border-l border-warning/40 pl-4"><p className="font-semibold text-neutral-content">{title}</p><p className="mt-1 text-sm leading-6 text-neutral-content/80">{text}</p></div>)}
-            </div>
-          </div>
-        </div>
-      </section>
+      <section className="mx-auto max-w-[80rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"><div className="grid gap-10 lg:grid-cols-[0.65fr_1.35fr]"><div><p className="app-eyebrow">What stays together</p><h2 className="mt-3 max-w-sm text-3xl font-semibold tracking-tight sm:text-4xl">One workspace for the decisions around a build.</h2></div><div className="divide-y divide-base-content/10 border-y border-base-content/10">{capabilities.map(([number, title, description]) => <article key={number} className="grid gap-4 py-7 sm:grid-cols-[3rem_12rem_1fr] sm:items-start"><span className="font-mono text-sm text-accent">{number}</span><h3 className="text-xl font-semibold">{title}</h3><p className="max-w-xl leading-7 text-base-content/65">{description}</p></article>)}</div></div></section>
 
-      <section className="border-b border-neutral-content/10">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-18">
-          <div className="grid gap-10 lg:grid-cols-[minmax(16rem,0.32fr)_minmax(0,1fr)]">
-            <div className="space-y-4"><p className="font-mono text-xs uppercase tracking-[0.32em] text-warning">Onboarding</p><h2 className="font-serif text-4xl leading-tight text-neutral-content sm:text-5xl">Start planning in five simple steps</h2><p className="max-w-sm text-sm leading-7 text-neutral-content/65">From registration to roster sync, the setup flow gets the workspace ready for planning quickly.</p></div>
-            <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-              {steps.map(([num, title, text]) => <li key={num} className="rounded-box border border-neutral-content/10 bg-base-100/5 p-5"><p className="font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">Step {num}</p><h3 className="mt-3 font-serif text-2xl text-neutral-content">{title}</h3><p className="mt-3 text-sm leading-7 text-neutral-content/68">{text}</p></li>)}
-            </ol>
-          </div>
-        </div>
-      </section>
+      <section className="border-y border-base-content/10 bg-base-200/35"><div className="mx-auto grid max-w-[80rem] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.7fr_1.3fr] lg:px-8 lg:py-24"><div><p className="app-eyebrow">The workflow</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Start with the record. End with a plan.</h2></div><ol className="grid gap-3 sm:grid-cols-2">{workflow.map(([title, text], index) => <li key={title} className="app-surface flex gap-4 p-5"><span className="font-mono text-sm text-primary">0{index + 1}</span><div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-base-content/65">{text}</p></div></li>)}</ol></div></section>
 
-      <footer className="bg-neutral py-8"><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="border border-neutral-content/10 bg-base-100/5 p-5 text-sm leading-7 text-neutral-content/70 sm:p-6"><div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-neutral-content/10 pb-4 text-xs font-mono uppercase tracking-[0.15em]"><Link to="/gbf" className="text-warning hover:underline">Planning Library</Link><a href="/gbf/roster-planner" className="text-neutral-content/78 hover:underline">Roster Planner</a><a href="/gbf/weapon-grid-planner" className="text-neutral-content/78 hover:underline">Grid Planner</a><a href="/gbf/team-planner" className="text-neutral-content/78 hover:underline">Team Planner</a><a href="/gbf/ai-roster-analysis-export" className="text-neutral-content/78 hover:underline">AI Export</a></div><p className="mt-4 font-mono text-[0.68rem] uppercase tracking-[0.28em] text-warning">Colophon</p><p>© 2026 GBF Roster Manager. Built with privacy and high performance in mind.</p><p className="font-mono text-[0.68rem] uppercase tracking-[0.24em] text-neutral-content/70">Private roster planning. Structured exports. Built for long-term GBF optimization.</p></div></div></footer>
+      <section className="mx-auto max-w-[80rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"><div className="app-surface-elevated grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center"><div><p className="app-eyebrow">Private by design</p><h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Your account state is not a marketing asset.</h2><p className="mt-4 max-w-2xl leading-7 text-base-content/65">Token + PIN access, account-scoped data, optional public sharing, and structured exports you initiate yourself. The workspace is built around ownership and recovery safety.</p></div><Link to="/welcome" className="btn btn-primary min-h-12 px-6">Open a private workspace</Link></div></section>
+
+      <footer className="border-t border-base-content/10"><div className="mx-auto max-w-[80rem] px-4 py-12 sm:px-6 lg:px-8"><p className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Keep the account context. Make the next build easier.</p><div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-base-content/10 pt-5 text-sm text-base-content/55"><div className="flex flex-wrap gap-x-5 gap-y-2"><Link to="/gbf" className="hover:text-base-content">Planning library</Link><Link to="/login" className="hover:text-base-content">Log in</Link><Link to="/welcome" className="hover:text-base-content">Create account</Link></div><p>© 2026 Mikhagbf Roster Manager</p></div></div></footer>
     </main>
   );
 }

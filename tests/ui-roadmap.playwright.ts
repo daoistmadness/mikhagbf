@@ -199,4 +199,20 @@ test.describe('UI/UX testing roadmap', () => {
       await expectNoMobileOverflow(page);
     }
   });
+
+  test('Shell theme and mobile navigation use declared, reachable states', async ({ page }) => {
+    await loginAsDemoUser(page);
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByRole('button', { name: 'Toggle color theme' })).toBeVisible();
+    await page.getByRole('button', { name: 'Toggle color theme' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const menuButton = page.getByRole('button', { name: 'Open navigation menu' });
+    await expect(menuButton).toBeVisible();
+    await menuButton.click();
+    await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Characters' })).toBeVisible();
+  });
 });

@@ -251,16 +251,14 @@ Wrangler/D1 state and may create disposable local rows.
 
 ## 9. Design System and Images
 
-`app/styles/app.css` defines the custom DaisyUI `skyfall` theme with a midnight-navy
-base, warm gold primary/accent, cool blue secondary, and semantic success/warning/
-error colors. It also defines GBF element utility tokens for Fire, Water, Earth,
+`app/styles/app.css` defines custom DaisyUI `skyfall` and `dark` themes with layered
+midnight surfaces, cool sky-blue primary actions, restrained warm gold emphasis,
+and semantic success/warning/error colors. It also defines GBF element utility tokens for Fire, Water, Earth,
 Wind, Light, and Dark. The intended UI language is a tactical command deck: dense,
 readable, game-aware, and semantic-token driven.
 
-The source currently declares `skyfall` and `dark` DaisyUI themes, while the root
-theme toggle still sets the older `fantasy`/`night` data-theme names. This mismatch
-is a known documentation/runtime detail: verify it before changing theme behavior,
-and do not describe the app as using only stock DaisyUI themes.
+The root theme toggle uses the declared `skyfall` and `dark` names and persists the
+choice locally. Do not introduce dead theme names or stock DaisyUI presets.
 
 Character roster imagery is data-driven. The roster reads `characters.image_url`
 first and falls back to `characters.image_file` through the validated GBF Wiki

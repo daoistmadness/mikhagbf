@@ -135,3 +135,5 @@ Known gap: The current promoted test globs omit the preserved source unit/E2E in
 Known flake: The recurring-task UI E2E once missed the post-response `aria-pressed` update but passed on the immediate full retry; investigate the response/timing path if it recurs.
 
 Verification note: On 2026-08-09 the default two-worker Playwright suite reproduced a cookie-login failure under shared local D1 contention (22 passed, 1 skipped, 1 failed); the complete suite passed with `--workers=1`. Investigate before relying on the default parallel E2E gate.
+
+Verification note: On 2026-08-09 the redesigned suite's default two-worker run had one UI Phase 4 `New team` hydration interaction miss (23 passed, 1 skipped, 1 failed); the complete suite passed with `--workers=1` (24 passed, 1 skipped). Keep the parallel/local-state race visible rather than treating the serial result as a replacement.

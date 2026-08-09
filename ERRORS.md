@@ -23,7 +23,7 @@ Recurring errors and the first things to check when they happen.
 ## Stale Build Output
 
 - Symptom: the app serves old code, unexpected 404s, or the local preview no longer matches source changes.
-- Likely cause: the `.svelte-kit/cloudflare` build is stale.
+- Likely cause: the `dist/` Worker build is stale.
 - Fix: run `./start-dev.sh rebuild` or restart the dev stack so the build is regenerated.
 
 ## Live Test Skips
@@ -41,3 +41,9 @@ Recurring errors and the first things to check when they happen.
 ## Unknown or New Errors
 
 - If a failure pattern repeats and does not fit the cases above, add a short note here with the observed symptom, cause, and fix.
+
+## Parallel Playwright Local-State Race
+
+- Symptom: a parallel browser run can miss a hydrated UI interaction or hit a D1 contention failure while the same suite passes serially.
+- Likely cause: shared local Wrangler/D1 state and concurrent Worker startup/request timing.
+- Fix: report the default run honestly, then run `bunx playwright test --workers=1`; CI intentionally uses the serial mode until per-worker D1 isolation is implemented.

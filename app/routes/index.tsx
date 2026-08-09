@@ -261,241 +261,54 @@ function DashboardPage() {
   const isEmptyAccount = counts.characters === 0 && counts.weapons === 0 && counts.summons === 0;
   const isUnauthenticated = data.authState === 'unauthenticated';
   const hasDataError = data.authState === 'error';
+  const progressPercent = Math.round((onboardingCompleteCount / onboardingSteps.length) * 100);
+  const nextStep = onboardingSteps.find((step) => !step.complete) ?? onboardingSteps[onboardingSteps.length - 1];
+  const taskSummary = [
+    { label: 'Daily', value: counts.daily },
+    { label: 'Weekly', value: counts.weekly },
+    { label: 'Monthly', value: counts.monthly }
+  ];
 
   if (isUnauthenticated) {
     return <MarketingLanding />;
   }
 
   return (
-    <div className="max-w-7xl space-y-8">
-      <div className="breadcrumbs text-sm">
-        <ul>
-          <li><span>Home</span></li>
-        </ul>
-      </div>
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm font-semibold uppercase tracking-wide text-primary">Dashboard</p>
-          {readinessReady ? (
-            <span className="badge badge-success badge-sm">Export ready</span>
-          ) : (
-            <span className="badge badge-warning badge-sm">Review setup gaps</span>
-          )}
-        </div>
-        <h1 className="text-3xl font-bold text-base-content sm:text-4xl">GBF roster manager</h1>
-        <p className="max-w-3xl text-base-content/70">
-          Track account state, follow the next setup step, build grids and teams, and generate structured exports for external AI analysis.
-        </p>
+    <div className="app-page space-y-8 pb-10">
+      <section className="flex flex-col gap-6 border-b border-base-content/10 pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-3"><p className="app-eyebrow">Planning desk</p><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Your account, in view.</h1><p className="max-w-2xl text-base leading-7 text-base-content/65">A working snapshot of roster coverage, build readiness, and the next useful thing to do.</p></div>
+        <div className="flex flex-wrap items-center gap-2"><span className={`badge badge-lg ${readinessReady ? 'badge-success' : 'badge-warning'}`}>{readinessReady ? 'Export ready' : 'Review setup'}</span><Link to="/export" className="btn btn-primary">Open export</Link></div>
       </section>
 
-      {hasDataError && (
-        <div className="alert alert-error shadow-sm" role="alert">
-          <div>
-            <p className="font-bold">Dashboard data unavailable.</p>
-            <p className="text-sm">{data.error}</p>
+      {hasDataError && <div className="alert alert-error" role="alert"><div><p className="font-semibold">Dashboard data unavailable.</p><p className="text-sm">{data.error}</p></div><button type="button" className="btn btn-outline btn-sm" onClick={() => window.location.reload()}>Retry</button></div>}
+
+      {!hasDataError && isEmptyAccount ? <section className="app-surface-elevated grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_0.8fr] lg:items-start"><div><p className="app-eyebrow">Fresh workspace</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Start with the registry, then make it yours.</h2><p className="mt-4 max-w-2xl text-base leading-7 text-base-content/65">Your account is empty. Sync the GBF Wiki registry, restore a previous backup, or intentionally create the Rank 120 Wind Omega starter account.</p><div className="mt-7 flex flex-wrap gap-3"><Link to="/sync-tool" className="btn btn-primary">Sync catalog</Link><Link to="/backup" className="btn btn-outline">Restore backup</Link><Link to="/setups" className="btn btn-ghost">Browse guides</Link></div></div><div className="rounded-xl border border-base-content/10 bg-base-100/35 p-5"><p className="text-sm font-semibold">First planning pass</p><ol className="mt-4 space-y-4 text-sm">{['Sync the shared registry', 'Mark the roster you own', 'Build a first grid or team'].map((label, index) => <li key={label} className="flex items-start gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{index + 1}</span><span className="pt-0.5 text-base-content/70">{label}</span></li>)}</ol></div></section> : !hasDataError && <>
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Owned characters', counts.characters, 'Roster coverage', 'text-primary', '/roster/characters'],
+            ['Owned weapons', counts.weapons, 'Copy state tracked', 'text-secondary', '/roster/weapons'],
+            ['Owned summons', counts.summons, 'Summon state tracked', 'text-accent', '/roster/summons'],
+            ['Complete teams', counts.completeTeams, `${counts.teams} teams tracked`, 'text-success', '/teams']
+          ].map(([label, value, hint, color, href]) => <Link key={label} to={href as any} className="app-surface group p-5 hover:border-primary/40 hover:bg-base-200"><p className="text-sm text-base-content/60">{label}</p><p className={`mt-2 text-3xl font-semibold tracking-tight ${color}`}>{value}</p><p className="mt-1 text-sm text-base-content/50">{hint}</p><span className="mt-4 block text-sm font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100">Open view →</span></Link>)}
+        </section>
+
+        <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)]">
+          <div className="app-surface-elevated p-5 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="app-eyebrow">Next decision</p><h2 className="mt-2 text-2xl font-semibold tracking-tight">{nextStep?.label}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-base-content/65">{nextStep?.description}</p></div><Link to={nextStep?.href as any} className="btn btn-primary">{nextStep?.action}</Link></div>
+            <div className="mt-7 flex items-end justify-between gap-4"><div><p className="text-sm font-medium">Account readiness</p><p className="mt-1 text-sm text-base-content/55">{onboardingCompleteCount} of {onboardingSteps.length} milestones complete</p></div><p className="text-2xl font-semibold text-primary">{progressPercent}%</p></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-base-300"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${progressPercent}%` }} /></div>
+            {showOnboardingHint && <p className="mt-4 rounded-xl border border-info/20 bg-info/10 px-4 py-3 text-sm text-base-content/75">Start by syncing the registry. It gives the rest of the workspace something reliable to work from.</p>}
+            <ol className="mt-6 divide-y divide-base-content/10">{onboardingSteps.slice(0, 6).map((step, index) => <li key={step.label} className="flex flex-wrap items-center gap-3 py-3"><span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${step.complete ? 'bg-success/15 text-success' : 'bg-base-300 text-base-content/55'}`}>{step.complete ? '✓' : index + 1}</span><span className={`min-w-0 flex-1 text-sm ${step.complete ? 'text-base-content/55 line-through' : 'font-medium'}`}>{step.label}</span><span className={`badge badge-sm ${step.complete ? 'badge-success badge-outline' : 'badge-ghost'}`}>{step.complete ? 'Done' : 'Next'}</span>{!step.complete && <Link to={step.href as any} className="btn btn-ghost btn-sm text-primary">Open</Link>}</li>)}</ol>
           </div>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => window.location.reload()}>Retry</button>
-        </div>
-      )}
 
-      {!hasDataError && <section className="card border border-base-200 bg-base-100 shadow-sm">
-        <div className="card-body gap-4 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="card-title text-lg">Account setup</h2>
-              <p className="text-sm text-base-content/60">Follow these steps to turn a fresh account into a useful GBF planning workspace.</p>
-            </div>
-            <span className="badge badge-primary badge-sm">
-              {onboardingCompleteCount}/{onboardingSteps.length} complete
-            </span>
-          </div>
-
-          {showOnboardingHint && (
-            <div className="alert alert-info" role="note">
-              <div>
-                <p className="font-semibold">Start by syncing the GBF Wiki registry. After that, you can mark owned characters, weapons, and summons.</p>
-              </div>
-            </div>
-          )}
-
-          <ol className="grid gap-3 md:grid-cols-2">
-            {onboardingSteps.map((step, index) => (
-              <li
-                key={step.label}
-                className={`rounded-box border p-4 transition-colors ${
-                  step.complete ? 'border-success/20 bg-success/10' : 'border-base-200 bg-base-200/20'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-content">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-base-content">{step.label}</h3>
-                        <span className={`badge badge-sm ${step.complete ? 'badge-success' : 'badge-outline'}`}>
-                          {step.complete ? 'Done' : 'Pending'}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-sm leading-5 text-base-content/70">{step.description}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Link to={step.href as any} className="btn btn-primary btn-sm min-h-9">
-                    {step.action}
-                  </Link>
-                  {step.secondaryHref && (
-                    <Link to={step.secondaryHref as any} className="btn btn-outline btn-sm min-h-9">
-                      {step.secondaryAction}
-                    </Link>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>}
-
-      {hasDataError ? null : isEmptyAccount ? (
-        <section className="card bg-base-100 border border-base-200 shadow-sm">
-          <div className="card-body p-8 gap-6 items-center text-center max-w-2xl mx-auto">
-            <div className="bg-primary/10 p-4 rounded-full">
-              <svg className="h-12 w-12 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-7.714 2.143L11 21l-2.286-6.857L1 12l7.714-2.143L11 3z" />
-              </svg>
-            </div>
-            <div className="space-y-2">
-              <h2 className="card-title text-3xl font-bold justify-center">Welcome to GBF Roster Manager</h2>
-              <p className="text-base-content/70 text-lg">
-                Your account is currently empty. Start by syncing GBF Wiki registry data, restore a previous backup, or intentionally create the Rank 120 Wind Omega starter account.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3 w-full justify-center pt-4">
-              <Link to="/sync-tool" className="btn btn-primary btn-lg px-8">Sync Catalog from Wiki</Link>
-              <Link to="/backup" className="btn btn-outline btn-lg px-8">Upload Backup JSON</Link>
-              <Link to="/setups" className="btn btn-outline btn-lg px-8">Browse Setup Guides</Link>
-            </div>
+          <div className="space-y-5">
+            <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Build health</p><h2 className="mt-2 text-xl font-semibold">Grid readiness</h2></div><Link to="/readiness" className="btn btn-ghost btn-sm">Details</Link></div><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-success/10 p-4"><p className="text-sm text-base-content/65">Complete</p><p className="mt-1 text-2xl font-semibold text-success">{counts.completeGrids}</p></div><div className="rounded-xl bg-warning/10 p-4"><p className="text-sm text-base-content/65">Needs review</p><p className="mt-1 text-2xl font-semibold text-warning">{counts.incompleteGrids}</p></div></div><div className="mt-5 space-y-2">{nextFixes.slice(0, 3).map((fix) => <div key={`${fix.element}-${fix.message}`} className="flex items-start gap-2 text-sm"><span className={`badge badge-sm ${fix.severity === 'Warning' ? 'badge-warning' : 'badge-error'}`}>{fix.element}</span><span className="text-base-content/70">{fix.message}</span></div>)}{!nextFixes.length && <p className="text-sm text-base-content/60">No setup blockers found.</p>}</div></section>
+            <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Routine</p><h2 className="mt-2 text-xl font-semibold">Task pulse</h2></div><Link to="/recurring-tasks" className="btn btn-ghost btn-sm">Open tasks</Link></div><div className="mt-5 grid grid-cols-3 gap-2 text-center">{taskSummary.map(({ label, value }) => <div key={label} className="rounded-xl bg-base-200 p-3"><p className="text-xs text-base-content/55">{label}</p><p className="mt-1 text-lg font-semibold">{value.complete}/{value.total}</p></div>)}</div></section>
           </div>
         </section>
-      ) : (
-        <>
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <div className="stats stats-vertical bg-base-100 border border-base-200 shadow-sm">
-              <div className="stat">
-                <div className="stat-title">Owned characters</div>
-                <div className="stat-value text-primary">{counts.characters}</div>
-                <div className="stat-desc">Roster coverage for exports</div>
-              </div>
-            </div>
-            <div className="stats stats-vertical bg-base-100 border border-base-200 shadow-sm">
-              <div className="stat">
-                <div className="stat-title">Owned weapons</div>
-                <div className="stat-value text-secondary">{counts.weapons}</div>
-                <div className="stat-desc">Including copy states</div>
-              </div>
-            </div>
-            <div className="stats stats-vertical bg-base-100 border border-base-200 shadow-sm">
-              <div className="stat">
-                <div className="stat-title">Owned summons</div>
-                <div className="stat-value text-accent">{counts.summons}</div>
-                <div className="stat-desc">Summon registry rows</div>
-              </div>
-            </div>
-            <div className="stats stats-vertical bg-base-100 border border-base-200 shadow-sm">
-              <div className="stat">
-                <div className="stat-title">Complete teams</div>
-                <div className="stat-value text-success">{counts.completeTeams}</div>
-                <div className="stat-desc">{counts.teams} total teams tracked</div>
-              </div>
-            </div>
-          </section>
 
-          <section className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-            <div className="card bg-base-100 border border-base-200 shadow-sm">
-              <div className="card-body gap-4 p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="card-title text-lg">Grid health</h2>
-                    <p className="text-sm text-base-content/60">Complete versus incomplete grids from the current registry.</p>
-                  </div>
-                  <span className="badge badge-outline shrink-0">{counts.grids} total</span>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-box border border-success/20 bg-success/10 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-success">Complete</p>
-                    <p className="mt-1 text-2xl font-bold text-base-content">{counts.completeGrids}</p>
-                  </div>
-                  <div className="rounded-box border border-warning/20 bg-warning/10 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-warning">Incomplete</p>
-                    <p className="mt-1 text-2xl font-bold text-base-content">{counts.incompleteGrids}</p>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold uppercase tracking-wide text-base-content/50">Recent / important</h3>
-                  <div className="space-y-2">
-                    {nextFixes.slice(0, 4).map((fix) => (
-                      <div key={`${fix.element}-${fix.message}`} className="flex items-start gap-3 rounded-lg border border-base-200 bg-base-200/20 px-3 py-2 text-sm">
-                        <span className={`badge badge-sm ${fix.severity === 'Warning' ? 'badge-warning' : 'badge-error'}`}>{fix.element}</span>
-                        <span className="min-w-0 flex-1 text-base-content/80">{fix.message}</span>
-                      </div>
-                    ))}
-                    {!nextFixes.length && (
-                      <div className="rounded-lg border border-dashed border-base-300 bg-base-200/20 px-4 py-5 text-sm text-base-content/70">
-                        <p className="font-semibold text-base-content">No setup blockers found.</p>
-                        <p className="mt-1">Generate a structured export when you want to review the account in an external AI tool.</p>
-                        <Link to="/export" className="btn btn-primary btn-sm mt-3 min-h-10">Open Export</Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="card bg-base-100 border border-base-200 shadow-sm">
-                <div className="card-body p-5">
-                  <h2 className="card-title text-lg">Task progress</h2>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-lg border border-base-200 bg-base-200/20 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-base-content/50">Daily</p>
-                      <p className="mt-1 text-xl font-bold">{counts.daily.complete}/{counts.daily.total}</p>
-                    </div>
-                    <div className="rounded-lg border border-base-200 bg-base-200/20 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-base-content/50">Weekly</p>
-                      <p className="mt-1 text-xl font-bold">{counts.weekly.complete}/{counts.weekly.total}</p>
-                    </div>
-                    <div className="rounded-lg border border-base-200 bg-base-200/20 p-4">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-base-content/50">Monthly</p>
-                      <p className="mt-1 text-xl font-bold">{counts.monthly.complete}/{counts.monthly.total}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="card bg-base-100 border border-base-200 shadow-sm">
-                <div className="card-body p-5">
-                  <h2 className="card-title text-lg">Quick actions</h2>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {quickActions.map((action) => (
-                      <Link
-                        key={action.href}
-                        to={action.href as any}
-                        className="rounded-box border border-base-200 bg-base-200/20 p-4 transition-colors hover:border-primary hover:bg-base-200/50"
-                      >
-                        <p className="font-semibold text-base-content">{action.label}</p>
-                        <p className="mt-1 text-sm leading-5 text-base-content/65">{action.description}</p>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </>
-      )}
+        <section className="app-surface p-5 sm:p-7"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="app-eyebrow">Shortcuts</p><h2 className="mt-2 text-2xl font-semibold">Move the account forward</h2></div><p className="text-sm text-base-content/55">Keep the next action close.</p></div><div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{quickActions.slice(0, 6).map((action) => <Link key={action.href} to={action.href as any} className="group rounded-xl border border-base-content/10 bg-base-100/35 p-4 hover:border-primary/40 hover:bg-primary/5"><p className="font-semibold">{action.label}</p><p className="mt-1 text-sm leading-6 text-base-content/60">{action.description}</p><span className="mt-4 block text-sm font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100">Open →</span></Link>)}</div></section>
+      </>}
     </div>
   );
 }

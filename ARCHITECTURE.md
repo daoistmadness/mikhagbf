@@ -155,7 +155,7 @@ Database backup export/import is also per-user. Backup payloads use `backup_type
 
 In v0.2.0, the application underwent a complete visual modernization. All hardcoded Slate/Blue Tailwind classes were replaced with DaisyUI theme-aware tokens.
 
-- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions). The active CSS defines custom `skyfall` and `dark` DaisyUI themes; the root toggle still contains legacy `fantasy`/`night` names that must be reconciled deliberately.
+- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions). The active CSS and root toggle now share the custom `skyfall` and `dark` DaisyUI theme names; cool blue carries normal actions while gold is reserved for emphasis and GBF flavor.
 - **Component Consistency**: Tables, Buttons, Badges, and Form inputs follow DaisyUI semantic patterns across all pages (Characters, Summons, Weapons, Teams, Grids).
 - **Protected Logic**: Styling changes were strictly decoupled from inventory mutation logic (Awakening, Copy management) and infinite-scroll sentinels.
 

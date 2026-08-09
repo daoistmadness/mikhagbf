@@ -1,6 +1,6 @@
 # Release Checklist
 
-Use this runbook for releases to `main` and production. It consolidates local verification, Cloudflare Pages deployment checks, production D1 migration gates, health checks, and smoke testing.
+Use this runbook for releases to `main` and production. It consolidates local verification, Alchemy plan/deploy checks, production D1 migration gates, health checks, and smoke testing.
 
 Production URL:
 
@@ -188,7 +188,7 @@ Only after backup, migration, and verification all succeed may the release conti
 
 ## 5. Merge, Push, And Deploy
 
-For normal Git-connected Cloudflare Pages releases:
+For normal Git releases:
 
 ```bash
 git checkout main
@@ -203,14 +203,27 @@ For direct commits already on `main`:
 git push origin main
 ```
 
-If manual Wrangler Pages deployment is required, identify the current build output and project name before deploying. Production deploys have historically used Wrangler Pages; do not guess deployment commands during a release.
+Production infrastructure is managed by Alchemy. Run and review the plan first:
+
+```bash
+bun alchemy plan --stage production --env-file .env
+```
+
+Only after explicit human authorization may the approved deployment command run:
+
+```bash
+bun alchemy deploy --stage production --env-file .env
+```
+
+Never substitute a Wrangler Pages deploy, never change DNS in this runbook, and
+never apply a plan containing unexplained creates, replacements, or deletes.
 
 Checklist:
 
 - [ ] Confirm `main` contains the intended release commit.
 - [ ] Push only after required local checks and, for schema releases, the production D1 gate succeeds.
-- [ ] Wait for Cloudflare Pages deployment success.
-- [ ] Record deployment identifier, URL, or Pages build result if available.
+- [ ] Wait for Alchemy/Cloudflare Worker deployment success.
+- [ ] Record the deployment identifier, Worker URL, and commit if available.
 - [ ] Stop if deployment fails.
 
 ## 6. Production Health Checks
@@ -291,7 +304,7 @@ Stop immediately and do not continue the release when any of these occur:
 - [ ] Production migration fails.
 - [ ] Production column/table/index verification fails.
 - [ ] Production row-count verification shows unexpected changes.
-- [ ] Cloudflare Pages deployment fails.
+- [ ] Alchemy/Cloudflare Worker deployment fails.
 - [ ] `/api/health` is unhealthy or unavailable.
 - [ ] Anonymous public checks fail on release-critical routes.
 - [ ] Authenticated smoke checks fail on release-critical flows.
@@ -310,9 +323,9 @@ Code rollback:
 - Prefer a normal `git revert <commit>` and redeploy.
 - Do not use destructive git commands on a dirty worktree.
 
-Cloudflare Pages rollback:
+Cloudflare Worker rollback:
 
-- Redeploy the last known-good commit or use Cloudflare Pages rollback controls if available.
+- Review a plan for the last known-good commit and redeploy only with explicit authorization.
 - Verify `/api/health` and relevant smoke checks after rollback.
 
 D1/schema rollback:
