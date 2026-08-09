@@ -1,4 +1,7 @@
 node_modules/
+.env
+.dev.vars
+dist/
 .svelte-kit/
 .wrangler/
 wrangler-state/
@@ -6,6 +9,7 @@ playwright-report/
 test-results/
 test-failure.png
 .sisyphus/
+.alchemy/
 scratch/
 .tmp/
 backups/

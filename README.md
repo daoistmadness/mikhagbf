@@ -1,10 +1,10 @@
 # [README.md]
 # [Main project entry point and quick start guide]
-# [Tech Stack: SvelteKit / Bun / Cloudflare D1]
+# [Tech Stack: TanStack Start / Bun / Cloudflare D1]
 
 # Mikhagbf Roster Manager
 
-A high-performance SvelteKit application for managing Granblue Fantasy rosters, optimized for same-origin GBF Wiki sync, account planning, database backups, and AI-ready roster export.
+A high-performance TanStack Start application for managing Granblue Fantasy rosters, optimized for browser-first GBF Wiki sync, account planning, database backups, and AI-ready roster export.
 
 ## Quick Start
 
@@ -30,7 +30,7 @@ For a new roster account, the recommended path is:
 
 1. Create an account with Token + PIN login. No email, username, or PII is required.
 2. Save the generated 20-digit recovery token safely. It is shown once and cannot be recovered if lost.
-3. Open `/sync-tool` and import the character, weapon, and summon registry data from GBF Wiki.
+3. Open `/sync-tool` and preview/import the character, weapon, and summon registry data from GBF Wiki. The browser tries the wiki directly and uses the bounded admin proxy only as a fallback.
 4. Mark owned characters and add weapon/summon copies. Registry re-syncs preserve user-managed ownership, copy state, and notes.
 5. Use `/setup` only when intentionally clearing account data or creating the Rank 120 Wind Omega starter account.
 6. Use `/export` when you want structured roster JSON for external AI analysis.
@@ -38,7 +38,7 @@ For a new roster account, the recommended path is:
 
 ## Tech Stack
 
-- **Framework**: [SvelteKit](https://kit.svelte.dev/) (Svelte 5)
+- **Framework**: [TanStack Start](https://tanstack.com/start) with React 19
 - **Runtime/Package Manager**: [Bun](https://bun.sh/)
 - **Database**: [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite)
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
@@ -49,15 +49,41 @@ For a new roster account, the recommended path is:
 
 ## Current Verified Baseline
 
-- **Modernized UI**: 100% of pages and components migrated to DaisyUI theme-aware tokens.
-- **Theme Support**: Full support for `fantasy` (light) and `night` (dark) modes.
+- **UI**: Core roster, grid, team, task, setup, export, backup, and source-faithful landing surfaces are ported to DaisyUI 5 components.
+- **Theme Support**: The current toggle selects DaisyUI's stock `fantasy` and `night` themes; a project-specific token palette remains a follow-up visual pass.
 - Characters, weapons, and summons are imported through `/sync-tool` from GBF Wiki registry data.
 - Default export filters unowned weapons and summons
 - `?include_unowned=true` includes the full weapon/summon registry
 - Registry imports use SQL-level upsert
-- User/copy data is preserved during re-sync
+
+### Current verification note (2026-08-09)
+
+The promoted TanStack root is not yet equivalent to the full preserved SvelteKit
+test inventory. The current commands report 34 passing and 1 failing unit test
+(`165 expect()` calls across 35 tests and 5 active files), while the current
+Playwright file reports 12 passing tests. The preserved source inventory still
+contains additional unit and Playwright files; see `MIGRATION_LOG.md` for the
+reconciled audit and the known recurring-period fixture failure.
+
+## Optional Admin CLI Fallback (`sync:wiki`)
+
+The supported path is the browser sync tool. If the wiki challenges the browser path, the CLI is an optional local fallback and still requires an authorized admin token; it is not a background or production scraper:
+
+```bash
+cd /home/mikhailryu/projects/mikhagbf
+
+# Run scraper for characters (default URL: http://localhost:3000)
+bun run sync:wiki -- --type=characters --token=<ADMIN_TOKEN>
+
+# Run scraper for weapons or summons
+bun run sync:wiki -- --type=weapons --token=<ADMIN_TOKEN>
+bun run sync:wiki -- --type=summons --token=<ADMIN_TOKEN>
+```
+
+This script queries the GBF Wiki Cargo API from your local connection, formats the response into the canonical import schema, and posts the payload into `/api/sync/import/[type]`. It does not bypass the wiki challenge or change the browser/proxy safety boundary.
 
 ## Local Development
+
 
 Ensure you have [Bun](https://bun.sh/) 1.3.14 and Node.js 20.19+ or 22.12+ (required for Vite 8.0.16/Wrangler tooling) installed in your WSL environment.
 

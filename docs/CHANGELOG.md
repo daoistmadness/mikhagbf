@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Registry Image Synchronization & Admin Gating**:
+  - Gated the `/sync-tool` page and all registry import API endpoints (`/api/sync/import/*`) strictly to the configured `ADMIN_USER_ID` environment variable (Cloudflare platform context). Unauthorized authenticated requests receive `403 Forbidden`.
+  - Added new nullable database columns `image_file`, `image_url`, and `image_synced_at` to characters, weapons, and summons registry tables.
+  - Implemented client-side caching pipeline that checks and skips `imageinfo` lookups for cached registry images within a 180-day freshness window.
+  - Optimized network queries by batching up to 50 MediaWiki `imageinfo` requests, restricting concurrency to 3 concurrent requests, implementing exponential backoff retries, and employing a per-entity-type circuit breaker that aborts fetches after 5 consecutive failures.
+  - Ensured skipped cached records omit image fields in import payloads, which the backend importer preserves using SQL `coalesce` overrides.
+  - Added defensive tests in `tests/sync-import.test.ts` and `tests/wiki-import.test.ts` to assert admin vs non-admin 403 authorization gates.
+
+- **All-Element Full Auto Prompt Mode**: Added an `/export` prompt-builder coverage option for Build Full Auto Team so users can generate one combined Fire, Water, Earth, Wind, Light, and Dark recommendation prompt from a suitable full-account payload without changing the roster export API contract.
 - **Roster Export Selector Expansion**: Added `include`, `scope`, `element`, `characters`, `format`, and `recurring_tasks` query parameters to both `/api/export/roster` and `/share/[slug]/json`, including compact grid references, scoped public exports, and root-key trimming while preserving `meta` and `summary`.
 - **Phase 3B-2 Roster QoL Fields**: Released on 2026-06-06 at commit `9b5b7a0` with Cloudflare Pages production deployment `ed8b1d55-a763-4e99-8331-6a3decb95db9`. Production D1 was backed up to `backups/d1/pre-phase3b2-backup-20260606-0935.sql`, then migrated with `migrations/0006_watery_morlun.sql`. Roster export schema is `2.2.0`; backup schema is `9`. Authenticated manual smoke testing remains pending.
 - **SEO Optimizer**: Added global SEO defaults in `+layout.svelte` (`og:image`, `twitter:card`, canonical, route-aware robots defaults), a 1200x630 static `og-image.png` placeholder, dynamic share-page SEO generated from controlled roster summary fields, `WebApplication` JSON-LD on `/welcome`, `ProfilePage` JSON-LD on `/share/[slug]`, dynamic robots/sitemap route coverage, `docs/SEO.md` maintenance rules, and preserved the existing `/share/[slug]/json` raw export contract.

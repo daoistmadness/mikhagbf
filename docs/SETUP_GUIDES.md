@@ -24,25 +24,20 @@ The setup guide library is not:
 
 ## Where Setup Guides Live
 
-Setup guide content lives in:
+Setup guide content is stored in the database (`setup_guides` table) and seeded initially from:
 
 ```text
-src/lib/content/setup-guides.ts
+app/lib/content/setup-guides.ts
 ```
 
-The implementation is a typed TypeScript registry. Do not add markdown,
-mdsvex, frontmatter, or database-backed CMS behavior for setup guides unless a
-future spec explicitly approves that direction.
+> **Architecture Decision Note**: The original design used a read-only TypeScript registry file. In Pre-Cutover Fix Round 2, this decision was revisited to support in-app guide creation, editing, publishing, and deletion without requiring code commits or redeploys. Database-backed CRUD via `/setups/manage` and `/api/setups` is now the standard storage model.
 
-## How to Add a New Guide
+## How to Add or Edit Guides
 
-1. Open `src/lib/content/setup-guides.ts`.
-2. Copy an existing guide object from `setupGuides`.
-3. Choose a stable, unique slug such as `fire-revans-manual-burst`.
-4. Fill the required metadata fields.
-5. Write readable guide sections in `sections`.
-6. Optionally add a public `setup` payload with structured team, grid, summon,
-   and note data.
+1. **Admin UI Manager (Recommended)**: Log in as Admin (`ADMIN_USER_ID`) and navigate to `/setups/manage`. Use the interactive CRUD form to create, edit, unpublish, or delete guides.
+2. **API Endpoint**: Perform authenticated `POST`, `PUT`, or `DELETE` requests to `/api/setups`.
+3. **Database Seed**: Add new static default entries to `app/lib/content/setup-guides.ts` for fresh environment initialization.
+
 7. Keep the guide as `published: false` until it is ready for public indexing.
 8. Run the verification commands before merge.
 

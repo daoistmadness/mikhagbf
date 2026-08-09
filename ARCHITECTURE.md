@@ -1,6 +1,6 @@
 # [ARCHITECTURE.md]
 # [Technical design and architectural decisions]
-# [Tech Stack: SvelteKit / Bun / Cloudflare D1]
+# [Tech Stack: TanStack Start / React 19 / Bun / Cloudflare D1]
 
 # Technical Architecture
 
@@ -49,18 +49,33 @@ This document outlines the architectural design, technical stack, and key engine
 
 ## 3. Key Architectural Decisions
 
-### 3.1 Same-Origin Wiki Synchronization
-To bypass browser CORS failures against the GBF Wiki and keep the fetch path production-safe, the Sync Tool sends wiki requests through a same-origin proxy route (`/api/wiki`) before importing the collected rows locally.
+### 3.1 Browser-First Wiki Synchronization and Gating
+The Sync Tool fetches GBF Wiki Cargo data in the administrator's browser first, then falls back to a same-origin compatibility proxy (`/api/wiki`) when direct browser CORS or a wiki challenge blocks the request. The proxy always targets the fixed GBF Wiki API origin, uses an allowlist for the supported queries, and is not a server-side or scheduled scraper.
 
-The browser posts raw Cargo rows to:
+The browser posts raw Cargo rows to the following REST endpoints:
 
 - `POST /api/sync/import/characters`
 - `POST /api/sync/import/weapons`
 - `POST /api/sync/import/summons`
 
+These endpoints, along with the `/sync-tool` page route and `/api/wiki` proxy, are protected by a single-admin gate. Access is granted only if the authenticated user's ID matches the `ADMIN_USER_ID` environment variable retrieved from the Cloudflare platform context (`platform.env`). If this variable is unconfigured, all sync requests are rejected with a `403 Forbidden` response.
+
+The Cargo transport is bounded: it limits page size and offset, retries only transient HTTP failures with a timeout and capped backoff, reads the response as text before parsing JSON, and reports short diagnostics for HTML challenges or malformed responses. Import remains explicit after a local preview, and missing Cargo rows are never deleted automatically.
+
+#### 3.1.1 Image Caching and Bounded MediaWiki Resolution
+To optimize synchronizations and prevent unnecessary MediaWiki API lookup requests:
+- **Client Caching**: The browser client fetches existing database records to check if their image details are fresh (stored image filename matches Cargo candidate, valid image URL exists, and `image_synced_at` is under 180 days old). For fresh entries, lookups are skipped and the client omits image fields from the import payload.
+- **Server Upsert Preservation**: When the server imports registry rows, it uses SQL `coalesce` to preserve the existing cached image properties of omitted fields.
+- **MediaWiki lookup pipeline**: For uncached or expired rows, the browser client resolves image URL metadata directly using a rate-limited and circuit-broken MediaWiki pipeline:
+  - **Batching**: Filename requests are batched in groups of up to 50 items.
+  - **Concurrency**: Parallel lookups are throttled to a maximum concurrency of 3.
+  - **Exponential Backoff**: Transient network and HTTP 429 errors are retried up to 3 times.
+  - **Circuit Breaker**: Halts remaining fetches for the registry type after 5 consecutive batch failures to prevent API abuse.
+  - **URL Verification**: Validates redirect URLs to ensure they strictly begin with `https://gbf.wiki/Special:Redirect/file/` with a valid hostname and no credentials.
+
 ### 3.2 Shared Import Utilities
 
-All registry import endpoints use shared server helpers for chunking, timing, success payloads, failure payloads, and sample-name extraction. The helpers live under `src/lib/server/sync/import-utils.ts`.
+All registry import endpoints use shared server helpers for chunking, timing, success payloads, failure payloads, and sample-name extraction. The helpers live under `app/lib/services/sync.ts`.
 
 ### 3.3 Batch Insertion & D1 Constraints
 
@@ -187,9 +202,18 @@ AI system prompt assembly is handled by `src/lib/prompt-builder.ts`, a pure Type
 
 Compact, Fast names only, and Characters only modes are prompt UX conveniences. They do **not** change the `/api/export/roster` response shape. Full detail mode preserves existing export behavior.
 
+**Full Auto coverage is prompt-level state.**
+The Export page distinguishes export scope from Full Auto team coverage. `scope=full`, `scope=element`, and related query parameters still control the `/api/export/roster` payload. The client-side prompt builder controls whether `build-fa-team` asks for one element or one combined all-element recommendation. All-element Full Auto generation uses at most one replacement full-account export request when the currently loaded JSON is too narrow, then displays and downloads prompts from that same loaded payload.
+
 **No private prompt persistence.** Generated prompts may contain private roster and account state. They are assembled client-side for user-initiated actions (copy/download) and are never stored, cached, or logged server-side.
 
 Feature development follows a spec-driven workflow: new features are specced under `specs/` and confirmed before implementation. `specs/README.md` documents the workflow. Agent sub-skills are in `skills/`.
+
+### 3.13 TanStack Start migration boundary
+
+The isolated `spike-tanstack-alchemy/` target uses TanStack Start server route handlers backed by the same Drizzle schema and D1 binding. Its P0 services preserve the SvelteKit contracts for registration seeding, D1 health checks, login/public-share rate limiting, schema-v9 backup operations, and export schema 2.2.0. Authentication is resolved from the request session cookie before user-owned queries; public export resolves only an enabled `publicSlug`. Wrangler local preview runs the built Worker entry with `dist/client` assets and the repository migrations directory. Export aggregation reads registry rows and user-owned copy rows separately before combining them, avoiding D1 duplicate-column join collisions while preserving the external JSON shape.
+
+The P1 inventory/grid surfaces follow the same boundary: canonical weapon and summon registry rows are separate from user-owned copies, and grid slots are always reached through a user-scoped parent grid. Grid writes validate copy ownership and matching stars/transcendence; Highlander evaluation reuses the pure evaluator and considers only basic/extra slots, while grid deletion explicitly enforces the team-link restriction.
 
 ## 4. Current Verified Baseline
 

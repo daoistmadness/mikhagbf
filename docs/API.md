@@ -1,6 +1,6 @@
 # [API.md]
 # [API endpoint documentation and data standards]
-# [Tech Stack: SvelteKit / Bun / Cloudflare D1]
+# [Tech Stack: TanStack Start / React 19 / Bun / Cloudflare D1]
 
 # API Reference
 
@@ -44,12 +44,27 @@ Validation failures may include an optional `issues` array with structured valid
 - `POST /api/auth/login` — Accepts `{ "token": "20 digits", "pin": "4 to 8 digits" }`. Wrong token and wrong PIN both return `401 UNAUTHORIZED` with the same message.
 - `POST /api/auth/logout` — Deletes the current session row when present and clears the `auth_session` cookie.
 
+Login is protected by a D1-backed IP counter: 10 attempts are allowed per 15-minute window, and a successful login resets the counter.
+
+### Backup
+
+- `GET /api/backup/export` — Authenticated schema-v9 JSON backup download with per-user scope.
+- `POST /api/backup/import` — Destructive schema-v9 restore. Requires `confirmation: "RESTORE FULL DATABASE BACKUP"`, `allow_destructive_restore: true`, and matching `meta.user_id`.
+- `GET /api/backup/status` — Authenticated per-user row counts and schema version.
+- `POST /api/backup/reset` — Authenticated clear/seed utility with action-specific confirmation.
+
+Backup import is an intentional exception to the standard `apiOk` envelope and returns `{ success, error }` or the successful restore summary, matching the SvelteKit contract.
+
 Session cookies are `HttpOnly`, `Secure`, `SameSite=Strict`, and scoped to `/`. Sessions expire after 30 days and are refreshed after a day of use.
 
 ### Characters, Weapons, & Summons
 
 - `GET /api/[type]` - List all items.
 - `POST /api/[type]` - Create registry item (validated via Valibot).
+
+TanStack Start currently exposes the character parity surface at `GET /api/characters`, `POST /api/characters`, `PUT /api/characters`, and `PATCH /api/characters`. Character reads and ownership/progression writes are scoped to the authenticated session user; `PATCH` accepts `{ "updates": [{ "id": number, ...ownershipFields }] }` for bulk updates. Registry deletion remains forbidden for regular users.
+
+The TanStack inventory surfaces expose `GET|POST|PUT|DELETE /api/weapons` and `GET|POST|PUT|DELETE /api/summons` for registry metadata, plus user-scoped copy operations at `/api/weapons/:id/copies` and `/api/summons/:id/copies`. Copy upserts are keyed by authenticated user, registry id, and `stars`; `transcendence_level` is stored independently, and quantity `0` removes that copy state.
 - `PUT /api/[type]` - Update metadata/notes (validated via Valibot).
 - `DELETE /api/[type]` - Remove item.
 
@@ -58,14 +73,16 @@ Session cookies are `HttpOnly`, `Secure`, `SameSite=Strict`, and scoped to `/`. 
 - `POST /api/[weapons|summons]/[id]/copies` - Upsert a copy (`stars`, `quantity`, optional `transcendence_level`; weapons also accept awakening fields).
 
 ### Grids & Teams
-- `GET /api/grids?element=[element]` - List grids for an element (includes `highlanderEnabled` and `highlanderReason`).
-- `GET /api/grids/[element]?grid_id=[id]` - Get details of a specific grid (includes `highlanderEnabled` and `highlanderReason`).
+- `GET /api/grids?element=[element]` - List authenticated-user grids for an element (includes Highlander readiness and linked-team counts).
+- `GET /api/grids/[element]?grid_id=[id]` - Get a scoped grid and grouped mainhand/basic/extra and main/friend/sub/sub-aura slots.
 - `POST /api/grids` - Create a new grid (accepts optional `highlanderEnabled` and `highlanderReason`).
-- `POST /api/grids/[element]` - Upsert or clear a grid weapon/summon slot. Slot payloads accept `stars` and optional `transcendence_level`. Weapon slots also accept optional `weaponCopyId`, `keySkill2`, and `keySkill3`; summon slots accept optional `summonCopyId`.
-- `PUT /api/grids/[element]` - Update grid metadata (accepts `highlanderEnabled` and `highlanderReason`).
-- `DELETE /api/grids/[element]` - Delete a grid.
-- `GET /api/teams` - List teams.
-- `POST /api/teams` - Save/Update team (binds characters to grid). Character slot payloads accept optional `slotRole` values: `Standard`, `Sacrifice`, or `Swap Target`.
+- `POST /api/grids/[element]` - Upsert or clear a scoped grid weapon/summon slot. Slot payloads accept `stars` and `transcendenceLevel`/`transcendence_level`. Weapon slots also accept optional user-owned `weaponCopyId`, `keySkill2`, and `keySkill3`; summon slots accept optional user-owned `summonCopyId`.
+- `PUT|PATCH /api/grids/[element]` - Update scoped grid metadata (accepts `highlanderEnabled` and `highlanderReason`).
+- `DELETE /api/grids/[element]` - Delete a grid only after linked teams are removed; returns `GRID_LINKED` on conflict.
+- `GET /api/teams` - List authenticated-user teams with scoped grid and character slot details.
+- `POST /api/teams` - Create a team; the linked grid must belong to the user and match the team element.
+- `PUT|PATCH /api/teams` - Update team metadata and replace character slots. Character slot payloads accept `isEssential` and `slotRole` values: `Standard`, `Sacrifice`, or `Swap Target`; slots 0–4 and character uniqueness are enforced.
+- `DELETE /api/teams` - Delete one authenticated-user team; linked grids remain protected by the grid deletion `GRID_LINKED` check.
 
 ### Account Profile
 
@@ -84,7 +101,11 @@ Fields: `rank` (integer or null, min 1), `default_mc_class` (string or null, max
 ### Unite & Fight
 
 - `GET /api/unite-and-fight` — Returns the current stored Unite & Fight tier. Always returns `200`. If no row exists, returns `{ "tier": null, "updated_at": null }`.
-- `PUT /api/unite-and-fight` — Upserts the Unite & Fight tier. Returns the full updated shape on success.
+- `PUT|PATCH /api/unite-and-fight` — Upserts the authenticated user’s Unite & Fight tier. Returns the full updated shape on success.
+
+### Readiness
+
+- `GET /api/readiness` — Returns authenticated-user element readiness, AI export checks, grid/team diagnostics, and recurring-task summary. Canonical registry metadata is shared, while copy, grid, team, and task state is user-scoped.
 
 Fields: `tier` (string or null). Valid tier values are `'Tier 1'`, `'Tier 2'`, `'Tier 3'`, `'Tier 4'`, or `'Nightmare'`. Passing `null` clears the tier. `updated_at` is server-managed (Unix ms) and is never accepted from the client.
 
@@ -109,9 +130,14 @@ Singleton enforcement: rows are seeded at migration time keyed by name. Updates 
 ## 2. Services
 
 ### Sync
-- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync.
-- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync.
-- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync.
+- `GET /api/wiki` — Admin-only same-origin compatibility proxy for the browser sync tool. It accepts only the configured Cargo queries and bounded MediaWiki `imageinfo`/`parse` requests, always targets `https://gbf.wiki/api.php`, and forces JSON output. Unknown actions, tables, fields, parameters, oversized pages, and unbounded title lists are rejected with `400 VALIDATION_ERROR`. Upstream status and a sanitized response body are preserved for diagnostics; responses are not cached.
+- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
+- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
+- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
+
+These endpoints require admin privileges. The sync page first tries the public wiki endpoint from the browser and falls back to `/api/wiki` when browser CORS or the wiki challenge blocks the direct request. The proxy is a bounded compatibility path, not a challenge bypass. If the caller's session user ID does not match the platform's `ADMIN_USER_ID` environment variable, the proxy and import endpoints return `403 Forbidden` (error code `FORBIDDEN`).
+
+The request payloads for these POST endpoints accept optional image metadata fields on each row: `image_file` (string filename), `image_url` (string resolved redirect URL), and `image_synced_at` (integer Unix millisecond timestamp). If these fields are omitted from a row, the server preserves any existing stored image values in the database.
 
 These endpoints use SQL-level Drizzle upserts keyed by canonical registry name. Registry metadata is updated, but user/copy data is preserved:
 
@@ -169,6 +195,14 @@ The following endpoints are retired tombstones and return `410 Gone` with `{ suc
 - `GET|PUT /api/routine`
 
 `POST /api/backup/import` returns the backup restore contract shape `{ success, error }` and is also an intentional exception.
+
+### Setup Guides (`/api/setups`)
+
+- **GET `/api/setups`**: Public or Admin listing of setup guides. Unauthenticated callers receive published guides only. Authenticated Admin (`ADMIN_USER_ID`) receives all guides (published and draft). Optional query parameter `?slug=...` returns a single guide.
+- **POST `/api/setups`**: Admin endpoint (`ADMIN_USER_ID` required). Creates a new database-backed setup guide. Body expects `{ slug, title, summary, element, contentType, difficulty, teamType, tags, published, sections, setup }`. Returns HTTP 201.
+- **PUT `/api/setups`**: Admin endpoint (`ADMIN_USER_ID` required). Updates an existing database-backed setup guide by `id` or `slug`. Returns HTTP 200.
+- **DELETE `/api/setups?id=...`**: Admin endpoint (`ADMIN_USER_ID` required). Deletes a database-backed setup guide by `id`. Returns HTTP 200.
+
 
 ### Export (`/api/export/roster`)
 
@@ -287,6 +321,8 @@ Imports also accept schema `8` and `7` backups for compatibility. Schema `8` bac
 
 Restore is destructive: `/api/backup/import` performs a full database overwrite after validating the backup type, schema version, table set, row columns, scalar JSON values, user scope metadata, exact confirmation phrase, and destructive restore opt-in. It is not a merge/import tool.
 
+The `/backup` page performs convenience-only client preview validation when a JSON file is selected. It shows filename, file size, backup type, schema version, generated date, total rows, and per-table counts, but server validation remains authoritative. Export, restore, clear, and seed actions expose visible in-progress, success, and error results; failed responses display safe user-facing messages and error codes when provided.
+
 ### `POST /api/backup/reset`
 - **Request:** `{"action": "clear" | "seed", "confirmation": "DELETE ALL ACCOUNT COPY STATE" | "SEED DUMMY TEST DATA"}`
 - **Response:** `200 OK`
@@ -309,11 +345,11 @@ Setup utilities offer irreversible and destructive operations scoped per-user. T
 `clear` deletes copy-state/user setup tables (`weapon_copies`, `summon_copies`, grids, teams, recurring task status/customization rows) and resets profile/progression flags while preserving canonical character, weapon, summon, and recurring task template registries. `seed` performs the same clear first, then inserts the deterministic Wind Omega test fixture for local simulator QA.
 
 ### Recurring Tasks
-- `GET /api/recurring-tasks`
-- `POST /api/recurring-tasks/[template_id]/complete`
-- `POST /api/recurring-tasks/[template_id]/uncomplete`
-- `POST /api/recurring-tasks/[template_id]/skip`
-- `PUT /api/recurring-tasks/[template_id]/customize`
+- `GET /api/recurring-tasks` — Lists seeded task templates with authenticated-user status/customization, period keys, and effective priorities.
+- `POST /api/recurring-tasks/[template_id]/complete` — Marks the current or supplied `period_key` complete.
+- `POST /api/recurring-tasks/[template_id]/uncomplete` — Clears completion for the current or supplied period.
+- `POST /api/recurring-tasks/[template_id]/skip` — Skips a period with an optional `skip_reason`.
+- `PUT /api/recurring-tasks/[template_id]/customize` — Upserts user-scoped `is_enabled`, `custom_priority`, and `custom_notes`.
 
 Default recurring templates include 2026-era daily high-rank chores for Magna II Pro skips, Revans progression hosts, and Replicard Sandbox AAP/luster farming.
 

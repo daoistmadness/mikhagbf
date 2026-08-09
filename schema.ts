@@ -125,6 +125,9 @@ export const characters = sqliteTable('characters', {
   element: text('element', { enum: elements }).notNull(),
   version: text('version', { enum: characterVersions }).notNull(),
   wikiDetails: text('wiki_details', { mode: 'json' }).$type<Record<string, unknown> | null>(),
+  imageFile: text('image_file'),
+  imageUrl: text('image_url'),
+  imageSyncedAt: integer('image_synced_at'),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
@@ -157,6 +160,9 @@ export const weapons = sqliteTable('weapons', {
   type: text('type', { enum: weaponTypes }).notNull(),
   series: text('series', { enum: weaponSeries }).notNull(),
   isHighlanderEligible: integer('is_highlander_eligible', { mode: 'boolean' }).notNull().default(true),
+  imageFile: text('image_file'),
+  imageUrl: text('image_url'),
+  imageSyncedAt: integer('image_synced_at'),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
@@ -194,6 +200,9 @@ export const summons = sqliteTable('summons', {
   name: text('name').notNull(),
   element: text('element', { enum: elements }).notNull(),
   series: text('series', { enum: summonSeries }).notNull(),
+  imageFile: text('image_file'),
+  imageUrl: text('image_url'),
+  imageSyncedAt: integer('image_synced_at'),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
@@ -437,3 +446,24 @@ export const rateLimitCounters = sqliteTable('rate_limit_counters', {
   attempts: integer('attempts').notNull().default(0),
   windowStart: integer('window_start').notNull()
 });
+
+export const setupGuides = sqliteTable('setup_guides', {
+  id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
+  slug: text('slug').notNull(),
+  title: text('title').notNull(),
+  summary: text('summary').notNull(),
+  element: text('element', { enum: elements }).notNull(),
+  contentType: text('content_type').notNull(),
+  difficulty: text('difficulty').notNull(),
+  teamType: text('team_type').notNull(),
+  tags: text('tags').notNull().default('[]'),
+  published: integer('published', { mode: 'boolean' }).notNull().default(false),
+  publishedAt: text('published_at'),
+  sections: text('sections').notNull().default('[]'),
+  setupPayload: text('setup_payload'),
+  relatedGbfSlugs: text('related_gbf_slugs').notNull().default('[]'),
+  createdAt: integer('created_at').notNull().default(nowMs),
+  updatedAt: integer('updated_at').notNull().default(nowMs)
+}, (table) => ({
+  slugUnique: uniqueIndex('setup_guides_slug_unique').on(table.slug)
+}));

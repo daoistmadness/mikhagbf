@@ -1,41 +1,53 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
-import { GET } from '../src/routes/api/wiki/+server';
+import { describe, expect, test } from 'bun:test';
+import { forwardWikiProxy, isWikiAdmin, validateWikiProxyQuery } from '../app/lib/wiki-proxy';
+import { WIKI_CARGO_CONFIG } from '../app/lib/wiki-sync';
 
-const originalFetch = globalThis.fetch;
+function query(params: Record<string, string>) {
+  const url = new URL('https://app.test/api/wiki');
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return validateWikiProxyQuery(url);
+}
 
-afterEach(() => {
-	globalThis.fetch = originalFetch;
-});
+describe('wiki proxy query policy', () => {
+  test('admin gate requires a configured matching user id', () => {
+    expect(isWikiAdmin(undefined, 'admin')).toBe(false);
+    expect(isWikiAdmin('', 'admin')).toBe(false);
+    expect(isWikiAdmin('admin', 'other')).toBe(false);
+    expect(isWikiAdmin('admin', 'admin')).toBe(true);
+  });
 
-describe('wiki proxy route', () => {
-	test('forwards wiki cargo requests to gbf.wiki and preserves the response body', async () => {
-		const upstream = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
-			expect(String(input)).toBe(
-				'https://gbf.wiki/api.php?action=cargoquery&format=json&foo=bar'
-			);
+  test('preserves bounded upstream status/body diagnostics without caching', async () => {
+    const response = await forwardWikiProxy(
+      new URL('https://gbf.wiki/api.php?action=cargoquery'),
+      async (input, init) => {
+        expect(String(input)).toBe('https://gbf.wiki/api.php?action=cargoquery');
+        expect(new Headers(init?.headers).get('Api-User-Agent')).toContain('mikhagbf-sync-tool');
+        return new Response('{"error":"challenge"}', { status: 403, headers: { 'content-type': 'application/json', 'MediaWiki-API-Error': 'blocked' } });
+      }
+    );
+    expect(response.status).toBe(403);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(response.headers.get('MediaWiki-API-Error')).toBe('blocked');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).toBe('{"error":"challenge"}');
+  });
 
-			const headers = new Headers(init?.headers);
-			expect(headers.get('Api-User-Agent')).toContain('mikhagbf-sync-tool');
-			expect(headers.get('Accept')).toBe('application/json, text/plain, */*');
+  test('allows only the configured Cargo query shape and normalizes output', () => {
+    const result = query({ action: 'cargoquery', tables: WIKI_CARGO_CONFIG.characters.tables, fields: WIKI_CARGO_CONFIG.characters.fields, where: WIKI_CARGO_CONFIG.characters.where, limit: '100', offset: '0' });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.upstream.toString()).toContain('format=json');
+  });
 
-			return new Response(JSON.stringify({ cargoquery: [{ title: { name: 'Anila' } }] }), {
-				status: 200,
-				headers: { 'content-type': 'application/json' }
-			});
-		});
+  test('rejects unsupported Cargo fields and query parameters', () => {
+    expect(query({ action: 'cargoquery', tables: 'characters', fields: '*', where: '1=1' }).ok).toBe(false);
+    expect(query({ action: 'cargoquery', tables: 'characters', fields: WIKI_CARGO_CONFIG.characters.fields, where: WIKI_CARGO_CONFIG.characters.where, limit: '100', offset: '0', join: 'users' }).ok).toBe(false);
+    expect(query({ action: 'cargoquery', tables: 'characters', fields: WIKI_CARGO_CONFIG.characters.fields, where: WIKI_CARGO_CONFIG.characters.where, limit: '501', offset: '0' }).ok).toBe(false);
+  });
 
-		globalThis.fetch = upstream as unknown as typeof fetch;
-
-		const response = await GET({
-			url: new URL('http://localhost/api/wiki?action=cargoquery&format=json&foo=bar')
-		} as any);
-
-		expect(upstream).toHaveBeenCalledTimes(1);
-		expect(response.status).toBe(200);
-		expect(response.headers.get('content-type')).toContain('application/json');
-		expect(response.headers.get('cache-control')).toBe('no-store');
-		expect(JSON.parse(await response.text())).toEqual({
-			cargoquery: [{ title: { name: 'Anila' } }]
-		});
-	});
+  test('allows bounded image lookups and rejects arbitrary API queries', () => {
+    expect(query({ action: 'query', prop: 'imageinfo', iiprop: 'url', titles: 'File:A.png|File:B.png' }).ok).toBe(true);
+    expect(query({ action: 'query', prop: 'revisions', rvprop: 'content', titles: 'Main Page' }).ok).toBe(false);
+    expect(query({ action: 'parse', prop: 'text', redirects: '1', page: 'Alexiel' }).ok).toBe(true);
+    expect(query({ action: 'parse', prop: 'text', redirects: '1', page: 'x'.repeat(201) }).ok).toBe(false);
+  });
 });

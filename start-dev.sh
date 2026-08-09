@@ -15,9 +15,19 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT=3000
 DB_NAME="gbf-account-db"
 WRANGLER_CMD="bunx wrangler"
-BUILD_DIR=".svelte-kit/cloudflare"
+BUILD_DIR="dist"
 D1_PERSIST_PATH="./wrangler-state"
 STARTUP_START=$(date +%s%3N)
+EXPECTED_PACKAGE_NAME="gbf-account-manager"
+EXPECTED_APP_MARKER="Mikhagbf"
+NODE_CMD="${NODE_CMD:-$HOME/.nvm/versions/node/v24.13.0/bin/node}"
+
+# Make non-interactive shells behave like the normal WSL dev shell.
+if [ -d "$HOME/.bun/bin" ]; then
+  export PATH="$PATH:$HOME/.bun/bin"
+fi
+
+WRANGLER_CMD="$NODE_CMD $PROJECT_ROOT/node_modules/wrangler/bin/wrangler.js"
 
 # Colors
 RED='\033[0;31m'
@@ -76,6 +86,7 @@ kill_port() {
 # Also kill any stray wrangler processes regardless of port
 kill_wrangler() {
   pkill -f "wrangler pages dev" 2>/dev/null || true
+  pkill -f "wrangler dev" 2>/dev/null || true
   pkill -f "miniflare" 2>/dev/null || true
   sleep 0.5
 }
@@ -86,20 +97,17 @@ kill_wrangler() {
 # which caused 404s when source changed but build wasn't refreshed.
 # ---------------------------------------------------------------------------
 build_app() {
-  log_step "Building SvelteKit app..."
+  log_step "Building TanStack Start app..."
   cd "$PROJECT_ROOT"
 
-  # Always run svelte-kit sync first (generates $app types etc.)
-  bunx svelte-kit sync 2>/dev/null || true
-
-  # Full build — this is what wrangler pages dev actually serves
+  # Full build
   if ! bun run build; then
     log_error "Build failed. Fix errors above before starting the dev server."
     exit 1
   fi
 
   if [ ! -d "$BUILD_DIR" ]; then
-    log_error "Build succeeded but $BUILD_DIR is missing. Check svelte.config.js adapter."
+    log_error "Build succeeded but $BUILD_DIR is missing. Check vite build output."
     exit 1
   fi
 
@@ -144,12 +152,15 @@ wait_for_server() {
 
   echo -n "==> Waiting for server"
   while true; do
-    # Check both root and an API route — avoids false positives on 404
+    # Check root content, not just any HTTP response on the port. This avoids
+    # accepting a different local project that happens to be serving on :3000.
     local http_code
+    local response_body
+    response_body=$(curl -s -L --max-time 2 "${url}" 2>/dev/null || true)
     http_code=$(curl -s -o /dev/null -w "%{http_code}" "${url}" 2>/dev/null)
     http_code="${http_code:-000}"
 
-    if [ "$http_code" != "000" ] && [ "$http_code" != "404" ]; then
+    if [ "$http_code" != "000" ] && [ "$http_code" != "404" ] && echo "$response_body" | grep -q "$EXPECTED_APP_MARKER"; then
       echo ""
       return 0
     fi
@@ -185,6 +196,11 @@ check_deps() {
 cmd_up() {
   cd "$PROJECT_ROOT"
 
+  if [ ! -f "$PROJECT_ROOT/package.json" ] || ! grep -q "\"name\": \"$EXPECTED_PACKAGE_NAME\"" "$PROJECT_ROOT/package.json"; then
+    log_error "Project root check failed. Expected $EXPECTED_PACKAGE_NAME at $PROJECT_ROOT."
+    exit 1
+  fi
+
   log_info "Starting GBF Roster Manager dev server..."
   echo ""
 
@@ -204,14 +220,11 @@ cmd_up() {
 
   # 5. Launch wrangler
   echo ""
-  log_step "Launching Wrangler Pages Dev on :${PORT}..."
+  log_step "Launching Wrangler Dev on :${PORT}..."
   log_info "D1 persist path: ${D1_PERSIST_PATH}"
 
-  # Key flags for WSL2:
-  # --ip 0.0.0.0        — bind to all interfaces so Windows browser can reach it
-  # --persist-to        — use consistent state directory (prevents D1 data loss on restart)
-  # --log-level warn    — reduce noise (change to debug if troubleshooting)
-  $WRANGLER_CMD pages dev "$BUILD_DIR" \
+  $WRANGLER_CMD dev dist/server/server.js \
+    --assets=dist/client \
     --port "$PORT" \
     --ip 0.0.0.0 \
     --persist-to "$D1_PERSIST_PATH" \
@@ -314,14 +327,14 @@ cmd_down() {
 
 cmd_clean() {
   log_info "Cleaning build caches..."
-  rm -rf .svelte-kit node_modules/.vite .wrangler/tmp
+  rm -rf dist .tanstack node_modules/.vite .wrangler/tmp
   log_success "Caches cleared. Run ./start-dev.sh up to rebuild."
 }
 
 cmd_reset() {
   log_warn "Full reset: stopping services, clearing caches, rebuilding..."
   cmd_down
-  rm -rf .svelte-kit node_modules/.vite .wrangler/tmp "$D1_PERSIST_PATH"
+  rm -rf dist .tanstack node_modules/.vite .wrangler/tmp "$D1_PERSIST_PATH"
   cmd_up
 }
 
@@ -331,6 +344,12 @@ cmd_reset() {
 
 if ! command -v bun >/dev/null 2>&1; then
   log_error "bun is not installed or not in PATH."
+  exit 1
+fi
+
+if [ ! -x "$NODE_CMD" ]; then
+  log_error "Node.js runtime not found at $NODE_CMD."
+  log_error "Set NODE_CMD=/path/to/node before running this script."
   exit 1
 fi
 

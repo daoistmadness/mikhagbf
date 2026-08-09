@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const isCI = !!process.env.CI;
+const nodeCommand = process.env.NODE_CMD ?? `${process.env.HOME}/.nvm/versions/node/v24.13.0/bin/node`;
 
 export default defineConfig({
 	testDir: './tests',
@@ -38,9 +39,9 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		command: 'bun run build && node node_modules/wrangler/bin/wrangler.js pages dev --local --persist-to ./wrangler-state --ip 127.0.0.1 --port 4173',
+		command: `bun run build && bun run db:migrate:local && ${nodeCommand} node_modules/wrangler/bin/wrangler.js dev dist/server/server.js --assets=dist/client --local --persist-to ./wrangler-state --ip 127.0.0.1 --port 4173`,
 		url: 'http://127.0.0.1:4173',
-		reuseExistingServer: !isCI,
+		reuseExistingServer: false,
 		timeout: 120_000
 	}
 });

@@ -1,0 +1,3 @@
+[test]
+root = "tests"
+exclude = [".legacy-sveltekit-src", ".legacy-sveltekit-tests", "node_modules", "wrangler-state"]

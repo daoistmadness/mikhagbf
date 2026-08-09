@@ -1,0 +1,137 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { characterOwnership, characters } from '../../db/schema';
+import type { AppDb } from '../auth';
+
+const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'] as const;
+const versions = ['Standard', 'Grand', 'Eternal', 'Evoker', 'Summer', 'Yukata', '4 Saints', '12 Generals', 'Fantasy', 'Collab'] as const;
+
+type CharacterFields = {
+  id: number;
+  name: string;
+  element: string;
+  version: string;
+  wikiDetails: unknown;
+  imageFile: string | null;
+  imageUrl: string | null;
+  imageSyncedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+  isOwned: boolean;
+  notes: string;
+  level: number;
+  awakeningType: string;
+  awakeningLevel: number;
+  empNotes: string;
+  ringEarringNotes: string;
+  roleTags: string;
+  isFavorite: boolean;
+};
+
+function characterProjection(userId: string) {
+  return {
+    id: characters.id,
+    name: characters.name,
+    element: characters.element,
+    version: characters.version,
+    wikiDetails: characters.wikiDetails,
+    imageFile: characters.imageFile,
+    imageUrl: characters.imageUrl,
+    imageSyncedAt: characters.imageSyncedAt,
+    createdAt: characters.createdAt,
+    updatedAt: characters.updatedAt,
+    isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
+    notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
+    level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+    awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
+    awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+    empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
+    ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
+    roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
+    isFavorite: sql<boolean>`coalesce(${characterOwnership.isFavorite}, 0)`.mapWith(Boolean)
+  } as const;
+}
+
+function scopedCharacterQuery(db: AppDb, userId: string) {
+  return db.select(characterProjection(userId)).from(characters).leftJoin(
+    characterOwnership,
+    and(eq(characterOwnership.characterId, characters.id), eq(characterOwnership.userId, userId))
+  );
+}
+
+export type CharacterListParams = {
+  limit: number;
+  offset: number;
+  element?: string;
+  version?: string;
+  ownedOnly?: boolean;
+  name?: string;
+};
+
+export async function listCharacters(db: AppDb, userId: string, params: CharacterListParams) {
+  const limit = Math.min(Math.max(params.limit || 50, 1), 100);
+  const offset = Math.max(params.offset || 0, 0);
+  const filters = [] as ReturnType<typeof eq>[];
+  if (params.element && params.element !== 'All') {
+    if (!elements.includes(params.element as typeof elements[number])) throw new CharacterServiceError(400, 'Invalid element filter.');
+    filters.push(eq(characters.element, params.element as typeof elements[number]));
+  }
+  if (params.version && params.version !== 'All') {
+    if (!versions.includes(params.version as typeof versions[number])) throw new CharacterServiceError(400, 'Invalid version filter.');
+    filters.push(eq(characters.version, params.version as typeof versions[number]));
+  }
+  if (params.ownedOnly) filters.push(eq(characterOwnership.isOwned, true), eq(characterOwnership.userId, userId));
+  if (params.name?.trim()) filters.push(sql`${characters.name} LIKE ${`%${params.name.trim()}%`} `);
+  const where = filters.length > 0 ? and(...filters) : undefined;
+  const [{ count }] = await db.select({ count: sql<number>`count(*)` }).from(characters).leftJoin(
+    characterOwnership,
+    and(eq(characterOwnership.characterId, characters.id), eq(characterOwnership.userId, userId))
+  ).where(where);
+  const data = await scopedCharacterQuery(db, userId).where(where).orderBy(desc(characters.updatedAt), desc(characters.id)).limit(limit).offset(offset);
+  return { data, total: Number(count), limit, offset };
+}
+
+export class CharacterServiceError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export async function createCharacter(db: AppDb, userId: string, body: Record<string, any>) {
+  const [character] = await db.insert(characters).values({ name: body.name, element: body.element, version: body.version, wikiDetails: null }).returning();
+  const ownershipFields = ['is_owned', 'notes', 'level', 'awakening_type', 'awakening_level', 'emp_notes', 'ring_earring_notes', 'role_tags', 'is_favorite'];
+  if (ownershipFields.some((key) => body[key] !== undefined)) {
+    await db.insert(characterOwnership).values({
+      userId, characterId: character.id, isOwned: body.is_owned ?? false, notes: body.notes ?? '', level: body.level ?? 0,
+      awakeningType: body.awakening_type ?? '', awakeningLevel: body.awakening_level ?? 0, empNotes: body.emp_notes ?? '',
+      ringEarringNotes: body.ring_earring_notes ?? '', roleTags: body.role_tags ?? '', isFavorite: body.is_favorite ?? false
+    });
+  }
+  const data = await getCharacter(db, userId, character.id);
+  return data!;
+}
+
+export async function updateCharacter(db: AppDb, userId: string, body: Record<string, any>) {
+  const now = Date.now();
+  const registryUpdates: Record<string, unknown> = {};
+  for (const [key, column] of [['name', 'name'], ['element', 'element'], ['version', 'version']] as const) if (body[key] !== undefined) registryUpdates[column] = body[key];
+  if (Object.keys(registryUpdates).length > 0) await db.update(characters).set({ ...registryUpdates, updatedAt: now }).where(eq(characters.id, body.id));
+  const ownershipMap = { is_owned: 'isOwned', notes: 'notes', level: 'level', awakening_type: 'awakeningType', awakening_level: 'awakeningLevel', emp_notes: 'empNotes', ring_earring_notes: 'ringEarringNotes', role_tags: 'roleTags', is_favorite: 'isFavorite' } as const;
+  const ownershipUpdates: Record<string, unknown> = { updatedAt: now };
+  for (const [input, column] of Object.entries(ownershipMap)) if (body[input] !== undefined) ownershipUpdates[column] = body[input];
+  if (Object.keys(ownershipUpdates).length > 1) {
+    const existing = await db.select({ id: characterOwnership.id }).from(characterOwnership).where(and(eq(characterOwnership.userId, userId), eq(characterOwnership.characterId, body.id))).get();
+    if (existing) await db.update(characterOwnership).set(ownershipUpdates).where(eq(characterOwnership.id, existing.id));
+    else await db.insert(characterOwnership).values({ userId, characterId: body.id, isOwned: body.is_owned ?? false, notes: body.notes ?? '', level: body.level ?? 0, awakeningType: body.awakening_type ?? '', awakeningLevel: body.awakening_level ?? 0, empNotes: body.emp_notes ?? '', ringEarringNotes: body.ring_earring_notes ?? '', roleTags: body.role_tags ?? '', isFavorite: body.is_favorite ?? false });
+  }
+  const data = await getCharacter(db, userId, body.id);
+  if (!data) throw new CharacterServiceError(404, 'Character not found.');
+  return data;
+}
+
+export async function getCharacter(db: AppDb, userId: string, id: number): Promise<CharacterFields | null> {
+  return (await scopedCharacterQuery(db, userId).where(eq(characters.id, id)).limit(1).all())[0] ?? null;
+}
+
+export async function bulkUpdateCharacters(db: AppDb, userId: string, updates: Array<Record<string, any>>) {
+  const data = [];
+  for (const update of updates) data.push(await updateCharacter(db, userId, update));
+  return { data, updated: data.length };
+}

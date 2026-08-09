@@ -15,7 +15,7 @@ This file is for coding agents working in this repository. If you are consuming 
 
 ## Project Overview
 
-- SvelteKit app for managing Granblue Fantasy roster data.
+- TanStack Start app for managing Granblue Fantasy roster data.
 - Tracks characters, weapons, summons, grids, teams, and recurring tasks.
 - Uses browser-side GBF Wiki sync to avoid server-side fetch failures.
 - Keeps registry rows separate from user-owned copy state.
@@ -27,7 +27,7 @@ This file is for coding agents working in this repository. If you are consuming 
 ## Tech Stack
 
 - TypeScript
-- Svelte 5 and SvelteKit
+- React 19, TanStack Start, and TanStack Router
 - Bun 1.3.14 for package management, scripts, and tests
 - Cloudflare Pages, Cloudflare D1, and Wrangler
 - Drizzle ORM and Drizzle Kit
