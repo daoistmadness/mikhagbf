@@ -8,7 +8,9 @@ export const Route = createFileRoute('/api/backup/status')({
       GET: async ({ request }) => {
         const auth = await authenticateRequest(request);
         if (auth instanceof Response) return auth;
-        return Response.json(await getBackupStatus(auth.env, auth.user.id));
+        return Response.json(await getBackupStatus(auth.env, auth.user.id), {
+          headers: { 'Cache-Control': 'private, no-store' }
+        });
       }
     }
   }

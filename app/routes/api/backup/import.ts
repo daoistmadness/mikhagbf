@@ -13,18 +13,27 @@ export const Route = createFileRoute('/api/backup/import')({
         try {
           body = await request.json() as RestoreRequest;
         } catch {
-          return Response.json({ success: false, error: 'Request body must be valid JSON.' }, { status: 400 });
+          return Response.json({ success: false, error: 'Request body must be valid JSON.' }, {
+            status: 400,
+            headers: { 'Cache-Control': 'private, no-store' }
+          });
         }
 
         try {
           const result = await restoreDatabaseBackup(auth.env, auth.user.id, body);
-          return Response.json(result.body, { status: result.status });
+          return Response.json(result.body, {
+            status: result.status,
+            headers: { 'Cache-Control': 'private, no-store' }
+          });
         } catch (error) {
           console.error('[backup/import] restore failed', error);
           return Response.json({
             success: false,
             error: error instanceof Error ? error.message : 'Database restore failed.'
-          }, { status: 500 });
+          }, {
+            status: 500,
+            headers: { 'Cache-Control': 'private, no-store' }
+          });
         }
       }
     }

@@ -14,7 +14,8 @@ export const Route = createFileRoute('/api/backup/export')({
         return new Response(JSON.stringify(backup, null, 2), {
           headers: {
             'content-type': 'application/json; charset=utf-8',
-            'content-disposition': `attachment; filename="mikhagbf-d1-backup-${timestamp}.json"`
+            'content-disposition': `attachment; filename="mikhagbf-d1-backup-${timestamp}.json"`,
+            'Cache-Control': 'private, no-store'
           }
         });
       }
