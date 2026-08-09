@@ -446,3 +446,24 @@ export const rateLimitCounters = sqliteTable('rate_limit_counters', {
   attempts: integer('attempts').notNull().default(0),
   windowStart: integer('window_start').notNull()
 });
+
+export const setupGuides = sqliteTable('setup_guides', {
+  id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
+  slug: text('slug').notNull(),
+  title: text('title').notNull(),
+  summary: text('summary').notNull(),
+  element: text('element', { enum: elements }).notNull(),
+  contentType: text('content_type').notNull(),
+  difficulty: text('difficulty').notNull(),
+  teamType: text('team_type').notNull(),
+  tags: text('tags').notNull().default('[]'),
+  published: integer('published', { mode: 'boolean' }).notNull().default(false),
+  publishedAt: text('published_at'),
+  sections: text('sections').notNull().default('[]'),
+  setupPayload: text('setup_payload'),
+  relatedGbfSlugs: text('related_gbf_slugs').notNull().default('[]'),
+  createdAt: integer('created_at').notNull().default(nowMs),
+  updatedAt: integer('updated_at').notNull().default(nowMs)
+}, (table) => ({
+  slugUnique: uniqueIndex('setup_guides_slug_unique').on(table.slug)
+}));
