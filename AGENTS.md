@@ -21,7 +21,7 @@ This file is for coding agents working in this repository. If you are consuming 
 - Keeps registry rows separate from user-owned copy state.
 - Exports AI-ready JSON from `/api/export/roster` and the Export page.
 - Provides full database backup and destructive restore flows.
-- Runs on Cloudflare Pages with D1/SQLite and deterministic local Wrangler state.
+- Runs as a Cloudflare Worker with D1/SQLite through Alchemy v2 and deterministic local Wrangler state.
 - Uses DaisyUI and Tailwind for the UI and keeps SSR enabled by default.
 
 ## Tech Stack
@@ -29,7 +29,7 @@ This file is for coding agents working in this repository. If you are consuming 
 - TypeScript
 - React 19, TanStack Start, and TanStack Router
 - Bun 1.3.14 for package management, scripts, and tests
-- Cloudflare Pages, Cloudflare D1, and Wrangler
+- Cloudflare Workers, Cloudflare D1, Alchemy, and Wrangler
 - Drizzle ORM and Drizzle Kit
 - Tailwind CSS 4 and DaisyUI 5
 - Playwright for end-to-end checks
@@ -38,17 +38,18 @@ This file is for coding agents working in this repository. If you are consuming 
 
 ## Repository Structure
 
-- `src/routes/` contains pages and API routes. Keep route handlers thin and contract-preserving.
-- `src/lib/server/` contains server-only services, validation, sync helpers, and HTTP response helpers.
-- `src/lib/components/` contains reusable UI components.
-- `schema.ts` is the authoritative Drizzle schema and should be treated as the source of truth for database shape.
+- `app/routes/` contains pages and API routes. Keep route handlers thin and contract-preserving.
+- `app/lib/` contains shared services, validation, sync helpers, and HTTP response helpers.
+- `app/lib/components/` contains reusable UI components.
+- `schema.ts` is the authoritative Drizzle schema; the active runtime imports the identical `app/db/schema.ts` copy.
+- `alchemy.run.ts` defines Alchemy stages, the adopted production D1 resource, and Worker bindings.
 - `migrations/` contains generated SQL migrations. Do not edit them casually.
 - `tests/` contains Bun unit/integration tests, fixtures, and Playwright smoke tests.
 - `docs/` contains API, setup, UI, and contribution guidance.
 - `ARCHITECTURE.md` and `PROJECT_CONTEXT.md` contain higher-level project decisions and onboarding context.
 - `start-dev.sh` is the deterministic dev launcher for the local stack.
-- `wrangler.toml` defines the Cloudflare Pages/D1 bindings.
-- `.svelte-kit/`, `.wrangler/`, `playwright-report/`, `test-results/`, and `wrangler-state/` are generated or local-state directories and should not be edited casually.
+- `wrangler.toml` defines local Cloudflare D1 compatibility bindings; `alchemy.run.ts` is the deployment source of truth.
+- `dist/`, `.wrangler/`, `playwright-report/`, `test-results/`, and `wrangler-state/` are generated or local-state directories and should not be edited casually.
 - `skills/` contains agent sub-skills for drizzle, API, auth, backup, local-tooling, and dependency-maintenance patterns.
 - `specs/` contains feature specs for the spec-driven workflow.
 
@@ -62,10 +63,10 @@ Verified commands only:
 - Check local stack status: `./start-dev.sh status`
 - Reset local state and rebuild: `./start-dev.sh reset`
 - Rebuild without a full reset: `./start-dev.sh rebuild`
-- Start the app with Wrangler pages dev: `bun run dev`
-- Start the UI-only Vite server: `bun run dev:ui`
+- Start the Vite dev server: `bun run dev`
+- Start the Alchemy Worker dev flow: `bun alchemy dev --stage local --env-file .env`
 - Build for production: `bun run build`
-- Typecheck and sync Svelte types: `bun run check`
+- Typecheck the TanStack Start app: `bun run check`
 - Alias for check: `bun run lint`
 - Run unit and integration tests: `bun run test`
 - Run recurring-period tests: `bun run test:periods`
@@ -77,7 +78,7 @@ Verified commands only:
 - Apply migrations locally: `bun run db:migrate:local`
 - Apply migrations to production D1: `bun run db:migrate:prod`
 - Release/deploy runbook: `docs/RELEASE_CHECKLIST.md`
-- Production deploys currently use manual Wrangler Pages deploys or the configured Cloudflare Pages Git integration; confirm the active deployment path before release.
+- Production infrastructure is managed by Alchemy v2; run a plan preview and obtain explicit confirmation before `bun alchemy deploy`.
 - Start via the script alias: `bun run start`
 - Preview with Wrangler local mode: `bun run preview`
 - Whitespace check before finishing: `git diff --check`
@@ -97,7 +98,7 @@ No dedicated formatting script is defined in `package.json`; match the surroundi
 ## Coding Standards
 
 - Preserve API and export contracts unless the change explicitly requires a contract update.
-- Use `apiOk` and `apiError` from `src/lib/server/api-response.ts` for new API endpoints.
+- Use `apiOk` and `apiError` from `app/lib/api-response.ts` for new API endpoints.
 - Use documented `ErrorCode` values from `docs/API.md`.
 - Keep timestamps as Unix millisecond integers.
 - Treat registry rows as canonical metadata and copy tables as authoritative user state.
@@ -106,11 +107,11 @@ No dedicated formatting script is defined in `package.json`; match the surroundi
 - Keep Mainhand distinct from regular weapon slots.
 - For AI export interpretation, if `summary.payload_stats.all_characters_level_zero` is true, treat character level and awakening fields as unpopulated data gaps.
 - For AI grid interpretation, treat null `key_skill_2` or `key_skill_3` on Dark Opus, Ultima, or Draconic weapons as priority-fix signals.
-- Prefer SSR and server `load` functions for initial page data.
-- Avoid `onMount` fetches for required initial content.
+- Prefer TanStack Start SSR loaders for initial page data.
+- Avoid client-only fetches for required initial content.
 - Use DaisyUI semantic tokens and theme classes instead of hardcoded color utilities.
 - Keep accessible labels, focus states, and semantic controls in UI work.
-- Match existing import paths and module boundaries: route code in `src/routes`, shared logic in `src/lib`, server-only logic in `src/lib/server`.
+- Match existing import paths and module boundaries: route code in `app/routes`, shared logic in `app/lib`, database code in `app/db`, and runtime bindings through `app/env.ts`/`app/lib/runtime.ts`.
 - Keep formatting local to the edited file; do not reformat unrelated files.
 - Use `console.error` for unexpected failures only; avoid adding noisy logging.
 - Tests in `tests/` should remain focused and deterministic; live HTTP tests should be gated when they depend on a running server.
@@ -137,7 +138,7 @@ Do not do these without explicit permission:
 - Changing security, auth, or payment logic
 - Rewriting formatting across unrelated files
 - Introducing Node-only runtime APIs in Cloudflare runtime code
-- Editing local generated state under `wrangler-state/`, `.svelte-kit/`, `.wrangler/`, `playwright-report/`, or `test-results/` unless the task is specifically about those artifacts
+- Editing local generated state under `wrangler-state/`, `dist/`, `.wrangler/`, `playwright-report/`, or `test-results/` unless the task is specifically about those artifacts
 
 ## Decision Memory
 
@@ -150,7 +151,7 @@ Do not do these without explicit permission:
 - `PROJECT_CONTEXT.md` is the compact onboarding and maintenance pack.
 - `ARCHITECTURE.md` records the system design and historical implementation choices.
 - `docs/API.md` is the source of truth for API contracts and error codes.
-- `docs/UI_ENGINEERING_GUIDELINES.md` is the source of truth for SvelteKit and UI conventions.
+- `docs/UI_ENGINEERING_GUIDELINES.md` is the source of truth for UI conventions; active UI code is TanStack Start/React under `app/`.
 - When these docs disagree with current source, trust the current source and update the docs in the same patch if the change is intentional.
 
 ## Known Issues and Error Patterns
@@ -159,7 +160,8 @@ Do not do these without explicit permission:
 - `D1 binding "DB" is not configured` usually means the Cloudflare binding or local dev stack is misconfigured.
 - `GRID_LINKED` means a grid is still linked to a team and cannot be deleted yet.
 - Live API and Playwright tests may require `BASE_URL` or a running dev server.
-- Stale build output or unexpected 404s after source edits usually mean the `.svelte-kit/cloudflare` build needs a rebuild.
+- The default two-worker Playwright run can contend on shared local D1 during the disposable cookie-login proof; reproduce serially with `bunx playwright test --workers=1` while investigating.
+- Stale build output or unexpected 404s after source edits usually mean `dist/` needs a fresh `bun run build`.
 - If a new recurring failure appears, record it in `ERRORS.md`.
 
 ## When to Ask First

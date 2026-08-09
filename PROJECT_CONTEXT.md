@@ -1,578 +1,325 @@
-# Mikhagbf Roster Manager Project Context
+# Mikhagbf Roster Manager — Project Context
 
-This is the default onboarding/context pack for future AI coding agents. Read this first, then inspect the relevant source files before editing.
+This is the cold-start context for agents working on the current repository. It
+describes the promoted TanStack Start application, its archived SvelteKit source,
+the shared production D1 boundary, and the verification/deployment practices that
+must be followed.
 
-## Starting a Session
+For deeper history and contracts, see [`MIGRATION_LOG.md`](MIGRATION_LOG.md),
+[`docs/migration_parity_map.md`](docs/migration_parity_map.md),
+[`ARCHITECTURE.md`](ARCHITECTURE.md), and [`docs/API.md`](docs/API.md).
 
-Before making any changes, run the following prompt to gather full project context:
+## 1. Project Overview
 
-> Before we begin any work on mikhagbf-roster-manager, gather and share the following
-> context with me. Do not start editing anything yet.
->
-> 1. Read and output the full contents of `PROJECT_CONTEXT.md` and `SKILL.md`.
-> 2. Read and output the Drizzle schema file (likely `schema.ts`). If multiple schema
->    files exist, list all paths and output each one.
-> 3. Read and output `.env.example`, or list env vars from `wrangler.toml` if no
->    example file exists.
-> 4. Output only the scripts block from `package.json`.
-> 5. Search for a seed or DB init script. Output path and contents if found, otherwise
->    say explicitly: "No seed script found."
-> 6. Output `ARCHITECTURE.md` if it exists, otherwise say so.
-> 7. Stop and wait for instructions. Do not propose changes, open other files, or run
->    any commands.
+Mikhagbf Roster Manager is a private Granblue Fantasy account-planning workspace.
+It tracks characters, weapons, summons, owned-copy state, grids, teams, recurring
+tasks, progression, backups, and structured JSON exports for external AI analysis.
+It is not an in-app AI chatbot and does not connect to the game account.
 
-Once context is confirmed, proceed with the task.
+The active application is TanStack Start with React 19, deployed as a Cloudflare
+Worker backed by D1. The former SvelteKit implementation is archived for reference
+and rollback; it is not the active development target.
 
-### Follow-up session (already contextual)
+As checked on 2026-08-09:
 
-If you are continuing work in an already-established session and already have
-`PROJECT_CONTEXT.md`, `SKILL.md`, and `schema.ts` in context, use this lighter prompt instead:
+- `https://gbfroster.mikuy.my.id` resolves through Cloudflare and serves the
+  TanStack Start application, not the archived SvelteKit app.
+- The Alchemy-managed Worker is also reachable at
+  `https://gbf-account-manager-production.mikhailryu.workers.dev`.
+- `/api/health` is healthy and reports a successful D1 query on both production
+  URLs.
+- The currently deployed Worker still renders a dashboard SSR error for the root
+  dashboard (`Invalid URL: /api/characters?owned=true&limit=1`). The merged source
+  contains the request-context URL fix, but a new deployment and post-deploy smoke
+  check are required before treating the live UI as fully healthy.
 
-> I'm continuing work on mikhagbf. Before we proceed:
-> 1. Confirm you have PROJECT_CONTEXT.md, SKILL.md, and schema.ts in context.
-> 2. Summarize the task I'm about to describe in one sentence.
-> 3. Classify it using the Task Classification in AGENTS.md and name the skill to load.
-> 4. Stop and wait for instructions.
+Do not infer release readiness from `/api/health` alone. Production URL routing,
+authenticated SSR, and the primary dashboard must be checked separately.
 
-## Project Summary
+## 2. Current Tech Stack
 
-Mikhagbf Roster Manager is a SvelteKit app for managing Granblue Fantasy account state: rosters, weapons, summons, grids, teams, recurring tasks, database backups, and AI-ready roster exports.
+- **Framework:** TanStack Start, TanStack Router, React 19, TypeScript.
+- **Runtime/tooling:** Bun 1.3.14; Node.js 20.19+ or 22.12+ for the Vite/Wrangler
+  toolchain.
+- **Cloud:** Cloudflare Workers and D1, managed by Alchemy v2.
+- **Database:** SQLite/D1 through Drizzle ORM; `schema.ts` is the schema reference.
+- **Build/UI:** Vite 8, Tailwind CSS 4, DaisyUI 5, semantic theme tokens.
+- **Verification:** Bun unit/integration tests and Playwright browser tests.
+- **Wiki sync:** Browser-first GBF Wiki Cargo/MediaWiki image synchronization, with
+  a bounded same-origin admin proxy fallback.
 
-The product model is a structured database and exporter for external AI analysis. It is not an in-app AI chatbot. External agents consume exported JSON from `/api/export/roster` or the Export page.
+The SvelteKit application and its preserved tests are archived, not deleted:
 
-## Tech Stack
+- `.legacy-sveltekit-src/` — archived SvelteKit application source.
+- `.legacy-sveltekit-tests/` — archived SvelteKit unit, integration, fixture, and
+  Playwright tests.
 
-- SvelteKit / Svelte 5
-- Bun 1.3.14
-- Node.js 20.19+ or 22.12+ (Required for Vite 8.0.16/Wrangler tooling)
-- Cloudflare Pages
-- Cloudflare D1 / SQLite
-- Drizzle ORM
-- Tailwind CSS 4.x
-- DaisyUI 5.x
-- Playwright
-- Bun test runner
-- Vite 8.0.16
+Do not add new feature work to those archives. Consult them for parity, rollback,
+or historical behavior only.
 
-## Agent Tooling (added 2026-06-04)
-- `SKILL.md` — prepended with stack header and skill loading order; existing execution skills preserved
-- `skills/SKILL_TEMPLATE.md` — template for future skill generation
-- `skills/drizzle-d1.md` — Drizzle ORM, D1 migrations, userId scoping
-- `skills/api-conventions.md` — apiOk/apiError, ErrorCode, parseJsonBody
-- `skills/auth-session.md` — token+PIN flow, bcrypt, session lifecycle
-- `skills/backup-export.md` — backup v7, export builders, public share
-- `skills/local-tooling.md` — optional local dev, Portless, agent-browser, and browser-state guidance
-- `skills/dependency-maintenance.md` — Bun package updates, lockfile review, and audit triage guidance
-- `specs/` — spec-driven workflow directory (see specs/README.md)
-- Cloudflare platform skills may be available through local `.agents/skills/` or an installed plugin, but those generated/imported artifacts are not committed project source.
+## 3. Repository Layout
 
-## Data Model Summary
+The repository was promoted from the old `spike-tanstack-alchemy/` layout. That
+subdirectory no longer exists; the active application is at the repository root.
 
-Core entities and relationships at a glance. Do not infer schema details beyond what is listed here - inspect `schema.ts` for authoritative column definitions.
+- `app/` — TanStack Start routes, server handlers, DB client/schema, services,
+  middleware, runtime helpers, and UI components.
+- `app/routes/` — page routes and API route handlers. Keep handlers thin and put
+  reusable server behavior in `app/lib/services/`.
+- `app/env.ts` — dev-safe Proxy around `cloudflare:workers` bindings.
+- `app/lib/runtime.ts` — typed runtime binding access and request IP helpers.
+- `alchemy.run.ts` — Alchemy v2 stages, D1 resources, Worker bindings, and Stack.
+- `migrations/` — generated SQL migrations `0000` through `0008` plus Drizzle
+  metadata. Do not edit migration SQL casually.
+- `schema.ts` — root schema reference; the active runtime imports the identical
+  `app/db/schema.ts` copy.
+- `tests/` — active Bun tests and Playwright suites.
+- `scripts/sync-wiki.ts` — optional local CLI fallback for the browser-first Wiki
+  sync flow; it is not a background scraper.
+- `.legacy-sveltekit-src/`, `.legacy-sveltekit-tests/` — preserved rollback/parity
+  material.
+- `dist/`, `wrangler-state/`, `playwright-report/`, and `test-results/` — generated
+  or local state; do not commit them.
 
-User-owned account state is scoped by `user_id` and must always be queried with the authenticated `event.locals.user.id`. Shared registry tables remain global. Tables that hang directly off a scoped parent, such as `grid_weapons`, `grid_summons`, and `team_characters`, inherit isolation through their parent FK and should be accessed through the parent grid/team.
+Useful source-of-truth documents are `AGENTS.md`, `ARCHITECTURE.md`,
+`docs/API.md`, `docs/RELEASE_CHECKLIST.md`, `docs/SMOKE_TESTS.md`, and
+`MIGRATION_LOG.md`.
 
-### Registry tables (populated via Wiki sync)
+## 4. Core Domain and Business Rules
 
-- **Characters** - canonical registry row per variant name (`name` unique). Columns: `element`, `version`, `wiki_details`, `image_file`, `image_url`, `image_synced_at`. Ownership and notes are stored per-user in `character_ownership`.
-- **Weapons** - `name` unique. Columns: `element`, `type`, `series`, `is_highlander_eligible`, `image_file`, `image_url`, `image_synced_at`.
-- **Summons** - `name` unique. Columns: `element`, `series`, `image_file`, `image_url`, `image_synced_at`.
+- Every user-owned root-table query must be scoped by the authenticated user ID.
+  Never rely on a client-supplied user ID.
+- `grid_weapons`, `grid_summons`, and `team_characters` are child tables. Access
+  them only through a grid/team parent already scoped to the authenticated user.
+- Registry tables (`characters`, `weapons`, `summons`, and recurring templates) are
+  shared canonical metadata. Sync must preserve user-owned copy/ownership state.
+- RESTRICT behavior is intentional: weapons/summons cannot be deleted while used
+  by grid slots; grids cannot be deleted while linked to teams.
+- Highlander duplicate checks apply only to `basic` and `extra` weapon slots.
+  `mainhand` is always excluded. The shared logic is in
+  `app/lib/services/highlander.ts`.
+- `transcendence_level` is an integer from 0–5 and is distinct from `stars`.
+- Timestamps are Unix millisecond integers, not ISO strings.
+- New API handlers use `apiOk`/`apiError` from `app/lib/api-response.ts` and the
+  documented error codes in `docs/API.md`.
+- `characters.is_owned` and `characters.notes` are confirmed-dead legacy columns.
+  Ownership and notes belong to `character_ownership`; do not resurrect reads or
+  writes to registry columns.
+- Registration seeds `account_profile`, `unite_and_fight`, `eternals`, `evokers`,
+  `sandbox_zones`, and `proud_quests` for every new user.
+- Character identity is variant-aware: `Alexiel (Grand)` and `Alexiel (Summer)`
+  are separate canonical registry rows.
+- Mainhand remains distinct from normal weapon slots in grids, validation, exports,
+  and Highlander evaluation.
 
-### Auth tables
+## 5. Database and Schema
 
-- **Users** - `token_hash` (bcrypt), `pin_hash` (bcrypt), `pin_set` bool, `public_slug`, `public_export`. No email or username stored.
-- **Sessions** - UUID session rows with `user_id`, `expires_at`. 30-day TTL with sliding refresh after 24h. Expired sessions are lazily pruned on every new session creation for the same user.
-- **RateLimitCounters** - IP-keyed counters with `attempts` and `window_start` for login and share rate limiting. Expired counters are lazily deleted on each rate limit check.
+Production D1 is:
 
-### Copy tables (user-managed, never overwritten by sync)
+- **Name:** `gbf-account-db`
+- **ID:** `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`
 
-- **CharacterOwnership** - per-user join table for `(user_id, character_id)` pairs. Tracks `is_owned`, `notes`. Cascades on user and character delete.
-- **WeaponCopies** - user-owned rows unique per `(user_id, weapon_id, stars)`. Tracks `quantity`, `awakening_type`, `awakening_level`, `transcendence_level`, `notes`. Cascades on user delete and weapon delete.
-- **SummonCopies** - user-owned rows unique per `(user_id, summon_id, stars)`. Tracks `quantity`, `transcendence_level`, `notes`. Cascades on user delete and summon delete.
+The production `d1_migrations` ledger currently records all nine repository
+migrations, `0000_initial_schema.sql` through `0008_setup_guides.sql`. Migration
+`0006_watery_morlun.sql` is documented as a ledger reconciliation: its QoL columns
+were already present in production, so the repair reconciled migration state rather
+than blindly replaying those column additions. Treat any future production schema
+drift as an operational recovery event; follow the read-only comparison and backup
+steps in [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
 
-### Grid tables
+The committed Drizzle metadata file `migrations/meta/_journal.json` currently ends
+at `0007` even though `0008_setup_guides.sql` exists and is recorded remotely. Do
+not hand-edit that generated metadata; check the migration generator/list output
+before creating another migration and resolve any metadata drift deliberately.
 
-- **Grids** - user-owned rows with `name`, `element`, `category`, `highlander_enabled`, `highlander_reason`.
-- **GridWeapons** - slot types: `mainhand` (index 0 only), `basic` (0-8), `extra` (0-2). Unique per `(grid_id, slot_type, slot_index)`. FK to weapon is RESTRICT (weapon cannot be deleted while in use in a grid). Optional `weapon_copy_id` binds a slot to an exact owned copy and is SET NULL if the copy is removed. Stores nullable `augmentation` text for backward compatibility plus structured `key_skill_2` and `key_skill_3` fields for Opus/Draconic/Ultima keys.
-- **GridSummons** - slot types: `main` (index 0), `friend` (index 0), `sub` (0-3), `sub_aura` (0-1). FK to summon is RESTRICT. Optional `summon_copy_id` binds a slot to an exact owned copy and is SET NULL if the copy is removed.
+The SQL files live in `migrations/`. `schema.ts` and `app/db/schema.ts` are the
+authoritative Drizzle definitions; inspect them before changing schema or generating
+a migration. The production D1 itself is not a safe test database.
 
-### Team tables
+## 6. Authentication and Admin
 
-- **Teams** - user-owned rows unique per `(user_id, name)`. Links to one Grid via `grid_id` (RESTRICT). Stores `mc_class`, `mc_skills` (JSON string array), `mc_notes`, `mainhand_note`, `type` (FA/Manual/Burst/OTK).
-- **TeamCharacters** - join table. `slot_index` 0-4 per team, one character per slot per team (both unique). `is_essential` flag and `slot_role` (`Standard`, `Sacrifice`, `Swap Target`) per slot. FK to character is RESTRICT.
+Authentication is Token + PIN with no email or other required PII:
 
-### Recurring task tables
+- Registration creates a one-time 20-digit recovery token and a PIN-protected
+  account. The token cannot be recovered if lost.
+- Token/PIN verification uses hashed values; token lookup is indexed where present,
+  with a compatibility fallback for legacy rows.
+- Authenticated requests use an `auth_session` cookie. It is HttpOnly, Secure on
+  HTTPS, `SameSite=Strict`, path `/`, with a 30-day TTL and sliding refresh.
+- Login is rate-limited to 10 failed attempts per IP per 15 minutes. Public share
+  access is rate-limited separately to 10 requests per IP per minute.
+- Session and rate-limit cleanup is lazy and D1-backed; there is no cron dependency.
 
-- **RecurringTaskTemplates** - one row per task slug. `frequency` (daily/weekly/monthly), `category`, `priority`, `min_rank`, `is_default`.
-- **RecurringTaskStatuses** - user-owned completion rows per `(user_id, template_id, period_key)`.
-- **RecurringTaskCustomizations** - user-owned per-template overrides: `is_enabled`, `custom_priority`, `custom_notes`.
+The configured `ADMIN_USER_ID` identifies the confirmed administrator account. It
+is supplied through Alchemy's redacted secret/config mechanism and must remain in
+the secret store or local ignored environment files, not in source or routine
+documentation. The admin gate protects Wiki sync/proxy and setup-guide mutations.
 
-### Account and progression tables
+## 7. Infrastructure and Deployment — Alchemy v2
 
-- **AccountProfile** - one row per user keyed by `user_id`.
-- **UniteAndFight** - one row per user keyed by `user_id`.
-- **Eternals / Evokers** - per-user seeded progression rows unique per `(user_id, name)`. Seeded automatically on registration.
-- **SandboxZones / ProudQuests** - per-user progression rows unique per `(user_id, name)`. Seeded automatically on registration.
+`alchemy.run.ts` defines three stages: `local`, `staging`, and `production`.
 
-### Key constraints to preserve
+- `ProductionDatabase` is the production logical resource and uses explicit
+  `adopt(true)` for the existing D1 above.
+- `StageDatabase` is used for local/staging and maps to stage-specific databases.
+- `TanStackStart` is a module-level `Cloudflare.Website.Vite` resource with
+  `assets.runWorkerFirst: true`, `DB`, redacted `ADMIN_USER_ID`, and
+  `PUBLIC_SITE_URL` bindings.
+- `Alchemy.Stack` yields the Website and selected database and returns the Worker
+  URL and database metadata.
+- `app/env.ts` is required because TanStack route modules can be evaluated by the
+  dev server outside a Worker request. Do not import `cloudflare:workers` directly
+  at the top level of route/service modules; use the proxy/runtime helper.
 
-- All timestamps are stored as Unix milliseconds integers (not ISO strings).
-- `weapons.id` and `summons.id` are RESTRICT-deleted - grid slots must be cleared before a weapon/summon can be removed.
-- `grids.id` is RESTRICT-deleted - teams must be unlinked before a grid can be removed.
-- Highlander duplicate checks run only on `basic` and `extra` GridWeapon slots; `mainhand` is excluded.
-- `transcendence_level` is stored on `weapon_copies`, `summon_copies`, `grid_weapons`, and `grid_summons`. Range 0-5. Default 0. Distinct from `stars` - represents GBF transcendence stages (Level 210-250), not uncap depth.
+Production D1 uses **direct binding reuse**, not a copy. The production Worker
+binds to the same existing database. Any write made through any environment that
+points at this binding—including a production-stage `workers.dev` URL before DNS
+routing—is a real production write. There is no safe sandbox at the production
+stage.
 
-## SvelteKit, UI, Accessibility, SEO, and daisyUI Rules
+Typical commands:
 
-> For detailed guidance and review checklists, see [`docs/UI_ENGINEERING_GUIDELINES.md`](docs/UI_ENGINEERING_GUIDELINES.md).
-
-### Performance and Data Loading
-
-- Keep SvelteKit SSR enabled unless there is a clear documented reason to disable it.
-- Use server `load` functions for data required during initial page render.
-- Avoid fetching required page data in `onMount`.
-- Avoid client/server waterfalls and chained fetches when the data can be loaded in parallel.
-- Use dynamic `import(...)` only for non-critical or conditional code paths.
-- Minimize third-party browser scripts.
-- Use production-like validation with `bun run build`, not only dev mode.
-
-### Accessibility
-
-- Prefer semantic HTML and accessible controls.
-- Keep focus states visible.
-- Do not use unnecessary `autofocus`.
-- Ensure icon-only buttons have accessible names.
-- Use meaningful image `alt` text, or `alt=""` only for decorative images.
-
-### SEO and Metadata
-
-- Use `<svelte:head>` with a unique `<title>` for every meaningful route.
-- Add route descriptions with `<meta name="description">` for public or indexable pages.
-
-### Images and Icons
-
-- Prefer optimized local image handling for important local images.
-- Use responsive image `sizes` where appropriate.
-- Prefer CSS/Iconify-style icons instead of large Svelte component icon libraries.
-
-### daisyUI and Tailwind CSS
-
-- Prefer daisyUI semantic classes and theme tokens (`base-100`, `base-content`, `primary`, `btn`, `badge`, `alert`, etc.).
-- Avoid hardcoded color utilities such as `bg-red-500`, `text-slate-700`, `border-blue-400`, and unnecessary `dark:*`.
-- Preserve readability in both `fantasy` and `night` themes.
-- Use Tailwind utilities for layout, spacing, and responsive design.
-- Avoid custom CSS unless Tailwind/daisyUI cannot express the design cleanly.
-- Avoid `!` utility overrides except as a last resort.
-
-### Platform and API
-
-- Preserve Cloudflare Pages/D1 compatibility.
-- Do not introduce Node-only runtime APIs.
-- Preserve current API and export contracts.
-- Use `apiOk` and `apiError` for new API endpoints.
-- Use documented `ErrorCode` values from `docs/API.md`.
-- Do not make schema changes unless explicitly required.
-- Preserve Unix millisecond integer timestamps.
-
-## Core Engineering Rules
-
-- Preserve Cloudflare D1 compatibility.
-- Preserve current API and export contracts.
-- Do not make schema changes unless explicitly required.
-- Keep patches small, targeted, and reviewable.
-- Add or update tests for behavior changes.
-- Prefer pure helper extraction for business logic when it reduces risk or duplication.
-- Use DaisyUI/Tailwind semantic theme classes such as `bg-base-100`, `bg-base-200`, `text-base-content`, `btn`, `badge`, `alert`, and `border-base-300`.
-- Avoid hardcoded color classes such as `bg-red-500`, `text-slate-700`, `border-blue-400`, and unnecessary `dark:*`.
-- Use `apiError` and `apiOk` from `src/lib/server/api-response.ts` for all new API endpoints. Error responses must use a documented `ErrorCode` value. See `docs/API.md` for the full error shape and code registry.
-- Retrofit existing endpoints to use `apiError` opportunistically when modifying them for other reasons - do not retrofit in isolation.
-- Preserve readability in both `fantasy` and `night` themes.
-
-## Main Features
-
-- **Authentication**: Token + PIN login with no PII collected. Tokens are 20-digit random numerics, shown once on registration and non-recoverable. Sessions are 30-day cookie-based with sliding refresh.
-- Roster management for characters, weapons, and summons via `character_ownership` join table.
-- Weapon/summon copy state management.
-- Grid builder with Mainhand, basic weapon, extra weapon, and summon slots.
-- Team builder with linked grids, MC class, MC skills, notes, and character slots.
-- Recurring tasks for daily, weekly, and monthly account chores.
-- Browser-first GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`; direct Cargo requests fall back to the bounded admin-only `/api/wiki` proxy when browser CORS or a wiki challenge blocks them.
-- AI roster export via `/api/export/roster` (full or per-scope).
-- **Public share export** via `/share/[slug]` — optional, user-controlled, unauthenticated endpoint.
-- **Public pSEO Resources Hub** at `/gbf` — public SEO-optimized planning resource library containing detail manuals and templates (`/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`, `/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, `/gbf/team-notes-template`) to support search engine discoverability.
-- **Admin-authored setup guides** at `/setups` — public curated guide library for committed team/grid notes and optional public structured setup payloads. These guides are separate from `/gbf`, file-based in `src/lib/content/setup-guides.ts`, and do not expose private roster exports or user account data.
-- Conservative omen simulation helpers under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`.
-- Client-side material planning helpers under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`.
-- Full database backup and destructive restore via `/backup` and `/api/backup/*`.
-- **Per-user reset utilities**: Reset to clean slate or create a Rank 120 Wind Omega starter account via `/setup` and `/api/setup/*`.
-
-## Important Domain Rules
-
-- Character names are canonical and variant-aware. `Alexiel (Grand)` and `Alexiel (Summer)` must remain separate.
-- Registry re-sync must preserve user-managed data.
-- Character imports preserve `is_owned` and `notes`.
-- Weapon imports preserve `weapon_copies`.
-- Summon imports preserve `summon_copies`.
-- Copy state is authoritative. Do not invent or mutate copy data in exports.
-- Omen simulation must not invent damage, HP, summon aura, weapon skill, or base stat constants. Return conditional/unprovable when the current schema cannot prove a threshold.
-- Material planning must not invent upgrade costs. Add exact curated recipes only, and return unsupported-step messages when a requested upgrade span is not covered by verified recipe data.
-- Mainhand is distinct from regular weapon grid slots.
-- Highlander checks are optional and grid-controlled.
-- Highlander checks only run when explicitly enabled.
-- Highlander duplicate checks ignore Mainhand.
-- Highlander duplicate checks include basic and extra weapon slots.
-
-## Key API Contracts
-
-Most endpoints return JSON and expect `application/json`.
-
-### Auth
-
-```text
-POST /api/auth/register
-POST /api/auth/set-pin
-POST /api/auth/login
-POST /api/auth/logout
+```bash
+bun install
+bun alchemy dev --stage local --env-file .env
+bun alchemy plan --stage production --env-file .env
+bun alchemy deploy --stage production --env-file .env
 ```
 
-Login is rate-limited to 10 attempts per IP per 15 minutes. Blocked requests return `429 RATE_LIMITED`. Successful logins reset the counter. Session cookies are `HttpOnly`, `Secure`, `SameSite=Strict`, 30-day TTL.
+Never run the production deploy/apply command without explicit confirmation. DNS
+and custom-domain changes are manual Cloudflare Dashboard operations and are not
+part of the Alchemy command.
 
-### Public Export Settings
+Always run a plan preview before applying. Alchemy identifies resources by their
+logical names in code, not only by their underlying Cloudflare IDs. Renaming
+`ProductionDatabase` to `Database`, for example, can produce delete-old/create-new
+behavior instead of a rename. After any `alchemy.run.ts` refactor, require the
+expected resource names and zero unexplained deletes.
 
-```text
-GET  /api/settings/public-export/status
-POST /api/settings/public-export/enable
-POST /api/settings/public-export/disable
-POST /api/settings/public-export/regenerate
-```
+Current production Worker URL:
 
-### Public Share
+`https://gbf-account-manager-production.mikhailryu.workers.dev`
 
-```text
-GET /share/[slug]
-GET /share/[slug]/json
-```
+As of the last direct check, the custom domain already resolves to the TanStack
+application. Recheck the custom domain and Worker independently before any future
+cutover or smoke-test claim.
 
-No auth required. `/share/[slug]` returns the read-only HTML profile showcase. `/share/[slug]/json` returns the raw JSON roster export for the matching user. Both are rate-limited to 10 requests per IP per minute (returns plain `429` for JSON / page). Returns `404` for unknown or disabled slugs.
+## 8. Testing
 
-`/share/[slug]/json` query parameters mirror `/api/export/roster` for `include_unowned`, `include_character_details`, `include_unowned_characters` (default `true`, when `false` filters unowned characters), `characters`, `include`, `format`, `recurring_tasks`, `scope`, and `element`.
-
-### Setup Utilities
-
-```text
-POST /api/setup/clear-account
-POST /api/setup/create-simple-account
-```
-
-Both require an explicit `confirmation` string in the request body. Scoped strictly to the authenticated user's data.
-
-### Grids
-
-```text
-GET /api/grids?element=[element]
-GET /api/grids/[element]?grid_id=[id]
-POST /api/grids
-PUT /api/grids/[element]
-DELETE /api/grids/[element]
-```
-
-Grid deletion must not silently orphan linked teams. Deleting a grid linked to an active team is rejected server-side with a conflict response.
-
-Mainhand is represented separately from `basic` and `extra` weapon slots.
-
-### Teams
-
-```text
-GET /api/teams
-POST /api/teams
-PUT /api/teams
-DELETE /api/teams
-```
-
-Teams link to a valid same-element grid. MC skills are normalized/truncated by the API and empty values are filtered from the AI export.
-
-### Export
-
-```text
-GET /api/export/roster
-```
-
-Important options:
-
-```text
-include_unowned=true
-include_unowned_characters=false
-include_character_details=true
-prompt_optimized=true
-format=compact
-scope=full
-scope=owned-characters
-scope=characters&element=Fire
-scope=team&element=Fire
-scope=element&element=Fire
-```
-
-Default full export behavior:
-
-- Characters are exported as the full registry and include `is_owned`.
-- Weapons and summons are owned-only by default.
-- `include_unowned=true` includes unowned weapon and summon registry rows.
-- `include_unowned_characters=false` reduces character array to owned-only (~63 KB vs ~247 KB).
-- `prompt_optimized=true` omits empty optional character fields from unowned rows for prompt use while keeping owned rows explicit.
-- `characters=all` includes the full character registry, while `characters=owned` restricts exports to owned characters only. The legacy `include_unowned_characters` boolean still works and overrides `characters` when explicitly provided.
-- `include=...` trims the export to the requested root-level keys, but `meta` and `summary` always remain for schema and payload statistics.
-- `format=nested` preserves the existing inline grid weapon and summon objects, while `format=compact` replaces them with `weapon_id` / `summon_id` references. Both modes keep `meta.format` plus `summary.payload_stats.format` explicit. It composes with `characters`, `include_unowned_characters`, and `prompt_optimized`.
-- `recurring_tasks=full` returns the complete recurring-task payload, `summary` returns only the completion totals, `pending` keeps the completion totals plus pending task entries only, and `none` omits `recurring_tasks` entirely.
-- Compact mode saves only a small amount on a single-grid account (~2.5 KB additional here) but scales with larger grid counts.
-- Registry timestamps are intentionally omitted.
-- `summary.payload_stats` contains useful counts, estimated JSON byte size, and `unowned_characters_excluded` flag (always present).
-- `meta` contains schema version (`2.2.0`), generated timestamp, export type, format, and interpretation notes.
-- Schema `2.2.0` exports character QoL fields (`level`, awakening fields, EMP notes, ring/earring notes, role tags, favorite) and copy QoL fields for weapons/summons (`plus_marks`, favorites, weapon `skill_level`/`ax_skills`, summon `sub_aura_relevance`) for external AI interpretation.
-- Weapon registry objects use `is_highlander_eligible`; grid weapon and summon slots use `slot_index`; nested grid registry objects omit `createdAt` and `updatedAt`.
-
-Exported teams should include:
-
-- `id`
-- `name`
-- `type` (`FA`, `Manual`, `Burst`, or `OTK`)
-- `is_complete`
-- `missing_setup`
-- `linked_grid_id`
-- `mc.class`
-- `mc.skills`
-- `mc.notes`
-- `mc.mainhand_note`
-- character slots with `slot_index`, `position`, `character_id`, `character_name`, `element`, and `is_essential`
-
-Exported grid Highlander state must be clean when disabled:
-
-```json
-{
-  "highlander": {
-    "enabled": false
-  }
-}
-```
-
-When Highlander is enabled, duplicate/readiness data is derived from basic and extra weapon slots only.
-
-### Export Page — AI Prompt UX (client-side)
-
-The Export page provides a client-side prompt builder layered on top of `/api/export/roster`.
-This is **not** a change to the API contract — it is a presentation layer only.
-
-**Export actions**:
-- **Generate Export JSON** — fetches `/api/export/roster` with chosen scope/options and displays the raw JSON payload with stats.
-- **Download JSON** — saves the last generated export JSON to a `.json` file.
-
-**Prompt actions** (built client-side from the export JSON via `src/lib/prompt-builder.ts`):
-- **Generate Prompt** — assembles a system prompt from the export payload. Marked stale if any export option or scope changes after generation.
-- **Copy Prompt** — copies the generated prompt to clipboard.
-- **Download Prompt** — saves the prompt as a `.txt` file. Content must exactly match what is shown in the UI.
-- **Build Full Auto Team coverage** — Single element preserves the element-specific workflow. All six elements generates one combined prompt covering Fire, Water, Earth, Wind, Light, and Dark from a full-account payload; it is prompt coverage, not a new `/api/export/roster` scope.
-
-**Prompt detail levels**:
-
-| Level | Description | Limitation warning |
-|---|---|---|
-| Full detail | Preserves full export; no data omission | None |
-| Compact | Omits rarely-used fields to reduce token size | Shown |
-| Fast names only | Character/weapon/summon names only | Shown — readiness/copy data omitted |
-| Characters only | Character roster only | Shown — grid/team/task data omitted |
-
-Rules:
-- Export scope controls which roster data `/api/export/roster` returns. Prompt coverage controls what the generated prompt asks an external AI to analyze.
-- All-element Full Auto prompt generation may refresh the loaded JSON to a suitable full-account export so the displayed payload and prompt source remain aligned.
-- Compact, Fast names only, and Characters only modes **must** show a limitation warning.
-- Downloaded prompt must exactly match the generated prompt displayed in the UI.
-- Generated prompts are not cached, persisted, or logged server-side.
-
-### Sync Imports
-
-```text
-POST /api/sync/import/characters
-POST /api/sync/import/weapons
-POST /api/sync/import/summons
-```
-
-These endpoints accept browser-fetched GBF Wiki Cargo rows, chunk input conservatively, and use SQL-level Drizzle upserts keyed by canonical registry name.
-
-### Backup
-
-```text
-GET /api/backup/status
-GET /api/backup/export
-POST /api/backup/import
-POST /api/backup/reset
-```
-
-Backup/restore is separate from AI roster export. Current backup schema is `9`; schema `8` and `7` imports remain compatibility-supported. Schema `9` backups include Phase 3B-2 QoL fields for owned characters, weapon copies, and summon copies. Restore is destructive and requires explicit confirmation plus backup type, schema, table, column, scalar value, and user-scope validation. `/api/backup/reset` provides explicit-confirmation admin utilities for clearing copy-state data and seeding the deterministic Wind Omega simulator fixture without deleting canonical registry tables.
-
-## Testing Baseline
-
-Run these before completing behavior changes:
+Run the full verification gate for runtime changes:
 
 ```bash
 bun run check
-bun run build
 bun run test
+bun run build
 bun run test:e2e
 git diff --check
 ```
 
-Current automated coverage includes:
+The current active unit/integration suite has 10 files:
 
-- auth service tests (token generation, PIN hashing, session lifecycle)
-- rate limiter tests (login and share limits, lazy counter cleanup, IP isolation)
-- session cleanup tests (lazy expiry prune, user isolation)
-- registration seeding tests (per-user seed after PIN set)
-- public export tests (slug generation, enable/disable, enumeration prevention)
-- multi-tenant isolation tests
-- setup reset tests (clear account, create simple account)
-- export service tests
-- API route-handler contract tests
-- sync/import preservation tests
-- backup/restore safety tests
-- Highlander logic tests
-- Playwright smoke tests for core UI flows
+`api-fetch.test.ts`, `backup-restore.test.ts`, `live-export-diff.test.ts`,
+`migration-safety.test.ts`, `p0-services.test.ts`, `prompt-builder.test.ts`,
+`setup-guides.test.ts`, `sync-wiki-cli.test.ts`, `wiki-proxy.test.ts`, and
+`wiki-sync.test.ts`.
 
-Live HTTP Bun tests may be opt-in with `BASE_URL`, while core API contract coverage runs against an isolated in-memory SQLite/Drizzle test database.
+The current Playwright suite has two files: `spike.playwright.ts` and
+`ui-roadmap.playwright.ts`.
 
-Historical test counts from the pre-promotion source checkout are not the
-current promoted-root baseline. On 2026-08-09, the promoted root reported:
-- `bun run test`: 34 passing, 1 failing, 165 `expect()` calls across 35 tests in 5 active files. The failure is the recurring-period rollover fixture's SQLite foreign-key setup.
-- `bun run test:e2e`: 12 passing tests in the promoted compatibility/landing suite.
-- The preserved `.legacy-sveltekit-tests/` inventory still contains 42 unit files and 51 Playwright declarations, including the 11-test compatibility spike; approximately 40 additional legacy declarations are not in the promoted active suite.
+Fresh verification during this context rewrite reported:
 
-Docs-only changes normally require only:
+- `bun run test`: 45 passing tests, 0 failures, 206 `expect()` calls across 10
+  files.
+- `bun run check` and `bun run build`: passed; Vite emitted only deprecation and
+  plugin-timing warnings.
+- The default `bun run test:e2e` uses two workers and reproduced one failure in
+  `TEST 6 & 7 — Cookie login flow succeeds`: 22 passed, 1 skipped, 1 failed.
+- The same complete Playwright suite passed serially with
+  `bunx playwright test --workers=1`: 23 passed, 1 skipped.
 
-```bash
-bun run check
-git diff --check
-```
+The recurring-task UI E2E has previously flaked while waiting for the post-response
+`aria-pressed` update, then passed on an immediate retry. The tracking note is in
+[`MIGRATION_LOG.md`](MIGRATION_LOG.md). Investigate if it recurs. The default
+two-worker suite has also now reproduced a local D1 contention failure in the
+disposable cookie-login proof; the focused test and serial suite pass. Treat the
+default E2E gate as not fully clean until that shared-local-state race is fixed or
+the suite is deliberately isolated.
 
-## Local Dev Quickstart
+Live HTTP tests must be explicitly gated with `BASE_URL` and must not write to
+production D1. Unit tests use isolated SQLite/Drizzle fixtures. E2E uses the local
+Wrangler/D1 state and may create disposable local rows.
 
-### Prerequisites
+## 9. Design System and Images
 
-- Bun (package manager and script runner)
-- Wrangler CLI (bundled via devDependencies, no global install needed)
-- Node.js 20.19+ or 22.12+ (required by Vite 8 / Wrangler toolchain — matches Tech Stack above)
+`app/styles/app.css` defines the custom DaisyUI `skyfall` theme with a midnight-navy
+base, warm gold primary/accent, cool blue secondary, and semantic success/warning/
+error colors. It also defines GBF element utility tokens for Fire, Water, Earth,
+Wind, Light, and Dark. The intended UI language is a tactical command deck: dense,
+readable, game-aware, and semantic-token driven.
 
-### Environment
+The source currently declares `skyfall` and `dark` DaisyUI themes, while the root
+theme toggle still sets the older `fantasy`/`night` data-theme names. This mismatch
+is a known documentation/runtime detail: verify it before changing theme behavior,
+and do not describe the app as using only stock DaisyUI themes.
 
-No `.env` file is required. All bindings are declared in `wrangler.toml`:
+Character roster imagery is data-driven. The roster reads `characters.image_url`
+first and falls back to `characters.image_file` through the validated GBF Wiki
+redirect builder, then falls back to initials if no image is available. The Wiki
+sync pipeline populates and preserves `image_url`, `image_file`, and
+`image_synced_at` for characters, weapons, and summons. Do not replace this with a
+guessed `/assets/characters/${id}.png` convention.
 
-| Binding | Type | Purpose |
-|---------|------|---------|
-| `DB` | Cloudflare D1 | Primary SQLite database |
+## 10. Operational Lessons
 
-The local D1 state persists at `./wrangler-state` (gitignored). Delete this directory to reset local state.
+- **Commit at the end of every phase.** Verify → `git diff --check` → commit →
+  report the hash → push only when authorized. Never start the next phase on a
+  dirty tree without explicitly flagging it.
+- **Verify claims against committed state.** Several “fully done” reports during
+  the migration described partial or stale working-session state. Recheck the
+  clean checkout, full test suite, and actual file history before repeating a
+  completion claim.
+- **Treat production D1 as shared production.** A production-stage Worker or
+  workers.dev preview can write real user data even when the custom domain is not
+  involved.
+- **Treat Alchemy logical names as state identity.** Resource-name refactors require
+  a plan review; a matching physical Cloudflare ID does not make an identifier
+  rename safe.
+- **Keep the env proxy boundary intact.** The Worker binding context is not always
+  available while TanStack route modules are evaluated by Vite/dev tooling.
+- **Separate health from UI acceptance.** A healthy D1 query and security headers do
+  not prove that authenticated SSR loaders, dashboard data, or browser flows work.
+- **Use the browser-first Wiki path.** Server-side Cargo/MediaWiki fetches can be
+  challenged; the supported sync flow fetches in the browser and imports bounded,
+  validated payloads.
+- **Preserve registry/user-state separation.** Wiki re-sync updates canonical
+  metadata but must not overwrite ownership, copies, grids, teams, or progression.
 
-### First-time setup
+## Local Development Quickstart
 
 ```bash
 bun install
-./start-dev.sh up              # Preferred: starts Vite + Wrangler + D1 together
+./start-dev.sh up
+# or: bun run dev
 ```
 
-Alternatively, run services manually:
+The supported local URL is `http://localhost:3000`. Local D1 state is persisted in
+`wrangler-state/` and is gitignored. Apply migrations locally with
+`bun run db:migrate:local`; do not use `bun run db:migrate:prod` without an explicit
+production migration gate and approval.
 
-```bash
-bun run db:migrate:local       # Applies all migrations to local D1
-bun run dev                    # Starts dev server at http://localhost:3000
-```
+The optional `scripts/sync-wiki.ts` CLI needs an authorized local admin token and
+posts to the local app. The browser `/sync-tool` path remains preferred.
 
-After first boot, use `/sync-tool` in the browser to import characters, weapons, and summons from the GBF Wiki. There is no standalone seed script for production data - the sync tool is the intended onboarding path.
+## Documentation Map
 
-`start-dev.sh` also supports `status`, `down`, and `reset` subcommands. See `README.md` for the full reference.
+- [`MIGRATION_LOG.md`](MIGRATION_LOG.md) — migration chronology, audit corrections,
+  and known flakes.
+- [`docs/migration_parity_map.md`](docs/migration_parity_map.md) — source-to-port
+  parity details.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — system design and storage decisions.
+- [`docs/API.md`](docs/API.md) — endpoint shapes and error codes.
+- [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) — release and production
+  gates.
+- [`docs/SMOKE_TESTS.md`](docs/SMOKE_TESTS.md) — post-deploy smoke expectations.
 
-### Running tests
-
-```bash
-bun run check                  # Type check (required before all PRs)
-bun run test                   # Unit + integration tests (in-memory SQLite)
-bun run test:e2e               # Playwright smoke tests (requires dev server)
-bun run build                  # Verify production build
-```
-
-Unit tests use an isolated in-memory SQLite database (see `tests/helpers/test-db.ts`). They do not require a running server or Wrangler. E2E tests require the dev server; set `BASE_URL` to run against a different host.
-
-Recurring task templates are seeded automatically in-app on first load - no manual step needed.
-
-### Deploying schema changes
-
-Follow `docs/RELEASE_CHECKLIST.md` before releasing. For production D1 migrations, back up production first, apply only intended migrations, verify columns/tables and row counts, then deploy code.
-
-```bash
-bun run db:generate            # Generate new Drizzle migration from schema diff
-bun run db:migrate:local       # Apply locally
-bun run db:migrate:prod        # Apply to production D1 (destructive - confirm first)
-```
-
-## Documentation Maintenance Rule
-
-Every code change must include a **documentation impact check**. Update only the docs that are genuinely affected by the behavior change. If no docs need updating, the final response must explicitly say: `Documentation impact: no doc changes required`.
-
-- If API request or response shapes change, update `docs/API.md`.
-- If architecture, storage, sync, export, or deployment behavior changes, update `ARCHITECTURE.md`.
-- If setup, scripts, commands, or onboarding changes, update `README.md`.
-- If AI export interpretation or external-agent instructions change, update `AGENTS.md` and `MEMORY.md`.
-- If command references change, update `COMMANDS.md`.
-- If style, naming, module-boundary, or review conventions change, update `CONVENTIONS.md`.
-- If recurring errors or debugging notes change, update `ERRORS.md`.
-- If user-facing features, verified baselines, tests, or notable fixes change, update `CHANGELOG.md`.
-- If project-wide rules, testing baseline, or recent major context changes, update `PROJECT_CONTEXT.md`.
-- If frontend, UI, accessibility, or daisyUI conventions change, update `docs/UI_ENGINEERING_GUIDELINES.md`.
-- If no docs need updating, the final response must explicitly say: `Documentation impact: no doc changes required`.
-
-## Recent Important Changes
-
-See `CHANGELOG.md` for full version history.
-
-**v0.4.0 (2026-06-01) — Public Release Hardening (Phases 1–6)**:
-- Full Token + PIN authentication with no PII (Phases 1–2).
-- Per-user registration seeding: `account_profile`, `unite_and_fight`, Eternals, Evokers, Sandbox zones (Phase 3).
-- Public shareable export links via random slug (Phase 4).
-- Per-user reset utilities: clear slate and Wind Omega starter seed (Phase 5).
-- D1-backed IP rate limiting for login and public share; lazy session and counter cleanup; bcryptjs cost 8 (Phase 6).
-
-**Behaviorally significant for agents**:
-- `characters.is_owned` and `characters.notes` no longer exist. Query `character_ownership` joined on `user_id` and `character_id` instead.
-- All user data endpoints require `event.locals.user.id`. Never query user-owned tables without scoping by this field.
-- Highlander duplicate evaluation is extracted into a pure server helper — do not inline duplicate logic in new endpoints.
-
-## Future Agent Instructions
-
-1. Read `PROJECT_CONTEXT.md` first.
-2. Read `SKILL.md` and load the relevant sub-skill for your task
-   (see SKILL.md for the loading order map).
-3. Read `AGENTS.md`, `COMMANDS.md`, `CONVENTIONS.md`, and `docs/UI_ENGINEERING_GUIDELINES.md` for coding workflow and repo rules.
-4. Inspect relevant source files before editing.
-5. Preserve API, schema, and export compatibility.
-6. Preserve Highlander opt-in behavior.
-7. Preserve Mainhand distinction from normal grid weapon slots.
-8. Use DaisyUI semantic theme classes.
-9. Ensure accessibility basics on all UI changes.
-10. Add `<title>` and metadata for meaningful routes.
-11. Add or update tests for behavior changes.
-12. Run the relevant verification commands.
-13. Return a concise summary of files changed, behavior changed, tests, and verification results.
-
-## Preferred Completion Format
-
-```markdown
-## Files Changed
-
-## Summary
-
-## Behavior Changes
-
-## Tests Added or Updated
-
-## Documentation Impact
-
-## Verification Results
-
-## Remaining Gaps
-```
+Last updated: 2026-08-09.

@@ -13,15 +13,15 @@ This document outlines the architectural design, technical stack, and key engine
           |
           | (1) Fetch via same-origin proxy
           v
-[ Browser Sync Tool (SvelteKit Page) ]
+[ Browser Sync Tool (TanStack Start Page) ]
           |
           | (1a) GET /api/wiki
           v
-[ SvelteKit Wiki Proxy Route ]
+[ TanStack Start Wiki Proxy Route ]
           |
           | (2) POST Raw JSON Chunks
           v
-[ SvelteKit API Endpoints (+server.ts) ]
+[ TanStack Start API Route Handlers ]
           |
           | (3) Drizzle ORM Mapping & Batch Upsert
           v
@@ -38,8 +38,8 @@ This document outlines the architectural design, technical stack, and key engine
 
 ## 2. Technology Stack
 
-- **Frontend/Backend**: SvelteKit (Cloudflare Pages adapter).
-- **Core Library**: Svelte 5 (Runes-based state management).
+- **Frontend/Backend**: TanStack Start with React 19 and TanStack Router.
+- **Core Library**: React 19 with TanStack Start SSR loaders and route handlers.
 - **Runtime**: Bun (Package manager and script runner).
 - **Database**: Cloudflare D1 (SQLite).
 - **ORM**: Drizzle ORM.
@@ -58,7 +58,7 @@ The browser posts raw Cargo rows to the following REST endpoints:
 - `POST /api/sync/import/weapons`
 - `POST /api/sync/import/summons`
 
-These endpoints, along with the `/sync-tool` page route and `/api/wiki` proxy, are protected by a single-admin gate. Access is granted only if the authenticated user's ID matches the `ADMIN_USER_ID` environment variable retrieved from the Cloudflare platform context (`platform.env`). If this variable is unconfigured, all sync requests are rejected with a `403 Forbidden` response.
+These endpoints, along with the `/sync-tool` page route and `/api/wiki` proxy, are protected by a single-admin gate. Access is granted only if the authenticated user's ID matches the `ADMIN_USER_ID` environment variable retrieved through the Worker binding proxy in `app/env.ts`. If this variable is unconfigured, all sync requests are rejected with a `403 Forbidden` response.
 
 The Cargo transport is bounded: it limits page size and offset, retries only transient HTTP failures with a timeout and capped backoff, reads the response as text before parsing JSON, and reports short diagnostics for HTML challenges or malformed responses. Import remains explicit after a local preview, and missing Cargo rows are never deleted automatically.
 
@@ -108,7 +108,7 @@ The application focuses on being a compact source of truth for downstream agents
 - grid slots can expose exact inventory copy bindings plus structured Opus/Draconic key fields
 - team character slots expose tactical role tags for Evoker sacrifice and swap setups
 
-All user-owned export queries are scoped by the authenticated `event.locals.user.id` or identified via `publicSlug` matching (when public export is enabled) in the `/share/[slug]` route. Export schema version `2.2.0` renames misleading progression fields while retaining deprecated aliases for compatibility; profile, copy state, grids, teams, recurring tasks, and progression arrays are isolated per user.
+All user-owned export queries are scoped by the authenticated user resolved from the request session or identified via `publicSlug` matching (when public export is enabled) in the `/share/[slug]` route. Export schema version `2.2.0` renames misleading progression fields while retaining deprecated aliases for compatibility; profile, copy state, grids, teams, recurring tasks, and progression arrays are isolated per user.
 
 ### 3.6.1 Multi-Tenant Data Isolation
 
@@ -129,13 +129,13 @@ The readiness engine checks whether grid slot copy bindings still match owned in
 
 ### 3.6.3 Conservative Omen Simulation
 
-The Track 1 omen simulator lives under `src/lib/raid-db.ts`, `src/lib/grid-diagnostics.ts`, and `src/lib/omen-simulator.ts`. It uses curated raid profiles and deterministic roster/export diagnostics only. It must not invent weapon coefficients, summon aura values, base attack values, HP totals, or damage caps from names or series labels. When current schema data cannot prove a damage or survival threshold, the simulator returns a conditional/unprovable result instead of a numeric pass.
+The Track 1 omen simulator is preserved in the archived source where applicable. Active TanStack modules live under `app/lib/`. It uses curated raid profiles and deterministic roster/export diagnostics only. It must not invent weapon coefficients, summon aura values, base attack values, HP totals, or damage caps from names or series labels. When current schema data cannot prove a damage or survival threshold, the simulator returns a conditional/unprovable result instead of a numeric pass.
 
 Siete HL is modeled as a Wind raid for Fire attackers with a universal 77,777,777 damage omen cancel and a 10% Carro Magnifico survival check for 77,777 plain damage to all allies.
 
 ### 3.6.4 Material & Farming Planner
 
-The Track 2 farming planner lives under `src/lib/material-db.ts` and `src/lib/farming-planner.ts`. It is a client-side calculation engine: it reads weapon copy state already loaded by roster/grid views, compares it against a curated recipe catalog, and cross-references linked material drops against recurring task slugs. It does not add tables or persist generated plans.
+The Track 2 farming planner is preserved in the archived source where applicable. It is a client-side calculation engine: it reads weapon copy state already loaded by roster/grid views, compares it against a curated recipe catalog, and cross-references linked material drops against recurring task slugs. It does not add tables or persist generated plans.
 
 Recipe entries must be exact enough to verify against source pages. Unsupported upgrade spans return explicit unsupported-step messages instead of fabricated material totals. The initial catalog covers verified Dark Opus 5★, Dark Opus Stage 5 transcendence, Sette di Spade 4★, and Omega Rebirth 4★ material steps.
 
@@ -155,7 +155,7 @@ Database backup export/import is also per-user. Backup payloads use `backup_type
 
 In v0.2.0, the application underwent a complete visual modernization. All hardcoded Slate/Blue Tailwind classes were replaced with DaisyUI theme-aware tokens.
 
-- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions) to ensure full compatibility with dark mode (`night` theme).
+- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions). The active CSS defines custom `skyfall` and `dark` DaisyUI themes; the root toggle still contains legacy `fantasy`/`night` names that must be reconciled deliberately.
 - **Component Consistency**: Tables, Buttons, Badges, and Form inputs follow DaisyUI semantic patterns across all pages (Characters, Summons, Weapons, Teams, Grids).
 - **Protected Logic**: Styling changes were strictly decoupled from inventory mutation logic (Awakening, Copy management) and infinite-scroll sentinels.
 
@@ -164,7 +164,7 @@ In v0.2.0, the application underwent a complete visual modernization. All hardco
 To prepare the application for public release, a robust, decentralized security and performance architecture was implemented:
 
 - **Deterministic Login Lookup**: Login computes a SHA-256 `token_lookup` from the submitted token and queries the indexed `users.token_lookup` column before bcrypt-verifying `token_hash` and `pin_hash`. Legacy users with a null lookup can still authenticate through the old fallback path, which backfills `token_lookup` after successful token and PIN verification.
-- **D1-Backed Rate Limiting**: Both `/api/auth/login` and `/share/[slug]` utilize a D1 database-backed rate limiter keyed by client IP addresses (sourced from SvelteKit's `getClientAddress()`). Login attempts are restricted to 10 failures per 15 minutes, while public share links are rate-limited to 10 requests per minute to prevent scrapers.
+- **D1-Backed Rate Limiting**: Both `/api/auth/login` and `/share/[slug]` utilize a D1 database-backed rate limiter keyed by client IP addresses from Cloudflare request headers. Login attempts are restricted to 10 failures per 15 minutes, while public share links are rate-limited to 10 requests per minute to prevent scrapers.
 - **Lazy Session & Counter Cleanup**: Instead of setting up active, external cron scheduling (which adds infrastructure complexity), expired session records and rate limit counters are lazily pruned during session creation.
 - **Isolate Performance Optimization**: The `bcryptjs` cost factor was reduced from 10 to 8 to avoid Cloudflare Workers CPU limit timeout errors on the free/paid isolate tiers, ensuring login processing times remain under ~60ms while retaining robust PIN cryptosecurity.
 
@@ -184,11 +184,11 @@ The `/gbf` route hosts a public, unauthenticated SEO-optimized planning resource
 
 ### 3.11.1 Admin-authored Setup Guides
 
-The `/setups` route hosts public, admin-authored GBF setup guides outside the `/gbf` pSEO hub. Guide content is file-based in `src/lib/content/setup-guides.ts` and bundled at build time for Cloudflare Pages compatibility. Only guides with `published: true` are listed, routed, or included in the sitemap. Setup guide content and optional structured setup payloads are manually authored public notes; they do not call `/api/export/roster`, read private user data, or modify `/share/[slug]`. The content architecture is file/registry-backed by design for simplicity in v1, and may transition to a D1-backed table only if content volume scales significantly or admin editing requirements justify the schema/API complexity.
+The `/setups` route hosts public, admin-authored GBF setup guides outside the `/gbf` pSEO hub. Active guide content and services live under `app/lib/` and are loaded through TanStack routes. Only guides with `published: true` are listed, routed, or included in the sitemap. Setup guide content and optional structured setup payloads are manually authored public notes; they do not call `/api/export/roster`, read private user data, or modify `/share/[slug]`.
 
 ### 3.12 Prompt Builder Module
 
-AI system prompt assembly is handled by `src/lib/prompt-builder.ts`, a pure TypeScript module (no Svelte imports) that produces structured system prompts for external AI advisors. It supports four intents (`build-fa-team`, `review-grid`, `account-audit`, `next-upgrades`), five provider targets (`openai`, `gemini`, `claude`, `grok`, `universal`), and options for `promptOptimized` and `includeUnownedCharacters` modes. The module is unit-tested in `tests/prompt-builder.test.ts`.
+AI system prompt assembly is handled by `app/lib/prompt-builder.ts`, a pure TypeScript module that produces structured system prompts for external AI analysis. It is unit-tested in `tests/prompt-builder.test.ts`.
 
 **Architecture note — client-side prompt modes are not export contract changes.**
 `/api/export/roster` remains the canonical server-side export contract. The Export page applies client-side reductions to the fetched payload to produce AI prompts at four detail levels:
@@ -209,9 +209,23 @@ The Export page distinguishes export scope from Full Auto team coverage. `scope=
 
 Feature development follows a spec-driven workflow: new features are specced under `specs/` and confirmed before implementation. `specs/README.md` documents the workflow. Agent sub-skills are in `skills/`.
 
-### 3.13 TanStack Start migration boundary
+### 3.13 TanStack Start and Alchemy boundary
 
-The isolated `spike-tanstack-alchemy/` target uses TanStack Start server route handlers backed by the same Drizzle schema and D1 binding. Its P0 services preserve the SvelteKit contracts for registration seeding, D1 health checks, login/public-share rate limiting, schema-v9 backup operations, and export schema 2.2.0. Authentication is resolved from the request session cookie before user-owned queries; public export resolves only an enabled `publicSlug`. Wrangler local preview runs the built Worker entry with `dist/client` assets and the repository migrations directory. Export aggregation reads registry rows and user-owned copy rows separately before combining them, avoiding D1 duplicate-column join collisions while preserving the external JSON shape.
+The promoted repository root is the active TanStack Start application; the former
+`spike-tanstack-alchemy/` directory was moved to the root and no longer exists.
+TanStack server route handlers use the same Drizzle schema and D1 binding as the
+archived SvelteKit app. Authentication is resolved from the request session cookie
+before user-owned queries; public export resolves only an enabled `publicSlug`.
+`app/env.ts` proxies `cloudflare:workers` for dev-server compatibility, and route
+loaders use `app/lib/api-fetch.ts` to resolve server-relative URLs against the
+current request. Wrangler local preview runs the built Worker entry with
+`dist/client` assets and the repository migrations directory. Alchemy's production
+`ProductionDatabase` is explicitly adopted and binds the existing D1 resource;
+local/staging use `StageDatabase`.
+
+Alchemy resource logical names are part of deployment state identity. A plan must be
+reviewed after any resource refactor, with zero unexplained deletes. Production
+deployment and custom-domain routing are separate gates.
 
 The P1 inventory/grid surfaces follow the same boundary: canonical weapon and summon registry rows are separate from user-owned copies, and grid slots are always reached through a user-scoped parent grid. Grid writes validate copy ownership and matching stars/transcendence; Highlander evaluation reuses the pure evaluator and considers only basic/extra slots, while grid deletion explicitly enforces the team-link restriction.
 
