@@ -1,13 +1,15 @@
 # [SETUP.md]
 # [Local development environment setup instructions]
-# [Tech Stack: SvelteKit / Bun / Cloudflare D1]
+# [Tech Stack: TanStack Start / Bun / Cloudflare D1 / Alchemy]
 
 # Local Setup Guide
 
 ## 1. Prerequisites
 - **WSL2 (Debian/Ubuntu)**: Recommended for optimal compatibility.
 - **Bun**: Fast runtime and package manager. [Install Bun](https://bun.sh/).
-- **Wrangler**: Cloudflare developer tool (installed via Bun).
+- **Alchemy**: Infrastructure and local Worker development CLI.
+- **Wrangler**: Cloudflare tooling used by the project dependencies and optional
+  direct local database commands.
 
 ## 2. Installation
 
@@ -20,16 +22,16 @@ cd mikhagbf
 bun install
 ```
 
-## 3. Cloudflare D1 Configuration
+## 3. Alchemy and D1 Configuration
 
-1. **Create Database**: `bunx wrangler d1 create gbf-account-db`
-2. **Configure ID**: Update `database_id` in `wrangler.toml` with the generated ID.
-3. **Initialize Schema**: 
-   ```bash
-   bun run db:generate
-   bun run db:migrate:local
-   ```
-4. **Deterministic local state**: local Wrangler/D1 commands use `./wrangler-state` so the Pages Dev server and migrations point at the same database snapshot.
+1. Copy `.env.example` to `.env` and set local `ADMIN_USER_ID` and
+   `PUBLIC_SITE_URL` values. Keep `.env` uncommitted.
+2. Do not create, reset, or point local development at the production D1. The
+   `local` Alchemy stage creates the disposable `StageDatabase` emulator and
+   applies `migrationsDir` automatically.
+3. The local Alchemy state is kept under `.alchemy/`, which is ignored. Do not
+   delete it as a first troubleshooting step; use `./start-dev.sh clean` for
+   build caches or `./start-dev.sh down` to stop processes.
 
 ## 4. Development Workflow
 
@@ -110,7 +112,7 @@ agent-browser's package postinstall downloads a platform-specific native executa
 
 ### Named Host
 
-Keep `start-dev.sh` in control of build, Wrangler, D1, port 3000, and shutdown. In a second terminal:
+Keep `start-dev.sh` in control of the Alchemy dev process and port 3000. In a second terminal:
 
 ```bash
 ./start-dev.sh up

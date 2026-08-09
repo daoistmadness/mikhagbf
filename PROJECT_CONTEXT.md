@@ -300,10 +300,12 @@ bun install
 # or: bun run dev
 ```
 
-The supported local URL is `http://localhost:3000`. Local D1 state is persisted in
-`wrangler-state/` and is gitignored. Apply migrations locally with
-`bun run db:migrate:local`; do not use `bun run db:migrate:prod` without an explicit
-production migration gate and approval.
+The supported local URL is `http://localhost:3000`. `./start-dev.sh up` delegates
+to `bun alchemy dev --stage local --env-file .env`; Alchemy owns Vite, workerd,
+HMR, and the local `StageDatabase` emulator. Local Alchemy state is kept under
+`.alchemy/` and is gitignored. The wrapper's reset command preserves Alchemy and
+D1 state. Do not use `bun run db:migrate:prod` without an explicit production
+migration gate and approval.
 
 The optional `scripts/sync-wiki.ts` CLI needs an authorized local admin token and
 posts to the local app. The browser `/sync-tool` path remains preferred.

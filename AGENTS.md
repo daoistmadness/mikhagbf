@@ -21,7 +21,7 @@ This file is for coding agents working in this repository. If you are consuming 
 - Keeps registry rows separate from user-owned copy state.
 - Exports AI-ready JSON from `/api/export/roster` and the Export page.
 - Provides full database backup and destructive restore flows.
-- Runs as a Cloudflare Worker with D1/SQLite through Alchemy v2 and deterministic local Wrangler state.
+- Runs as a Cloudflare Worker with D1/SQLite through Alchemy v2 and local Alchemy state.
 - Uses DaisyUI and Tailwind for the UI and keeps SSR enabled by default.
 
 ## Tech Stack
@@ -48,7 +48,7 @@ This file is for coding agents working in this repository. If you are consuming 
 - `docs/` contains API, setup, UI, and contribution guidance.
 - `ARCHITECTURE.md` and `PROJECT_CONTEXT.md` contain higher-level project decisions and onboarding context.
 - `start-dev.sh` is the deterministic dev launcher for the local stack.
-- `wrangler.toml` defines local Cloudflare D1 compatibility bindings; `alchemy.run.ts` is the deployment source of truth.
+- `alchemy.run.ts` defines the deployment stages, Worker, Website, and bindings; `wrangler.toml` is retained only for compatibility with direct local tooling.
 - `dist/`, `.wrangler/`, `playwright-report/`, `test-results/`, and `wrangler-state/` are generated or local-state directories and should not be edited casually.
 - `skills/` contains agent sub-skills for drizzle, API, auth, backup, local-tooling, and dependency-maintenance patterns.
 - `specs/` contains feature specs for the spec-driven workflow.
@@ -61,7 +61,7 @@ Verified commands only:
 - Start the full local stack: `./start-dev.sh up`
 - Stop the local stack: `./start-dev.sh down`
 - Check local stack status: `./start-dev.sh status`
-- Reset local state and rebuild: `./start-dev.sh reset`
+- Restart and clear build caches (preserves Alchemy/D1 state): `./start-dev.sh reset`
 - Rebuild without a full reset: `./start-dev.sh rebuild`
 - Start the Vite dev server: `bun run dev`
 - Start the Alchemy Worker dev flow: `bun alchemy dev --stage local --env-file .env`
@@ -90,7 +90,7 @@ No dedicated formatting script is defined in `package.json`; match the surroundi
 - Portless and agent-browser are optional global workstation tools, not repository dependencies.
 - Use the separate Node.js 24 toolchain documented in `docs/SETUP.md`; do not change the repository Node baseline or update npm globally for these tools.
 - Keep `./start-dev.sh` and `http://localhost:3000` as the supported fallback.
-- With the stack running, `portless alias gbf-account-manager 3000` exposes the same Wrangler/D1 app at `https://gbf-account-manager.localhost`.
+- With the stack running, `portless alias gbf-account-manager 3000` exposes the same Alchemy/workerd app at `https://gbf-account-manager.localhost`.
 - Basic agent-browser flow: `open`, `snapshot -i`, interact with current refs, re-snapshot after navigation, write screenshots under `/tmp`, then `close`.
 - Do not persist browser profiles, credentials, tokens, PINs, cookies, roster data, or screenshots in the repository.
 - Do not commit native executables, downloaded browser binaries, Portless state, or browser session artifacts.

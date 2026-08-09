@@ -11,7 +11,10 @@ A high-performance TanStack Start application for managing Granblue Fantasy rost
 The fastest way to get started is using the unified development script:
 
 ```bash
-# Start the full dev stack (Vite + Wrangler + D1)
+# First time only: create ignored local configuration and set both required keys.
+cp .env.example .env
+
+# Start the full Alchemy-owned dev stack (TanStack Start + workerd + local D1)
 ./start-dev.sh up
 
 # Check service status
@@ -20,7 +23,7 @@ The fastest way to get started is using the unified development script:
 # Stop all services
 ./start-dev.sh down
 
-# Reset environment
+# Restart and clear build caches (preserves Alchemy/D1 state)
 ./start-dev.sh reset
 ```
 
@@ -45,12 +48,12 @@ For a new roster account, the recommended path is:
 - **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with [DaisyUI 5.x](https://daisyui.com/)
 - **Build Tooling**: [Vite](https://vite.dev/) 8.0.16
 - **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification
-- **Deployment**: [Cloudflare Pages](https://pages.cloudflare.com/)
+- **Deployment**: Cloudflare Workers through [Alchemy](https://alchemy.run/)
 
 ## Current Verified Baseline
 
 - **UI**: Core roster, grid, team, task, setup, export, backup, and source-faithful landing surfaces are ported to DaisyUI 5 components.
-- **Theme Support**: The current toggle selects DaisyUI's stock `fantasy` and `night` themes; a project-specific token palette remains a follow-up visual pass.
+- **Theme Support**: The toggle selects the project themes `skyfall` and `dark`, with semantic tokens and a restrained GBF-inspired palette.
 - Characters, weapons, and summons are imported through `/sync-tool` from GBF Wiki registry data.
 - Default export filters unowned weapons and summons
 - `?include_unowned=true` includes the full weapon/summon registry
@@ -58,12 +61,10 @@ For a new roster account, the recommended path is:
 
 ### Current verification note (2026-08-09)
 
-The promoted TanStack root is not yet equivalent to the full preserved SvelteKit
-test inventory. The current commands report 34 passing and 1 failing unit test
-(`165 expect()` calls across 35 tests and 5 active files), while the current
-Playwright file reports 12 passing tests. The preserved source inventory still
-contains additional unit and Playwright files; see `MIGRATION_LOG.md` for the
-reconciled audit and the known recurring-period fixture failure.
+The current committed TanStack root reports 47 passing unit/integration tests
+across 11 files with 211 `expect()` calls. The final Playwright run reports 24
+passing tests and 1 intentional skip; a known intermittent parallel
+local-hydration/D1 race is tracked in `ERRORS.md` and `MIGRATION_LOG.md`.
 
 ## Optional Admin CLI Fallback (`sync:wiki`)
 

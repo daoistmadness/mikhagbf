@@ -56,9 +56,9 @@ bun run db:migrate:prod
 - `bun run build:analyze` generates a `stats.html` bundle report in `.svelte-kit/output/client/`.
 - `bun run lint` is an alias for `bun run check`.
 - `bun run start` delegates to `bash start-dev.sh`.
-- `./start-dev.sh up` is the preferred way to bring up the full local stack because it rebuilds and uses deterministic D1 state.
-- For a fresh local migration audit, move aside `wrangler-state` and run `bun run db:migrate:local` from a clean tree, then verify the app with `bun run check`, `bun run build`, `bun run test`, and `bun run test:e2e`.
+- `./start-dev.sh up` is the preferred binding-aware local workflow; it delegates to `bun alchemy dev --stage local --env-file .env` on port 3000.
+- `./start-dev.sh reset` clears build caches and restarts Alchemy but deliberately preserves `.alchemy/` and local D1 state. Do not delete state before identifying a failure.
 - After any manual production D1 repair, compare the remote `sqlite_master` schema and `d1_migrations` journal against `migrations/` and `migrations/meta/_journal.json` before shipping another deploy.
-- Follow `docs/RELEASE_CHECKLIST.md` for release classification, production D1 backup/migration gates, Cloudflare Pages deployment verification, health checks, smoke tests, and rollback notes.
-- Production deploys are currently handled manually with Wrangler Pages deploys or by the configured Cloudflare Pages Git integration; confirm the active deployment path before release.
+- Follow `docs/RELEASE_CHECKLIST.md` for release classification, production D1 backup/migration gates, Alchemy deployment verification, health checks, smoke tests, and rollback notes.
+- Production deploys are handled through reviewed Alchemy plans and explicit deployment authorization; do not use the local wrapper or raw Wrangler as a production deployment path.
 - There is no dedicated formatting script in `package.json`.

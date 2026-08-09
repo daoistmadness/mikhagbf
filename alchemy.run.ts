@@ -45,6 +45,7 @@ export const Website = Cloudflare.Website.Vite(
         date: '2025-07-19',
         flags: ['nodejs_compat']
       },
+      dev: { port: 3000 },
       workersDev: true,
       assets: { runWorkerFirst: true },
       env: {
