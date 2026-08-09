@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # start-dev.sh
-# WSL2-optimized dev launcher for SvelteKit + Cloudflare D1
+# WSL2-optimized TanStack Start + Cloudflare D1 dev launcher
 # Usage: ./start-dev.sh [up|down|status|clean|reset|rebuild]
 
 # ---------------------------------------------------------------------------
@@ -120,6 +120,15 @@ build_app() {
 check_db() {
   log_step "Verifying local D1 database..."
   cd "$PROJECT_ROOT"
+
+  local production_db_id="4208d1ff-4b33-43b3-a8e5-900b43ee37cf"
+  local preview_db_id
+  preview_db_id=$(sed -n 's/^preview_database_id = "\([^"]*\)"/\1/p' wrangler.toml | head -1)
+  if [ -z "$preview_db_id" ] || [ "$preview_db_id" = "$production_db_id" ]; then
+    log_error "Local development must use a non-production D1 preview_database_id."
+    exit 1
+  fi
+  log_info "Local D1 safety check passed with preview database ${preview_db_id}."
 
   local table_check
   table_check=$($WRANGLER_CMD d1 execute "$DB_NAME" --local --persist-to "$D1_PERSIST_PATH" \

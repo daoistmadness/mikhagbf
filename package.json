@@ -22,7 +22,8 @@
 		"db:migrate:prod": "yes | wrangler d1 migrations apply gbf-account-db --remote",
 		"start": "bash start-dev.sh",
 		"test:ui": "bun run test:e2e",
-		"test:ui:headed": "bun run test:e2e:headed"
+		"test:ui:headed": "bun run test:e2e:headed",
+		"ci:assert-safe-stage": "bun scripts/assert-safe-stage.ts"
 	},
 	"dependencies": {
 		"@tanstack/react-router": "^1.114.0",
