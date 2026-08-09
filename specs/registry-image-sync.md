@@ -60,7 +60,7 @@ A read-only audit of the codebase established the following baseline constraints
 
 ### The Twelve Required Audit Answers (Wiki Transport, CSP, Privacy)
 - **API Transport**: The browser client fetches from `gbf.wiki`'s public MediaWiki endpoint (`https://gbf.wiki/api.php`) via browser-side fetches (routing through `/api/wiki` proxy only if Cloudflare blocks direct calls).
-- **Cargo Tables & Columns**: Characters query `tables: 'characters'` / `fields: 'id,name,element,rarity,series,image'`. Weapons query `tables: 'weapons'` / `fields: 'id,name,element,rarity,type,series,image'`. Summons query `tables: 'summons'` / `fields: 'id,name,element,rarity,series,image'`.
+- **Cargo Tables & Columns**: Characters first query `tables: 'characters'` / `fields: 'id,name,element,rarity,series,image'`. If the known `characters.image` exception occurs, the fallback query uses `id,name,element,rarity,series,_pageName=link` and resolves a bounded `<page title>.png` candidate through core `imageinfo`. Weapons query `tables: 'weapons'` / `fields: 'id,name,element,rarity,type,series,image'`. Summons query `tables: 'summons'` / `fields: 'id,name,element,rarity,series,image'`.
 - **Naming Conventions**: Cargo returns raw MediaWiki filenames like `Npc_zoom_3040070000_01.png` or `Wpn_3040070000.png`.
 - **MediaWiki Construction**: Filename spaces are replaced with underscores (`_`), URL-encoded, and prepended with the stable redirect base: `https://gbf.wiki/Special:Redirect/file/<encoded_name>`.
 - **Content Security Policy (CSP)**: `img-src` in `src/hooks.server.ts` must allow `https://gbf.wiki` and its redirect pathways.

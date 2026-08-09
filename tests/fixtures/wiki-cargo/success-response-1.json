@@ -1,0 +1,26 @@
+{
+  "cargoquery": [
+    {
+      "title": {
+        "id": "101",
+        "name": "Anila",
+        "element": "fire",
+        "rarity": "SSR",
+        "series": "Summer",
+        "style name": "Summer",
+        "image": "Anila_Summer.png"
+      }
+    },
+    {
+      "title": {
+        "id": "102",
+        "name": "Alexiel",
+        "element": "earth",
+        "rarity": "SSR",
+        "series": "Grand",
+        "style name": "Grand",
+        "image": "Alexiel_Grand.png"
+      }
+    }
+  ]
+}

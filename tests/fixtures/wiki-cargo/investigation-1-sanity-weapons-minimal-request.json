@@ -1,0 +1,9 @@
+{
+  "action": "cargoquery",
+  "format": "json",
+  "origin": "*",
+  "tables": "weapons",
+  "fields": "id,name",
+  "limit": "1",
+  "offset": "0"
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { forwardWikiProxy, isWikiAdmin, validateWikiProxyQuery } from '../app/lib/wiki-proxy';
-import { WIKI_CARGO_CONFIG } from '../app/lib/wiki-sync';
+import { WIKI_CARGO_CONFIG, WIKI_CARGO_FALLBACK_CONFIG } from '../app/lib/wiki-sync';
 
 function query(params: Record<string, string>) {
   const url = new URL('https://app.test/api/wiki');
@@ -36,6 +36,11 @@ describe('wiki proxy query policy', () => {
     const result = query({ action: 'cargoquery', tables: WIKI_CARGO_CONFIG.characters.tables, fields: WIKI_CARGO_CONFIG.characters.fields, where: WIKI_CARGO_CONFIG.characters.where, limit: '100', offset: '0' });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.upstream.toString()).toContain('format=json');
+  });
+
+  test('allows the bounded character page-title fallback query', () => {
+    const config = WIKI_CARGO_FALLBACK_CONFIG.characters;
+    expect(query({ action: 'cargoquery', tables: config.tables, fields: config.fields, where: config.where, limit: '100', offset: '0' }).ok).toBe(true);
   });
 
   test('rejects unsupported Cargo fields and query parameters', () => {

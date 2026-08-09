@@ -1,0 +1,32 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "normalized": [
+      { "from": "File:Narmaya_(Grand).png", "to": "File:Narmaya (Grand).png" },
+      { "from": "File:Lancelot_(Grand).png", "to": "File:Lancelot (Grand).png" }
+    ],
+    "pages": {
+      "74255": {
+        "pageid": 74255,
+        "ns": 6,
+        "title": "File:Gawain.png",
+        "imagerepository": "local",
+        "imageinfo": [{ "url": "https://gbf.wiki/images/3/3d/Npc_zoom_3040000000_01.png" }]
+      },
+      "148433": {
+        "pageid": 148433,
+        "ns": 6,
+        "title": "File:Narmaya (Grand).png",
+        "imagerepository": "local",
+        "imageinfo": [{ "url": "https://gbf.wiki/images/9/9f/Npc_zoom_3040335000_01.png" }]
+      },
+      "157792": {
+        "pageid": 157792,
+        "ns": 6,
+        "title": "File:Lancelot (Grand).png",
+        "imagerepository": "local",
+        "imageinfo": [{ "url": "https://gbf.wiki/images/e/ea/Npc_zoom_3040374000_01.png" }]
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "action": "cargoquery",
+  "format": "json",
+  "origin": "*",
+  "tables": "characters",
+  "fields": "id,image",
+  "where": "rarity='SSR'",
+  "limit": "1",
+  "offset": "0"
+}

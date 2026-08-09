@@ -39,7 +39,7 @@ None of these tables currently store image paths, filenames, or asset IDs.
 
 The wiki synchronization retrieves rows via the browser-side sync tool, routing through `/api/wiki` or direct browser requests to bypass Cloudflare WAF blocks.
 Current tables and fields queried are:
-- `characters`: `tables: 'characters'`, `fields: 'id,_pageName=link,name,element,rarity,series'`
+- `characters`: `tables: 'characters'`, primary `fields: 'id,name,element,rarity,series,image'`, with page-title fallback `id,name,element,rarity,series,_pageName=link`
 - `weapons`: `tables: 'weapons'`, `fields: 'id,name,element,rarity,type,series,awakening'`
 - `summons`: `tables: 'summons'`, `fields: 'id,name,element,rarity,series'`
 
@@ -131,7 +131,7 @@ ALTER TABLE "summons" ADD COLUMN "image_url" TEXT;
 ## 12. Sync Query, Validation, and Importer Changes
 
 1. Update `WIKI_CARGO_CONFIG` in `src/lib/wiki-audit.ts` to include `image` in fields:
-   - `characters`: `id,_pageName=link,name,element,rarity,series,image`
+   - `characters`: `id,name,element,rarity,series`
    - `weapons`: `id,name,element,rarity,type,series,awakening,image`
    - `summons`: `id,name,element,rarity,series,image`
 2. Update the import handlers `POST /api/sync/import/[entity]` (in SvelteKit routes):

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import './wiki-test-guard';
 import {
   buildWikiImageRedirectUrl,
   fetchAllCargoRows,

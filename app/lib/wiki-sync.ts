@@ -1,3 +1,5 @@
+import { logStructuredEvent } from './observability';
+
 export type WikiRegistryType = 'characters' | 'weapons' | 'summons';
 
 export const WIKI_ENDPOINT = 'https://gbf.wiki/api.php';
@@ -20,7 +22,7 @@ export const WIKI_RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 export const WIKI_CARGO_CONFIG = {
   characters: {
     tables: 'characters',
-    fields: 'id,_pageName=link,name,element,rarity,series,image',
+    fields: 'id,name,element,rarity,series,image',
     where: "rarity='SSR'"
   },
   weapons: {
@@ -32,6 +34,14 @@ export const WIKI_CARGO_CONFIG = {
     tables: 'summons',
     fields: 'id,name,element,rarity,series,image',
     where: "rarity='SSR' OR rarity='SSR+'"
+  }
+} as const;
+
+export const WIKI_CARGO_FALLBACK_CONFIG = {
+  characters: {
+    tables: 'characters',
+    fields: 'id,name,element,rarity,series,_pageName=link',
+    where: "rarity='SSR'"
   }
 } as const;
 
@@ -58,6 +68,7 @@ export type WikiFetchOptions = WikiRequestOptions & {
   proxyEndpoint?: string;
   fetchFn?: FetchFn;
   interPageDelayMs?: number;
+  cargoFields?: string;
 };
 
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
@@ -246,7 +257,7 @@ async function requestWithFallback(fetchFn: FetchFn, params: URLSearchParams, op
   throw new WikiSyncError(last ? failureMessage(last.failure) : 'GBF Wiki request failed.', last?.failure);
 }
 
-function cargoParams(type: WikiRegistryType, offset: number, limit: number, fields?: string) {
+export function buildCargoQueryParams(type: WikiRegistryType, offset: number, limit: number, fields?: string) {
   const config = WIKI_CARGO_CONFIG[type];
   const params = new URLSearchParams({
     action: 'cargoquery',
@@ -261,6 +272,12 @@ function cargoParams(type: WikiRegistryType, offset: number, limit: number, fiel
   return params;
 }
 
+function isCargoImageFieldFailure(error: unknown) {
+  if (!(error instanceof WikiSyncError)) return false;
+  const failure = error.failure;
+  return failure?.apiError === 'internal_api_error_MediaWiki\\Exception\\MWException' || failure?.bodyPreview.includes('internal_api_error_MediaWiki\\\\Exception\\\\MWException') === true;
+}
+
 export async function fetchCargoWindow(
   type: WikiRegistryType,
   offset: number,
@@ -270,7 +287,7 @@ export async function fetchCargoWindow(
   if (!Number.isInteger(offset) || offset < 0 || offset > WIKI_MAX_OFFSET) throw new WikiSyncError('Invalid Cargo offset.');
   if (!Number.isInteger(limit) || limit < 1 || limit > WIKI_MAX_PAGE_LIMIT) throw new WikiSyncError('Invalid Cargo page size.');
   const fetchFn = options.fetchFn ?? globalThis.fetch.bind(globalThis);
-  const result = await requestWithFallback(fetchFn, cargoParams(type, offset, limit), options);
+  const result = await requestWithFallback(fetchFn, buildCargoQueryParams(type, offset, limit, options.cargoFields), options);
   const rows = result.data.cargoquery;
   if (!Array.isArray(rows)) throw new WikiSyncError('GBF Wiki response did not contain a cargoquery array.');
   return { rows: rows as CargoRow[], source: result.source };
@@ -284,9 +301,24 @@ export async function fetchAllCargoRows(
   const maxRows = options.maxRows ?? 10_000;
   const rows: CargoRow[] = [];
   let offset = 0;
+  let cargoFields = options.cargoFields;
+  let imageFieldFallback = false;
 
   while (true) {
-    const page = await fetchCargoWindow(type, offset, limit, options);
+    let page;
+    try {
+      page = await fetchCargoWindow(type, offset, limit, { ...options, cargoFields });
+      if (type === 'characters' && !imageFieldFallback && cargoFields === undefined) {
+        logStructuredEvent('wiki.cargo.image_field_available', { type, field: 'image', offset });
+      }
+    } catch (error) {
+      if (type !== 'characters' || imageFieldFallback || cargoFields !== undefined || !isCargoImageFieldFailure(error)) throw error;
+      imageFieldFallback = true;
+      cargoFields = WIKI_CARGO_FALLBACK_CONFIG.characters.fields;
+      // TODO: wire these structured wiki fallback events into Axiom once an external observability backend lands.
+      logStructuredEvent('wiki.cargo.image_field_fallback', { type, field: 'image', tier: 'page-title-cargo', reason: 'MediaWiki MWException' });
+      continue;
+    }
     rows.push(...page.rows);
     options.onProgress?.({ offset, rows: rows.length });
     if (page.rows.length < limit) break;
@@ -319,7 +351,7 @@ export function cargoTitle(row: CargoRow | Record<string, unknown>) {
 
 export function canonicalCargoName(type: WikiRegistryType, row: CargoRow | Record<string, unknown>) {
   const title = cargoTitle(row);
-  const baseName = normalizeName(title.name ?? title._pageName ?? title.link);
+  const baseName = normalizeName(title.name ?? title.Page ?? title._pageName ?? title.link);
   if (type !== 'characters') return baseName;
   const style = normalizeName(title['style name'] ?? title.style_name);
   const series = normalizeName(title.series).toLowerCase();
@@ -374,9 +406,13 @@ function rowImageSyncedAt(row: ExistingImageRow) {
   return row.imageSyncedAt ?? row.image_synced_at ?? null;
 }
 
-function imageCandidate(row: CargoRow) {
+function imageCandidate(type: WikiRegistryType, row: CargoRow) {
   const title = cargoTitle(row);
-  return normalizeName(title.image);
+  const cargoImage = normalizeName(title.image);
+  if (cargoImage) return { fileName: cargoImage, tier: 'cargo-image-field' as const };
+  if (type !== 'characters') return null;
+  const pageTitle = (normalizeName(title.link ?? title._pageName ?? title.Page) || canonicalCargoName(type, row)).replaceAll('_', ' ');
+  return pageTitle ? { fileName: `${pageTitle}.png`, tier: 'filename-guess' as const } : null;
 }
 
 function clearImageFields(row: CargoRow) {
@@ -388,7 +424,7 @@ function clearImageFields(row: CargoRow) {
 }
 
 async function resolveImageBatch(
-  batch: Array<{ index: number; fileName: string }>,
+  batch: Array<{ index: number; fileName: string; tier: 'cargo-image-field' | 'filename-guess' }>,
   rows: CargoRow[],
   options: WikiFetchOptions
 ) {
@@ -405,15 +441,16 @@ async function resolveImageBatch(
     if (title) byName.set(title.toLowerCase(), value);
   }
 
-  return batch.map(({ index, fileName }) => {
+  return batch.map(({ index, fileName, tier }) => {
     const page = byName.get(fileName.toLowerCase());
     const rawImageUrl = page?.imageinfo && Array.isArray(page.imageinfo) && page.imageinfo[0] && typeof page.imageinfo[0] === 'object' ? (page.imageinfo[0] as Record<string, unknown>).url : null;
-    if (!page || page.missing !== undefined || !validateWikiImageUrl(rawImageUrl)) return { index, row: clearImageFields(rows[index]), status: 'preserved' as const };
+    if (!page || page.missing !== undefined || !validateWikiImageUrl(rawImageUrl)) return { index, row: clearImageFields(rows[index]), status: 'preserved' as const, tier };
     const normalizedFileName = normalizeName(page.title).replace(/^File:/i, '') || fileName;
     return {
       index,
       row: { ...rows[index], image_file: normalizedFileName, image_url: buildWikiImageRedirectUrl(normalizedFileName), image_synced_at: Date.now() },
-      status: 'synced' as const
+      status: 'synced' as const,
+      tier
     };
   });
 }
@@ -429,26 +466,28 @@ export async function resolveImagesForImport(
   const finalRows = new Array<CargoRow>(rows.length);
   const byName = new Map(existingRows.map((row) => [normalizeName(row.name).toLowerCase(), row]));
   const progress: WikiImageProgress = { reused: 0, synced: 0, preserved: 0, missing: 0, failed: 0, total: rows.length };
-  const lookupQueue: Array<{ index: number; fileName: string }> = [];
+  const lookupQueue: Array<{ index: number; fileName: string; tier: 'cargo-image-field' | 'filename-guess' }> = [];
 
   for (const [index, row] of rows.entries()) {
     const name = canonicalCargoName(type, row).toLowerCase();
-    const fileName = imageCandidate(row);
+    const candidate = imageCandidate(type, row);
     const existing = byName.get(name);
-    const fresh = Boolean(existing && fileName && rowImageFile(existing) === fileName && rowImageUrl(existing) && validateWikiImageUrl(rowImageUrl(existing)) && rowImageSyncedAt(existing) && now - Number(rowImageSyncedAt(existing)) < WIKI_IMAGE_FRESHNESS_MS);
+    const fresh = Boolean(existing && candidate && rowImageFile(existing) === candidate.fileName && rowImageUrl(existing) && validateWikiImageUrl(rowImageUrl(existing)) && rowImageSyncedAt(existing) && now - Number(rowImageSyncedAt(existing)) < WIKI_IMAGE_FRESHNESS_MS);
     if (fresh) {
       finalRows[index] = clearImageFields(row);
       progress.reused += 1;
-    } else if (!fileName) {
+      logStructuredEvent('wiki.image.resolved', { type, name, tier: 'cache' });
+    } else if (!candidate) {
       finalRows[index] = clearImageFields(row);
       progress.missing += 1;
+      logStructuredEvent('wiki.image.unresolved', { type, name, tier: 'none', reason: 'no-candidate' });
     } else {
-      lookupQueue.push({ index, fileName });
+      lookupQueue.push({ index, fileName: candidate.fileName, tier: candidate.tier });
     }
     options.onProgress?.({ ...progress });
   }
 
-  const batches: Array<Array<{ index: number; fileName: string }>> = [];
+  const batches: Array<Array<{ index: number; fileName: string; tier: 'cargo-image-field' | 'filename-guess' }>> = [];
   for (let i = 0; i < lookupQueue.length; i += WIKI_IMAGE_BATCH_SIZE) batches.push(lookupQueue.slice(i, i + WIKI_IMAGE_BATCH_SIZE));
   let nextBatch = 0;
   let consecutiveFailures = 0;
@@ -469,12 +508,14 @@ export async function resolveImagesForImport(
         for (const result of results) {
           finalRows[result.index] = result.row;
           progress[result.status] += 1;
+          logStructuredEvent('wiki.image.resolved', { type, name: canonicalCargoName(type, rows[result.index]), tier: result.tier });
         }
       } catch {
         consecutiveFailures += 1;
         for (const item of batch) {
           finalRows[item.index] = clearImageFields(rows[item.index]);
           progress.failed += 1;
+          logStructuredEvent('wiki.image.unresolved', { type, name: canonicalCargoName(type, rows[item.index]), tier: 'none', reason: 'imageinfo-failure' });
         }
       }
       options.onProgress?.({ ...progress });

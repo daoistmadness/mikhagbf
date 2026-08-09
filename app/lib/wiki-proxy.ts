@@ -1,4 +1,4 @@
-import { WIKI_CARGO_CONFIG, WIKI_ENDPOINT, WIKI_MAX_OFFSET, WIKI_MAX_PAGE_LIMIT, WIKI_USER_AGENT } from './wiki-sync';
+import { WIKI_CARGO_CONFIG, WIKI_CARGO_FALLBACK_CONFIG, WIKI_ENDPOINT, WIKI_MAX_OFFSET, WIKI_MAX_PAGE_LIMIT, WIKI_USER_AGENT } from './wiki-sync';
 
 export function isWikiAdmin(adminUserId: unknown, userId: unknown): boolean {
   return typeof adminUserId === 'string' && adminUserId.length > 0 && userId === adminUserId;
@@ -54,7 +54,7 @@ export function validateWikiProxyQuery(requestUrl: URL): WikiProxyValidation {
   if (action === 'cargoquery') {
     const allowed = new Set([...commonKeys, 'tables', 'fields', 'where', 'limit', 'offset']);
     if (!hasOnlyKeys(requestUrl, allowed)) return { ok: false, message: 'Unsupported Cargo query parameter.' };
-    const config = Object.values(WIKI_CARGO_CONFIG).find((candidate) => candidate.tables === requestUrl.searchParams.get('tables') && candidate.fields === requestUrl.searchParams.get('fields') && candidate.where === requestUrl.searchParams.get('where'));
+    const config = [...Object.values(WIKI_CARGO_CONFIG), ...Object.values(WIKI_CARGO_FALLBACK_CONFIG)].find((candidate) => candidate.tables === requestUrl.searchParams.get('tables') && candidate.fields === requestUrl.searchParams.get('fields') && candidate.where === requestUrl.searchParams.get('where'));
     if (!config) return { ok: false, message: 'Unsupported Cargo table, field list, or filter.' };
     const limit = requestUrl.searchParams.get('limit') ?? '100';
     const offset = requestUrl.searchParams.get('offset') ?? '0';

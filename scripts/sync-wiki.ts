@@ -6,7 +6,7 @@ export const WIKI_ENDPOINT = 'https://gbf.wiki/api.php';
 export const CARGO_QUERY_PARAMS = {
   characters: {
     tables: 'characters',
-    fields: 'id,_pageName=link,name,element,rarity,series,image',
+    fields: 'id,name,element,rarity,series,image',
     where: "rarity='SSR'"
   },
   weapons: {
@@ -21,6 +21,8 @@ export const CARGO_QUERY_PARAMS = {
   }
 } as const;
 
+export const CARGO_IMAGE_FALLBACK_FIELDS = 'id,name,element,rarity,series,_pageName=link';
+
 export type SyncType = 'characters' | 'weapons' | 'summons';
 
 export function transformCargoToImportPayload(type: SyncType, cargoRows: unknown[]) {
@@ -28,7 +30,7 @@ export function transformCargoToImportPayload(type: SyncType, cargoRows: unknown
     const title = row?.title ?? row;
     return {
       title: {
-        name: title?.name ?? title?._pageName ?? title?.link,
+        name: title?.name ?? title?.Page ?? title?._pageName ?? title?.link,
         element: title?.element,
         type: title?.type,
         series: title?.series,
@@ -47,13 +49,15 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 500) {
   const allRows: any[] = [];
   let offset = 0;
   const limit = 500;
+  let fields: string = config.fields;
+  let usedImageFallback = false;
 
   while (true) {
     const url = new URL(WIKI_ENDPOINT);
     url.searchParams.set('action', 'cargoquery');
     url.searchParams.set('format', 'json');
     url.searchParams.set('tables', config.tables);
-    url.searchParams.set('fields', config.fields);
+    url.searchParams.set('fields', fields);
     url.searchParams.set('where', config.where);
     url.searchParams.set('limit', String(limit));
     url.searchParams.set('offset', String(offset));
@@ -85,6 +89,13 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 500) {
     }
 
     if (json.error) {
+      const isCharacterImageFailure = type === 'characters' && !usedImageFallback && fields === config.fields && json.error.code === 'internal_api_error_MediaWiki\\Exception\\MWException';
+      if (isCharacterImageFailure) {
+        usedImageFallback = true;
+        fields = CARGO_IMAGE_FALLBACK_FIELDS;
+        console.error(JSON.stringify({ event: 'wiki.cargo.image_field_fallback', type, field: 'image', tier: 'page-title-cargo', reason: 'MediaWiki MWException' }));
+        continue;
+      }
       throw new Error(`MediaWiki API error: ${json.error.info || json.error.code}`);
     }
 

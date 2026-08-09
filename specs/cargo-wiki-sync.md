@@ -57,7 +57,7 @@ The initial queries remain:
 ```ts
 characters: {
   tables: 'characters',
-  fields: 'id,_pageName=link,name,element,rarity,series,image',
+  fields: 'id,name,element,rarity,series,image',
   where: "rarity='SSR'"
 }
 weapons: {
@@ -82,6 +82,7 @@ summons: {
 ## Image metadata behavior
 
 - Keep image lookup in the browser and only send validated metadata to the existing import endpoint.
+- If the character Cargo `image` projection returns the known MediaWiki exception, retry the character query with `id,name,element,rarity,series,_pageName=link` and resolve `<page title>.png` through bounded core `imageinfo` lookups.
 - Reuse stored image metadata when filename, URL, and freshness match the incoming Cargo row; use the existing 180-day freshness window.
 - Resolve filenames in batches of at most 50, with at most 3 concurrent batches, bounded retries, and a circuit breaker after 5 consecutive batch failures.
 - Accept only HTTPS `gbf.wiki` image URLs or the canonical `https://gbf.wiki/Special:Redirect/file/` URL form; reject credentials, alternate hosts, and arbitrary external URLs.

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "internal_api_error_MediaWiki\\Exception\\MWException",
+    "info": "[0bb0705e23a287a02de1ae42] Caught exception of type MediaWiki\\Exception\\MWException",
+    "errorclass": "MediaWiki\\Exception\\MWException"
+  }
+}

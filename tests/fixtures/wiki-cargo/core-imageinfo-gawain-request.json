@@ -1,0 +1,8 @@
+{
+  "action": "query",
+  "format": "json",
+  "origin": "*",
+  "prop": "imageinfo",
+  "iiprop": "url",
+  "titles": "Gawain"
+}

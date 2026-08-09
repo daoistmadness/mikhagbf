@@ -1,0 +1,8 @@
+{
+  "action": "query",
+  "format": "json",
+  "origin": "*",
+  "prop": "imageinfo",
+  "iiprop": "url",
+  "titles": "File:Gawain.png|File:Narmaya_(Grand).png|File:Lancelot_(Grand).png"
+}
