@@ -1,5 +1,6 @@
 import * as Alchemy from 'alchemy';
 import * as Cloudflare from 'alchemy/Cloudflare';
+import { adopt } from 'alchemy/AdoptPolicy';
 import { Stage } from 'alchemy/Stage';
 import * as Config from 'effect/Config';
 import * as Effect from 'effect/Effect';
@@ -8,8 +9,8 @@ const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
 const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
 const PRODUCTION_SITE_URL = 'https://gbfroster.mikuy.my.id';
 
-const Database = Cloudflare.D1.Database(
-  'Database',
+const ProductionDatabase = Cloudflare.D1.Database(
+  'ProductionDatabase',
   Effect.gen(function* () {
     const stage = yield* Stage;
     return {
@@ -17,7 +18,7 @@ const Database = Cloudflare.D1.Database(
       migrationsDir: 'migrations'
     };
   })
-);
+).pipe(adopt(true));
 
 export const Website = Cloudflare.Website.Vite(
   'TanStackStart',
@@ -32,7 +33,7 @@ export const Website = Cloudflare.Website.Vite(
       workersDev: true,
       assets: { runWorkerFirst: true },
       env: {
-        DB: Database,
+        DB: ProductionDatabase,
         ADMIN_USER_ID: Config.redacted('ADMIN_USER_ID'),
         PUBLIC_SITE_URL: stage === 'production' ? PRODUCTION_SITE_URL : Config.string('PUBLIC_SITE_URL')
       }
@@ -51,7 +52,7 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const stage = yield* Stage;
     const website = yield* Website;
-    const database = yield* Database;
+    const database = yield* ProductionDatabase;
 
     return {
       stage,
