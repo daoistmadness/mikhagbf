@@ -1,8 +1,10 @@
 import React from 'react';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
-import { apiFetch, type ServerLoaderContext } from '../lib/api-fetch';
+import { apiFetch, extractRequestFromContext, type ServerLoaderContext } from '../lib/api-fetch';
 import { MarketingLanding } from '../lib/components/marketing-landing';
 import { resolveRouteSession } from '../lib/route-session';
+import { loadDashboardData } from '../lib/server-loader-data';
+import type { DashboardData } from '../lib/services/dashboard';
 
 type Task = {
   frequency: 'daily' | 'weekly' | 'monthly';
@@ -21,26 +23,23 @@ type ReadinessResponse = {
   nextFixes: ReadinessFix[];
 };
 
-type DashboardData = {
-  charactersTotal: number;
-  registryCharactersTotal: number;
-  weaponsTotal: number;
-  registryWeaponsTotal: number;
-  summonsTotal: number;
-  registrySummonsTotal: number;
-  teams: Array<{ gridId: number | null; mcClass: string; mcSkills: string[]; characters: Array<unknown> }>;
-  grids: Array<{ weaponCount: number; summonCount: number; highlanderReady: boolean }>;
-  tasks: Task[];
-  readiness: ReadinessResponse;
-  authState: 'authenticated' | 'unauthenticated' | 'error';
-  error?: string;
-};
-
 export const Route = createFileRoute('/')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<DashboardData> => {
     const session = await resolveRouteSession();
     if (session.status === 'anonymous') throw redirect({ href: '/landing' });
     if (session.status === 'error') throw new Error('Authentication service unavailable.');
+
+    if (extractRequestFromContext(serverContext)) {
+      try {
+        const data = await loadDashboardData();
+        if (!data) throw redirect({ href: '/landing' });
+        return data;
+      } catch (error) {
+        if (error instanceof Response) throw error;
+        console.error('[dashboard] SSR data load failed', error);
+        throw new Error('Dashboard data could not be loaded. Please try again.');
+      }
+    }
 
     try {
       const [

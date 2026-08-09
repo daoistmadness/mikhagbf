@@ -36,6 +36,8 @@ describe('authentication route security helpers', () => {
 
   test('keeps private-by-default route classification explicit', () => {
     expect(isPublicPagePath('/landing')).toBe(true);
+    expect(isPublicPagePath('/assets/index.css')).toBe(true);
+    expect(isPublicPagePath('/favicon.ico')).toBe(true);
     expect(isPublicPagePath('/login')).toBe(true);
     expect(isPublicPagePath('/welcome')).toBe(true);
     expect(isPublicPagePath('/share/public-roster')).toBe(true);
@@ -95,9 +97,9 @@ describe('authentication route security helpers', () => {
     });
 
     for (const url of [
-      'https://gbfroster.mikuy.my.id/characters',
-      'https://example.workers.dev/characters',
-      'http://localhost:3000/characters'
+      'https://gbfroster.mikuy.my.id/roster/characters',
+      'https://example.workers.dev/roster/characters',
+      'http://localhost:3000/roster/characters'
     ]) {
       const user = await resolveSession(db as any, new Request(url, { headers: { Cookie: 'auth_session=valid-session' } }));
       expect(user?.id).toBe('host-independent-user');

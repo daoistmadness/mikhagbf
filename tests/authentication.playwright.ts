@@ -135,6 +135,17 @@ test.describe('public to private authentication boundary', () => {
 
     await page.goto('/roster/characters');
     await expect(page.getByRole('heading', { name: 'Character Roster' })).toBeVisible();
+    const stylesheetHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+    expect(stylesheetHrefs.length).toBeGreaterThan(0);
+    for (const href of stylesheetHrefs) {
+      const stylesheet = await page.request.get(href);
+      expect(stylesheet.status(), href).toBe(200);
+      expect(stylesheet.headers()['content-type'] ?? '').toMatch(/text\/css/i);
+    }
+    const iconBox = await page.locator('#primary-navigation svg').first().boundingBox();
+    expect(iconBox?.width ?? 0).toBeGreaterThan(0);
+    expect(iconBox?.width ?? 0).toBeLessThan(100);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgb(255, 255, 255)');
     await page.getByRole('button', { name: 'Log out' }).click();
     await expect(page).toHaveURL(/\/landing$/);
 

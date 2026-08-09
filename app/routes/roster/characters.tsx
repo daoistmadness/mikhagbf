@@ -1,13 +1,24 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
+import { apiFetch, extractRequestFromContext, type ServerLoaderContext } from '../../lib/api-fetch';
 import { buildWikiImageRedirectUrl } from '../../lib/wiki-sync';
+import { loadCharactersData } from '../../lib/server-loader-data';
 
 type Character = { id:number; name:string; element:string; version:string; imageFile:string | null; imageUrl:string | null; isOwned:boolean; notes:string; level:number; awakeningType:string; awakeningLevel:number; empNotes:string; ringEarringNotes:string; roleTags:string; isFavorite:boolean };
 type CharacterResponse = { data: Character[]; total: number; limit: number; offset: number };
 
 export const Route = createFileRoute('/roster/characters')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<CharacterResponse> => {
+    if (extractRequestFromContext(serverContext)) {
+      try {
+        const data = await loadCharactersData();
+        if (!data) throw new Error('Sign in to view characters.');
+        return data as CharacterResponse;
+      } catch (error) {
+        console.error('[characters] SSR data load failed', error);
+        throw new Error('Failed to load characters.');
+      }
+    }
     const response = await apiFetch('/api/characters?limit=100&offset=0', undefined, serverContext);
     if (!response.ok) throw new Error(response.status === 401 ? 'Sign in to view characters.' : 'Failed to load characters.');
     return await response.json() as CharacterResponse;

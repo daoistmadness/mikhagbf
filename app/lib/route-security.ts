@@ -13,10 +13,11 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/login-test',
   '/protected-test',
   '/robots.txt',
-  '/sitemap.xml'
+  '/sitemap.xml',
+  '/favicon.ico'
 ]);
 
-const PUBLIC_PREFIXES = ['/gbf/', '/setups/', '/share/'];
+const PUBLIC_PREFIXES = ['/assets/', '/gbf/', '/setups/', '/share/'];
 
 export function isPublicPagePath(pathname: string) {
   if (PUBLIC_EXACT_PATHS.has(pathname)) return true;

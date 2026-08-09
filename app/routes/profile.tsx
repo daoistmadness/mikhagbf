@@ -1,11 +1,23 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { apiFetch, type ServerLoaderContext } from '../lib/api-fetch';
+import { apiFetch, extractRequestFromContext, type ServerLoaderContext } from '../lib/api-fetch';
+import { loadProfileData } from '../lib/server-loader-data';
 
 type Status = { enabled: boolean; slug: string | null; url: string | null };
 type Profile = { rank: number | null; default_mc_class: string | null; master_level: number | null; hard_mode_unlocked: boolean; notes: string | null };
 export const Route = createFileRoute('/profile')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<{ status: Status; profile: Profile }> => {
+    const request = extractRequestFromContext(serverContext);
+    if (request) {
+      try {
+        const data = await loadProfileData();
+        if (!data) throw new Error('Sign in to view account settings.');
+        return data;
+      } catch (error) {
+        console.error('[profile] SSR data load failed', error);
+        throw new Error('Failed to load account settings.');
+      }
+    }
     const [statusResponse, profileResponse] = await Promise.all([apiFetch('/api/settings/public-export/status', undefined, serverContext), apiFetch('/api/profile', undefined, serverContext)]);
     if (!statusResponse.ok || !profileResponse.ok) throw new Error(statusResponse.status === 401 || profileResponse.status === 401 ? 'Sign in to view account settings.' : 'Failed to load account settings.');
     return { status: await statusResponse.json() as Status, profile: await profileResponse.json() as Profile };
