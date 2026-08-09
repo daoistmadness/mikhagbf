@@ -11,6 +11,6 @@ export const Route = createFileRoute('/api/sync/import/$type')({ server: { handl
   if (!types.includes(params.type as ImportType)) return apiError(400, 'VALIDATION_ERROR', 'Invalid import type.');
   const parsed = syncImportSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError(400, 'VALIDATION_ERROR', 'Missing or invalid rows array.', parsed.error.issues);
-  try { return Response.json(await importRegistryRows(auth.db, params.type as ImportType, parsed.data.rows)); }
+  try { return Response.json(await importRegistryRows(auth.db, params.type as ImportType, parsed.data.rows), { headers: { 'Cache-Control': 'private, no-store' } }); }
   catch (error) { console.error('[sync/import] request failed', error); return apiError(500, 'INTERNAL_ERROR', 'Registry import failed.'); }
 } } } });

@@ -40,6 +40,7 @@ export const Route = createFileRoute('/api/export/roster')({
           ? include.split(',').map((value) => value.trim()).filter((value) => value.length > 0)
           : undefined;
         const format = parsed.data.format;
+        const privateHeaders = { 'Cache-Control': 'private, no-store' };
 
         try {
           if (scope === 'full') {
@@ -52,7 +53,7 @@ export const Route = createFileRoute('/api/export/roster')({
               recurringTasksMode,
               include: includeKeys,
               format
-            }));
+            }), { headers: privateHeaders });
           }
           if (scope === 'owned-characters') {
             return Response.json(await buildOwnedCharactersExport(auth.db, auth.user.id, {
@@ -61,7 +62,7 @@ export const Route = createFileRoute('/api/export/roster')({
               includeUnownedCharacters,
               characters,
               format
-            }));
+            }), { headers: privateHeaders });
           }
           if (scope === 'characters') {
             return Response.json(await buildElementCharactersExport(auth.db, auth.user.id, element as Element, {
@@ -70,10 +71,10 @@ export const Route = createFileRoute('/api/export/roster')({
               includeUnownedCharacters,
               characters,
               format
-            }));
+            }), { headers: privateHeaders });
           }
           if (scope === 'team') {
-            return Response.json(await buildElementTeamExport(auth.db, auth.user.id, element as Element, { format }));
+            return Response.json(await buildElementTeamExport(auth.db, auth.user.id, element as Element, { format }), { headers: privateHeaders });
           }
           return Response.json(await buildElementPackageExport(auth.db, auth.user.id, element as Element, {
             includeUnowned,
@@ -82,7 +83,7 @@ export const Route = createFileRoute('/api/export/roster')({
             includeUnownedCharacters,
             characters,
             format
-          }));
+          }), { headers: privateHeaders });
         } catch (error) {
           console.error('[export/roster] export failed', error);
           return apiError(500, 'INTERNAL_ERROR', 'Failed to build roster export.');
