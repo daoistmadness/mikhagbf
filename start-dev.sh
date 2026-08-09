@@ -7,7 +7,7 @@ set -uo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT=3000
 ALCHEMY_STAGE="${ALCHEMY_STAGE:-local}"
-ALCHEMY_ENV_FILE=".env"
+ALCHEMY_ENV_FILE="${ALCHEMY_ENV_FILE:-.env}"
 EXPECTED_PACKAGE_NAME="gbf-account-manager"
 
 RED='\033[0;31m'
@@ -33,11 +33,8 @@ check_local_config() {
 
   local key
   for key in ADMIN_USER_ID PUBLIC_SITE_URL; do
-    if [ -n "${!key:-}" ]; then
-      continue
-    fi
-    if ! grep -Eq "^${key}=[^[:space:]]+" "$ALCHEMY_ENV_FILE"; then
-      log_error "$key is required in $ALCHEMY_ENV_FILE or the shell environment; its value is never printed."
+    if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=[[:space:]]*[^[:space:]#]+" "$ALCHEMY_ENV_FILE"; then
+      log_error "$key is required as a non-empty value in $ALCHEMY_ENV_FILE; its value is never printed."
       return 1
     fi
   done
@@ -90,12 +87,38 @@ kill_tree() {
 stop_alchemy() {
   local pid
   local stopped=0
-  for pid in $(project_process_pids); do
+  local -a pids=()
+  local -a survivors=()
+
+  while IFS= read -r pid; do
+    if [[ "$pid" =~ ^[0-9]+$ ]]; then
+      pids+=("$pid")
+    fi
+  done < <(project_process_pids)
+
+  for pid in "${pids[@]}"; do
     kill_tree "$pid"
     stopped=1
   done
   if [ "$stopped" -eq 1 ]; then
     sleep 1
+
+    for pid in "${pids[@]}"; do
+      if kill -0 "$pid" 2>/dev/null; then
+        local state
+        state="$(ps -o stat= -p "$pid" 2>/dev/null | awk '{print $1}')"
+        if [[ -n "$state" && "$state" != Z* ]]; then
+          survivors+=("$pid")
+        fi
+      fi
+    done
+
+    if [ "${#survivors[@]}" -gt 0 ]; then
+      log_warn "Alchemy processes did not exit after SIGTERM; forcing SIGKILL for PIDs: ${survivors[*]}"
+      for pid in "${survivors[@]}"; do
+        kill -KILL "$pid" 2>/dev/null || true
+      done
+    fi
   fi
 }
 
@@ -156,13 +179,6 @@ cmd_clean() {
   log_success "Build caches cleared."
 }
 
-cmd_reset() {
-  log_warn "Reset means restart and cache cleanup only; Alchemy/D1 state is preserved."
-  cmd_down
-  cmd_clean
-  cmd_up
-}
-
 cmd_rebuild() {
   log_info "Restarting Alchemy development after cache cleanup..."
   cmd_down
@@ -187,10 +203,12 @@ case "$COMMAND" in
   down)    cmd_down ;;
   status)  cmd_status ;;
   clean)   cmd_clean ;;
-  reset)   cmd_reset ;;
+  reset)   # reset and rebuild intentionally share the same cache-preserving flow.
+           cmd_rebuild ;;
   rebuild) cmd_rebuild ;;
   *)
     echo "Usage: $0 {up|down|status|clean|reset|rebuild}"
+    echo "       reset and rebuild are equivalent cache-preserving restart commands."
     exit 1
     ;;
 esac

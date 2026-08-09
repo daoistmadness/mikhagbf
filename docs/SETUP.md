@@ -25,7 +25,8 @@ bun install
 ## 3. Alchemy and D1 Configuration
 
 1. Copy `.env.example` to `.env` and set local `ADMIN_USER_ID` and
-   `PUBLIC_SITE_URL` values. Keep `.env` uncommitted.
+   `PUBLIC_SITE_URL` values. Keep `.env` uncommitted. The supported launcher
+   passes this single file to Alchemy; it does not merge `.dev.vars`.
 2. Do not create, reset, or point local development at the production D1. The
    `local` Alchemy stage creates the disposable `StageDatabase` emulator and
    applies `migrationsDir` automatically.
@@ -41,7 +42,7 @@ The project uses a unified launcher script for WSL-to-Windows connectivity and s
 # Start everything (Full-Stack)
 ./start-dev.sh up
 
-# Reset local state and rebuild
+# Restart and clear build caches (reset and rebuild are aliases)
 ./start-dev.sh reset
 
 # Check status

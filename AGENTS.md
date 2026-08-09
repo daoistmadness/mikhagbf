@@ -61,8 +61,7 @@ Verified commands only:
 - Start the full local stack: `./start-dev.sh up`
 - Stop the local stack: `./start-dev.sh down`
 - Check local stack status: `./start-dev.sh status`
-- Restart and clear build caches (preserves Alchemy/D1 state): `./start-dev.sh reset`
-- Rebuild without a full reset: `./start-dev.sh rebuild`
+- Restart and clear build caches (preserves Alchemy/D1 state; `reset` and `rebuild` are aliases): `./start-dev.sh reset`
 - Start the Vite dev server: `bun run dev`
 - Start the Alchemy Worker dev flow: `bun alchemy dev --stage local --env-file .env`
 - Build for production: `bun run build`

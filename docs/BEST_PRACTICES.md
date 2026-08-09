@@ -142,9 +142,9 @@ to Alchemy and starts the Website resource on `http://localhost:3000`. Alchemy
 owns Vite, workerd, HMR, and the local `StageDatabase` emulator. It applies the
 resource's `migrationsDir` during reconciliation; the wrapper does not start a
 second Wrangler or Vite process and does not delete local Alchemy/D1 state.
-`ADMIN_USER_ID` and `PUBLIC_SITE_URL` must be present in `.env` or the shell
-environment. `bun run dev` remains a Vite-only UI server and is not the binding-
-aware SSR workflow.
+`ADMIN_USER_ID` and `PUBLIC_SITE_URL` must be present as non-empty values in the
+single `.env` file passed by the supported launcher. `bun run dev` remains a
+Vite-only UI server and is not the binding-aware SSR workflow.
 
 ## Testing and CI
 

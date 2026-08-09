@@ -23,7 +23,7 @@ cp .env.example .env
 # Stop all services
 ./start-dev.sh down
 
-# Restart and clear build caches (preserves Alchemy/D1 state)
+# Restart and clear build caches (reset and rebuild are aliases)
 ./start-dev.sh reset
 ```
 
@@ -104,7 +104,7 @@ bun run build:analyze
 # Start the deterministic local stack
 ./start-dev.sh up
 
-# Reset local state and rebuild the stack
+# Restart and clear build caches (reset and rebuild are aliases)
 ./start-dev.sh reset
 
 # Inspect current status
