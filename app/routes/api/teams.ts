@@ -1,0 +1,21 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { z } from 'zod';
+import { apiError, apiOk } from '../../lib/api-response';
+import { authenticateRequest } from '../../lib/route-auth';
+import { createTeam, deleteTeam, listTeams, TeamServiceError, updateTeam } from '../../lib/services/teams';
+
+const elements = ['Fire','Water','Earth','Wind','Light','Dark'] as const;
+const teamTypes = ['FA','Manual','Burst','OTK'] as const;
+const slot = z.object({ characterId: z.number().int().positive().nullable().optional(), slotIndex: z.number().int().min(0).max(4), isEssential: z.boolean().optional(), slotRole: z.enum(['Standard','Sacrifice','Swap Target']).optional() });
+const team = z.object({ id: z.number().int().positive().optional(), name: z.string().trim().min(1).max(120), element: z.enum(elements), type: z.enum(teamTypes), mc_class: z.string().max(120).optional(), mc_skills: z.array(z.string().max(120)).max(4).optional(), mc_notes: z.string().max(500).optional(), mainhand_note: z.string().max(500).optional(), grid_id: z.number().int().positive(), notes: z.string().max(2000).optional(), characters: z.array(slot).max(5).optional() });
+const querySchema = z.object({ element: z.union([z.enum(elements), z.literal('All')]).optional() });
+function input(body:any) { return { id:body.id, name:body.name, element:body.element, type:body.type, mcClass:body.mc_class, mcSkills:body.mc_skills, mcNotes:body.mc_notes, mainhandNote:body.mainhand_note, gridId:body.grid_id, notes:body.notes, characters:body.characters?.map((s:any)=>({ characterId:s.characterId, slotIndex:s.slotIndex, isEssential:s.isEssential, slotRole:s.slotRole })) }; }
+function fail(error:unknown) { if(error instanceof TeamServiceError) return apiError(error.status, error.code === 'GRID_LINKED' ? 'GRID_LINKED' : error.status === 404 ? 'NOT_FOUND' : 'VALIDATION_ERROR', error.message); console.error('[teams] request failed',error); return apiError(500,'INTERNAL_ERROR','Team request failed.'); }
+
+export const Route = createFileRoute('/api/teams')({ server:{ handlers:{
+  GET: async ({request}) => { const auth=await authenticateRequest(request); if(auth instanceof Response)return auth; const parsed=querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams.entries())); if(!parsed.success)return apiError(400,'VALIDATION_ERROR','Invalid team query.',parsed.error.issues); try{return apiOk(await listTeams(auth.db,auth.user.id,parsed.data.element === 'All' ? undefined : parsed.data.element));}catch(e){return fail(e);} },
+  POST: async ({request}) => { const auth=await authenticateRequest(request); if(auth instanceof Response)return auth; const parsed=team.safeParse(await request.json().catch(()=>null)); if(!parsed.success)return apiError(400,'VALIDATION_ERROR','Validation failed.',parsed.error.issues); try{return apiOk(await createTeam(auth.db,auth.user.id,input(parsed.data) as any),201);}catch(e){return fail(e);} },
+  PUT: async ({request}) => { const auth=await authenticateRequest(request); if(auth instanceof Response)return auth; const parsed=team.extend({id:z.number().int().positive()}).safeParse(await request.json().catch(()=>null)); if(!parsed.success)return apiError(400,'VALIDATION_ERROR','Validation failed.',parsed.error.issues); try{return apiOk(await updateTeam(auth.db,auth.user.id,input(parsed.data) as any));}catch(e){return fail(e);} },
+  PATCH: async ({request}) => { const auth=await authenticateRequest(request); if(auth instanceof Response)return auth; const parsed=team.extend({id:z.number().int().positive()}).safeParse(await request.json().catch(()=>null)); if(!parsed.success)return apiError(400,'VALIDATION_ERROR','Validation failed.',parsed.error.issues); try{return apiOk(await updateTeam(auth.db,auth.user.id,input(parsed.data) as any));}catch(e){return fail(e);} },
+  DELETE: async ({request}) => { const auth=await authenticateRequest(request); if(auth instanceof Response)return auth; const parsed=z.object({id:z.number().int().positive()}).safeParse(await request.json().catch(()=>null)); if(!parsed.success)return apiError(400,'VALIDATION_ERROR','Validation failed.',parsed.error.issues); try{return apiOk(await deleteTeam(auth.db,auth.user.id,parsed.data.id));}catch(e){return fail(e);} }
+} } });

@@ -196,7 +196,7 @@ User-owned account state is scoped by `user_id` and must always be queried with 
 - Grid builder with Mainhand, basic weapon, extra weapon, and summon slots.
 - Team builder with linked grids, MC class, MC skills, notes, and character slots.
 - Recurring tasks for daily, weekly, and monthly account chores.
-- Same-origin GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`, with wiki fetches proxied through the app to avoid browser CORS failures.
+- Browser-first GBF Wiki sync via `/sync-tool` and `/api/sync/import/*`; direct Cargo requests fall back to the bounded admin-only `/api/wiki` proxy when browser CORS or a wiki challenge blocks them.
 - AI roster export via `/api/export/roster` (full or per-scope).
 - **Public share export** via `/share/[slug]` — optional, user-controlled, unauthenticated endpoint.
 - **Public pSEO Resources Hub** at `/gbf` — public SEO-optimized planning resource library containing detail manuals and templates (`/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`, `/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, `/gbf/team-notes-template`) to support search engine discoverability.
@@ -438,9 +438,11 @@ Current automated coverage includes:
 
 Live HTTP Bun tests may be opt-in with `BASE_URL`, while core API contract coverage runs against an isolated in-memory SQLite/Drizzle test database.
 
-Test counts (confirmed current baseline):
-- `bun run test`: 215 pass, 16 skipped (live HTTP tests that require a running server)
-- `bun run test:e2e`: 2 skipped (auth-dependent Playwright flows)
+Historical test counts from the pre-promotion source checkout are not the
+current promoted-root baseline. On 2026-08-09, the promoted root reported:
+- `bun run test`: 34 passing, 1 failing, 165 `expect()` calls across 35 tests in 5 active files. The failure is the recurring-period rollover fixture's SQLite foreign-key setup.
+- `bun run test:e2e`: 12 passing tests in the promoted compatibility/landing suite.
+- The preserved `.legacy-sveltekit-tests/` inventory still contains 42 unit files and 51 Playwright declarations, including the 11-test compatibility spike; approximately 40 additional legacy declarations are not in the promoted active suite.
 
 Docs-only changes normally require only:
 
