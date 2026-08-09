@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { apiFetch, extractRequestFromContext, type ServerLoaderContext } from '../../lib/api-fetch';
+import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../../lib/api-fetch';
 import { buildWikiImageRedirectUrl } from '../../lib/wiki-sync';
 import { loadCharactersData } from '../../lib/server-loader-data';
 
@@ -9,7 +9,7 @@ type CharacterResponse = { data: Character[]; total: number; limit: number; offs
 
 export const Route = createFileRoute('/roster/characters')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<CharacterResponse> => {
-    if (extractRequestFromContext(serverContext)) {
+    if (resolveLoaderRequest(serverContext)) {
       try {
         const data = await loadCharactersData();
         if (!data) throw new Error('Sign in to view characters.');

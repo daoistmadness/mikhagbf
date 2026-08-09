@@ -26,12 +26,16 @@ export function extractRequestFromContext(serverContext: any): Request | undefin
   return undefined;
 }
 
+export function resolveLoaderRequest(serverContext?: ServerLoaderContext | any): Request | undefined {
+  return extractRequestFromContext(serverContext) ?? getCurrentRequest();
+}
+
 export function apiFetch(
   input: string | URL,
   init?: RequestInit,
   serverContext?: ServerLoaderContext | any
 ) {
-  const request = extractRequestFromContext(serverContext) ?? getCurrentRequest();
+  const request = resolveLoaderRequest(serverContext);
   const url = request && typeof input === 'string' && input.startsWith('/')
     ? new URL(input, request.url).toString()
     : input;

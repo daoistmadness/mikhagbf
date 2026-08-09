@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { apiFetch, extractRequestFromContext, type ServerLoaderContext } from '../lib/api-fetch';
+import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../lib/api-fetch';
 import { loadProfileData } from '../lib/server-loader-data';
 
 type Status = { enabled: boolean; slug: string | null; url: string | null };
 type Profile = { rank: number | null; default_mc_class: string | null; master_level: number | null; hard_mode_unlocked: boolean; notes: string | null };
 export const Route = createFileRoute('/profile')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<{ status: Status; profile: Profile }> => {
-    const request = extractRequestFromContext(serverContext);
+    const request = resolveLoaderRequest(serverContext);
     if (request) {
       try {
         const data = await loadProfileData();

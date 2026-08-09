@@ -1,6 +1,6 @@
 import React from 'react';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
-import { apiFetch, extractRequestFromContext, type ServerLoaderContext } from '../lib/api-fetch';
+import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../lib/api-fetch';
 import { MarketingLanding } from '../lib/components/marketing-landing';
 import { resolveRouteSession } from '../lib/route-session';
 import { loadDashboardData } from '../lib/server-loader-data';
@@ -29,7 +29,7 @@ export const Route = createFileRoute('/')({
     if (session.status === 'anonymous') throw redirect({ href: '/landing' });
     if (session.status === 'error') throw new Error('Authentication service unavailable.');
 
-    if (extractRequestFromContext(serverContext)) {
+    if (resolveLoaderRequest(serverContext)) {
       try {
         const data = await loadDashboardData();
         if (!data) throw redirect({ href: '/landing' });

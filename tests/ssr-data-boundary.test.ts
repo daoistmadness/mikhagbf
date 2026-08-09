@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/bun-sqlite';
 import * as schema from '../app/db/schema';
 import { getDashboardData } from '../app/lib/services/dashboard';
 import { getAccountProfile } from '../app/lib/services/profile';
+import { resolveLoaderRequest } from '../app/lib/api-fetch';
 
 function createTestDb() {
   const sqlite = new Database(':memory:');
@@ -20,6 +21,12 @@ function createTestDb() {
 }
 
 describe('authenticated SSR data boundaries', () => {
+  test('recognizes the request passed through the route loader context', () => {
+    const request = new Request('https://gbfroster.mikuy.my.id/roster/characters');
+    expect(resolveLoaderRequest({ request })).toBe(request);
+    expect(resolveLoaderRequest({ context: { request } })).toBe(request);
+  });
+
   test('dashboard services load scoped data without HTTP self-fetches', async () => {
     const db = createTestDb();
     const originalFetch = globalThis.fetch;
