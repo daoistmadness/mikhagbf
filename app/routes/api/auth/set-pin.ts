@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { getDb } from '../../../db/client';
 import { apiError, apiOk } from '../../../lib/api-response';
 import { isValidPin, setUserPin } from '../../../lib/auth';
-import { clearPendingRegistrationCookie, getCookie, sessionCookie } from '../../../lib/http';
+import { clearPendingRegistrationCookie, getCookie, isSameOriginMutation, sessionCookie } from '../../../lib/http';
 import { getRuntimeEnv } from '../../../lib/runtime';
 import { seedNewUser } from '../../../lib/services/registration';
 
@@ -10,6 +10,7 @@ export const Route = createFileRoute('/api/auth/set-pin')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isSameOriginMutation(request)) return apiError(403, 'FORBIDDEN', 'Cross-origin mutation rejected.');
         const env = getRuntimeEnv();
         if (!env.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 

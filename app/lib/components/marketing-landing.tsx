@@ -1,5 +1,6 @@
 import React from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
+import { loginHref, welcomeHref } from '../route-security';
 
 const capabilities = [
   ['01', 'Roster memory', 'Keep characters, weapons, summons, progression, and notes together instead of rebuilding your account context every time you plan.'],
@@ -47,6 +48,11 @@ function ProductPreview() {
 }
 
 export function MarketingLanding() {
+  const location = useLocation();
+  const next = new URLSearchParams(location.search).get('next');
+  const login = loginHref(next);
+  const welcome = welcomeHref(next);
+
   return (
     <main className="landing-shell min-h-screen overflow-x-clip bg-base-100 text-base-content">
       <header className="border-b border-base-content/10">
@@ -57,8 +63,8 @@ export function MarketingLanding() {
           </Link>
           <nav aria-label="Public navigation" className="flex items-center gap-2 sm:gap-3">
             <Link to="/gbf" className="hidden rounded-lg px-3 py-2 text-sm text-base-content/65 hover:bg-base-200 hover:text-base-content sm:inline-flex">Planning library</Link>
-            <Link to="/login" className="btn btn-ghost btn-sm">Log in</Link>
-            <Link to="/welcome" className="btn btn-primary btn-sm"><span className="sm:hidden">Join</span><span className="hidden sm:inline">Create account</span></Link>
+            <a href={login} className="btn btn-ghost btn-sm">Log in</a>
+            <a href={welcome} className="btn btn-primary btn-sm"><span className="sm:hidden">Join</span><span className="hidden sm:inline">Create account</span></a>
           </nav>
         </div>
       </header>
@@ -67,7 +73,7 @@ export function MarketingLanding() {
         <div className="space-y-8">
           <div className="space-y-3"><p className="app-eyebrow">Private tactical planning</p><p className="text-sm text-base-content/55">For Granblue Fantasy players who are tired of losing the thread.</p></div>
           <div className="space-y-6"><h1 className="max-w-3xl text-5xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-6xl lg:text-7xl">The private roster planner for <span className="text-primary">Granblue Fantasy tacticians</span></h1><p className="max-w-xl text-lg leading-8 text-base-content/70">Keep your roster, copy state, grids, teams, and progression in one calm workspace — then turn that record into the next decision.</p></div>
-          <div className="flex flex-wrap items-center gap-3"><Link to="/welcome" className="btn btn-primary min-h-12 px-6">Create Free Account</Link><Link to="/login" className="btn btn-outline min-h-12 px-6">Sign in with Token + PIN</Link></div>
+          <div className="flex flex-wrap items-center gap-3"><a href={welcome} className="btn btn-primary min-h-12 px-6">Create Free Account</a><a href={login} className="btn btn-outline min-h-12 px-6">Sign in with Token + PIN</a></div>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-base-content/55"><span className="inline-flex items-center gap-2"><MiniIcon type="lock" /> No email required</span><span className="inline-flex items-center gap-2"><MiniIcon type="export" /> Your exports stay yours</span></div>
         </div>
         <ProductPreview />
@@ -79,9 +85,9 @@ export function MarketingLanding() {
 
       <section className="border-y border-base-content/10 bg-base-200/35"><div className="mx-auto grid max-w-[80rem] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[0.7fr_1.3fr] lg:px-8 lg:py-24"><div><p className="app-eyebrow">The workflow</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Start with the record. End with a plan.</h2></div><ol className="grid gap-3 sm:grid-cols-2">{workflow.map(([title, text], index) => <li key={title} className="app-surface flex gap-4 p-5"><span className="font-mono text-sm text-primary">0{index + 1}</span><div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-base-content/65">{text}</p></div></li>)}</ol></div></section>
 
-      <section className="mx-auto max-w-[80rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"><div className="app-surface-elevated grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center"><div><p className="app-eyebrow">Private by design</p><h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Your account state is not a marketing asset.</h2><p className="mt-4 max-w-2xl leading-7 text-base-content/65">Token + PIN access, account-scoped data, optional public sharing, and structured exports you initiate yourself. The workspace is built around ownership and recovery safety.</p></div><Link to="/welcome" className="btn btn-primary min-h-12 px-6">Open a private workspace</Link></div></section>
+      <section className="mx-auto max-w-[80rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"><div className="app-surface-elevated grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center"><div><p className="app-eyebrow">Private by design</p><h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">Your account state is not a marketing asset.</h2><p className="mt-4 max-w-2xl leading-7 text-base-content/65">Token + PIN access, account-scoped data, optional public sharing, and structured exports you initiate yourself. The workspace is built around ownership and recovery safety.</p></div><a href={welcome} className="btn btn-primary min-h-12 px-6">Open a private workspace</a></div></section>
 
-      <footer className="border-t border-base-content/10"><div className="mx-auto max-w-[80rem] px-4 py-12 sm:px-6 lg:px-8"><p className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Keep the account context. Make the next build easier.</p><div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-base-content/10 pt-5 text-sm text-base-content/55"><div className="flex flex-wrap gap-x-5 gap-y-2"><Link to="/gbf" className="hover:text-base-content">Planning library</Link><Link to="/login" className="hover:text-base-content">Log in</Link><Link to="/welcome" className="hover:text-base-content">Create account</Link></div><p>© 2026 Mikhagbf Roster Manager</p></div></div></footer>
+      <footer className="border-t border-base-content/10"><div className="mx-auto max-w-[80rem] px-4 py-12 sm:px-6 lg:px-8"><p className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">Keep the account context. Make the next build easier.</p><div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-base-content/10 pt-5 text-sm text-base-content/55"><div className="flex flex-wrap gap-x-5 gap-y-2"><Link to="/gbf" className="hover:text-base-content">Planning library</Link><a href={login} className="hover:text-base-content">Log in</a><a href={welcome} className="hover:text-base-content">Create account</a></div><p>© 2026 Mikhagbf Roster Manager</p></div></div></footer>
     </main>
   );
 }

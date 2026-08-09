@@ -1,23 +1,31 @@
 import React, { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link, useLocation } from '@tanstack/react-router';
+import { loginHref, postAuthPath } from '../lib/route-security';
 
 export const Route = createFileRoute('/welcome')({
   component: WelcomePage
 });
 
 function WelcomePage() {
+  const location = useLocation();
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (pin !== confirmPin) {
-      setError('PIN codes do not match');
+      setError('PIN codes do not match.');
+      return;
+    }
+    if (!/^\d{4,8}$/.test(pin)) {
+      setError('PIN must contain 4 to 8 digits.');
       return;
     }
 
@@ -52,38 +60,43 @@ function WelcomePage() {
     }
   };
 
+  const copyToken = async () => {
+    if (!generatedToken) return;
+    try {
+      await navigator.clipboard.writeText(generatedToken);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-[70vh] flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col justify-center bg-base-100 px-4 py-12 text-base-content sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-base-content">
-          Welcome to GBF Account Manager
-        </h2>
-        <p className="mt-2 text-center text-sm text-base-content/70">
-          Set up your security PIN code to initialize your account
-        </p>
+        <p className="text-center text-sm font-semibold tracking-wide text-primary">Mikhagbf · Private workspace</p>
+        <h1 className="mt-6 text-center text-3xl font-bold tracking-tight text-base-content">Create your workspace</h1>
+        <p className="mt-2 text-center text-base-content/70">No email or game-account connection required.</p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-base-200 px-4 py-8 shadow sm:rounded-lg sm:px-10 border border-base-300">
+        <div className="app-surface-elevated px-4 py-8 sm:rounded-2xl sm:px-10">
           {generatedToken ? (
             <div className="space-y-6 text-center">
-              <div className="alert alert-success text-sm">
-                <span>Account created successfully! Save your 20-digit security token:</span>
+              <div className="alert alert-success text-left text-sm" role="status" aria-live="polite">
+                <div><strong>Account created.</strong><span className="mt-1 block">Save this Recovery Token before continuing. It is shown once and cannot be recovered.</span></div>
               </div>
-              <div className="p-4 bg-base-300 rounded-lg font-mono text-lg select-all tracking-wider text-primary">
+              <div className="rounded-xl border border-primary/30 bg-primary/10 p-4 font-mono text-lg tracking-wider text-primary" aria-label="Recovery Token">
                 {generatedToken}
               </div>
-              <p className="text-xs text-base-content/70">
-                You will need this token along with your PIN to sign in on other devices.
-              </p>
-              <a href="/" className="btn btn-primary w-full">
-                Go to Dashboard
-              </a>
+              <button type="button" className="btn btn-outline w-full" onClick={copyToken}>{copied ? 'Copied Recovery Token' : 'Copy Recovery Token'}</button>
+              <p className="text-sm leading-6 text-base-content/70">You will need this token together with your PIN on every device.</p>
+              <label className="flex items-start gap-3 text-left text-sm"><input type="checkbox" className="checkbox checkbox-primary mt-0.5" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} /><span>I saved my Recovery Token somewhere safe.</span></label>
+              <button type="button" className="btn btn-primary w-full" disabled={!acknowledged} onClick={() => { window.location.href = postAuthPath(new URLSearchParams(location.search).get('next')); }}>Enter workspace</button>
             </div>
           ) : (
             <form className="space-y-6" onSubmit={handleRegister}>
               {error && (
-                <div className="alert alert-error text-sm">
+                <div className="alert alert-error text-sm" role="alert" aria-live="polite">
                   <span>{error}</span>
                 </div>
               )}
@@ -97,8 +110,13 @@ function WelcomePage() {
                     id="pin"
                     type="password"
                     required
+                    inputMode="numeric"
+                    pattern="[0-9]{4,8}"
+                    minLength={4}
+                    maxLength={8}
+                    autoComplete="new-password"
                     value={pin}
-                    onChange={(e) => setPin(e.target.value)}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
                     className="input input-bordered w-full font-mono text-sm"
                     placeholder="••••"
                   />
@@ -114,8 +132,13 @@ function WelcomePage() {
                     id="confirmPin"
                     type="password"
                     required
+                    inputMode="numeric"
+                    pattern="[0-9]{4,8}"
+                    minLength={4}
+                    maxLength={8}
+                    autoComplete="new-password"
                     value={confirmPin}
-                    onChange={(e) => setConfirmPin(e.target.value)}
+                    onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
                     className="input input-bordered w-full font-mono text-sm"
                     placeholder="••••"
                   />
@@ -131,6 +154,7 @@ function WelcomePage() {
               </button>
             </form>
           )}
+          {!generatedToken && <p className="mt-6 text-center text-sm text-base-content/60">Already have a workspace? <Link to={loginHref(new URLSearchParams(location.search).get('next'))} className="link link-primary font-medium">Log in</Link></p>}
         </div>
       </div>
     </div>

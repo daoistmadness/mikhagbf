@@ -3,11 +3,13 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { sessions } from '../../db/schema';
 import { applySecurityHeaders, parseCookies } from '../../middleware/context';
+import { isLoopbackRequest } from '../../lib/http';
 import { getRuntimeEnv } from '../../lib/runtime';
 
 export const Route = createFileRoute('/api/user-me')({
   server: { handlers: { GET: async ({ request }) => {
     const headers = applySecurityHeaders(new Headers({ 'content-type': 'application/json' }));
+    if (!isLoopbackRequest(request)) return new Response(JSON.stringify({ ok: false, error: 'Not found.' }), { status: 404, headers });
     const sessionId = parseCookies(request.headers.get('Cookie')).spike_session;
     const env = getRuntimeEnv();
     if (!sessionId || !env.DB) return new Response(JSON.stringify({ ok: false, error: 'Unauthorized: missing session cookie.' }), { status: 401, headers });

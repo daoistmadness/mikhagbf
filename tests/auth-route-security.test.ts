@@ -1,0 +1,73 @@
+import { describe, expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { drizzle } from 'drizzle-orm/bun-sqlite';
+import * as schema from '../app/db/schema';
+import { validateSession } from '../app/lib/auth';
+import { authEntryHref, isAuthenticationEntryPath, isPublicPagePath, safeReturnPath } from '../app/lib/route-security';
+
+function createAuthDb() {
+  const sqlite = new Database(':memory:');
+  sqlite.run('PRAGMA foreign_keys = ON');
+  const migrationsDir = join(import.meta.dir, '../migrations');
+  for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
+    for (const statement of readFileSync(join(migrationsDir, file), 'utf8').split('--> statement-breakpoint')) {
+      if (statement.trim()) sqlite.run(statement);
+    }
+  }
+  return drizzle(sqlite, { schema });
+}
+
+describe('authentication route security helpers', () => {
+  test('accepts only same-origin application paths for return navigation', () => {
+    expect(safeReturnPath('/characters')).toBe('/characters');
+    expect(safeReturnPath('/grids/Fire?grid_id=2')).toBe('/grids/Fire?grid_id=2');
+    expect(safeReturnPath('/profile#security')).toBe('/profile#security');
+    expect(safeReturnPath('https://evil.example')).toBe('/');
+    expect(safeReturnPath('//evil.example/path')).toBe('/');
+    expect(safeReturnPath('javascript:alert(1)')).toBe('/');
+    expect(safeReturnPath('data:text/html,<h1>bad</h1>')).toBe('/');
+    expect(safeReturnPath('/\\\\evil.example')).toBe('/');
+    expect(safeReturnPath('%2F%2Fevil.example')).toBe('/');
+  });
+
+  test('keeps private-by-default route classification explicit', () => {
+    expect(isPublicPagePath('/landing')).toBe(true);
+    expect(isPublicPagePath('/login')).toBe(true);
+    expect(isPublicPagePath('/welcome')).toBe(true);
+    expect(isPublicPagePath('/share/public-roster')).toBe(true);
+    expect(isPublicPagePath('/gbf/grid-planning')).toBe(true);
+    expect(isPublicPagePath('/setups/manage')).toBe(false);
+    expect(isPublicPagePath('/roster/characters')).toBe(false);
+    expect(isPublicPagePath('/')).toBe(false);
+  });
+
+  test('builds a safe public entry path and recognizes auth entry pages', () => {
+    expect(authEntryHref('/roster/characters')).toBe('/landing?next=%2Froster%2Fcharacters');
+    expect(authEntryHref('https://evil.example')).toBe('/landing');
+    expect(isAuthenticationEntryPath('/login')).toBe(true);
+    expect(isAuthenticationEntryPath('/welcome')).toBe(true);
+    expect(isAuthenticationEntryPath('/landing')).toBe(false);
+  });
+
+  test('expired sessions fail closed and are removed during validation', async () => {
+    const db = createAuthDb();
+    await db.insert(schema.users).values({
+      id: 'expired-auth-user',
+      tokenHash: 'not-a-token',
+      pinHash: 'not-a-pin',
+      pinSet: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    await db.insert(schema.sessions).values({
+      id: 'expired-session',
+      userId: 'expired-auth-user',
+      expiresAt: Date.now() - 1
+    });
+
+    expect(await validateSession(db as any, 'expired-session')).toBeNull();
+    expect(await db.select().from(schema.sessions)).toHaveLength(0);
+  });
+});

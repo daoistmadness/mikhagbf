@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { getDb } from '../db/client';
 import { apiError } from './api-response';
-import { getAuthenticatedUser } from './http';
+import { getAuthenticatedUser, isSameOriginMutation } from './http';
 import type { AppDb, AuthUser } from './auth';
 import { getRuntimeEnv, type RuntimeEnv } from './runtime';
 
@@ -12,6 +12,7 @@ export type AuthenticatedRouteContext = {
 };
 
 export async function authenticateRequest(request: Request): Promise<AuthenticatedRouteContext | Response> {
+  if (!isSameOriginMutation(request)) return apiError(403, 'FORBIDDEN', 'Cross-origin mutation rejected.');
   const env = getRuntimeEnv();
   if (!env.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 

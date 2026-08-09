@@ -1,9 +1,29 @@
 import React, { useState, useEffect } from 'react';
-import { createRootRoute, HeadContent, Link, Outlet, Scripts, useLocation, useMatches } from '@tanstack/react-router';
+import { createRootRoute, HeadContent, Link, Outlet, Scripts, redirect, useLocation, useMatches } from '@tanstack/react-router';
 import type { ErrorComponentProps } from '@tanstack/react-router';
+import { apiFetch } from '../lib/api-fetch';
+import { authEntryHref, currentPath, isAuthenticationEntryPath, isPublicPagePath, postAuthPath } from '../lib/route-security';
 import '../styles/app.css';
 
 export const Route = createRootRoute({
+  beforeLoad: async ({ location }) => {
+    const sessionResponse = await apiFetch('/api/auth/session');
+    const authenticated = sessionResponse.ok;
+
+    if (isAuthenticationEntryPath(location.pathname)) {
+      if (authenticated) {
+        const next = new URLSearchParams(location.searchStr).get('next');
+        throw redirect({ href: postAuthPath(next) });
+      }
+      return;
+    }
+
+    if (isPublicPagePath(location.pathname)) return;
+    if (sessionResponse.status >= 500) throw new Error('Authentication service unavailable.');
+    if (!authenticated) {
+      throw redirect({ href: authEntryHref(currentPath(location.pathname, location.searchStr)) });
+    }
+  },
   head: () => ({
     meta: [{ title: 'Mikhagbf — GBF Roster Manager' }]
   }),
@@ -116,6 +136,7 @@ function BrandMark() {
 function RootLayout() {
   const [theme, setTheme] = useState<'skyfall' | 'dark'>('skyfall');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
   const matches = useMatches();
 
@@ -129,8 +150,34 @@ function RootLayout() {
     window.localStorage.setItem('mikhagbf-theme', theme);
   }, [theme]);
 
+  // A browser Back navigation may restore a private document from bfcache.
+  // Revalidate the session when that happens before allowing it to remain usable.
+  useEffect(() => {
+    if (isPublicPagePath(location.pathname) || isAuthenticationEntryPath(location.pathname)) return;
+
+    const revalidate = async () => {
+      const response = await fetch('/api/auth/session', { cache: 'no-store' });
+      if (response.status === 401) {
+        window.location.replace(authEntryHref(currentPath(location.pathname, location.searchStr)));
+      }
+    };
+
+    const onPageShow = () => { void revalidate(); };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [location.pathname, location.searchStr]);
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'skyfall' ? 'dark' : 'skyfall'));
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      window.location.href = '/landing';
+    }
   };
 
   const isActive = (href: string) => {
@@ -140,7 +187,7 @@ function RootLayout() {
   const dashboardMatch = matches.find((match) => match.routeId === '/');
   const isLoggedOutDashboard = location.pathname === '/' &&
     (dashboardMatch?.loaderData as { authState?: string } | undefined)?.authState === 'unauthenticated';
-  const isAuthShell = isLoggedOutDashboard || location.pathname === '/login' || location.pathname === '/welcome' || location.pathname === '/landing' || location.pathname.startsWith('/share/');
+  const isAuthShell = isLoggedOutDashboard || location.pathname === '/login' || location.pathname === '/welcome' || location.pathname === '/landing' || location.pathname.startsWith('/share/') || location.pathname.startsWith('/gbf/') || location.pathname === '/gbf';
 
   const content = isAuthShell ? (
     <div className="min-h-screen bg-base-100 text-base-content">
@@ -181,6 +228,7 @@ function RootLayout() {
               <span className="hidden sm:inline">Profile</span>
               <span className="sm:hidden" aria-hidden="true">◎</span>
             </Link>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={handleLogout} disabled={loggingOut}>{loggingOut ? 'Signing out…' : 'Log out'}</button>
           </div>
         </div>
       </header>

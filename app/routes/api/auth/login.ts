@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { getDb } from '../../../db/client';
 import { apiError, apiOk } from '../../../lib/api-response';
 import { isValidPin, isValidToken, loginWithTokenAndPin } from '../../../lib/auth';
-import { sessionCookie } from '../../../lib/http';
+import { isSameOriginMutation, sessionCookie } from '../../../lib/http';
 import { getClientIp, getRuntimeEnv } from '../../../lib/runtime';
 import { checkLoginRateLimit, resetLoginRateLimit } from '../../../lib/services/rate-limiter';
 
@@ -12,6 +12,7 @@ export const Route = createFileRoute('/api/auth/login')({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isSameOriginMutation(request)) return apiError(403, 'FORBIDDEN', 'Cross-origin mutation rejected.');
         const env = getRuntimeEnv();
         if (!env.DB) return apiError(500, 'INTERNAL_ERROR', 'D1 binding "DB" is not configured.');
 

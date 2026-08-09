@@ -17,9 +17,9 @@ export interface ApiErrorBody {
 export function apiError(status: number, code: ErrorCode, message: string, issues?: unknown[]) {
   const body: ApiErrorBody = { error: message, code };
   if (issues) body.issues = issues;
-  return Response.json(body, { status });
+  return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export function apiOk<T>(data: T, status = 200) {
-  return Response.json(data, { status });
+  return Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }

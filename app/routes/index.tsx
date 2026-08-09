@@ -1,5 +1,5 @@
 import React from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { apiFetch, type ServerLoaderContext } from '../lib/api-fetch';
 import { MarketingLanding } from '../lib/components/marketing-landing';
 
@@ -37,6 +37,10 @@ type DashboardData = {
 
 export const Route = createFileRoute('/')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<DashboardData> => {
+    const session = await apiFetch('/api/auth/session', undefined, serverContext);
+    if (session.status === 401) throw redirect({ href: '/landing' });
+    if (!session.ok) throw new Error('Authentication service unavailable.');
+
     try {
       const [
         charOwnedRes,

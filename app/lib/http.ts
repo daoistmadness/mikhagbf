@@ -36,6 +36,23 @@ export function getCookie(request: Request, name: string) {
   return parseCookies(request.headers.get('Cookie'))[name] ?? null;
 }
 
+/** SameSite cookies are a useful baseline, but mutations also reject an explicit foreign Origin. */
+export function isSameOriginMutation(request: Request) {
+  if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') return true;
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+export function isLoopbackRequest(request: Request) {
+  const hostname = new URL(request.url).hostname;
+  return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1';
+}
+
 export function pendingRegistrationCookie(request: Request, userId: string) {
   return cookieHeader(request, PENDING_AUTH_COOKIE, userId, PENDING_REGISTRATION_TTL_SECONDS);
 }

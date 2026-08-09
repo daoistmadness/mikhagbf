@@ -85,6 +85,20 @@ states, and confirmation before destructive operations. Token + PIN authenticati
 must explain the recovery token and PIN as separate concepts without implying the
 token can be recovered.
 
+## Public authentication family
+
+`/landing`, `/login`, and `/welcome` use the same public visual language and do
+not render the authenticated sidebar. Anonymous `/` and private deep links enter
+this public flow before private data is loaded. `/landing?next=...` and
+`/login?next=...` preserve only validated same-origin application paths.
+
+The login form uses generic credential errors and retains the D1-backed failed
+attempt limit. Account creation shows the Recovery Token once, offers a copy
+control, requires an explicit saved-token acknowledgement, never places the token
+in a URL or local storage, and does not depend on the admin configuration. Logout
+returns to `/landing`; browser Back may show historical pixels, but subsequent
+private requests must remain unauthorized.
+
 ## Imagery and motion
 
 Character, weapon, and summon imagery comes from validated `image_url`/`image_file`
@@ -104,4 +118,3 @@ sizes. Verify keyboard reachability, focus visibility, readable hierarchy, no
 horizontal overflow, coherent theme switching, and intentional empty/loading/error
 states. Add a small number of durable Playwright assertions rather than hundreds of
 brittle screenshots.
-

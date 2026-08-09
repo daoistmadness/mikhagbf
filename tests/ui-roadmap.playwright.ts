@@ -58,19 +58,21 @@ async function expectAccessibleControls(page: Page) {
 test.describe('UI/UX testing roadmap', () => {
   test('Phase 1 — public landing, onboarding, and login surfaces are reachable', async ({ page }) => {
     await expectPageHeading(page, '/landing', /private roster planner for Granblue Fantasy tacticians/i);
-    await expectPageHeading(page, '/welcome', /welcome to GBF account manager/i);
-    await expectPageHeading(page, '/login', 'Sign In');
+    await expectPageHeading(page, '/welcome', /create your workspace/i);
+    await expectPageHeading(page, '/login', 'Welcome back');
 
-    await page.getByLabel('Security Token (20 digits)').fill('1');
-    await page.getByLabel('PIN Code (4-8 digits)').fill('1');
-    await page.getByRole('button', { name: 'Sign In' }).click();
-    expect(await page.getByLabel('Security Token (20 digits)').evaluate((element) => !(element as HTMLInputElement).checkValidity())).toBe(true);
-    expect(await page.getByLabel('PIN Code (4-8 digits)').evaluate((element) => !(element as HTMLInputElement).checkValidity())).toBe(true);
+    await page.getByLabel('Recovery Token (20 digits)').fill('1');
+    await page.getByLabel('PIN (4-8 digits)').fill('1');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    expect(await page.getByLabel('Recovery Token (20 digits)').evaluate((element) => !(element as HTMLInputElement).checkValidity())).toBe(true);
+    expect(await page.getByLabel('PIN (4-8 digits)').evaluate((element) => !(element as HTMLInputElement).checkValidity())).toBe(true);
   });
 
   test('Phase 1 — unauthenticated users cannot open private roster data', async ({ page }) => {
     await page.goto('/roster/characters', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/sign in to view characters|sign in required|authentication required/i).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/landing\?next=%2Froster%2Fcharacters$/);
+    await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
+    await expect(page.locator('#primary-navigation')).toHaveCount(0);
   });
 
   test('Phase 2 — sync tool exposes safe fallback and progress controls to authorized users', async ({ page }) => {

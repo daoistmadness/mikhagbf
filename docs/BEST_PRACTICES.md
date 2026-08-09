@@ -90,6 +90,29 @@ Use `apiOk`/`apiError`, authenticated server-derived user IDs, and service modul
 for reusable business logic. Keep route handlers thin. Do not read `process.env`
 inside application routes or put secrets in React loader payloads.
 
+## Authentication boundary
+
+The application is private by default. The root route performs a server-side
+session check before private route loaders run, and `/` redirects anonymous
+visitors to `/landing`. The route policy is centralized in
+`app/lib/route-security.ts`; explicit public exceptions are the landing/auth
+pages, public GBF/setup content, public shares, robots, sitemap, and the legacy
+architectural proof pages used by the disposable E2E harness.
+
+This page guard is not the API security boundary. Every private API must still
+call `authenticateRequest`, derive the user ID from the validated `auth_session`
+cookie, and return `401` for anonymous access. Admin APIs then apply the separate
+`ADMIN_USER_ID` check and return `403` for authenticated non-admin users. The
+`/api/auth/session` probe is `private, no-store` and refreshes the 30-day session
+when it reaches the sliding-refresh threshold.
+
+Return paths are accepted only when they are same-origin application-relative
+paths. Reject external, protocol-relative, scheme, control-character, and
+backslash variants. Logout invalidates the D1 session, clears the cookie, and
+returns the browser to the public landing flow. Auth/API JSON responses use
+`private, no-store`; mutation routes reject an explicit foreign `Origin`, while
+`SameSite=Strict` remains part of the cookie defense-in-depth model.
+
 ## Configuration and secrets
 
 - Public configuration may use normal Alchemy configuration bindings.

@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link, useLocation } from '@tanstack/react-router';
+import { postAuthPath, welcomeHref } from '../lib/route-security';
 
 export const Route = createFileRoute('/login')({
   component: LoginPage
 });
 
 function LoginPage() {
+  const location = useLocation();
   const [token, setToken] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,11 +34,15 @@ function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, pin })
       });
-      const data = await res.json() as { error?: string };
+      await res.json();
       if (!res.ok) {
-        setError(data.error || 'Authentication failed');
+        setError(res.status === 401
+          ? 'Recovery Token or PIN is incorrect.'
+          : res.status === 429
+            ? 'Too many failed login attempts. Try again in 15 minutes.'
+            : 'Unable to sign in right now. Please try again.');
       } else {
-        window.location.href = '/';
+        window.location.href = postAuthPath(new URLSearchParams(location.search).get('next'));
       }
     } catch {
       setError('Network error. Please try again.');
@@ -46,18 +52,15 @@ function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[70vh] flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col justify-center bg-base-100 px-4 py-12 text-base-content sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-base-content">
-          Sign In
-        </h2>
-        <p className="mt-2 text-center text-sm text-base-content/70">
-          Enter your 20-digit security token and PIN code
-        </p>
+        <p className="text-center text-sm font-semibold tracking-wide text-primary">Mikhagbf · Private workspace</p>
+        <h1 className="mt-6 text-center text-3xl font-bold tracking-tight text-base-content">Welcome back</h1>
+        <p className="mt-2 text-center text-base-content/70">Sign in with the Recovery Token and PIN saved for this workspace.</p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-base-200 px-4 py-8 shadow sm:rounded-lg sm:px-10 border border-base-300">
+        <div className="app-surface-elevated px-4 py-8 sm:rounded-2xl sm:px-10">
           {error && (
             <div id="login-error" className="alert alert-error mb-6 text-sm" role="alert">
               <span>{error}</span>
@@ -67,7 +70,7 @@ function LoginPage() {
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
               <label htmlFor="token" className="block text-sm font-medium text-base-content">
-                Security Token (20 digits)
+                Recovery Token (20 digits)
               </label>
               <div className="mt-1">
                 <input
@@ -92,7 +95,7 @@ function LoginPage() {
 
             <div>
               <label htmlFor="pin" className="block text-sm font-medium text-base-content">
-                PIN Code (4-8 digits)
+                PIN (4-8 digits)
               </label>
               <div className="mt-1">
                 <input
@@ -121,7 +124,7 @@ function LoginPage() {
                 disabled={loading}
                 className="btn btn-primary w-full"
               >
-                {loading ? 'Authenticating...' : 'Sign In'}
+                {loading ? 'Signing in…' : 'Log in'}
               </button>
             </div>
           </form>
@@ -130,11 +133,12 @@ function LoginPage() {
           <p id="pin-help" className="mt-1 text-xs text-base-content/60">PIN must contain 4–8 digits.</p>
 
           <div className="mt-6 text-center text-xs text-base-content/60">
-            Don't have an account yet?{' '}
-            <a href="/welcome" className="link link-primary font-medium">
-              Create New Account
-            </a>
+            New here?{' '}
+            <Link to={welcomeHref(new URLSearchParams(location.search).get('next'))} className="link link-primary font-medium">
+              Create an account
+            </Link>
           </div>
+          <p className="mt-5 text-center text-xs leading-5 text-base-content/55">Your Recovery Token is shown once during account creation. Store it safely; it cannot be recovered for you.</p>
         </div>
       </div>
     </div>

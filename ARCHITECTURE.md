@@ -216,6 +216,11 @@ The promoted repository root is the active TanStack Start application; the forme
 TanStack server route handlers use the same Drizzle schema and D1 binding as the
 archived SvelteKit app. Authentication is resolved from the request session cookie
 before user-owned queries; public export resolves only an enabled `publicSlug`.
+The root route enforces this boundary before private loaders run: anonymous `/` and
+private deep links redirect to `/landing` with a validated same-origin `next` path.
+The `/api/auth/session` endpoint is private and non-cacheable, while every private
+API independently returns `401` without a valid session. Admin APIs distinguish an
+authenticated non-admin (`403`) from an anonymous request (`401`).
 `app/env.ts` proxies `cloudflare:workers` for dev-server compatibility, and route
 loaders use `app/lib/api-fetch.ts` to resolve server-relative URLs against the
 current request. Wrangler local preview runs the built Worker entry with

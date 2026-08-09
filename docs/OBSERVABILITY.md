@@ -14,6 +14,12 @@ The application and Cloudflare Worker diagnostics should make it possible to ans
 - did authentication succeed, fail, or remain anonymous?
 - which stage and release handled the request?
 
+Authentication boundary events should distinguish anonymous, authenticated, and
+admin-forbidden outcomes without recording credentials. Useful safe operations
+include `auth.session.check`, `auth.login.failure`, `auth.logout`, and
+`auth.admin.forbidden`; never attach the Recovery Token, PIN, cookie, or raw
+authorization header to those events.
+
 ## Structured events
 
 Application logs should be one JSON object per event with safe fields such as:
@@ -68,4 +74,3 @@ deployed requests. Alchemy plan/apply output is infrastructure evidence, not an
 application request trace. Production incidents should record stage, release,
 route, request ID, status, and whether D1 was involved, without recording private
 roster data.
-

@@ -45,6 +45,21 @@ https://gbfroster.mikuy.my.id
   - Confirm the app returns to the public login or landing flow.
   - Log back in before continuing the authenticated smoke checks.
 
+### Route security matrix
+
+| Route family | Anonymous | Authenticated non-admin | Admin |
+| --- | --- | --- | --- |
+| `/landing`, `/login`, `/welcome` | Allow | Auth entry redirects to workspace; landing remains public | Same as authenticated |
+| `/`, roster/build/task/profile/backup/export | Redirect to `/landing` with safe `next` | Allow | Allow |
+| `/api/health`, public GBF/setup pages, public shares | Allow (share remains rate-limited) | Allow | Allow |
+| Private API routes | `401` with `apiError` shape | Allow when user-scoped | Allow |
+| Admin UI/API (`/sync-tool`, `/api/wiki`, sync import, guide mutations) | Public auth flow or `401` | `403` | Allow |
+
+For a route change, verify the document redirect occurs before private loader
+requests, not merely after a private component has rendered. After logout, a
+browser Back navigation may restore historical pixels from bfcache; make one
+private API request and confirm it still returns `401`.
+
 ## 3. Authenticated Roster QoL Checks
 
 Use a smoke-test account and reversible test records. After each edit, wait for the save state to complete, refresh the page, and confirm the value persists.
