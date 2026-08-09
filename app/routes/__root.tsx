@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { createRootRoute, HeadContent, Link, Outlet, Scripts, redirect, useLocation, useMatches } from '@tanstack/react-router';
 import type { ErrorComponentProps } from '@tanstack/react-router';
-import { apiFetch } from '../lib/api-fetch';
 import { authEntryHref, currentPath, isAuthenticationEntryPath, isPublicPagePath, postAuthPath } from '../lib/route-security';
+import { resolveRouteSession } from '../lib/route-session';
 import '../styles/app.css';
 
 export const Route = createRootRoute({
   beforeLoad: async ({ location }) => {
-    const sessionResponse = await apiFetch('/api/auth/session');
-    const authenticated = sessionResponse.ok;
+    const needsSession = isAuthenticationEntryPath(location.pathname) || !isPublicPagePath(location.pathname);
+    if (!needsSession) return;
+
+    const session = await resolveRouteSession();
+    const authenticated = session.status === 'authenticated';
 
     if (isAuthenticationEntryPath(location.pathname)) {
       if (authenticated) {
@@ -19,7 +22,7 @@ export const Route = createRootRoute({
     }
 
     if (isPublicPagePath(location.pathname)) return;
-    if (sessionResponse.status >= 500) throw new Error('Authentication service unavailable.');
+    if (session.status === 'error') throw new Error('Authentication service unavailable.');
     if (!authenticated) {
       throw redirect({ href: authEntryHref(currentPath(location.pathname, location.searchStr)) });
     }

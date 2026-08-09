@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 import * as schema from '../app/db/schema';
 import { validateSession } from '../app/lib/auth';
+import { resolveSession } from '../app/lib/auth-session-core';
 import { authEntryHref, isAuthenticationEntryPath, isPublicPagePath, safeReturnPath } from '../app/lib/route-security';
+import { resolveRouteSessionForRequest } from '../app/lib/route-session';
 
 function createAuthDb() {
   const sqlite = new Database(':memory:');
@@ -69,5 +71,62 @@ describe('authentication route security helpers', () => {
 
     expect(await validateSession(db as any, 'expired-session')).toBeNull();
     expect(await db.select().from(schema.sessions)).toHaveLength(0);
+  });
+
+  test('shared session resolution treats a missing cookie as anonymous', async () => {
+    const db = createAuthDb();
+    expect(await resolveSession(db as any, new Request('https://gbfroster.mikuy.my.id/characters'))).toBeNull();
+  });
+
+  test('shared session resolution returns the user for a valid session on any host', async () => {
+    const db = createAuthDb();
+    await db.insert(schema.users).values({
+      id: 'host-independent-user',
+      tokenHash: 'not-a-token',
+      pinHash: 'not-a-pin',
+      pinSet: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    await db.insert(schema.sessions).values({
+      id: 'valid-session',
+      userId: 'host-independent-user',
+      expiresAt: Date.now() + 60_000
+    });
+
+    for (const url of [
+      'https://gbfroster.mikuy.my.id/characters',
+      'https://example.workers.dev/characters',
+      'http://localhost:3000/characters'
+    ]) {
+      const user = await resolveSession(db as any, new Request(url, { headers: { Cookie: 'auth_session=valid-session' } }));
+      expect(user?.id).toBe('host-independent-user');
+    }
+  });
+
+  test('invalid sessions are anonymous and storage failures remain infrastructure errors', async () => {
+    const db = createAuthDb();
+    expect(await resolveSession(db as any, new Request('https://example.workers.dev/characters', { headers: { Cookie: 'auth_session=unknown' } }))).toBeNull();
+
+    const failingDb = {
+      select() {
+        throw new Error('D1 unavailable');
+      }
+    };
+    await expect(resolveSession(failingDb as any, new Request('https://example.workers.dev/characters', { headers: { Cookie: 'auth_session=broken' } }))).rejects.toThrow('D1 unavailable');
+  });
+
+  test('route authentication does not require an HTTP self-fetch', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (() => { throw new Error('unexpected HTTP self-fetch'); }) as unknown as typeof fetch;
+    try {
+      const state = await resolveRouteSessionForRequest(
+        new Request('https://gbfroster.mikuy.my.id/characters'),
+        async () => null
+      );
+      expect(state).toEqual({ status: 'anonymous' });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
