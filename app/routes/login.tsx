@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createFileRoute, Link, useLocation } from '@tanstack/react-router';
 import { postAuthPath, welcomeHref } from '../lib/route-security';
 
@@ -12,6 +12,11 @@ function LoginPage() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +126,7 @@ function LoginPage() {
             <div>
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !hydrated}
                 className="btn btn-primary w-full"
               >
                 {loading ? 'Signing in…' : 'Log in'}

@@ -1,14 +1,20 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const isCI = !!process.env.CI;
-const nodeCommand = process.env.NODE_CMD ?? `${process.env.HOME}/.nvm/versions/node/v24.13.0/bin/node`;
+const e2eStage = process.env.E2E_STAGE ?? 'e2e';
+
+if (!/^[a-z0-9_-]+$/.test(e2eStage) || /^(production|prod)$/i.test(e2eStage)) {
+	throw new Error(`Invalid E2E_STAGE: ${e2eStage}`);
+}
 
 export default defineConfig({
 	testDir: './tests',
 	testMatch: /.*\.playwright\.ts/,
 	timeout: 30_000,
+	fullyParallel: false,
+	workers: 1,
 	expect: {
-		timeout: 5_000
+		timeout: 7_500
 	},
 	retries: isCI ? 1 : 0,
 	forbidOnly: isCI,
@@ -17,8 +23,8 @@ export default defineConfig({
 		['html', { open: 'never' }]
 	],
 	use: {
-		baseURL: 'http://127.0.0.1:4173',
-		trace: 'on-first-retry',
+		baseURL: 'http://127.0.0.1:3000',
+		trace: 'retain-on-failure',
 		screenshot: 'only-on-failure',
 		video: 'retain-on-failure'
 	},
@@ -39,9 +45,15 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		command: `bun run build && bun run db:migrate:local && ${nodeCommand} node_modules/wrangler/bin/wrangler.js dev dist/server/server.js --assets=dist/client --local --persist-to ./wrangler-state --ip 127.0.0.1 --port 4173`,
-		url: 'http://127.0.0.1:4173',
+		command: `ALCHEMY_STAGE=${e2eStage} bash ./start-dev.sh up`,
+		url: 'http://127.0.0.1:3000/api/health',
 		reuseExistingServer: false,
-		timeout: 120_000
+		timeout: 120_000,
+		stdout: 'pipe',
+		stderr: 'pipe',
+		gracefulShutdown: {
+			signal: 'SIGTERM',
+			timeout: 5_000
+		}
 	}
 });

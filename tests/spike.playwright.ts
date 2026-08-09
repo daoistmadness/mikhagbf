@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 async function loginPage(page: Page) {
-  const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:4173';
+  const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page.getByText(/Login successful/i)).toBeVisible({ timeout: 5000 });

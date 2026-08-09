@@ -1,4 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+// The A-to-Z flow necessarily renders a one-time Recovery Token. Do not put
+// that token in trace, video, or screenshot artifacts if a later assertion fails.
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 const PIN = '2468';
 
@@ -26,11 +30,18 @@ test.describe('public to private authentication boundary', () => {
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
     expect(privateRequests).toEqual([]);
 
-    await page.getByRole('link', { name: 'Create Free Account' }).click();
+    await Promise.all([
+      page.waitForURL(/\/welcome$/),
+      page.getByRole('link', { name: 'Create Free Account' }).click()
+    ]);
     await expect(page).toHaveURL(/\/welcome$/);
+    const initializeButton = page.getByRole('button', { name: 'Initialize Account' });
+    // The Welcome route is code-split. Wait for its own interactive state after
+    // the document navigation so hydration cannot overwrite the PIN fields.
+    await expect(initializeButton).toBeEnabled();
     await page.getByLabel('Create PIN Code (4-8 digits)').fill(PIN);
     await page.getByLabel('Confirm PIN Code').fill(PIN);
-    await page.getByRole('button', { name: 'Initialize Account' }).click();
+    await initializeButton.click();
 
     const token = (await page.locator('[aria-label="Recovery Token"]').textContent())?.trim();
     expect(token).toMatch(/^\d{20}$/);
@@ -52,8 +63,12 @@ test.describe('public to private authentication boundary', () => {
 
     await page.goto('/grids', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/landing\?next=%2Fgrids$/);
-    await page.getByRole('link', { name: 'Log in' }).first().click();
+    await Promise.all([
+      page.waitForURL(/\/login\?next=%2Fgrids$/),
+      page.getByRole('link', { name: 'Log in' }).first().click()
+    ]);
     await expect(page).toHaveURL(/\/login\?next=%2Fgrids$/);
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeEnabled();
     await page.getByLabel('Recovery Token (20 digits)').fill(token!);
     await page.getByLabel('PIN (4-8 digits)').fill(PIN);
     await page.getByRole('button', { name: 'Log in' }).click();
@@ -102,7 +117,9 @@ test.describe('public to private authentication boundary', () => {
     await page.goto('/welcome');
     await page.getByLabel('Create PIN Code (4-8 digits)').fill('123');
     await page.getByLabel('Confirm PIN Code').fill('123');
-    await page.getByRole('button', { name: 'Initialize Account' }).click();
+    const initializeButton = page.getByRole('button', { name: 'Initialize Account' });
+    await expect(initializeButton).toBeEnabled();
+    await initializeButton.click();
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(page.getByRole('heading', { name: /create your workspace/i })).toBeVisible();
     await expect(page.locator('[aria-label="Recovery Token"]')).toHaveCount(0);
@@ -135,8 +152,9 @@ test.describe('public to private authentication boundary', () => {
 
     await page.goto('/roster/characters');
     await expect(page.getByRole('heading', { name: 'Character Roster' })).toBeVisible();
+    const styleSheetCount = await page.evaluate(() => document.styleSheets.length);
+    expect(styleSheetCount).toBeGreaterThan(0);
     const stylesheetHrefs = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
-    expect(stylesheetHrefs.length).toBeGreaterThan(0);
     for (const href of stylesheetHrefs) {
       const stylesheet = await page.request.get(href);
       expect(stylesheet.status(), href).toBe(200);

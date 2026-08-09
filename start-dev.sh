@@ -6,7 +6,7 @@ set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT=3000
-ALCHEMY_STAGE="local"
+ALCHEMY_STAGE="${ALCHEMY_STAGE:-local}"
 ALCHEMY_ENV_FILE=".env"
 EXPECTED_PACKAGE_NAME="gbf-account-manager"
 
@@ -65,13 +65,17 @@ check_deps() {
   fi
 }
 
-project_alchemy_pids() {
-  local pid
-  for pid in $(pgrep -f 'alchemy.*dev' 2>/dev/null || true); do
-    if [ "$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)" = "$PROJECT_ROOT" ]; then
-      echo "$pid"
+project_process_pids() {
+  local pid command cwd
+  while read -r pid command; do
+    cwd="$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)"
+    if [ "$cwd" != "$PROJECT_ROOT" ]; then
+      continue
     fi
-  done
+    case "$command" in
+      *"/bun alchemy dev"*|*"/node_modules/.bin/alchemy dev"*|*"/node_modules/alchemy/"*|*ViteChildRunner*|*workerd*--control-fd*) echo "$pid" ;;
+    esac
+  done < <(ps -eo pid=,args=)
 }
 
 kill_tree() {
@@ -86,7 +90,7 @@ kill_tree() {
 stop_alchemy() {
   local pid
   local stopped=0
-  for pid in $(project_alchemy_pids); do
+  for pid in $(project_process_pids); do
     kill_tree "$pid"
     stopped=1
   done
@@ -129,7 +133,7 @@ cmd_status() {
   fi
 
   local pids
-  pids="$(project_alchemy_pids | tr '\n' ' ')"
+  pids="$(project_process_pids | tr '\n' ' ')"
   if [ -n "${pids// /}" ]; then
     echo -e "  Processes   : ${GREEN}ACTIVE${NC} (project PIDs: ${pids})"
   else

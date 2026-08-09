@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
-const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:4173';
+const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
 
 async function loginAsDemoUser(page: Page) {
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });

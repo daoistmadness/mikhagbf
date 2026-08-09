@@ -144,6 +144,10 @@ function RootLayout() {
   const matches = useMatches();
 
   useEffect(() => {
+    document.documentElement.dataset.hydrated = 'true';
+  }, []);
+
+  useEffect(() => {
     const savedTheme = window.localStorage.getItem('mikhagbf-theme');
     if (savedTheme === 'skyfall' || savedTheme === 'dark') setTheme(savedTheme);
   }, []);
@@ -280,7 +284,7 @@ function RootLayout() {
   );
 
   return (
-    <html>
+    <html data-hydrated="false">
       <head>
         <HeadContent />
       </head>

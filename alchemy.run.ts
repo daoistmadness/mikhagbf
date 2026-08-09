@@ -1,9 +1,15 @@
 import * as Alchemy from 'alchemy';
+import * as Axiom from 'alchemy/Axiom';
 import * as Cloudflare from 'alchemy/Cloudflare';
 import { adopt } from 'alchemy/AdoptPolicy';
 import { Stage } from 'alchemy/Stage';
 import * as Config from 'effect/Config';
 import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
+import * as Output from 'alchemy/Output';
+import * as Redacted from 'effect/Redacted';
+
+import { Ingest, Logs, Traces } from './src/observability';
 
 const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
 const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
@@ -48,6 +54,7 @@ export const Website = Cloudflare.Website.Vite(
       dev: { port: 3000 },
       workersDev: true,
       assets: { runWorkerFirst: true },
+      observability: { enabled: true, traces: { enabled: true } },
       env: {
         DB: yield* Database,
         ADMIN_USER_ID: Config.redacted('ADMIN_USER_ID'),
@@ -62,7 +69,7 @@ export type WebsiteEnv = Cloudflare.InferEnv<typeof Website>;
 export default Alchemy.Stack(
   'GbfAccountManager',
   {
-    providers: Cloudflare.providers(),
+    providers: Layer.mergeAll(Cloudflare.providers(), Axiom.providers()),
     state: Cloudflare.state()
   },
   Effect.gen(function* () {
@@ -70,11 +77,46 @@ export default Alchemy.Stack(
     const website = yield* Website;
     const database = yield* Database;
 
+    const observability =
+      stage === 'local' || stage === 'e2e'
+        ? undefined
+        : yield* Effect.gen(function* () {
+            const traces = yield* Traces;
+            const logs = yield* Logs;
+            const ingest = yield* Ingest;
+
+            yield* Cloudflare.Workers.ObservabilityDestination('TracesExport', {
+              name: `gbf-${stage}-traces-export`,
+              url: traces.otelTracesEndpoint,
+              headers: {
+                authorization: Output.map(ingest.token, (token) => `Bearer ${Redacted.value(token)}`),
+                'x-axiom-dataset': traces.name
+              },
+              logpushDataset: 'opentelemetry-traces'
+            });
+
+            yield* Cloudflare.Workers.ObservabilityDestination('LogsExport', {
+              name: `gbf-${stage}-logs-export`,
+              url: logs.otelLogsEndpoint,
+              headers: {
+                authorization: Output.map(ingest.token, (token) => `Bearer ${Redacted.value(token)}`),
+                'x-axiom-dataset': logs.name
+              },
+              logpushDataset: 'opentelemetry-logs'
+            });
+
+            return {
+              tracesDataset: traces.name,
+              logsDataset: logs.name
+            };
+          });
+
     return {
       stage,
       websiteUrl: website.url.as<string>(),
       databaseName: database.databaseName.as<string>(),
-      expectedProductionDatabaseId: stage === 'production' ? PRODUCTION_DATABASE_ID : undefined
+      expectedProductionDatabaseId: stage === 'production' ? PRODUCTION_DATABASE_ID : undefined,
+      observability
     };
   })
 );

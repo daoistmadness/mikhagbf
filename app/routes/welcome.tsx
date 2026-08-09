@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createFileRoute, Link, useLocation } from '@tanstack/react-router';
 import { loginHref, postAuthPath } from '../lib/route-security';
 
@@ -13,8 +13,13 @@ function WelcomePage() {
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,7 +152,7 @@ function WelcomePage() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !hydrated}
                 className="btn btn-primary w-full"
               >
                 {loading ? 'Creating Account...' : 'Initialize Account'}
