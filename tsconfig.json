@@ -1,25 +1,16 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
-	"compilerOptions": {
-		"allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true,
-		"sourceMap": true,
-		"strict": true,
-		"moduleResolution": "bundler",
-		"types": ["node", "bun", "@cloudflare/workers-types"]
-	},
-	"include": [
-		".svelte-kit/ambient.d.ts",
-		".svelte-kit/env.d.ts",
-		".svelte-kit/types/**/$types.d.ts",
-		"src/**/*.ts",
-		"src/**/*.js",
-		"src/**/*.svelte",
-		"tests/**/*.ts"
-	],
-	"exclude": ["node_modules", "spike-tanstack-alchemy", "wrangler-state"]
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "types": ["@cloudflare/workers-types", "node", "bun"]
+  },
+  "include": ["app/**/*", "tests/**/*", "scripts/**/*", "alchemy.run.ts"],
+  "exclude": ["node_modules", ".legacy-sveltekit-src", "wrangler-state"]
 }
