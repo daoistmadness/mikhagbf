@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
+import { PageHeader } from '../lib/components/page-header';
 
 export const Route = createFileRoute('/backup')({
   component: BackupPage
@@ -78,12 +79,7 @@ function BackupPage() {
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold text-base-content">Database Backup & Restore</h1>
-        <p className="text-sm text-base-content/70">
-          Export a complete JSON backup of your account copy state or perform a transactional restore.
-        </p>
-      </div>
+      <PageHeader eyebrow="Output / Safety" title="Database backup & restore" description="Export a complete JSON backup of your account copy state or perform a transactional restore." actions={<span className="badge badge-warning badge-outline">Destructive restore protected</span>} />
 
       {statusMsg && (
         <div className="alert alert-success text-sm">

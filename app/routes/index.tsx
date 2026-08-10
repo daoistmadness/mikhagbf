@@ -1,7 +1,12 @@
 import React from 'react';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { AlertCircle, ArrowRight } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../lib/api-fetch';
 import { MarketingLanding } from '../lib/components/marketing-landing';
+import { PageHeader } from '../lib/components/page-header';
 import { resolveRouteSession } from '../lib/route-session';
 import { loadDashboardData } from '../lib/server-loader-data';
 import type { DashboardData } from '../lib/services/dashboard';
@@ -279,12 +284,9 @@ function DashboardPage() {
 
   return (
     <div className="app-page space-y-8 pb-10">
-      <section className="flex flex-col gap-6 border-b border-base-content/10 pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-3"><p className="app-eyebrow">Planning desk</p><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Your account, in view.</h1><p className="max-w-2xl text-base leading-7 text-base-content/65">A working snapshot of roster coverage, build readiness, and the next useful thing to do.</p></div>
-        <div className="flex flex-wrap items-center gap-2"><span className={`badge badge-lg ${readinessReady ? 'badge-success' : 'badge-warning'}`}>{readinessReady ? 'Export ready' : 'Review setup'}</span><Link to="/export" className="btn btn-primary">Open export</Link></div>
-      </section>
+      <PageHeader eyebrow="Planning desk" title="Your account, in view." description="A working snapshot of roster coverage, build readiness, and the next useful thing to do." actions={<><Badge variant={readinessReady ? 'default' : 'outline'} className={readinessReady ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}>{readinessReady ? 'Export ready' : 'Review setup'}</Badge><Link to="/export" className={buttonVariants({ variant: 'default' })}>Open export <ArrowRight /></Link></>} />
 
-      {hasDataError && <div className="alert alert-error" role="alert"><div><p className="font-semibold">Dashboard data unavailable.</p><p className="text-sm">{data.error}</p></div><button type="button" className="btn btn-outline btn-sm" onClick={() => window.location.reload()}>Retry</button></div>}
+      {hasDataError && <Alert variant="destructive"><AlertCircle className="size-4" /><div><AlertTitle>Dashboard data unavailable.</AlertTitle><AlertDescription>{data.error}</AlertDescription></div><Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => window.location.reload()}>Retry</Button></Alert>}
 
       {!hasDataError && isEmptyAccount ? <section className="app-surface-elevated grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_0.8fr] lg:items-start"><div><p className="app-eyebrow">Fresh workspace</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Start with the registry, then make it yours.</h2><p className="mt-4 max-w-2xl text-base leading-7 text-base-content/65">Your account is empty. Sync the GBF Wiki registry, restore a previous backup, or intentionally create the Rank 120 Wind Omega starter account.</p><div className="mt-7 flex flex-wrap gap-3"><Link to="/sync-tool" className="btn btn-primary">Sync catalog</Link><Link to="/backup" className="btn btn-outline">Restore backup</Link><Link to="/setups" className="btn btn-ghost">Browse guides</Link></div></div><div className="rounded-xl border border-base-content/10 bg-base-100/35 p-5"><p className="text-sm font-semibold">First planning pass</p><ol className="mt-4 space-y-4 text-sm">{['Sync the shared registry', 'Mark the roster you own', 'Build a first grid or team'].map((label, index) => <li key={label} className="flex items-start gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{index + 1}</span><span className="pt-0.5 text-base-content/70">{label}</span></li>)}</ol></div></section> : !hasDataError && <>
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { getQuestionPlaceholder, type PromptIntent, type PromptModel, type PromptDetail } from '../lib/prompt-builder';
+import { PageHeader } from '../lib/components/page-header';
 
 export const Route = createFileRoute('/export')({
   component: ExportPage
@@ -64,12 +65,7 @@ function ExportPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-base-content">Export & AI Prompt Builder</h1>
-        <p className="text-sm text-base-content/70">
-          Generate structured schema 2.2.0 JSON or copy optimized prompts for AI tactical analysis.
-        </p>
-      </div>
+      <PageHeader eyebrow="Output" title="Export & AI prompt builder" description="Generate structured schema 2.2.0 JSON or copy optimized prompts for AI tactical analysis." actions={<span className="badge badge-outline">Private export</span>} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="space-y-6 bg-base-200 p-6 rounded-xl border border-base-300">

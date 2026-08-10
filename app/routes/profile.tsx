@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../lib/api-fetch';
 import { loadProfileData } from '../lib/server-loader-data';
+import { PageHeader } from '../lib/components/page-header';
 
 type Status = { enabled: boolean; slug: string | null; url: string | null };
 type Profile = { rank: number | null; default_mc_class: string | null; master_level: number | null; hard_mode_unlocked: boolean; notes: string | null };
@@ -47,12 +48,7 @@ function ProfilePage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-base-content">Account Profile & Public Sharing</h1>
-        <p className="text-sm text-base-content/70">
-          Manage your public roster URL and export privacy controls.
-        </p>
-      </div>
+      <PageHeader eyebrow="Account" title="Account Profile & Public Sharing" description="Manage your public roster URL and export privacy controls." actions={<span className={`badge badge-outline ${publicExport ? 'badge-success' : ''}`}>{publicExport ? 'Sharing enabled' : 'Private'}</span>} />
 
       {statusMsg && (
         <div className="alert alert-success text-sm">

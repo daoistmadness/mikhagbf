@@ -52,6 +52,15 @@ The project uses a unified launcher script for WSL-to-Windows connectivity and s
 ./start-dev.sh down
 ```
 
+### Vite 8 / Rolldown React plugin
+
+The project uses Vite 8's Rolldown pipeline with `@vitejs/plugin-react` 5.2.0.
+The older resolved 4.7.0 release targeted Vite 7 and injected deprecated
+Rolldown options (`esbuild` and `optimizeDeps.rollupOptions`), so it produced
+startup warnings. Keep this dependency correction managed by Bun and
+`bun.lock`; do not add the obsolete transitional `@vitejs/plugin-react-oxc`
+package or replace Alchemy's Vite-owned development path.
+
 ## 5. Verification
 
 Before pushing changes, ensure the project builds correctly:

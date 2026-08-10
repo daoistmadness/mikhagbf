@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { createFileRoute, Link, useLocation } from '@tanstack/react-router';
+import { KeyRound, LockKeyhole } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { postAuthPath, welcomeHref } from '../lib/route-security';
 
 export const Route = createFileRoute('/login')({
@@ -57,28 +62,25 @@ function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-base-100 px-4 py-12 text-base-content sm:px-6 lg:px-8">
+    <div className="flex min-h-screen flex-col justify-center bg-background px-4 py-12 text-foreground sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <p className="text-center text-sm font-semibold tracking-wide text-primary">Mikhagbf · Private workspace</p>
-        <h1 className="mt-6 text-center text-3xl font-bold tracking-tight text-base-content">Welcome back</h1>
-        <p className="mt-2 text-center text-base-content/70">Sign in with the Recovery Token and PIN saved for this workspace.</p>
+        <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary"><LockKeyhole className="size-5" /></div>
+        <p className="mt-4 text-center font-mono text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-primary">Mikhagbf · Private workspace</p>
+        <h1 className="mt-5 text-center text-3xl font-semibold tracking-tight">Welcome back</h1>
+        <p className="mt-2 text-center text-muted-foreground">Sign in with the Recovery Token and PIN saved for this workspace.</p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="app-surface-elevated px-4 py-8 sm:rounded-2xl sm:px-10">
+        <div className="app-surface-elevated px-4 py-8 sm:px-10">
           {error && (
-            <div id="login-error" className="alert alert-error mb-6 text-sm" role="alert">
-              <span>{error}</span>
-            </div>
+            <Alert id="login-error" variant="destructive" className="mb-6"><KeyRound className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>
           )}
 
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
-              <label htmlFor="token" className="block text-sm font-medium text-base-content">
-                Recovery Token (20 digits)
-              </label>
+              <Label htmlFor="token">Recovery Token (20 digits)</Label>
               <div className="mt-1">
-                <input
+                <Input
                   id="token"
                   name="token"
                   type="text"
@@ -92,18 +94,16 @@ function LoginPage() {
                   aria-invalid={Boolean(error && !/^\d{20}$/.test(token))}
                   value={token}
                   onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 20))}
-                  className="input input-bordered w-full font-mono text-sm"
+                  className="w-full font-mono text-sm"
                   placeholder="00000000000000000000"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="pin" className="block text-sm font-medium text-base-content">
-                PIN (4-8 digits)
-              </label>
+              <Label htmlFor="pin">PIN (4-8 digits)</Label>
               <div className="mt-1">
-                <input
+                <Input
                   id="pin"
                   name="pin"
                   type="password"
@@ -117,33 +117,33 @@ function LoginPage() {
                   aria-invalid={Boolean(error && !/^\d{4,8}$/.test(pin))}
                   value={pin}
                   onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  className="input input-bordered w-full font-mono text-sm"
+                  className="w-full font-mono text-sm"
                   placeholder="••••"
                 />
               </div>
             </div>
 
             <div>
-              <button
+              <Button
                 type="submit"
                 disabled={loading || !hydrated}
-                className="btn btn-primary w-full"
+                className="w-full"
               >
                 {loading ? 'Signing in…' : 'Log in'}
-              </button>
+              </Button>
             </div>
           </form>
 
-          <p id="token-help" className="mt-2 text-xs text-base-content/60">Use the 20-digit recovery token created for this account.</p>
-          <p id="pin-help" className="mt-1 text-xs text-base-content/60">PIN must contain 4–8 digits.</p>
+          <p id="token-help" className="mt-2 text-xs text-muted-foreground">Use the 20-digit recovery token created for this account.</p>
+          <p id="pin-help" className="mt-1 text-xs text-muted-foreground">PIN must contain 4–8 digits.</p>
 
-          <div className="mt-6 text-center text-xs text-base-content/60">
+          <div className="mt-6 text-center text-xs text-muted-foreground">
             New here?{' '}
-            <Link to={welcomeHref(new URLSearchParams(location.search).get('next'))} className="link link-primary font-medium">
+            <Link to={welcomeHref(new URLSearchParams(location.search).get('next'))} className="font-medium text-primary underline-offset-4 hover:underline">
               Create an account
             </Link>
           </div>
-          <p className="mt-5 text-center text-xs leading-5 text-base-content/55">Your Recovery Token is shown once during account creation. Store it safely; it cannot be recovered for you.</p>
+          <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Your Recovery Token is shown once during account creation. Store it safely; it cannot be recovered for you.</p>
         </div>
       </div>
     </div>
