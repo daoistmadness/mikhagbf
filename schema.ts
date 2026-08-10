@@ -462,8 +462,8 @@ export const setupGuides = sqliteTable('setup_guides', {
   sections: text('sections').notNull().default('[]'),
   setupPayload: text('setup_payload'),
   relatedGbfSlugs: text('related_gbf_slugs').notNull().default('[]'),
-  createdAt: integer('created_at').notNull().default(nowMs),
-  updatedAt: integer('updated_at').notNull().default(nowMs)
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
 }, (table) => ({
   slugUnique: uniqueIndex('setup_guides_slug_unique').on(table.slug)
 }));

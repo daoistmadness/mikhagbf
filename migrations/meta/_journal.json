@@ -57,6 +57,13 @@
       "when": 1783676647322,
       "tag": "0007_pink_wallop",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1786328903647,
+      "tag": "0008_setup_guides",
+      "breakpoints": true
     }
   ]
 }
