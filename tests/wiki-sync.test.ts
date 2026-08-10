@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import './wiki-test-guard';
 import {
   buildWikiImageRedirectUrl,
+  chunkWikiImportRows,
   fetchAllCargoRows,
   requestWikiJson,
   resolveImagesForImport,
@@ -14,6 +15,10 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe('browser-first wiki sync', () => {
+  test('chunks large import payloads into bounded requests', () => {
+    expect(chunkWikiImportRows([1, 2, 3], 2)).toEqual([[1, 2], [3]]);
+  });
+
   test('transforms Cargo rows, deduplicates names, and preserves character variants', () => {
     const result = transformCargoToImportPayload('characters', [
       { title: { name: 'Alexiel', series: 'Grand', style_name: 'Grand', element: 'Earth' } },

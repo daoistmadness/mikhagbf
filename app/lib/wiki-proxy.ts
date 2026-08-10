@@ -1,9 +1,5 @@
 import { WIKI_CARGO_CONFIG, WIKI_CARGO_FALLBACK_CONFIG, WIKI_ENDPOINT, WIKI_MAX_OFFSET, WIKI_MAX_PAGE_LIMIT, WIKI_USER_AGENT } from './wiki-sync';
 
-export function isWikiAdmin(adminUserId: unknown, userId: unknown): boolean {
-  return typeof adminUserId === 'string' && adminUserId.length > 0 && userId === adminUserId;
-}
-
 const commonKeys = new Set(['action', 'format', 'origin']);
 
 function hasOnlyKeys(url: URL, allowed: Set<string>) {

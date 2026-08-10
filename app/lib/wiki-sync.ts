@@ -5,34 +5,36 @@ export type WikiRegistryType = 'characters' | 'weapons' | 'summons';
 export const WIKI_ENDPOINT = 'https://gbf.wiki/api.php';
 export const WIKI_PROXY_ENDPOINT = '/api/wiki';
 export const WIKI_USER_AGENT = 'mikhagbf-sync-tool/1.0 (+https://gbfroster.mikuy.my.id)';
-export const WIKI_PAGE_LIMIT = 100;
+export const WIKI_PAGE_LIMIT = 500;
 export const WIKI_MAX_PAGE_LIMIT = 500;
 export const WIKI_MAX_OFFSET = 100_000;
 export const WIKI_MAX_ATTEMPTS = 4;
 export const WIKI_TIMEOUT_MS = 20_000;
 export const WIKI_BACKOFF_MS = 600;
-export const WIKI_INTER_PAGE_DELAY_MS = 150;
+export const WIKI_INTER_PAGE_DELAY_MS = 1000;
 export const WIKI_IMAGE_BATCH_SIZE = 50;
-export const WIKI_IMAGE_CONCURRENCY = 3;
+export const WIKI_IMAGE_CONCURRENCY = 2;
+export const WIKI_IMAGE_INTER_BATCH_DELAY_MS = 250;
 export const WIKI_IMAGE_MAX_FAILURES = 5;
 export const WIKI_IMAGE_FRESHNESS_MS = 180 * 24 * 60 * 60 * 1000;
+export const WIKI_IMPORT_BATCH_SIZE = 250;
 
 export const WIKI_RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 export const WIKI_CARGO_CONFIG = {
   characters: {
     tables: 'characters',
-    fields: 'id,name,element,rarity,series,image',
+    fields: 'id,name,element,rarity,series,_pageName=link',
     where: "rarity='SSR'"
   },
   weapons: {
     tables: 'weapons',
-    fields: 'id,name,element,rarity,type,series,awakening,image',
+    fields: 'id,name,element,rarity,type,series,awakening',
     where: "rarity='SSR'"
   },
   summons: {
     tables: 'summons',
-    fields: 'id,name,element,rarity,series,image',
+    fields: 'id,name,element,rarity,series',
     where: "rarity='SSR' OR rarity='SSR+'"
   }
 } as const;
@@ -40,8 +42,18 @@ export const WIKI_CARGO_CONFIG = {
 export const WIKI_CARGO_FALLBACK_CONFIG = {
   characters: {
     tables: 'characters',
-    fields: 'id,name,element,rarity,series,_pageName=link',
+    fields: 'id,name,element,rarity,series',
     where: "rarity='SSR'"
+  },
+  weapons: {
+    tables: 'weapons',
+    fields: 'id,name',
+    where: "rarity='SSR'"
+  },
+  summons: {
+    tables: 'summons',
+    fields: 'id,name',
+    where: "rarity='SSR' OR rarity='SSR+'"
   }
 } as const;
 
@@ -68,6 +80,7 @@ export type WikiFetchOptions = WikiRequestOptions & {
   proxyEndpoint?: string;
   fetchFn?: FetchFn;
   interPageDelayMs?: number;
+  imageBatchDelayMs?: number;
   cargoFields?: string;
 };
 
@@ -77,6 +90,13 @@ export type CargoProgress = {
   offset: number;
   rows: number;
 };
+
+export function chunkWikiImportRows<T>(rows: T[], size = WIKI_IMPORT_BATCH_SIZE) {
+  if (!Number.isInteger(size) || size <= 0) throw new Error(`Invalid import batch size: ${size}`);
+  const chunks: T[][] = [];
+  for (let index = 0; index < rows.length; index += size) chunks.push(rows.slice(index, index + size));
+  return chunks;
+}
 
 export type WikiImageProgress = {
   reused: number;
@@ -302,21 +322,19 @@ export async function fetchAllCargoRows(
   const rows: CargoRow[] = [];
   let offset = 0;
   let cargoFields = options.cargoFields;
-  let imageFieldFallback = false;
+  let cargoFallbackUsed = false;
+  const fallbackConfig = WIKI_CARGO_FALLBACK_CONFIG[type];
 
   while (true) {
     let page;
     try {
       page = await fetchCargoWindow(type, offset, limit, { ...options, cargoFields });
-      if (type === 'characters' && !imageFieldFallback && cargoFields === undefined) {
-        logStructuredEvent('wiki.cargo.image_field_available', { type, field: 'image', offset });
-      }
     } catch (error) {
-      if (type !== 'characters' || imageFieldFallback || cargoFields !== undefined || !isCargoImageFieldFailure(error)) throw error;
-      imageFieldFallback = true;
-      cargoFields = WIKI_CARGO_FALLBACK_CONFIG.characters.fields;
+      if (!fallbackConfig || cargoFallbackUsed || cargoFields !== undefined || !isCargoImageFieldFailure(error)) throw error;
+      cargoFallbackUsed = true;
+      cargoFields = fallbackConfig.fields;
       // TODO: wire these structured wiki fallback events into Axiom once an external observability backend lands.
-      logStructuredEvent('wiki.cargo.image_field_fallback', { type, field: 'image', tier: 'page-title-cargo', reason: 'MediaWiki MWException' });
+      logStructuredEvent('wiki.cargo.query_fallback', { type, tier: 'minimal-cargo', reason: 'MediaWiki MWException' });
       continue;
     }
     rows.push(...page.rows);
@@ -476,15 +494,13 @@ export async function resolveImagesForImport(
     if (fresh) {
       finalRows[index] = clearImageFields(row);
       progress.reused += 1;
-      logStructuredEvent('wiki.image.resolved', { type, name, tier: 'cache' });
     } else if (!candidate) {
       finalRows[index] = clearImageFields(row);
       progress.missing += 1;
-      logStructuredEvent('wiki.image.unresolved', { type, name, tier: 'none', reason: 'no-candidate' });
     } else {
       lookupQueue.push({ index, fileName: candidate.fileName, tier: candidate.tier });
     }
-    options.onProgress?.({ ...progress });
+    if (index === 0 || (index + 1) % 25 === 0 || index === rows.length - 1) options.onProgress?.({ ...progress });
   }
 
   const batches: Array<Array<{ index: number; fileName: string; tier: 'cargo-image-field' | 'filename-guess' }>> = [];
@@ -492,8 +508,13 @@ export async function resolveImagesForImport(
   let nextBatch = 0;
   let consecutiveFailures = 0;
   const worker = async () => {
-    while (nextBatch < batches.length) {
-      const batch = batches[nextBatch++];
+    while (true) {
+      const batchIndex = nextBatch++;
+      if (batchIndex >= batches.length) return;
+      const batch = batches[batchIndex];
+      if (batchIndex >= WIKI_IMAGE_CONCURRENCY && (options.imageBatchDelayMs ?? WIKI_IMAGE_INTER_BATCH_DELAY_MS) > 0) {
+        await (options.sleep ?? defaultSleep)(options.imageBatchDelayMs ?? WIKI_IMAGE_INTER_BATCH_DELAY_MS);
+      }
       if (consecutiveFailures >= WIKI_IMAGE_MAX_FAILURES) {
         for (const item of batch) {
           finalRows[item.index] = clearImageFields(rows[item.index]);
@@ -508,20 +529,20 @@ export async function resolveImagesForImport(
         for (const result of results) {
           finalRows[result.index] = result.row;
           progress[result.status] += 1;
-          logStructuredEvent('wiki.image.resolved', { type, name: canonicalCargoName(type, rows[result.index]), tier: result.tier });
         }
       } catch {
         consecutiveFailures += 1;
         for (const item of batch) {
           finalRows[item.index] = clearImageFields(rows[item.index]);
           progress.failed += 1;
-          logStructuredEvent('wiki.image.unresolved', { type, name: canonicalCargoName(type, rows[item.index]), tier: 'none', reason: 'imageinfo-failure' });
         }
       }
       options.onProgress?.({ ...progress });
     }
   };
   await Promise.all(Array.from({ length: Math.min(WIKI_IMAGE_CONCURRENCY, Math.max(1, batches.length)) }, () => worker()));
+
+  logStructuredEvent('wiki.image.summary', { type, ...progress });
 
   return { rows: finalRows.map((row, index) => row ?? clearImageFields(rows[index])), progress };
 }

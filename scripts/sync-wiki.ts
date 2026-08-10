@@ -2,26 +2,38 @@ import { parseArgs } from 'util';
 
 export const WIKI_USER_AGENT = 'mikhagbf-sync-tool/1.0 (+https://gbfroster.mikuy.my.id)';
 export const WIKI_ENDPOINT = 'https://gbf.wiki/api.php';
+export const IMPORT_BATCH_SIZE = 250;
 
 export const CARGO_QUERY_PARAMS = {
   characters: {
     tables: 'characters',
-    fields: 'id,name,element,rarity,series,image',
+    fields: 'id,name,element,rarity,series,_pageName=link',
     where: "rarity='SSR'"
   },
   weapons: {
     tables: 'weapons',
-    fields: 'id,name,element,rarity,type,series,awakening,image',
+    fields: 'id,name,element,rarity,type,series,awakening',
     where: "rarity='SSR'"
   },
   summons: {
     tables: 'summons',
-    fields: 'id,name,element,rarity,series,image',
+    fields: 'id,name,element,rarity,series',
     where: "rarity='SSR' OR rarity='SSR+'"
   }
 } as const;
 
-export const CARGO_IMAGE_FALLBACK_FIELDS = 'id,name,element,rarity,series,_pageName=link';
+export const CARGO_IMAGE_FALLBACK_FIELDS = {
+  characters: 'id,name,element,rarity,series',
+  weapons: 'id,name',
+  summons: 'id,name'
+} as const;
+
+export function chunkImportRows<T>(rows: T[], size = IMPORT_BATCH_SIZE) {
+  if (!Number.isInteger(size) || size <= 0) throw new Error(`Invalid import batch size: ${size}`);
+  const chunks: T[][] = [];
+  for (let index = 0; index < rows.length; index += size) chunks.push(rows.slice(index, index + size));
+  return chunks;
+}
 
 export type SyncType = 'characters' | 'weapons' | 'summons';
 
@@ -44,7 +56,7 @@ export function transformCargoToImportPayload(type: SyncType, cargoRows: unknown
   return { rows: formattedRows };
 }
 
-export async function fetchWikiCargo(type: SyncType, delayMs = 500) {
+export async function fetchWikiCargo(type: SyncType, delayMs = 1000) {
   const config = CARGO_QUERY_PARAMS[type];
   const allRows: any[] = [];
   let offset = 0;
@@ -89,11 +101,11 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 500) {
     }
 
     if (json.error) {
-      const isCharacterImageFailure = type === 'characters' && !usedImageFallback && fields === config.fields && json.error.code === 'internal_api_error_MediaWiki\\Exception\\MWException';
-      if (isCharacterImageFailure) {
+      const isCargoRecoveryFailure = !usedImageFallback && fields === config.fields && json.error.code === 'internal_api_error_MediaWiki\\Exception\\MWException';
+      if (isCargoRecoveryFailure) {
         usedImageFallback = true;
-        fields = CARGO_IMAGE_FALLBACK_FIELDS;
-        console.error(JSON.stringify({ event: 'wiki.cargo.image_field_fallback', type, field: 'image', tier: 'page-title-cargo', reason: 'MediaWiki MWException' }));
+        fields = CARGO_IMAGE_FALLBACK_FIELDS[type];
+        console.error(JSON.stringify({ event: 'wiki.cargo.query_fallback', type, tier: 'minimal-cargo', reason: 'MediaWiki MWException' }));
         continue;
       }
       throw new Error(`MediaWiki API error: ${json.error.info || json.error.code}`);
@@ -127,22 +139,34 @@ export async function postImportPayload(targetUrl: string, type: SyncType, paylo
     }
   }
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload)
-  });
+  const batches = chunkImportRows(payload.rows);
+  let processed = 0;
+  let received = 0;
+  let result: Record<string, unknown> = {};
 
-  if (response.status === 401 || response.status === 403) {
-    throw new Error(`Import rejected by ${endpoint} (HTTP ${response.status}). Admin authorization required.`);
+  for (const [index, rows] of batches.entries()) {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ rows })
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(`Import rejected by ${endpoint} (HTTP ${response.status}). An authenticated session is required.`);
+    }
+
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => '');
+      throw new Error(`Import failed with HTTP ${response.status} on batch ${index + 1}/${batches.length}: ${errorBody}`);
+    }
+
+    result = await response.json() as Record<string, unknown>;
+    if (result.success !== true) throw new Error(`Import failed on batch ${index + 1}/${batches.length}: ${String(result.error ?? result.details ?? 'unknown error')}`);
+    processed += Number(result.processed ?? 0);
+    received += Number(result.received ?? rows.length);
   }
 
-  if (!response.ok) {
-    const errorBody = await response.text().catch(() => '');
-    throw new Error(`Import failed with HTTP ${response.status}: ${errorBody}`);
-  }
-
-  return response.json();
+  return { ...result, received, processed, chunks: batches.length };
 }
 
 async function main() {
@@ -152,7 +176,7 @@ async function main() {
       type: { type: 'string', default: 'characters' },
       url: { type: 'string', default: process.env.TARGET_URL || 'http://localhost:3000' },
       token: { type: 'string', default: process.env.ADMIN_TOKEN || '' },
-      delay: { type: 'string', default: '500' }
+      delay: { type: 'string', default: '1000' }
     },
     strict: false
   });
@@ -167,7 +191,7 @@ async function main() {
   const startedAt = Date.now();
 
   try {
-    const cargoRows = await fetchWikiCargo(type, Number(values.delay) || 500);
+    const cargoRows = await fetchWikiCargo(type, Number(values.delay) || 1000);
     console.log(`[sync:wiki] Fetched ${cargoRows.length} raw Cargo rows from gbf.wiki.`);
 
     const payload = transformCargoToImportPayload(type, cargoRows);

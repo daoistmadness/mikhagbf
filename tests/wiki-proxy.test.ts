@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { forwardWikiProxy, isWikiAdmin, validateWikiProxyQuery } from '../app/lib/wiki-proxy';
+import { forwardWikiProxy, validateWikiProxyQuery } from '../app/lib/wiki-proxy';
 import { WIKI_CARGO_CONFIG, WIKI_CARGO_FALLBACK_CONFIG } from '../app/lib/wiki-sync';
 
 function query(params: Record<string, string>) {
@@ -9,11 +9,8 @@ function query(params: Record<string, string>) {
 }
 
 describe('wiki proxy query policy', () => {
-  test('admin gate requires a configured matching user id', () => {
-    expect(isWikiAdmin(undefined, 'admin')).toBe(false);
-    expect(isWikiAdmin('', 'admin')).toBe(false);
-    expect(isWikiAdmin('admin', 'other')).toBe(false);
-    expect(isWikiAdmin('admin', 'admin')).toBe(true);
+  test('keeps image fields out of normal Cargo queries', () => {
+    expect(Object.values(WIKI_CARGO_CONFIG).every((config) => !config.fields.split(',').includes('image'))).toBe(true);
   });
 
   test('preserves bounded upstream status/body diagnostics without caching', async () => {
@@ -38,9 +35,10 @@ describe('wiki proxy query policy', () => {
     if (result.ok) expect(result.upstream.toString()).toContain('format=json');
   });
 
-  test('allows the bounded character page-title fallback query', () => {
-    const config = WIKI_CARGO_FALLBACK_CONFIG.characters;
-    expect(query({ action: 'cargoquery', tables: config.tables, fields: config.fields, where: config.where, limit: '100', offset: '0' }).ok).toBe(true);
+  test('allows bounded page-title fallback queries for every registry type', () => {
+    for (const config of Object.values(WIKI_CARGO_FALLBACK_CONFIG)) {
+      expect(query({ action: 'cargoquery', tables: config.tables, fields: config.fields, where: config.where, limit: '100', offset: '0' }).ok).toBe(true);
+    }
   });
 
   test('rejects unsupported Cargo fields and query parameters', () => {

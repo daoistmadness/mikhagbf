@@ -9,6 +9,7 @@ import fileNamingCandidatesResponse from './fixtures/wiki-cargo/file-naming-cand
 import {
   buildCargoQueryParams,
   canonicalCargoName,
+  chunkWikiImportRows,
   fetchAllCargoRows,
   requestWikiJson,
   resolveImagesForImport,
@@ -65,10 +66,15 @@ describe('Cargo captured fixtures and offline guard', () => {
 
   test('builds the fixed Cargo expression separately from URL encoding', () => {
     const params = buildCargoQueryParams('characters', 0, 100);
-    expect(params.get('fields')).toBe('id,name,element,rarity,series,image');
+    expect(params.get('fields')).toBe('id,name,element,rarity,series,_pageName=link');
     expect(params.get('where')).toBe("rarity='SSR'");
-    expect(params.toString()).toContain('fields=id%2Cname%2Celement%2Crarity%2Cseries%2Cimage');
+    expect(params.toString()).toContain('fields=id%2Cname%2Celement%2Crarity%2Cseries%2C_pageName%3Dlink');
     expect(params.toString()).toContain('where=rarity%3D%27SSR%27');
+  });
+
+  test('chunks import rows below the API request limit', () => {
+    expect(chunkWikiImportRows([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(() => chunkWikiImportRows([1], 0)).toThrow('Invalid import batch size');
   });
 
   test('replays systemic character image-field failures at multiple offsets', async () => {
@@ -103,19 +109,70 @@ describe('Cargo captured fixtures and offline guard', () => {
       fetchFn: async (input) => {
         const url = new URL(input);
         requests.push(url);
-        if (url.searchParams.get('fields')?.includes('image')) return new Response(JSON.stringify(failingCurrentFixResponse), { status: 200, headers: { 'content-type': 'application/json', 'MediaWiki-API-Error': 'internal_api_error_MediaWiki\\Exception\\MWException' } });
+        if (url.searchParams.get('fields') === 'id,name,element,rarity,series,_pageName=link') return new Response(JSON.stringify(failingCurrentFixResponse), { status: 200, headers: { 'content-type': 'application/json', 'MediaWiki-API-Error': 'internal_api_error_MediaWiki\\Exception\\MWException' } });
         return url.searchParams.get('offset') === '0' ? fixtureJson(pageTitleOffset0Response) : fixtureJson({ cargoquery: [] });
       }
     });
 
     expect(rows).toHaveLength(1);
     expect(requests.map((url) => `${url.searchParams.get('fields')}@${url.searchParams.get('offset')}`)).toEqual([
-      'id,name,element,rarity,series,image@0',
       'id,name,element,rarity,series,_pageName=link@0',
-      'id,name,element,rarity,series,_pageName=link@1'
+      'id,name,element,rarity,series@0',
+      'id,name,element,rarity,series@1'
     ]);
     expect(canonicalCargoName('characters', rows[0])).toBe('Gawain');
     expect(transformCargoToImportPayload('characters', rows).rows).toHaveLength(1);
+  });
+
+  test('falls back for weapon and summon image-field failures', async () => {
+    for (const type of ['weapons', 'summons'] as const) {
+      const requests: URL[] = [];
+      const rows = await fetchAllCargoRows(type, {
+        limit: 1,
+        directEndpoint: 'https://fixture.test/api.php',
+        proxyEndpoint: '',
+        maxAttempts: 1,
+        interPageDelayMs: 0,
+        fetchFn: async (input) => {
+          const url = new URL(input);
+          requests.push(url);
+          const primaryFields = type === 'weapons' ? 'id,name,element,rarity,type,series,awakening' : 'id,name,element,rarity,series';
+          if (url.searchParams.get('fields') === primaryFields) return new Response(JSON.stringify(failingCurrentFixResponse), { status: 200, headers: { 'content-type': 'application/json' } });
+          return url.searchParams.get('offset') === '0' ? fixtureJson({ cargoquery: [{ title: { name: type === 'weapons' ? 'Test Sword' : 'Bahamut', link: type === 'weapons' ? 'Test Sword' : 'Bahamut' } }] }) : fixtureJson({ cargoquery: [] });
+        }
+      });
+
+      const fallbackFields = 'id,name';
+      const primaryFields = type === 'weapons' ? 'id,name,element,rarity,type,series,awakening' : 'id,name,element,rarity,series';
+      expect(rows).toHaveLength(1);
+      expect(requests.map((url) => `${url.searchParams.get('fields')}@${url.searchParams.get('offset')}`)).toEqual([
+        `${primaryFields}@0`,
+        `${fallbackFields}@0`,
+        `${fallbackFields}@1`
+      ]);
+    }
+  });
+
+  test('does not guess weapon or summon filenames when Cargo image is unavailable', async () => {
+    for (const type of ['weapons', 'summons'] as const) {
+      const name = type === 'weapons' ? 'Test Sword' : 'Bahamut';
+      const result = await resolveImagesForImport(
+        type,
+        [{ title: { name } }],
+        [],
+        {
+          directEndpoint: 'https://fixture.test/api.php',
+          proxyEndpoint: '',
+          maxAttempts: 1,
+          fetchFn: async () => {
+            throw new Error(`Unexpected image lookup for ${name}`);
+          }
+        }
+      );
+
+      expect(result.progress.missing).toBe(1);
+      expect(result.rows[0]?.image_file).toBeUndefined();
+    }
   });
 
   test('resolves a page-title filename fallback through core imageinfo', async () => {
