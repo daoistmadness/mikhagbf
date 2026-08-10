@@ -1,6 +1,6 @@
 # Canonical Registry Schema Reconciliation
 
-Status: character cleanup is blocked pending an explicit data policy; staging `0009` remains unapplied because the supported Node/Wrangler migration discovery path is not yet reliable.
+Status: staging ledger repair and `0009` are complete; production remains at `0008` pending separate approval. Character cleanup is still blocked pending an explicit data policy. See [D1 migration ledger compatibility](d1-migration-ledger-compatibility.md).
 
 ## Scope
 
@@ -106,7 +106,7 @@ Each state table retains its user/registry foreign keys, cascade behavior, per-u
 | --- | --- | --- | --- | --- |
 | Local replay | `0009` | MATCH | MATCH | Fresh in-memory replay and upgrade tests pass. |
 | E2E Alchemy | `0009` in the active database | MATCH | MATCH | Targeted D1/Drizzle proof passed after local `0009` update. |
-| Staging D1 | `0008` | MATCH | DRIFT | Preflight clean; safe Alchemy plan reviewed; two remote apply attempts stalled before a result, so no staging mutation occurred. |
+| Staging D1 | `0009` | MATCH | MATCH | Ledger repaired with preserved `0000`–`0008` history; `0009` applied once through native Wrangler and verified. |
 | Production D1 | `0008` | `characters` DRIFT; weapons/summons MATCH | `character_ownership` MATCH; copy checks DRIFT | Read-only inspection; `0009` was not applied. |
 
 The full Playwright run remains an existing harness issue: 27 passed, 5 failed, and 1 skipped. The five failures are:
@@ -119,7 +119,7 @@ The full Playwright run remains an existing harness issue: 27 passed, 5 failed, 
 | Authentication: session/logout | Same relative request-context URL error after 201 | Existing / No | Auth harness gate remains red |
 | UI roadmap: sync tool | Admin privilege message expectation not found | Existing / No | Sync-tool UI gate remains red |
 
-The targeted post-`0009` D1/Drizzle, grid, roster, and export tests passed. Staging post-migration verification is not applicable because `0009` remains unapplied.
+The targeted post-`0009` D1/Drizzle, grid, roster, and export tests passed. Staging post-migration verification passed after the approved native execution; production remains at `0008`.
 
 ## Application reference audit
 
@@ -135,9 +135,9 @@ Summons registry result: `MATCH`; no legacy user-state fields; no registry migra
 
 ## Migration decision
 
-Migration `0009_registry_copy_constraints.sql` is authored for the independent, data-clean constraint gap. It rebuilds only `weapon_copies` and `summon_copies`, preserving all rows, indexes, foreign keys, grid references, and existing checks while adding the three declared checks. It uses D1-compatible deferred foreign-key enforcement during the rebuild. It is applied to local/E2E but remains unapplied to staging and production in this phase.
+Migration `0009_registry_copy_constraints.sql` is authored for the independent, data-clean constraint gap. It rebuilds only `weapon_copies` and `summon_copies`, preserving all rows, indexes, foreign keys, grid references, and existing checks while adding the three declared checks. It uses D1-compatible deferred foreign-key enforcement during the rebuild. It is applied to local/E2E/staging; production remains at `0008` pending separate approval.
 
-Staging preflight passed with zero rows in both copy tables and zero invalid values. The first Alchemy staging plan identified the existing `StageDatabase` (`gbf-account-db-staging`, ID `a7194219-a4cf-40b6-9e26-112c74a255f2`) and showed no replacement or deletion; it also showed an unrelated Website update that was deliberately not deployed. Wrangler migration attempts did not return a Cloudflare SQL or migration error and were terminated after the local WSL transport stalled. A read-only ledger check afterward remained at `0008`; no staging schema or data changed.
+Staging preflight passed with zero rows in both copy tables and zero invalid values. The first native apply intentionally exposed the migration-ledger mismatch and rolled back cleanly. The subsequent approved native Windows run obtained Time Travel protection, reconstructed the ledger to the Wrangler-compatible schema while preserving all nine historical names/timestamps, confirmed only `0009` pending, and applied `0009` once. Post-apply checks verified the new constraints, indexes, grid references, row counts, and foreign-key integrity. The complete ledger execution record is in [D1 migration ledger compatibility](d1-migration-ledger-compatibility.md).
 
 ### Remote migration transport finding
 
@@ -154,7 +154,7 @@ Transport comparison for this phase:
 | Remote migration list | HANG/NO RESULT in prior baseline | FAIL/HANG at WSL transport boundary |
 | Remote migration apply | HANG in prior baseline | NOT RUN |
 
-Final classification remains `NODE/BUN RUNTIME INTERACTION and/or WSL NETWORKING / TRANSPORT`; WSL involvement is likely, but not proven exclusive. There is still no approved working migration path. Manual SQL, direct ledger writes, and `d1 execute --file` were not used as bypasses.
+Final classification remains `NODE/BUN RUNTIME INTERACTION and/or WSL NETWORKING / TRANSPORT`; WSL involvement is likely, but not proven exclusive. The approved native Windows path is now the working staging migration path. Manual SQL, direct ledger-row writes, and `d1 execute --file` were not used for `0009`.
 
 ### Native Windows runner and staging apply result
 
@@ -162,9 +162,9 @@ The exact `f2473f0` repository state was archived into a temporary native Window
 
 The native runner completed three consecutive remote reads and three consecutive migration-list calls. Every discovery call returned exactly one pending migration: `0009_registry_copy_constraints.sql`. The immediate staging preflight was clean: both copy tables and both grid tables had zero rows, invalid-value counts were zero, FK check returned zero rows, and no migration reconstruction tables existed.
 
-The single authorized staging apply reached Cloudflare but failed with `NOT NULL constraint failed: d1_migrations.applied_at` (`SQLITE_CONSTRAINT`, code `7500`). Read-only post-failure checks classify this as `ROLLED BACK CLEANLY`: the ledger remains at `0008_setup_guides.sql`, both copy-table definitions remain pre-0009 with the new checks absent, all row/reference counts remain zero, FK check is clean, and no reconcile/rebuild tables remain. No retry was made.
+The first authorized staging apply reached Cloudflare but failed with `NOT NULL constraint failed: d1_migrations.applied_at` (`SQLITE_CONSTRAINT`, code `7500`) and rolled back cleanly. The later separately approved recovery run repaired the ledger and applied `0009` exactly once; its results are recorded in [D1 migration ledger compatibility](d1-migration-ledger-compatibility.md).
 
-The best-supported cause is a migration-ledger compatibility problem at the operator boundary: staging's existing `d1_migrations` table is `id TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL` with no `applied_at` default, while Wrangler's standard ledger initializer uses an `applied_at` default. This is evidence of ledger-shape incompatibility, not a 0009 SQL failure. Resolving it requires a separate approved recovery plan; this phase did not alter the ledger or add another migration.
+The best-supported cause was a migration-ledger compatibility problem at the operator boundary: staging's existing `d1_migrations` table was `id TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL` with no `applied_at` default, while Wrangler's standard ledger initializer uses an `applied_at` default. This was evidence of ledger-shape incompatibility, not a `0009` SQL failure. The approved ledger reconstruction resolved it without changing historical migration meaning.
 
 Character cleanup remains a separate future migration and is blocked until the legacy ownership mapping is approved. It must not be bundled into `0009`.
 
@@ -194,8 +194,8 @@ No option was selected by this phase, and no character cleanup migration was cre
 
 ### Production preflight snapshot
 
-The latest read-only production snapshot remains at migration `0008`. It contains 21 weapon copies and 7 summon copies, with zero invalid copy values. Existing grid references include 10 `grid_weapons.weapon_copy_id` references and 8 `grid_summons.summon_copy_id` references. The referenced foreign keys use `ON DELETE SET NULL` and must be preserved by any controlled apply. A fresh private D1 backup was not created in this phase.
+The latest read-only production snapshot remains at migration `0008` with `0009` pending. It contains 21 weapon copies and 7 summon copies, with zero invalid copy values. Existing grid references include 10 `grid_weapons.weapon_copy_id` references and 8 `grid_summons.summon_copy_id` references. The referenced foreign keys use `ON DELETE SET NULL` and remain intact. A fresh private D1 backup was not created in this phase.
 
-This phase performed no production migration, deploy, DDL, or data mutation. Staging was also not mutated because the remote migration CLI did not complete.
+The staging recovery phase performed only the approved ledger reconstruction and one normal `0009` migration apply. It performed no Worker deployment. Production received only the read-only refresh described above; no production migration, DDL, DML, ledger repair, or Alchemy deployment was performed.
 
 Cloudflare references: [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [D1 SQL statements](https://developers.cloudflare.com/d1/sql-api/sql-statements/), and [D1 foreign keys](https://developers.cloudflare.com/d1/sql-api/foreign-keys/).
