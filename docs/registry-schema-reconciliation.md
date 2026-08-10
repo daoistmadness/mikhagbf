@@ -1,6 +1,6 @@
 # Canonical Registry Schema Reconciliation
 
-Status: character cleanup is blocked pending an explicit data policy; staging `0009` is also pending recovery of the remote migration CLI path.
+Status: character cleanup is blocked pending an explicit data policy; staging `0009` remains unapplied because the supported Node/Wrangler migration discovery path is not yet reliable.
 
 ## Scope
 
@@ -141,9 +141,20 @@ Staging preflight passed with zero rows in both copy tables and zero invalid val
 
 ### Remote migration transport finding
 
-The read-only Wrangler path is working: the WSL-authenticated Wrangler profile can reliably execute remote `SELECT` statements against the intended staging and production D1 databases, including migration-ledger, schema, count, and foreign-key checks. The migration path is not working: `bun x wrangler d1 migrations apply gbf-account-db-staging --remote` stalls after the Wrangler startup banner without returning a Cloudflare SQL or migration error. Direct invocation of the installed Wrangler entry point additionally exposed the mixed Bun/Node/esbuild runtime mismatch, and repeated WSL recovery was required between attempts.
+The project dependency is `wrangler: ^4.110.0`, resolved locally to `4.110.0`. A temporary supported Linux Node runtime (`v22.23.1`, npm/npx `10.9.8`) executed the project-local Wrangler without Bun and authenticated through the existing WSL Wrangler profile. Native Windows Node `v22.23.1` could not use the WSL checkout’s Linux-native `workerd` dependency, so it was not used for the remote experiment.
 
-Best-supported classification: `NODE/BUN RUNTIME INTERACTION / WSL NETWORKING`. This identifies the operational boundary where the failure occurs, but does not prove a single upstream Wrangler defect. There is currently no approved working migration path; manual SQL or direct migration-ledger manipulation was deliberately not used as a bypass. The migration apply should be retried only after restoring a stable Node-compatible Wrangler execution path and then rechecking the ledger.
+The Node path completed a remote `SELECT` and `d1 list` successfully, proving the staging identity as `gbf-account-db-staging` / `a7194219-a4cf-40b6-9e26-112c74a255f2`. However, `d1 migrations list` using a temporary staging config failed at the WSL transport boundary with `Bash/Service/0x8007274c`; a later read-only ledger query encountered the same transport failure. The earlier successful ledger read showed `0000` through `0008` only. No migration apply was attempted after this discovery failure.
+
+Transport comparison for this phase:
+
+| Operation | Bun/Wrangler | Node/npx Wrangler |
+| --- | --- | --- |
+| Version | PASS (`4.110.0`) | PASS (`4.110.0`) |
+| Remote `SELECT` | PASS in prior baseline | PASS once, then transport failure after WSL degradation |
+| Remote migration list | HANG/NO RESULT in prior baseline | FAIL/HANG at WSL transport boundary |
+| Remote migration apply | HANG in prior baseline | NOT RUN |
+
+Final classification remains `NODE/BUN RUNTIME INTERACTION and/or WSL NETWORKING / TRANSPORT`; WSL involvement is likely, but not proven exclusive. There is still no approved working migration path. Manual SQL, direct ledger writes, and `d1 execute --file` were not used as bypasses.
 
 Character cleanup remains a separate future migration and is blocked until the legacy ownership mapping is approved. It must not be bundled into `0009`.
 
