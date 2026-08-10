@@ -30,11 +30,11 @@ describe('migration safety', () => {
     for (const table of ['users', 'sessions', 'characters', 'weapons', 'summons', 'grids', 'teams', 'setup_guides']) {
       expect(tableNames).toContain(table);
     }
-    expect(migrations.at(-1)).toBe('0008_setup_guides.sql');
+    expect(migrations.at(-1)).toBe('0009_registry_copy_constraints.sql');
     db.close();
   });
 
-  test('Drizzle metadata covers every committed migration through 0008', () => {
+  test('Drizzle metadata covers every committed migration through 0009', () => {
     const journal = JSON.parse(readFileSync(join(metadataDir, '_journal.json'), 'utf8')) as {
       entries: Array<{ idx: number; tag: string; version: string; when: number; breakpoints: boolean }>;
     };
@@ -42,13 +42,14 @@ describe('migration safety', () => {
 
     expect(journal.entries.map((entry) => `${entry.tag}.sql`)).toEqual(migrationNames);
     expect(journal.entries.at(-1)).toEqual({
-      idx: 8,
+      idx: 9,
       version: '6',
       when: expect.any(Number),
-      tag: '0008_setup_guides',
+      tag: '0009_registry_copy_constraints',
       breakpoints: true
     });
     expect(existsSync(join(metadataDir, '0008_snapshot.json'))).toBe(true);
+    expect(existsSync(join(metadataDir, '0009_snapshot.json'))).toBe(true);
 
     const previous = JSON.parse(readFileSync(join(metadataDir, '0007_snapshot.json'), 'utf8')) as { id: string };
     const current = JSON.parse(readFileSync(join(metadataDir, '0008_snapshot.json'), 'utf8')) as {
@@ -58,6 +59,9 @@ describe('migration safety', () => {
     expect(current.prevId).toBe(previous.id);
     expect(current.tables.setup_guides.columns.created_at.default).toBeUndefined();
     expect(current.tables.setup_guides.columns.updated_at.default).toBeUndefined();
+
+    const latest = JSON.parse(readFileSync(join(metadataDir, '0009_snapshot.json'), 'utf8')) as { prevId: string };
+    expect(latest.prevId).toBe(currentId(join(metadataDir, '0008_snapshot.json')));
   });
 
   test('0007 to 0008 preserves existing data and adds setup guides exactly once', () => {
@@ -84,3 +88,7 @@ describe('migration safety', () => {
     db.close();
   });
 });
+
+function currentId(path: string) {
+  return (JSON.parse(readFileSync(path, 'utf8')) as { id: string }).id;
+}

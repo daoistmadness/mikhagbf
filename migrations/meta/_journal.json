@@ -64,6 +64,13 @@
       "when": 1786328903647,
       "tag": "0008_setup_guides",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1786330879270,
+      "tag": "0009_registry_copy_constraints",
+      "breakpoints": true
     }
   ]
 }
