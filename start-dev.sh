@@ -131,9 +131,16 @@ cmd_up() {
   log_info "Starting TanStack Start through Alchemy on http://localhost:${PORT}..."
   log_info "Alchemy owns Vite, workerd, HMR, and local D1 for stage ${ALCHEMY_STAGE}."
   log_info "Stop with Ctrl-C or ./start-dev.sh down."
-  echo ""
+  local exit_code=0
+  bun alchemy dev --stage "$ALCHEMY_STAGE" --env-file "$ALCHEMY_ENV_FILE" || exit_code=$?
 
-  exec bun alchemy dev --stage "$ALCHEMY_STAGE" --env-file "$ALCHEMY_ENV_FILE"
+  if [ "$exit_code" -eq 130 ] || [ "$exit_code" -eq 0 ]; then
+    echo ""
+    log_success "Dev server stopped cleanly."
+    exit 0
+  else
+    exit "$exit_code"
+  fi
 }
 
 cmd_down() {

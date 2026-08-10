@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { absoluteE2EUrl } from './e2e-url';
 
 // The A-to-Z flow necessarily renders a one-time Recovery Token. Do not put
 // that token in trace, video, or screenshot artifacts if a later assertion fails.
@@ -6,12 +7,24 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 const PIN = '2468';
 
+async function browserPost(page: import('@playwright/test').Page, path: string, data: unknown = {}) {
+  return page.evaluate(async ({ url, body }) => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    return { status: response.status, body: await response.json() as unknown };
+  }, { url: absoluteE2EUrl(path, page), body: data });
+}
+
 async function createDisposableAccount(page: import('@playwright/test').Page) {
-  const registration = await page.request.post('/api/auth/register', { data: {} });
-  expect(registration.status()).toBe(201);
-  const registrationBody = await registration.json() as { token: string };
-  const setPin = await page.request.post('/api/auth/set-pin', { data: { pin: PIN } });
-  expect(setPin.status()).toBe(200);
+  if (!/^https?:\/\//.test(page.url())) await page.goto('/landing', { waitUntil: 'domcontentloaded' });
+  const registration = await browserPost(page, '/api/auth/register');
+  expect(registration.status).toBe(201);
+  const registrationBody = registration.body as { token: string };
+  const setPin = await browserPost(page, '/api/auth/set-pin', { pin: PIN });
+  expect(setPin.status).toBe(200);
   return registrationBody.token;
 }
 
@@ -84,7 +97,7 @@ test.describe('public to private authentication boundary', () => {
     }
 
     for (const path of ['/api/characters', '/api/weapons', '/api/summons', '/api/teams', '/api/grids', '/api/export/roster']) {
-      const response = await page.request.get(path);
+      const response = await page.request.get(absoluteE2EUrl(path, page));
       expect(response.status(), path).toBe(401);
       expect((await response.json()).code).toBe('UNAUTHORIZED');
     }
@@ -92,7 +105,7 @@ test.describe('public to private authentication boundary', () => {
 
   test('invalid next values cannot create an open redirect after login', async ({ page }) => {
     const token = await createDisposableAccount(page);
-    await page.request.post('/api/auth/logout');
+    expect((await browserPost(page, '/api/auth/logout')).status).toBe(200);
 
     for (const next of ['https://evil.example', '//evil.example', 'javascript:alert(1)', 'data:text/html,bad']) {
       await page.goto(`/login?next=${encodeURIComponent(next)}`, { waitUntil: 'domcontentloaded' });
@@ -100,7 +113,7 @@ test.describe('public to private authentication boundary', () => {
       await page.getByLabel('PIN (4-8 digits)').fill(PIN);
       await page.getByRole('button', { name: 'Log in' }).click();
       await expect(page).toHaveURL(/\/$/);
-      await page.request.post('/api/auth/logout');
+      expect((await browserPost(page, '/api/auth/logout')).status).toBe(200);
     }
   });
 
@@ -124,25 +137,29 @@ test.describe('public to private authentication boundary', () => {
     await expect(page.getByRole('heading', { name: /create your workspace/i })).toBeVisible();
     await expect(page.locator('[aria-label="Recovery Token"]')).toHaveCount(0);
 
-    const registration = await page.request.post('/api/auth/register', { data: {} });
-    expect(registration.status()).toBe(201);
-    const invalidPin = await page.request.post('/api/auth/set-pin', { data: { pin: '123' } });
-    expect(invalidPin.status()).toBe(400);
-    expect((await invalidPin.json()).code).toBe('VALIDATION_ERROR');
+    const registration = await browserPost(page, '/api/auth/register');
+    expect(registration.status).toBe(201);
+    const invalidPin = await browserPost(page, '/api/auth/set-pin', { pin: '123' });
+    expect(invalidPin.status).toBe(400);
+    expect((invalidPin.body as { code: string }).code).toBe('VALIDATION_ERROR');
     expect((await context.cookies()).find((cookie) => cookie.name === 'auth_session')).toBeUndefined();
   });
 
-  test('admin APIs distinguish anonymous from authenticated non-admin access', async ({ page }) => {
-    expect((await page.request.get('/api/wiki?title=Alexiel')).status()).toBe(401);
-    const crossOrigin = await page.request.post('/api/auth/register', {
+  test('sync APIs distinguish anonymous from authenticated non-admin access', async ({ page }) => {
+    expect((await page.request.get(absoluteE2EUrl('/api/wiki?title=Alexiel', page))).status()).toBe(401);
+    const crossOrigin = await page.request.post(absoluteE2EUrl('/api/auth/register', page), {
       headers: { Origin: 'https://evil.example' },
       data: {}
     });
     expect(crossOrigin.status()).toBe(403);
     await createDisposableAccount(page);
-    const forbidden = await page.request.get('/api/wiki?title=Alexiel');
-    expect(forbidden.status()).toBe(403);
-    expect((await forbidden.json()).code).toBe('FORBIDDEN');
+    const wikiResponse = await page.request.get(absoluteE2EUrl('/api/wiki?title=Alexiel', page));
+    expect(wikiResponse.status()).toBe(403);
+    expect((await wikiResponse.json()).code).toBe('FORBIDDEN');
+
+    const importResponse = await page.request.post(absoluteE2EUrl('/api/sync/import/characters', page), { data: {} });
+    expect(importResponse.status()).toBe(403);
+    expect((await importResponse.json()).code).toBe('FORBIDDEN');
   });
 
   test('session cookie and logout boundary behave safely', async ({ page, context }) => {
@@ -170,7 +187,7 @@ test.describe('public to private authentication boundary', () => {
     await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
     // A browser may restore historical pixels from bfcache. It must not regain
     // functional access: the next private request still has to be unauthorized.
-    const privateApi = await page.request.get('/api/characters');
+    const privateApi = await page.request.get(absoluteE2EUrl('/api/characters', page));
     expect(privateApi.status()).toBe(401);
     expect(token).toMatch(/^\d{20}$/);
   });
@@ -184,6 +201,6 @@ test.describe('public to private authentication boundary', () => {
     await context.addCookies([{ name: 'auth_session', value: 'not-a-real-session', url: 'http://127.0.0.1:4173' }]);
     await page.goto('/teams', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/landing\?next=%2Fteams$/);
-    expect((await page.request.get('/api/teams')).status()).toBe(401);
+    expect((await page.request.get(absoluteE2EUrl('/api/teams', page))).status()).toBe(401);
   });
 });

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_BASE_URL } from './tests/e2e-url';
 
 const isCI = !!process.env.CI;
 const e2eStage = process.env.E2E_STAGE ?? 'e2e';
@@ -22,8 +23,8 @@ export default defineConfig({
 		['list'],
 		['html', { open: 'never' }]
 	],
-	use: {
-		baseURL: 'http://127.0.0.1:3000',
+  use: {
+    baseURL: E2E_BASE_URL,
 		trace: 'retain-on-failure',
 		screenshot: 'only-on-failure',
 		video: 'retain-on-failure'

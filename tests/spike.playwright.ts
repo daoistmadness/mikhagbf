@@ -1,7 +1,8 @@
 import { expect, test, type Page } from './fixtures';
+import { E2E_BASE_URL, absoluteE2EUrl } from './e2e-url';
 
 async function loginPage(page: Page) {
-  const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
+  const baseUrl = E2E_BASE_URL;
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page.getByText(/Login successful/i)).toBeVisible({ timeout: 5000 });
@@ -143,7 +144,7 @@ test.describe('Phase B0 Architectural Proof Suite', () => {
   test('E2E — roster export endpoint preserves the promoted schema contract', async ({ page }) => {
     await loginPage(page);
 
-    const response = await page.request.get('/api/export/roster?scope=full');
+    const response = await page.request.get(absoluteE2EUrl('/api/export/roster?scope=full', page));
     expect(response.status()).toBe(200);
     const payload = await response.json() as any;
     expect(payload.meta.schema_version).toBe('2.2.0');

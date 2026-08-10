@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { applySecurityHeaders } from '../../middleware/context';
 import { getRuntimeEnv } from '../../lib/runtime';
+import { isDeploymentStage, isRuntimeIdentityValid, resolveDeploymentStage } from '../../lib/runtime-identity';
 
 export const EXPORT_SCHEMA_VERSION = '2.2.0';
 export const BACKUP_SCHEMA_VERSION = 9;
@@ -13,6 +14,8 @@ export const Route = createFileRoute('/api/health')({
       GET: async ({ request }) => {
         const env = getRuntimeEnv();
         const dbBindingExists = Boolean(env.DB);
+        const environment = resolveDeploymentStage(env.DEPLOYMENT_STAGE, env.PUBLIC_SITE_URL);
+        const runtimeConfigValid = isDeploymentStage(environment) && isRuntimeIdentityValid(environment, env.PUBLIC_SITE_URL);
         let dbQuerySucceeds = false;
         let dbError: string | null = null;
 
@@ -25,11 +28,12 @@ export const Route = createFileRoute('/api/health')({
           }
         }
 
-        const healthy = dbBindingExists && dbQuerySucceeds;
+        const healthy = dbBindingExists && dbQuerySucceeds && runtimeConfigValid;
         const response = Response.json({
           status: healthy ? 'healthy' : 'unhealthy',
-          environment: import.meta.env.DEV ? 'development' : 'production',
+          environment,
           public_site_url: env.PUBLIC_SITE_URL ?? null,
+          runtime_config_valid: runtimeConfigValid,
           d1_binding_exists: dbBindingExists,
           db_query_succeeds: dbQuerySucceeds,
           db_error: dbError,

@@ -1,8 +1,10 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { env as cloudflareEnv } from '../env';
+import type { DeploymentStage } from './runtime-identity';
 
 export type RuntimeEnv = {
   DB?: D1Database;
+  DEPLOYMENT_STAGE?: DeploymentStage;
   PUBLIC_SITE_URL?: string;
   ADMIN_USER_ID?: string;
 };

@@ -10,10 +10,12 @@ import * as Output from 'alchemy/Output';
 import * as Redacted from 'effect/Redacted';
 
 import { Ingest, Logs, Traces } from './src/observability';
+import { STAGE_PUBLIC_SITE_URLS } from './app/lib/runtime-identity';
 
 const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
 const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
-const PRODUCTION_SITE_URL = 'https://gbfroster.mikuy.my.id';
+const PRODUCTION_SITE_URL = STAGE_PUBLIC_SITE_URLS.production;
+const STAGING_SITE_URL = STAGE_PUBLIC_SITE_URLS.staging;
 
 const ProductionDatabase = Cloudflare.D1.Database(
   'ProductionDatabase',
@@ -58,7 +60,8 @@ export const Website = Cloudflare.Website.Vite(
       env: {
         DB: yield* Database,
         ADMIN_USER_ID: Config.redacted('ADMIN_USER_ID'),
-        PUBLIC_SITE_URL: stage === 'production' ? PRODUCTION_SITE_URL : Config.string('PUBLIC_SITE_URL')
+        DEPLOYMENT_STAGE: stage,
+        PUBLIC_SITE_URL: stage === 'production' ? PRODUCTION_SITE_URL : stage === 'staging' ? STAGING_SITE_URL : Config.string('PUBLIC_SITE_URL')
       }
     };
   })
