@@ -135,7 +135,9 @@ Singleton enforcement: rows are seeded at migration time keyed by name. Updates 
 - `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
 - `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
 
-These endpoints require admin privileges. The sync page first tries the public wiki endpoint from the browser and falls back to `/api/wiki` when browser CORS or the wiki challenge blocks the direct request. The proxy is a bounded compatibility path, not a challenge bypass. If the caller's session user ID does not match the platform's `ADMIN_USER_ID` environment variable, the proxy and import endpoints return `403 Forbidden` (error code `FORBIDDEN`).
+These endpoints require administrator privileges. The sync page first tries the public wiki endpoint from the browser and falls back to `/api/wiki` when browser CORS or the wiki challenge blocks the direct request. The proxy is a bounded compatibility path, not a challenge bypass. Anonymous callers receive `401 UNAUTHORIZED`; authenticated non-admin callers receive `403 FORBIDDEN` before proxy or import validation.
+
+The sync page commits large catalogs as sequential requests of at most 250 rows. The endpoint accepts up to 1,000 rows per request, and each request is an idempotent upsert; a failed later batch can be retried without re-fetching the Wiki data.
 
 The request payloads for these POST endpoints accept optional image metadata fields on each row: `image_file` (string filename), `image_url` (string resolved redirect URL), and `image_synced_at` (integer Unix millisecond timestamp). If these fields are omitted from a row, the server preserves any existing stored image values in the database.
 

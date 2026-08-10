@@ -3,7 +3,9 @@
 This is the cold-start context for agents working on the current repository. It
 describes the promoted TanStack Start application, its archived SvelteKit source,
 the shared production D1 boundary, and the verification/deployment practices that
-must be followed.
+must be followed. Treat live and remote-state notes as dated evidence, not as
+deployment authority; recheck them before mutating infrastructure or claiming
+release acceptance.
 
 For deeper history and contracts, see [`MIGRATION_LOG.md`](MIGRATION_LOG.md),
 [`docs/migration_parity_map.md`](docs/migration_parity_map.md),
@@ -20,7 +22,7 @@ The active application is TanStack Start with React 19, deployed as a Cloudflare
 Worker backed by D1. The former SvelteKit implementation is archived for reference
 and rollback; it is not the active development target.
 
-As checked on 2026-08-09:
+Latest recorded environment evidence is from 2026-08-10:
 
 - `https://gbfroster.mikuy.my.id` resolves through Cloudflare and serves the
   TanStack Start application, not the archived SvelteKit app.
@@ -28,10 +30,14 @@ As checked on 2026-08-09:
   `https://gbf-account-manager-production.mikhailryu.workers.dev`.
 - `/api/health` is healthy and reports a successful D1 query on both production
   URLs.
-- The currently deployed Worker still renders a dashboard SSR error for the root
-  dashboard (`Invalid URL: /api/characters?owned=true&limit=1`). The merged source
-  contains the request-context URL fix, but a new deployment and post-deploy smoke
-  check are required before treating the live UI as fully healthy.
+- The source contains the authenticated SSR/direct-service and Worker-first asset
+  fixes from commits `fe2847d` and `d956849`. Recheck the deployed Worker and
+  custom domain independently before claiming that the live dashboard and assets
+  are healthy; source verification is not deployment verification.
+- Authenticated production acceptance remains incomplete unless secure existing
+  credentials are available. Anonymous health, routing, and asset probes do not
+  substitute for authenticated SSR, logout, deep-link restoration, or roster CRUD
+  acceptance.
 
 Do not infer release readiness from `/api/health` alone. Production URL routing,
 authenticated SSR, and the primary dashboard must be checked separately.
@@ -43,10 +49,10 @@ authenticated SSR, and the primary dashboard must be checked separately.
   toolchain.
 - **Cloud:** Cloudflare Workers and D1, managed by Alchemy v2.
 - **Database:** SQLite/D1 through Drizzle ORM; `schema.ts` is the schema reference.
-- **Build/UI:** Vite 8, Tailwind CSS 4, DaisyUI 5, semantic theme tokens.
+- **Build/UI:** Vite 8, Tailwind CSS 4, shadcn/Base UI primitives, and semantic theme tokens.
 - **Verification:** Bun unit/integration tests and Playwright browser tests.
 - **Wiki sync:** Browser-first GBF Wiki Cargo/MediaWiki image synchronization, with
-  a bounded same-origin admin proxy fallback.
+  a bounded same-origin administrator proxy fallback.
 
 The SvelteKit application and its preserved tests are archived, not deleted:
 
@@ -69,7 +75,7 @@ subdirectory no longer exists; the active application is at the repository root.
 - `app/env.ts` — dev-safe Proxy around `cloudflare:workers` bindings.
 - `app/lib/runtime.ts` — typed runtime binding access and request IP helpers.
 - `alchemy.run.ts` — Alchemy v2 stages, D1 resources, Worker bindings, and Stack.
-- `migrations/` — generated SQL migrations `0000` through `0008` plus Drizzle
+- `migrations/` — generated SQL migrations `0000` through `0009` plus Drizzle
   metadata. Do not edit migration SQL casually.
 - `schema.ts` — root schema reference; the active runtime imports the identical
   `app/db/schema.ts` copy.
@@ -119,18 +125,29 @@ Production D1 is:
 - **Name:** `gbf-account-db`
 - **ID:** `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`
 
-The production `d1_migrations` ledger currently records all nine repository
-migrations, `0000_initial_schema.sql` through `0008_setup_guides.sql`. Migration
-`0006_watery_morlun.sql` is documented as a ledger reconciliation: its QoL columns
-were already present in production, so the repair reconciled migration state rather
-than blindly replaying those column additions. Treat any future production schema
-drift as an operational recovery event; follow the read-only comparison and backup
+The repository currently contains ten migrations, `0000_initial_schema.sql` through
+`0009_registry_copy_constraints.sql`. Migration `0006_watery_morlun.sql` is
+documented as a ledger reconciliation: its QoL columns were already present in
+production, so the repair reconciled migration state rather than blindly replaying
+those column additions. `0009_registry_copy_constraints.sql` adds the declared
+non-negative copy-table checks while preserving copy rows, grid references, and
+foreign-key behavior.
+
+The latest recorded remote snapshots say staging is at `0009` after a separate
+ledger-schema repair and one verified apply, while production remains at `0008`
+with `0009` pending. Staging is `gbf-account-db-staging`
+(`a7194219-a4cf-40b6-9e26-112c74a255f2`); production is `gbf-account-db`
+(`4208d1ff-4b33-43b3-a8e5-900b43ee37cf`). See
+[`docs/registry-schema-reconciliation.md`](docs/registry-schema-reconciliation.md)
+and [`docs/d1-migration-ledger-compatibility.md`](docs/d1-migration-ledger-compatibility.md)
+for the evidence. Treat any future production schema drift as an operational
+recovery event; follow the read-only comparison, backup, approval, and verification
 steps in [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
 
-The committed Drizzle metadata file `migrations/meta/_journal.json` currently ends
-at `0007` even though `0008_setup_guides.sql` exists and is recorded remotely. Do
-not hand-edit that generated metadata; check the migration generator/list output
-before creating another migration and resolve any metadata drift deliberately.
+The committed Drizzle metadata file `migrations/meta/_journal.json` ends at `0009`
+and matches the active SQL migration list. Do not hand-edit that generated metadata;
+check the migration generator/list output before creating another migration and
+resolve any metadata drift deliberately.
 
 The SQL files live in `migrations/`. `schema.ts` and `app/db/schema.ts` are the
 authoritative Drizzle definitions; inspect them before changing schema or generating
@@ -153,7 +170,8 @@ Authentication is Token + PIN with no email or other required PII:
 The configured `ADMIN_USER_ID` identifies the confirmed administrator account. It
 is supplied through Alchemy's redacted secret/config mechanism and must remain in
 the secret store or local ignored environment files, not in source or routine
-documentation. The admin gate protects Wiki sync/proxy and setup-guide mutations.
+documentation. It protects setup-guide mutations, registry synchronization, and
+other explicitly admin-only surfaces.
 
 ## 7. Infrastructure and Deployment — Alchemy v2
 
@@ -164,7 +182,9 @@ documentation. The admin gate protects Wiki sync/proxy and setup-guide mutations
 - `StageDatabase` is used for local/staging and maps to stage-specific databases.
 - `TanStackStart` is a module-level `Cloudflare.Website.Vite` resource with
   `assets.runWorkerFirst: true`, `DB`, redacted `ADMIN_USER_ID`, and
-  `PUBLIC_SITE_URL` bindings.
+  `PUBLIC_SITE_URL` bindings. Static `/assets/*` requests must be delegated to
+  `env.ASSETS.fetch(request)` in `app/server.ts` before falling through to the
+  TanStack handler.
 - `Alchemy.Stack` yields the Website and selected database and returns the Worker
   URL and database metadata.
 - `app/env.ts` is required because TanStack route modules can be evaluated by the
@@ -216,34 +236,37 @@ bun run test:e2e
 git diff --check
 ```
 
-The current active unit/integration suite has 10 files:
+The committed active unit/integration suite has 15 files:
 
-`api-fetch.test.ts`, `backup-restore.test.ts`, `live-export-diff.test.ts`,
-`migration-safety.test.ts`, `p0-services.test.ts`, `prompt-builder.test.ts`,
-`setup-guides.test.ts`, `sync-wiki-cli.test.ts`, `wiki-proxy.test.ts`, and
-`wiki-sync.test.ts`.
+`api-fetch.test.ts`, `auth-route-security.test.ts`, `backup-restore.test.ts`,
+`live-export-diff.test.ts`, `migration-safety.test.ts`, `observability.test.ts`,
+`p0-services.test.ts`, `prompt-builder.test.ts`, `registry-schema-parity.test.ts`,
+`setup-guides.test.ts`, `ssr-data-boundary.test.ts`, `sync-wiki-cli.test.ts`,
+`wiki-cargo-fixtures.test.ts`, `wiki-proxy.test.ts`, and `wiki-sync.test.ts`.
 
-The current Playwright suite has two files: `spike.playwright.ts` and
-`ui-roadmap.playwright.ts`.
+The current Playwright suite has three files: `authentication.playwright.ts`,
+`spike.playwright.ts`, and `ui-roadmap.playwright.ts`. The committed Playwright
+configuration runs one worker with `fullyParallel: false` because local shared-D1
+contention previously caused false failures. Do not treat a serial pass as proof
+that parallel isolation is solved.
 
-Fresh verification during this context rewrite reported:
+Verification on 2026-08-10 in the current working tree reported:
 
-- `bun run test`: 45 passing tests, 0 failures, 206 `expect()` calls across 10
+- `bun run test`: 78 passing tests, 0 failures, 646 `expect()` calls across 17
   files.
-- `bun run check` and `bun run build`: passed; Vite emitted only deprecation and
-  plugin-timing warnings.
-- The default `bun run test:e2e` uses two workers and reproduced one failure in
-  `TEST 6 & 7 — Cookie login flow succeeds`: 22 passed, 1 skipped, 1 failed.
-- The same complete Playwright suite passed serially with
-  `bunx playwright test --workers=1`: 23 passed, 1 skipped.
+- `bun run check`: passed.
+- `bun run build`, Playwright, and live HTTP acceptance were not rerun for this
+  documentation-only update. Run the full gate below before a runtime release.
+- A historical two-worker `bun run test:e2e` run reproduced a disposable
+  cookie-login failure under shared local-D1 contention; the complete suite passed
+  serially. The committed configuration now makes serial execution explicit while
+  the underlying isolation issue remains a future test-harness concern.
 
 The recurring-task UI E2E has previously flaked while waiting for the post-response
 `aria-pressed` update, then passed on an immediate retry. The tracking note is in
-[`MIGRATION_LOG.md`](MIGRATION_LOG.md). Investigate if it recurs. The default
-two-worker suite has also now reproduced a local D1 contention failure in the
-disposable cookie-login proof; the focused test and serial suite pass. Treat the
-default E2E gate as not fully clean until that shared-local-state race is fixed or
-the suite is deliberately isolated.
+[`MIGRATION_LOG.md`](MIGRATION_LOG.md). Investigate if it recurs. Run the current
+commands again after runtime or harness changes; historical counts are not a
+substitute for a fresh result from the current checkout.
 
 Live HTTP tests must be explicitly gated with `BASE_URL` and must not write to
 production D1. Unit tests use isolated SQLite/Drizzle fixtures. E2E uses the local
@@ -264,8 +287,17 @@ Character roster imagery is data-driven. The roster reads `characters.image_url`
 first and falls back to `characters.image_file` through the validated GBF Wiki
 redirect builder, then falls back to initials if no image is available. The Wiki
 sync pipeline populates and preserves `image_url`, `image_file`, and
-`image_synced_at` for characters, weapons, and summons. Do not replace this with a
-guessed `/assets/characters/${id}.png` convention.
+`image_synced_at` for characters, weapons, and summons. If Cargo returns the
+known HTTP 200 MediaWiki exception while selecting `image`, it uses one minimal
+Cargo recovery query. Normal queries omit `image`; characters include a bounded
+page-title source for `imageinfo`, while weapon and summon rows without an image
+candidate make no image request and preserve existing image metadata because
+their filenames are ID-based and must not be guessed from display names. Cargo
+uses 500-row pages with one-second spacing; imageinfo uses 50-title batches, two
+concurrent batches, 250ms spacing, and a 180-day cache. Missing-image diagnostics
+are aggregated, and database writes happen only after preview in sequential
+250-row authenticated upsert requests. Do not replace this with a guessed
+`/assets/characters/${id}.png` convention.
 
 ## 10. Operational Lessons
 
@@ -307,8 +339,14 @@ HMR, and the local `StageDatabase` emulator. Local Alchemy state is kept under
 D1 state. Do not use `bun run db:migrate:prod` without an explicit production
 migration gate and approval.
 
-The optional `scripts/sync-wiki.ts` CLI needs an authorized local admin token and
-posts to the local app. The browser `/sync-tool` path remains preferred.
+Alchemy's `--env-file` selects one dotenv file; it does not merge `.env` and
+`.dev.vars`. The supported launcher defaults to `.env` and requires non-empty
+`ADMIN_USER_ID` and `PUBLIC_SITE_URL` values without printing them. Use a separate
+file only by explicitly setting `ALCHEMY_ENV_FILE` and re-checking the selected
+stage.
+
+The optional `scripts/sync-wiki.ts` CLI needs an authenticated administrator
+session and posts to the local app. The browser `/sync-tool` path remains preferred.
 
 ## Documentation Map
 
@@ -321,5 +359,9 @@ posts to the local app. The browser `/sync-tool` path remains preferred.
 - [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) — release and production
   gates.
 - [`docs/SMOKE_TESTS.md`](docs/SMOKE_TESTS.md) — post-deploy smoke expectations.
+- [`docs/registry-schema-reconciliation.md`](docs/registry-schema-reconciliation.md)
+  — canonical registry drift, `0009`, and environment snapshots.
+- [`docs/d1-migration-ledger-compatibility.md`](docs/d1-migration-ledger-compatibility.md)
+  — Alchemy/Wrangler ledger mismatch, repair evidence, and staging execution.
 
-Last updated: 2026-08-09.
+Last updated: 2026-08-10.

@@ -59,5 +59,5 @@ normal query self-healing while preserving the proxy's bounded-query policy.
   `wiki.image.summary` event per preview, which keeps the console useful without
   changing upstream traffic.
 - No database write occurs during fetch, preview, or image resolution. After the
-  user selects **Confirm & Commit Sync**, the UI posts at most 250 rows per
+  administrator selects **Confirm & Commit Sync**, the UI posts at most 250 rows per
   sequential authenticated import request. Each request is an idempotent upsert.

@@ -1,13 +1,11 @@
 # Spec: Registry Image Synchronization
 
-The original design below documents the legacy single-admin implementation. For
-the active root application, its administrator-only sync requirements are
-superseded by [`specs/sync-authenticated-access.md`](sync-authenticated-access.md):
-authenticated users may use `/sync-tool`, `/api/wiki`, and `/api/sync/import/*`.
-`ADMIN_USER_ID` remains applicable to setup-guide mutations and unrelated admin
-surfaces.
+The active root application uses the administrator-only sync requirements below.
+The intermediate authenticated-user policy in
+[`specs/sync-authenticated-access.md`](sync-authenticated-access.md) was rejected
+before release and is retained only as historical evidence.
 
-Status: Historical legacy design; active access policy is superseded.
+Status: Active administrator-gated design; no production sync was run.
 
 Scope:
 - [schema.ts](file:///home/mikhailryu/projects/mikhagbf/schema.ts)
@@ -81,11 +79,7 @@ A read-only audit of the codebase established the following baseline constraints
 
 ---
 
-## 4. Legacy Admin-Restricted Sync Design (Superseded)
-
-The following design and its phase checklist are retained for historical context
-only. They do not describe authorization in the active root application; use
-`specs/sync-authenticated-access.md` for the current policy.
+## 4. Admin-Restricted Sync Design
 
 - **Admin Identifier**: A single environment-supplied string secret `ADMIN_USER_ID` is defined. This is read at runtime using SvelteKit's Cloudflare bindings:
   ```typescript

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './fixtures';
+import { absoluteE2EUrl, E2E_BASE_URL } from './e2e-url';
 
-const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
+const baseUrl = E2E_BASE_URL;
 
 async function loginAsDemoUser(page: Page) {
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
@@ -75,13 +76,11 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
   });
 
-  test('Phase 2 — sync tool exposes safe fallback and progress controls to authorized users', async ({ page }) => {
+  test('Phase 2 — sync tool remains administrator-gated', async ({ page }) => {
     await loginAsDemoUser(page);
     await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
 
-    // The disposable demo account is intentionally not an admin. Verify the route
-    // fails with a useful authorization message instead of a blank or broken page.
-    await expect(page.getByText(/administrator privileges|sign in to use the administrator sync tool/i).first()).toBeVisible();
+    await expect(page.getByText(/administrator privileges are required for registry synchronization/i)).toBeVisible();
   });
 
   test('Phase 3 — roster pages provide search, element filters, and accessible controls', async ({ page }) => {
@@ -124,7 +123,7 @@ test.describe('UI/UX testing roadmap', () => {
     await page.locator('#account-notes').fill('Profile persistence smoke check');
     await page.getByRole('button', { name: 'Save Account Settings' }).click();
     await expect(page.getByText(/Profile settings updated successfully/i)).toBeVisible();
-    const savedProfile = await page.request.get('/api/profile');
+    const savedProfile = await page.request.get(absoluteE2EUrl('/api/profile', page));
     expect(savedProfile.status()).toBe(200);
     expect((await savedProfile.json()).rank).toBe(180);
     await page.reload({ waitUntil: 'domcontentloaded' });

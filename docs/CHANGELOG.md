@@ -7,12 +7,14 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **Registry Image Synchronization & Admin Gating**:
-  - Gated the `/sync-tool` page and all registry import API endpoints (`/api/sync/import/*`) strictly to the configured `ADMIN_USER_ID` environment variable (Cloudflare platform context). Unauthorized authenticated requests receive `403 Forbidden`.
+  - `/sync-tool`, the bounded `/api/wiki` proxy, and registry import API endpoints (`/api/sync/import/*`) require an authenticated session and the configured `ADMIN_USER_ID`.
   - Added new nullable database columns `image_file`, `image_url`, and `image_synced_at` to characters, weapons, and summons registry tables.
   - Implemented client-side caching pipeline that checks and skips `imageinfo` lookups for cached registry images within a 180-day freshness window.
-  - Optimized network queries by batching up to 50 MediaWiki `imageinfo` requests, restricting concurrency to 3 concurrent requests, implementing exponential backoff retries, and employing a per-entity-type circuit breaker that aborts fetches after 5 consecutive failures.
+  - Reduced Wiki traffic with safe metadata-only Cargo defaults, 500-row pages, one-second inter-page spacing, 50-title image batches, two concurrent image batches, and 250ms spacing before later image batches.
+  - Large registry commits now use sequential 250-row requests, while per-row missing-image diagnostics are aggregated into one summary event.
   - Ensured skipped cached records omit image fields in import payloads, which the backend importer preserves using SQL `coalesce` overrides.
-  - Added defensive tests in `tests/sync-import.test.ts` and `tests/wiki-import.test.ts` to assert admin vs non-admin 403 authorization gates.
+  - Added type-specific minimal Cargo fallbacks for characters, weapons, and summons when gbf.wiki returns the HTTP 200 MediaWiki exception; character fallback rows use bounded page-title image resolution while weapon and summon image metadata is preserved.
+  - Added defensive tests to assert anonymous `401` rejection, authenticated non-admin `403` rejection, bounded query validation, and preservation of user-owned state.
 
 - **All-Element Full Auto Prompt Mode**: Added an `/export` prompt-builder coverage option for Build Full Auto Team so users can generate one combined Fire, Water, Earth, Wind, Light, and Dark recommendation prompt from a suitable full-account payload without changing the roster export API contract.
 - **Roster Export Selector Expansion**: Added `include`, `scope`, `element`, `characters`, `format`, and `recurring_tasks` query parameters to both `/api/export/roster` and `/share/[slug]/json`, including compact grid references, scoped public exports, and root-key trimming while preserving `meta` and `summary`.

@@ -1,24 +1,24 @@
 # Spec: Browser-First GBF Wiki Cargo Synchronization
 
-Access-policy note: the original administrator-only wording in this historical
-spec is superseded by [`specs/sync-authenticated-access.md`](sync-authenticated-access.md).
-In the active root application, any authenticated user may use the sync page,
-bounded `/api/wiki` proxy, and registry import endpoints. Admin-only authorization
-remains for setup-guide mutations and unrelated admin surfaces.
+Access-policy note: the active root application keeps the browser sync page,
+bounded `/api/wiki` proxy, and registry import endpoints administrator-only via
+`ADMIN_USER_ID`. The intermediate authenticated-user policy in
+[`specs/sync-authenticated-access.md`](sync-authenticated-access.md) was rejected
+before release.
 
 ## Goal
 
-Restore a resilient authenticated-user sync workflow that reads GBF Wiki Cargo data in the browser, previews and imports it safely, and preserves the existing registry/import contracts.
+Restore a resilient administrator sync workflow that reads GBF Wiki Cargo data in the browser, previews and imports it safely, and preserves the existing registry/import contracts.
 
 ## Status
 
-Implemented after explicit approval. The remaining release step is live authenticated-browser acceptance against the current GBF Wiki challenge state; no production sync was run.
+Implemented after explicit approval. The remaining release step is live administrator-browser acceptance against the current GBF Wiki challenge state; no production sync was run.
 
 ## Current Findings
 
 - `app/routes/sync-tool.tsx` fetches Cargo data in the browser, shows bounded fetch/image progress, stages a preview, and retains manual JSON as a fallback. It retries transient responses and exposes bounded HTML/Cloudflare challenge diagnostics.
-- `app/routes/api/wiki.ts` forwards only the bounded allowlisted query shapes to `https://gbf.wiki/api.php` and requires an authenticated session.
-- `app/routes/api/sync/import/$type.ts` and `app/lib/services/sync.ts` provide the authenticated, idempotent registry import path and preserve user-owned state. Their response shape should remain compatible.
+- `app/routes/api/wiki.ts` forwards only the bounded allowlisted query shapes to `https://gbf.wiki/api.php` and requires an authenticated administrator session.
+- `app/routes/api/sync/import/$type.ts` and `app/lib/services/sync.ts` provide the administrator-authorized, idempotent registry import path and preserve user-owned state. Their response shape should remain compatible.
 - The legacy `.legacy-sveltekit-src/lib/wiki-audit.ts` contains a tested tolerant Cargo fetch layer: bounded pagination, timeout, exponential backoff for `429`/`5xx`, non-JSON detection, and isolated row warnings.
 - The legacy sync page also contains image metadata caching, bounded MediaWiki image lookup, URL validation, and optional character detail enrichment. These are suitable for a focused port, but the full visual diff/audit engine should remain a separate follow-up unless explicitly included.
 - Direct non-browser requests to `gbf.wiki/api.php` currently receive a Cloudflare challenge. This confirms that sync must remain an interactive/browser-first workflow; a Worker or scheduled server scraper must not be introduced.
@@ -29,7 +29,7 @@ Implemented after explicit approval. The remaining release step is live authenti
 
 - `app/lib/wiki-sync.ts` — shared client-side Cargo configuration, response diagnostics, retry/timeout fetch layer, pagination, image lookup helpers, and payload preparation.
 - `app/routes/sync-tool.tsx` — replace paste-only UI with fetch/preview/import workflow for characters, weapons, and summons; retain manual JSON import as a fallback.
-- `app/routes/api/wiki.ts` — authenticate the request, whitelist supported MediaWiki actions and Cargo/image parameters, cap pagination and title batch sizes, and preserve upstream status/body diagnostics without creating an SSRF surface.
+- `app/routes/api/wiki.ts` — authenticate the request as the configured administrator, whitelist supported MediaWiki actions and Cargo/image parameters, cap pagination and title batch sizes, and preserve upstream status/body diagnostics without creating an SSRF surface.
 - `tests/wiki-sync.test.ts` — unit tests for Cargo configuration, pagination, retry/timeout behavior, challenge/non-JSON diagnostics, image URL validation, and payload transformation.
 - `tests/wiki-proxy.test.ts` — route tests for authenticated access, allowed query forwarding, rejected actions/parameters, and upstream error preservation.
 - `docs/API.md` — document the hardened `/api/wiki` proxy boundary and retain the existing import response contract.
@@ -47,7 +47,7 @@ Implemented after explicit approval. The remaining release step is live authenti
 
 ## Transport and security design
 
-1. The sync page runs for authenticated users. The import routes remain the authority for writes.
+1. The sync page runs only for the configured administrator. The import routes remain the authority for writes.
 2. The browser tries the public MediaWiki Cargo endpoint with `origin=*` where CORS permits; it falls back to the same-origin `/api/wiki` proxy when direct browser access is blocked. The proxy is a compatibility path, not a Cloudflare challenge bypass.
 3. The proxy always targets the fixed `https://gbf.wiki/api.php` origin. It permits only:
    - `cargoquery` for the three configured tables and configured field/where combinations;
@@ -83,7 +83,7 @@ summons: {
 - Retry only transient `429`, `500`, `502`, `503`, and `504` responses, with a bounded exponential backoff and per-request timeout. Do not retry `403` challenges indefinitely.
 - Deduplicate by the canonical normalized name before POSTing to the existing import endpoint.
 - Preserve variant-aware character identity, including `style name`/`style_name` handling such as `Alexiel (Grand)` and `Alexiel (Summer)`.
-- Show fetched rows/counts to the authenticated user before any database write. Import is an explicit action.
+- Show fetched rows/counts to the administrator before any database write. Import is an explicit action.
 
 ## Image metadata behavior
 
@@ -132,10 +132,10 @@ The existing response fields remain: `success`, `type`, `received`, `processed`,
 
 ## Acceptance criteria
 
-- An authenticated user can select each registry type, fetch all Cargo pages, see progress, and preview the resulting row count before importing.
+- An administrator can select each registry type, fetch all Cargo pages, see progress, and preview the resulting row count before importing.
 - A transient upstream failure retries within bounded limits; a Cloudflare challenge, non-JSON body, malformed JSON, timeout, or terminal HTTP failure produces a clear diagnostic and does not cause an infinite loop.
 - Direct browser fetch and same-origin proxy fallback are both testable with injected fetch functions.
-- Unauthenticated callers cannot use the wiki proxy or import routes; authenticated non-admin callers are allowed.
+- Unauthenticated callers cannot use the wiki proxy or import routes; authenticated non-admin callers receive `403 FORBIDDEN`.
 - Unsupported proxy actions, tables, fields, where clauses, oversized limits/offsets, and oversized image-title batches are rejected before upstream fetch.
 - Import remains explicit, idempotent, and preserves character ownership/notes plus weapon/summon copy state.
 - Existing manual JSON import remains available for recovery when the wiki is unavailable.
