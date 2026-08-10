@@ -139,6 +139,12 @@ Migration `0009_registry_copy_constraints.sql` is authored for the independent, 
 
 Staging preflight passed with zero rows in both copy tables and zero invalid values. The first Alchemy staging plan identified the existing `StageDatabase` (`gbf-account-db-staging`, ID `a7194219-a4cf-40b6-9e26-112c74a255f2`) and showed no replacement or deletion; it also showed an unrelated Website update that was deliberately not deployed. Wrangler migration attempts did not return a Cloudflare SQL or migration error and were terminated after the local WSL transport stalled. A read-only ledger check afterward remained at `0008`; no staging schema or data changed.
 
+### Remote migration transport finding
+
+The read-only Wrangler path is working: the WSL-authenticated Wrangler profile can reliably execute remote `SELECT` statements against the intended staging and production D1 databases, including migration-ledger, schema, count, and foreign-key checks. The migration path is not working: `bun x wrangler d1 migrations apply gbf-account-db-staging --remote` stalls after the Wrangler startup banner without returning a Cloudflare SQL or migration error. Direct invocation of the installed Wrangler entry point additionally exposed the mixed Bun/Node/esbuild runtime mismatch, and repeated WSL recovery was required between attempts.
+
+Best-supported classification: `NODE/BUN RUNTIME INTERACTION / WSL NETWORKING`. This identifies the operational boundary where the failure occurs, but does not prove a single upstream Wrangler defect. There is currently no approved working migration path; manual SQL or direct migration-ledger manipulation was deliberately not used as a bypass. The migration apply should be retried only after restoring a stable Node-compatible Wrangler execution path and then rechecking the ledger.
+
 Character cleanup remains a separate future migration and is blocked until the legacy ownership mapping is approved. It must not be bundled into `0009`.
 
 After policy approval, the smallest portable approach should be validated against the project’s D1/SQLite version. A direct column drop cannot safely be expressed as “drop if present” for both clean and drifted environments. A deterministic rebuild of only `characters`, preserving all canonical columns, the unique name index, row IDs, and referencing foreign keys, is the fallback if the exact D1 operation is not supported. Any data transfer must occur before the legacy columns are removed and must use an explicitly approved user mapping; it must never copy a shared legacy value to every user.
@@ -153,6 +159,21 @@ The execution plan is:
 6. Run an Alchemy production plan and require that `ProductionDatabase` continues to adopt `gbf-account-db` with ID `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`; any database replacement or deletion proposal is a stop condition.
 
 The read-only production Alchemy plan resolved the adopted `ProductionDatabase` as `gbf-account-db` with ID `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`; no replacement or deletion was proposed. The plan also showed unrelated observability creates and application updates, so no production deploy was authorized or performed. A future controlled apply still requires a fresh private D1 backup, a clean staging result, and a plan containing only the approved database migration effect.
+
+### Human policy decision required for Michael
+
+The evidence supports `LEGACY OWNERSHIP REAL BUT USER UNKNOWN`, not a safe automatic transfer. Before any character cleanup migration is authored, choose exactly one disposition:
+
+1. Preserve the unresolved legacy ownership temporarily (recommended safest default; do not assign or discard it yet).
+2. Explicitly discard the legacy ownership value.
+3. Assign it to a specifically identified current user.
+4. Approve an archive/reconciliation record that preserves the historical fact without assigning it to a user.
+
+No option was selected by this phase, and no character cleanup migration was created. Any future migration must encode the selected policy explicitly.
+
+### Production preflight snapshot
+
+The latest read-only production snapshot remains at migration `0008`. It contains 21 weapon copies and 7 summon copies, with zero invalid copy values. Existing grid references include 10 `grid_weapons.weapon_copy_id` references and 8 `grid_summons.summon_copy_id` references. The referenced foreign keys use `ON DELETE SET NULL` and must be preserved by any controlled apply. A fresh private D1 backup was not created in this phase.
 
 This phase performed no production migration, deploy, DDL, or data mutation. Staging was also not mutated because the remote migration CLI did not complete.
 
