@@ -141,7 +141,7 @@ The request payloads for these POST endpoints accept optional image metadata fie
 
 These endpoints use SQL-level Drizzle upserts keyed by canonical registry name. Registry metadata is updated, but user/copy data is preserved:
 
-- characters: `is_owned`, `notes`
+- characters: per-user `is_owned`, `notes` from `character_ownership` (not legacy registry columns)
 - weapons: `weapon_copies`
 - summons: `summon_copies`
 

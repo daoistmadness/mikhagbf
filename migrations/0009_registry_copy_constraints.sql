@@ -1,4 +1,4 @@
-PRAGMA foreign_keys = OFF;
+PRAGMA defer_foreign_keys = true;
 --> statement-breakpoint
 CREATE TABLE `weapon_copies_reconcile` (
   `id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -67,4 +67,3 @@ ALTER TABLE `summon_copies_reconcile` RENAME TO `summon_copies`;
 --> statement-breakpoint
 CREATE UNIQUE INDEX `summon_copies_user_id_summon_id_stars_unique` ON `summon_copies` (`user_id`, `summon_id`, `stars`);
 --> statement-breakpoint
-PRAGMA foreign_keys = ON;

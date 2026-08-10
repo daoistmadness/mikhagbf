@@ -64,6 +64,12 @@ describe('migration safety', () => {
     expect(latest.prevId).toBe(currentId(join(metadataDir, '0008_snapshot.json')));
   });
 
+  test('0009 uses deferred foreign keys for D1 table rebuilds', () => {
+    const sql = readFileSync(join(migrationsDir, '0009_registry_copy_constraints.sql'), 'utf8');
+    expect(sql).toContain('PRAGMA defer_foreign_keys = true');
+    expect(sql).not.toContain('PRAGMA foreign_keys = OFF');
+  });
+
   test('0007 to 0008 preserves existing data and adds setup guides exactly once', () => {
     const db = new Database(':memory:');
     db.run('PRAGMA foreign_keys = ON');

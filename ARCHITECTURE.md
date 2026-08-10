@@ -87,7 +87,7 @@ Imports are chunked conservatively and written through Drizzle SQL-level `onConf
 
 For re-syncs:
 
-- character `is_owned` and `notes` are preserved
+- per-user character ownership and notes in `character_ownership` are preserved
 - weapon and summon copy tables are never touched by registry refreshes
 - only registry metadata such as name, element, and version/series are updated
 
@@ -99,7 +99,7 @@ Timestamps are stored as raw `integer` values in milliseconds to ensure compatib
 
 The application focuses on being a compact source of truth for downstream agents. `/api/export/roster` is optimized for AI consumption:
 
-- default export keeps characters full registry with `is_owned`
+- default export keeps the full character registry with merged per-user `is_owned` state
 - default export keeps weapons and summons owned-only
 - `?include_unowned=true` returns the full weapon/summon registry
 - registry timestamps are intentionally omitted from exported objects

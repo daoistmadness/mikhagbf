@@ -1,6 +1,6 @@
 # Canonical Registry Schema Reconciliation
 
-Status: blocked pending an explicit data policy for one legacy production ownership value.
+Status: character cleanup is blocked pending an explicit data policy; staging `0009` is also pending recovery of the remote migration CLI path.
 
 ## Scope
 
@@ -37,6 +37,24 @@ legacy notes equal to an ownership note:    0
 
 The one non-default legacy `is_owned` value is not represented by a `character_ownership` row. Removing the column without an explicit user mapping would discard unique ownership information. Empty legacy notes can be discarded, but that does not resolve the ownership policy.
 
+The orphan is canonical character ID `283`, `Michael`, with legacy `is_owned = 1`. It has zero `character_ownership` rows, zero non-sensitive team-character references, and no current user ID can be inferred from those relationships.
+
+## Legacy ownership provenance
+
+Confirmed repository history:
+
+- The initial schema and initial SvelteKit character API treated `characters.is_owned` as a global registry field. The API filtered, inserted, and updated it directly and had no authenticated `user_id` scope.
+- The multi-tenant Phase 2 change introduced `character_ownership` with `user_id`, then dropped both legacy character columns. The migration contains no transfer from `characters.is_owned` into a specific user row.
+- The active application now reads and writes ownership only through `character_ownership`.
+
+Production timestamps show the orphaned character was created on 2026-05-13, while all three currently retained user accounts were created on 2026-06-01. This is consistent with pre-multi-tenant global data, but it does not prove which historical account, if any, owned it. The database does not retain sufficient deleted-account history to establish that mapping. A local production backup artifact exists, but it was not opened because it may contain private roster data and no additional authorization was provided.
+
+Disposition: `LEGACY OWNERSHIP REAL BUT USER UNKNOWN`.
+
+Mapping decision: `LEGACY OWNERSHIP REAL BUT USER UNKNOWN`.
+
+Character cleanup readiness: `CHARACTER CLEANUP REQUIRES HUMAN DATA-POLICY DECISION`.
+
 The production copy-state aggregates are:
 
 ```text
@@ -49,6 +67,15 @@ foreign-key violations:             0
 ```
 
 No private rows or note contents were exported.
+
+The copy-table dependency inventory is identical in staging and production:
+
+```text
+grid_weapons.weapon_copy_id -> weapon_copies.id   ON DELETE SET NULL
+grid_summons.summon_copy_id -> summon_copies.id   ON DELETE SET NULL
+grid_weapons.weapon_id      -> weapons.id         ON DELETE RESTRICT
+grid_summons.summon_id      -> summons.id         ON DELETE RESTRICT
+```
 
 ## Desired schema
 
@@ -79,10 +106,20 @@ Each state table retains its user/registry foreign keys, cascade behavior, per-u
 | --- | --- | --- | --- | --- |
 | Local replay | `0009` | MATCH | MATCH | Fresh in-memory replay and upgrade tests pass. |
 | E2E Alchemy | `0009` in the active database | MATCH | MATCH | Targeted D1/Drizzle proof passed after local `0009` update. |
-| Staging D1 | `0008` | MATCH | DRIFT | Read-only inspection; `0009` was not applied. |
+| Staging D1 | `0008` | MATCH | DRIFT | Preflight clean; safe Alchemy plan reviewed; two remote apply attempts stalled before a result, so no staging mutation occurred. |
 | Production D1 | `0008` | `characters` DRIFT; weapons/summons MATCH | `character_ownership` MATCH; copy checks DRIFT | Read-only inspection; `0009` was not applied. |
 
-The full Playwright run remains an existing harness issue: 27 passed, 5 failed, and 1 skipped. The failures were request-context URL handling and an admin-page expectation, not schema or migration failures. The targeted post-`0009` D1/Drizzle test passed.
+The full Playwright run remains an existing harness issue: 27 passed, 5 failed, and 1 skipped. The five failures are:
+
+| Test | Failure | Pre-existing / 0009-related | Release impact |
+| --- | --- | --- | --- |
+| Authentication: invalid next values | `TypeError: "/api/auth/register" cannot be parsed as a URL` after a 201 response | Existing / No | Auth harness gate remains red |
+| Authentication: registration validation | Same relative request-context URL error after 201 | Existing / No | Auth harness gate remains red |
+| Authentication: admin APIs | Same relative request-context URL error after 201 | Existing / No | Auth harness gate remains red |
+| Authentication: session/logout | Same relative request-context URL error after 201 | Existing / No | Auth harness gate remains red |
+| UI roadmap: sync tool | Admin privilege message expectation not found | Existing / No | Sync-tool UI gate remains red |
+
+The targeted post-`0009` D1/Drizzle, grid, roster, and export tests passed. Staging post-migration verification is not applicable because `0009` remains unapplied.
 
 ## Application reference audit
 
@@ -98,7 +135,9 @@ Summons registry result: `MATCH`; no legacy user-state fields; no registry migra
 
 ## Migration decision
 
-Migration `0009_registry_copy_constraints.sql` is authored for the independent, data-clean constraint gap. It rebuilds only `weapon_copies` and `summon_copies`, preserving all rows, indexes, foreign keys, grid references, and existing checks while adding the three declared checks. It is not applied to E2E, staging, or production in this phase.
+Migration `0009_registry_copy_constraints.sql` is authored for the independent, data-clean constraint gap. It rebuilds only `weapon_copies` and `summon_copies`, preserving all rows, indexes, foreign keys, grid references, and existing checks while adding the three declared checks. It uses D1-compatible deferred foreign-key enforcement during the rebuild. It is applied to local/E2E but remains unapplied to staging and production in this phase.
+
+Staging preflight passed with zero rows in both copy tables and zero invalid values. The first Alchemy staging plan identified the existing `StageDatabase` (`gbf-account-db-staging`, ID `a7194219-a4cf-40b6-9e26-112c74a255f2`) and showed no replacement or deletion; it also showed an unrelated Website update that was deliberately not deployed. Wrangler migration attempts did not return a Cloudflare SQL or migration error and were terminated after the local WSL transport stalled. A read-only ledger check afterward remained at `0008`; no staging schema or data changed.
 
 Character cleanup remains a separate future migration and is blocked until the legacy ownership mapping is approved. It must not be bundled into `0009`.
 
@@ -113,6 +152,8 @@ The execution plan is:
 5. Apply only after local, E2E, and staging validation and a fresh production D1 backup.
 6. Run an Alchemy production plan and require that `ProductionDatabase` continues to adopt `gbf-account-db` with ID `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`; any database replacement or deletion proposal is a stop condition.
 
-This phase performed no production migration, deploy, DDL, or data mutation.
+The read-only production Alchemy plan resolved the adopted `ProductionDatabase` as `gbf-account-db` with ID `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`; no replacement or deletion was proposed. The plan also showed unrelated observability creates and application updates, so no production deploy was authorized or performed. A future controlled apply still requires a fresh private D1 backup, a clean staging result, and a plan containing only the approved database migration effect.
+
+This phase performed no production migration, deploy, DDL, or data mutation. Staging was also not mutated because the remote migration CLI did not complete.
 
 Cloudflare references: [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [D1 SQL statements](https://developers.cloudflare.com/d1/sql-api/sql-statements/), and [D1 foreign keys](https://developers.cloudflare.com/d1/sql-api/foreign-keys/).

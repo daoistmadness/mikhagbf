@@ -122,21 +122,30 @@ describe('canonical registry schema parity', () => {
     db.run("INSERT INTO weapons (name, element, type, series) VALUES ('Constraint Weapon', 'Fire', 'Normal', 'Unknown')");
     db.run("INSERT INTO summons (name, element, series) VALUES ('Constraint Summon', 'Fire', 'Unknown')");
     db.run("INSERT INTO grids (user_id, name, element) VALUES ('constraint-user', 'Constraint Grid', 'Fire')");
+    db.run("INSERT INTO weapon_copies (user_id, weapon_id, stars, plus_marks, skill_level) SELECT 'constraint-user', id, 0, 0, 1 FROM weapons WHERE name = 'Constraint Weapon'");
+    db.run("INSERT INTO weapon_copies (user_id, weapon_id, stars, plus_marks, skill_level) SELECT 'constraint-user', id, 1, 1, 2 FROM weapons WHERE name = 'Constraint Weapon'");
     db.run("INSERT INTO weapon_copies (user_id, weapon_id, stars, plus_marks, skill_level) SELECT 'constraint-user', id, 5, 3, 15 FROM weapons WHERE name = 'Constraint Weapon'");
+    db.run("INSERT INTO summon_copies (user_id, summon_id, stars, plus_marks) SELECT 'constraint-user', id, 0, 0 FROM summons WHERE name = 'Constraint Summon'");
+    db.run("INSERT INTO summon_copies (user_id, summon_id, stars, plus_marks) SELECT 'constraint-user', id, 1, 1 FROM summons WHERE name = 'Constraint Summon'");
     db.run("INSERT INTO summon_copies (user_id, summon_id, stars, plus_marks) SELECT 'constraint-user', id, 5, 3 FROM summons WHERE name = 'Constraint Summon'");
-    db.run("INSERT INTO grid_weapons (grid_id, slot_type, slot_index, weapon_id, weapon_copy_id) SELECT g.id, 'basic', 0, w.id, c.id FROM grids g, weapons w, weapon_copies c WHERE g.name = 'Constraint Grid' AND w.name = 'Constraint Weapon' AND c.weapon_id = w.id");
-    db.run("INSERT INTO grid_summons (grid_id, slot_type, slot_index, summon_id, summon_copy_id) SELECT g.id, 'main', 0, s.id, c.id FROM grids g, summons s, summon_copies c WHERE g.name = 'Constraint Grid' AND s.name = 'Constraint Summon' AND c.summon_id = s.id");
+    db.run("INSERT INTO grid_weapons (grid_id, slot_type, slot_index, weapon_id, weapon_copy_id) SELECT g.id, 'basic', 0, w.id, c.id FROM grids g, weapons w, weapon_copies c WHERE g.name = 'Constraint Grid' AND w.name = 'Constraint Weapon' AND c.weapon_id = w.id AND c.stars = 5");
+    db.run("INSERT INTO grid_summons (grid_id, slot_type, slot_index, summon_id, summon_copy_id) SELECT g.id, 'main', 0, s.id, c.id FROM grids g, summons s, summon_copies c WHERE g.name = 'Constraint Grid' AND s.name = 'Constraint Summon' AND c.summon_id = s.id AND c.stars = 5");
 
     const before = countTables(db, ['characters', 'character_ownership', 'weapons', 'weapon_copies', 'summons', 'summon_copies']);
-    applyMigration(db, '0009_registry_copy_constraints.sql');
+    db.transaction(() => applyMigration(db, '0009_registry_copy_constraints.sql'))();
     const after = countTables(db, ['characters', 'character_ownership', 'weapons', 'weapon_copies', 'summons', 'summon_copies']);
 
     expect(after).toEqual(before);
     expect(db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'weapon_copies'").get()).toMatchObject({ sql: expect.stringContaining('weapon_copies_plus_marks_min') });
     expect(db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'weapon_copies'").get()).toMatchObject({ sql: expect.stringContaining('weapon_copies_skill_level_min') });
     expect(db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'summon_copies'").get()).toMatchObject({ sql: expect.stringContaining('summon_copies_plus_marks_min') });
+    expect(db.query('SELECT COUNT(*) AS count FROM weapon_copies WHERE plus_marks = 0 AND skill_level = 1').get()).toEqual({ count: 1 });
+    expect(db.query('SELECT COUNT(*) AS count FROM weapon_copies WHERE plus_marks > 0 AND skill_level > 1').get()).toEqual({ count: 2 });
+    expect(db.query('SELECT COUNT(*) AS count FROM summon_copies WHERE plus_marks = 0').get()).toEqual({ count: 1 });
+    expect(db.query('SELECT COUNT(*) AS count FROM summon_copies WHERE plus_marks > 0').get()).toEqual({ count: 2 });
     expect(() => db.run("UPDATE weapon_copies SET plus_marks = -1")).toThrow();
     expect(() => db.run("UPDATE weapon_copies SET skill_level = 0")).toThrow();
+    expect(() => db.run("UPDATE weapon_copies SET skill_level = -1")).toThrow();
     expect(() => db.run("UPDATE summon_copies SET plus_marks = -1")).toThrow();
     expect(db.query('PRAGMA foreign_key_check').all()).toEqual([]);
     expect(db.query("PRAGMA foreign_key_list('grid_weapons')").all()).toEqual(expect.arrayContaining([
