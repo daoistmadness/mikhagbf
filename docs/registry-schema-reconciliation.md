@@ -156,6 +156,16 @@ Transport comparison for this phase:
 
 Final classification remains `NODE/BUN RUNTIME INTERACTION and/or WSL NETWORKING / TRANSPORT`; WSL involvement is likely, but not proven exclusive. There is still no approved working migration path. Manual SQL, direct ledger writes, and `d1 execute --file` were not used as bypasses.
 
+### Native Windows runner and staging apply result
+
+The exact `f2473f0` repository state was archived into a temporary native Windows runner. It used Node `v22.23.1`, npm/npx `10.9.8`, and a project-local Wrangler `4.110.0`; the migration SHA-256 matched the committed source. Wrangler authentication reused the existing controlled profile through XDG config lookup without copying or exposing credentials.
+
+The native runner completed three consecutive remote reads and three consecutive migration-list calls. Every discovery call returned exactly one pending migration: `0009_registry_copy_constraints.sql`. The immediate staging preflight was clean: both copy tables and both grid tables had zero rows, invalid-value counts were zero, FK check returned zero rows, and no migration reconstruction tables existed.
+
+The single authorized staging apply reached Cloudflare but failed with `NOT NULL constraint failed: d1_migrations.applied_at` (`SQLITE_CONSTRAINT`, code `7500`). Read-only post-failure checks classify this as `ROLLED BACK CLEANLY`: the ledger remains at `0008_setup_guides.sql`, both copy-table definitions remain pre-0009 with the new checks absent, all row/reference counts remain zero, FK check is clean, and no reconcile/rebuild tables remain. No retry was made.
+
+The best-supported cause is a migration-ledger compatibility problem at the operator boundary: staging's existing `d1_migrations` table is `id TEXT PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL` with no `applied_at` default, while Wrangler's standard ledger initializer uses an `applied_at` default. This is evidence of ledger-shape incompatibility, not a 0009 SQL failure. Resolving it requires a separate approved recovery plan; this phase did not alter the ledger or add another migration.
+
 Character cleanup remains a separate future migration and is blocked until the legacy ownership mapping is approved. It must not be bundled into `0009`.
 
 After policy approval, the smallest portable approach should be validated against the project’s D1/SQLite version. A direct column drop cannot safely be expressed as “drop if present” for both clean and drifted environments. A deterministic rebuild of only `characters`, preserving all canonical columns, the unique name index, row IDs, and referencing foreign keys, is the fallback if the exact D1 operation is not supported. Any data transfer must occur before the legacy columns are removed and must use an explicitly approved user mapping; it must never copy a shared legacy value to every user.
