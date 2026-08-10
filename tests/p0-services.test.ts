@@ -132,6 +132,24 @@ describe('TanStack Start P0 services', () => {
     expect(summonsForUser.data[0].copies[0].transcendenceLevel).toBe(2);
   });
 
+  test('inventory pages of 100 stay within D1 bind-variable limits', async () => {
+    const db = createTestDb();
+    const userId = 'p1-inventory-page-user';
+    await seedUser(db, userId);
+    const summonRows = Array.from({ length: 100 }, (_, index) => ({ name: `P1 Page Summon ${index}`, element: 'Fire' as const, series: 'Omega' as const }));
+    const weaponRows = Array.from({ length: 100 }, (_, index) => ({ name: `P1 Page Weapon ${index}`, element: 'Fire' as const, type: 'Sword' as const, series: 'Omega' as const }));
+    await db.insert(schema.summons).values(summonRows);
+    await db.insert(schema.weapons).values(weaponRows);
+
+    const summonsPage = await listSummons(db as any, userId, { limit: 100, offset: 0 });
+    const weaponsPage = await listWeapons(db as any, userId, { limit: 100, offset: 0 });
+
+    expect(summonsPage.data).toHaveLength(100);
+    expect(weaponsPage.data).toHaveLength(100);
+    expect(summonsPage.total).toBe(100);
+    expect(weaponsPage.total).toBe(100);
+  });
+
   test('grid slots are parent-scoped and Highlander ignores mainhand but rejects basic/extra duplicates', async () => {
     const db = createTestDb();
     const userId = 'p1-grid-user';

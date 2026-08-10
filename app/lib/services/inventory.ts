@@ -5,6 +5,9 @@ import type { AppDb } from '../auth';
 export class InventoryServiceError extends Error { constructor(public status: number, message: string, public code?: string) { super(message); } }
 
 const weaponFields = ['name', 'element', 'type', 'series', 'isHighlanderEligible', 'imageFile', 'imageUrl', 'imageSyncedAt', 'createdAt', 'updatedAt'] as const;
+// D1 allows at most 100 bound SQLite variables. The copy join needs one
+// variable for the user id in addition to one variable per registry id.
+const COPY_QUERY_ID_BATCH_SIZE = 99;
 function copyFields<T extends Record<string, any>>(copy: T) { return copy; }
 
 export async function listWeapons(db: AppDb, userId: string, query: { limit:number; offset:number; element?:string; series?:string; type?:string; name?:string; ownedOnly?:boolean }) {
@@ -23,7 +26,11 @@ export async function listWeapons(db: AppDb, userId: string, query: { limit:numb
   const [{ count }] = await db.select({ count: sql<number>`count(*)` }).from(weapons).where(where);
   const ids = await db.select({ id: weapons.id }).from(weapons).where(where).orderBy(desc(weapons.updatedAt), desc(weapons.id)).limit(Math.min(Math.max(query.limit || 50, 1), 100)).offset(Math.max(query.offset || 0, 0));
   if (!ids.length) return { data: [], total: Number(count), limit: query.limit, offset: query.offset };
-  const rows = await db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, and(eq(weapons.id, weaponCopies.weaponId), eq(weaponCopies.userId, userId))).where(inArray(weapons.id, ids.map((row) => row.id)));
+  const rows = [] as Array<{ weapon: typeof weapons.$inferSelect; copy: typeof weaponCopies.$inferSelect | null }>;
+  for (let start = 0; start < ids.length; start += COPY_QUERY_ID_BATCH_SIZE) {
+    const idBatch = ids.slice(start, start + COPY_QUERY_ID_BATCH_SIZE).map((row) => row.id);
+    rows.push(...await db.select({ weapon: weapons, copy: weaponCopies }).from(weapons).leftJoin(weaponCopies, and(eq(weapons.id, weaponCopies.weaponId), eq(weaponCopies.userId, userId))).where(inArray(weapons.id, idBatch)));
+  }
   const map = new Map<number, any>();
   for (const row of rows) { const item = map.get(row.weapon.id) ?? { ...row.weapon, isOwned: false, totalCopies: 0, copies: [] }; if (row.copy) { item.copies.push(copyFields(row.copy)); item.totalCopies += row.copy.quantity; item.isOwned = true; } map.set(row.weapon.id, item); }
   return { data: ids.map(({ id }) => map.get(id)).filter(Boolean).map((item) => ({ ...item, copies: item.copies.sort((a:any,b:any) => b.stars-a.stars) })), total: Number(count), limit: query.limit, offset: query.offset };
@@ -47,7 +54,11 @@ export async function listSummons(db: AppDb, userId: string, query: { limit:numb
   const limit = Math.min(Math.max(query.limit || 50, 1), 100), offset = Math.max(query.offset || 0, 0);
   const ids = await db.select({ id: summons.id }).from(summons).where(where).orderBy(desc(summons.updatedAt), desc(summons.id)).limit(limit).offset(offset);
   if (!ids.length) return { data: [], total: Number(count), limit, offset };
-  const rows = await db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, and(eq(summons.id, summonCopies.summonId), eq(summonCopies.userId, userId))).where(inArray(summons.id, ids.map((r) => r.id)));
+  const rows = [] as Array<{ summon: typeof summons.$inferSelect; copy: typeof summonCopies.$inferSelect | null }>;
+  for (let start = 0; start < ids.length; start += COPY_QUERY_ID_BATCH_SIZE) {
+    const idBatch = ids.slice(start, start + COPY_QUERY_ID_BATCH_SIZE).map((row) => row.id);
+    rows.push(...await db.select({ summon: summons, copy: summonCopies }).from(summons).leftJoin(summonCopies, and(eq(summons.id, summonCopies.summonId), eq(summonCopies.userId, userId))).where(inArray(summons.id, idBatch)));
+  }
   const map = new Map<number, any>();
   for (const row of rows) { const item = map.get(row.summon.id) ?? { ...row.summon, isOwned: false, totalCopies: 0, copies: [] }; if (row.copy) { item.copies.push(row.copy); item.totalCopies += row.copy.quantity; item.isOwned = true; } map.set(row.summon.id, item); }
   return { data: ids.map(({ id }) => map.get(id)).filter(Boolean).map((item) => ({ ...item, copies: item.copies.sort((a: any, b: any) => b.stars - a.stars) })), total: Number(count), limit, offset };
