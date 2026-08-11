@@ -22,8 +22,7 @@ const ProductionDatabase = Cloudflare.D1.Database(
   'ProductionDatabase',
   Effect.gen(function* () {
     return {
-      name: PRODUCTION_DATABASE_NAME,
-      migrationsDir: 'migrations'
+      name: PRODUCTION_DATABASE_NAME
     };
   })
 ).pipe(adopt(true));
@@ -82,7 +81,7 @@ export default Alchemy.Stack(
     const database = yield* Database;
 
     const observability =
-      stage === 'local' || stage === 'e2e'
+      stage !== 'staging'
         ? undefined
         : yield* Effect.gen(function* () {
             const traces = yield* Traces;
