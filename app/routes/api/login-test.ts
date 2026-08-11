@@ -12,13 +12,16 @@ export const Route = createFileRoute('/api/login-test')({
     if (!isLoopbackRequest(request)) return new Response(JSON.stringify({ ok: false, message: 'Not found.' }), { status: 404, headers });
     try {
       const body = await request.json() as { username?: string; password?: string };
-      if (body.username !== 'demo-user' || body.password !== 'spike123') {
+      const env = getRuntimeEnv();
+      const isDemoFixture = body.username === 'demo-user' && body.password === 'spike123';
+      const isAdminFixture = env.DEPLOYMENT_STAGE === 'e2e' && body.username === 'e2e-admin' && body.password === 'e2e-admin-pass';
+      if (!isDemoFixture && !isAdminFixture) {
         return new Response(JSON.stringify({ ok: false, message: 'Invalid credentials.' }), { status: 401, headers });
       }
-      const env = getRuntimeEnv();
       if (!env.DB) return new Response(JSON.stringify({ ok: false, message: 'D1 binding is unavailable.' }), { status: 500, headers });
       const db = getDb(env.DB);
-      const userId = 'user_spike_001';
+      const userId = isAdminFixture ? env.ADMIN_USER_ID : 'user_spike_001';
+      if (!userId) return new Response(JSON.stringify({ ok: false, message: 'E2E admin fixture is unavailable.' }), { status: 500, headers });
       const now = Date.now();
       const existing = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get();
       if (!existing) {

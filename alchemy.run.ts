@@ -16,6 +16,7 @@ const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
 const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
 const PRODUCTION_SITE_URL = STAGE_PUBLIC_SITE_URLS.production;
 const STAGING_SITE_URL = STAGE_PUBLIC_SITE_URLS.staging;
+const E2E_ADMIN_USER_ID = 'e2e-admin-user';
 
 const ProductionDatabase = Cloudflare.D1.Database(
   'ProductionDatabase',
@@ -59,7 +60,7 @@ export const Website = Cloudflare.Website.Vite(
       observability: { enabled: true, traces: { enabled: true } },
       env: {
         DB: yield* Database,
-        ADMIN_USER_ID: Config.redacted('ADMIN_USER_ID'),
+        ADMIN_USER_ID: stage === 'e2e' ? E2E_ADMIN_USER_ID : Config.redacted('ADMIN_USER_ID'),
         DEPLOYMENT_STAGE: stage,
         PUBLIC_SITE_URL: stage === 'production' ? PRODUCTION_SITE_URL : stage === 'staging' ? STAGING_SITE_URL : Config.string('PUBLIC_SITE_URL')
       }
