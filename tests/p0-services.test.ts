@@ -9,7 +9,7 @@ import { buildRosterExport } from '../app/lib/services/export';
 import { bulkUpdateCharacters, listCharacters } from '../app/lib/services/characters';
 import { deleteSummonCopy, deleteWeaponCopy, listSummons, listWeapons, upsertSummonCopy, upsertWeaponCopy } from '../app/lib/services/inventory';
 import { createGrid, deleteGrid, listGrids, upsertGridSlot } from '../app/lib/services/grids';
-import { createTeam, listTeams } from '../app/lib/services/teams';
+import { createTeam, listTeams, updateTeam } from '../app/lib/services/teams';
 import { getDailyPeriodKey, getRecurringTasks, getWeeklyPeriodKey, upsertRecurringStatus } from '../app/lib/services/recurring-tasks';
 import { calculateTokensForBoxes, calculateUnFRequirements } from '../app/lib/gbf-event-calculator';
 import { buildReadinessReport } from '../app/lib/services/readiness-service';
@@ -41,6 +41,19 @@ function createCountingTestDb() {
     getQueryCount: () => queryCount,
     resetQueryCount: () => { queryCount = 0; }
   };
+}
+
+function createD1BatchTestDb() {
+  const db = createTestDb();
+  const state = { batchCount: 0, batchSizes: [] as number[], failAfterWrites: false };
+  (db as any).batch = (statements: any[]) => db.transaction(() => {
+    state.batchCount += 1;
+    state.batchSizes.push(statements.length);
+    const results = statements.map((statement) => statement.run());
+    if (state.failAfterWrites) throw new Error('synthetic D1 batch failure');
+    return results;
+  });
+  return { db, state };
 }
 
 async function seedUser(db: ReturnType<typeof createTestDb>, id: string) {
@@ -199,6 +212,93 @@ describe('TanStack Start P0 services', () => {
     await expect(createTeam(db as any, userId, { name: 'Bad duplicate team', element: 'Fire', type: 'FA', gridId: userGrid.data.id, characters: [{ characterId: first.id, slotIndex: 0 }, { characterId: second.id, slotIndex: 0 }] })).rejects.toThrow('Each slot can only contain one character');
     await expect(createTeam(db as any, userId, { name: 'Wrong grid team', element: 'Fire', type: 'FA', gridId: otherGrid.data.id })).rejects.toThrow('Grid not found');
     expect(team.data.id).toBeGreaterThan(0);
+  });
+
+  test('team updates validate the full replacement before changing scoped parent or membership state', async () => {
+    const { db, state } = createD1BatchTestDb();
+    const userId = 'team-update-user';
+    const otherUserId = 'team-update-other-user';
+    await seedUser(db, userId);
+    await seedUser(db, otherUserId);
+    const [first] = await db.insert(schema.characters).values({ name: 'Team Update Character A', element: 'Fire', version: 'Standard' }).returning();
+    const [second] = await db.insert(schema.characters).values({ name: 'Team Update Character B', element: 'Fire', version: 'Grand' }).returning();
+    const [third] = await db.insert(schema.characters).values({ name: 'Team Update Character C', element: 'Fire', version: 'Summer' }).returning();
+    const userGrid = (await createGrid(db as any, userId, { element: 'Fire', name: 'User update grid' })).data;
+    const otherGrid = (await createGrid(db as any, otherUserId, { element: 'Fire', name: 'Other update grid' })).data;
+    const team = (await createTeam(db as any, userId, {
+      name: 'Original update team',
+      element: 'Fire',
+      type: 'FA',
+      gridId: userGrid.id,
+      characters: [{ characterId: first.id, slotIndex: 0 }, { characterId: second.id, slotIndex: 1 }]
+    })).data;
+    const otherTeam = (await createTeam(db as any, otherUserId, { name: 'Other team', element: 'Fire', type: 'FA', gridId: otherGrid.id })).data;
+    const before = await listTeams(db as any, userId);
+    const updateInput = (overrides: Record<string, unknown> = {}) => ({
+      id: team.id,
+      name: 'Updated team',
+      element: 'Fire' as const,
+      type: 'Manual' as const,
+      gridId: userGrid.id,
+      mcClass: 'Manadiver',
+      characters: [{ characterId: second.id, slotIndex: 1, isEssential: true, slotRole: 'Standard' }, { characterId: third.id, slotIndex: 4, slotRole: 'Swap Target' }],
+      ...overrides
+    });
+
+    await expect(updateTeam(db as any, userId, updateInput({ gridId: otherGrid.id }) as any)).rejects.toThrow('Grid not found');
+    expect(await listTeams(db as any, userId)).toEqual(before);
+
+    await expect(updateTeam(db as any, userId, updateInput({ characters: [{ characterId: 999999, slotIndex: 0 }] }) as any)).rejects.toThrow('One or more characters were not found');
+    expect(await listTeams(db as any, userId)).toEqual(before);
+
+    await expect(updateTeam(db as any, userId, updateInput({ characters: [{ characterId: first.id, slotIndex: 0 }, { characterId: second.id, slotIndex: 0 }] }) as any)).rejects.toThrow('Each slot can only contain one character');
+    expect(await listTeams(db as any, userId)).toEqual(before);
+
+    await expect(updateTeam(db as any, userId, updateInput({ id: otherTeam.id, gridId: otherGrid.id }) as any)).rejects.toThrow('Team not found');
+    expect(await listTeams(db as any, userId)).toEqual(before);
+
+    const result = await updateTeam(db as any, userId, updateInput() as any);
+    expect(result.data).toMatchObject({ id: team.id, name: 'Updated team', type: 'Manual', gridId: userGrid.id });
+    expect(result.data.characters).toMatchObject([
+      { slotIndex: 1, isEssential: true, slotRole: 'Standard', character: { id: second.id } },
+      { slotIndex: 4, isEssential: false, slotRole: 'Swap Target', character: { id: third.id } }
+    ]);
+    expect(Object.keys(result.data).sort()).toEqual(Object.keys(before.data[0]).sort());
+    expect(state.batchCount).toBe(1);
+    expect(state.batchSizes).toEqual([3]);
+  });
+
+  test('team update batch failure rolls back parent and membership replacement together', async () => {
+    const { db, state } = createD1BatchTestDb();
+    const userId = 'team-update-rollback-user';
+    await seedUser(db, userId);
+    const [first] = await db.insert(schema.characters).values({ name: 'Rollback Character A', element: 'Water', version: 'Standard' }).returning();
+    const [second] = await db.insert(schema.characters).values({ name: 'Rollback Character B', element: 'Water', version: 'Grand' }).returning();
+    const [third] = await db.insert(schema.characters).values({ name: 'Rollback Character C', element: 'Water', version: 'Summer' }).returning();
+    const grid = (await createGrid(db as any, userId, { element: 'Water', name: 'Rollback grid' })).data;
+    const team = (await createTeam(db as any, userId, {
+      name: 'Rollback original',
+      element: 'Water',
+      type: 'FA',
+      gridId: grid.id,
+      characters: [{ characterId: first.id, slotIndex: 0 }, { characterId: second.id, slotIndex: 1 }]
+    })).data;
+    const before = await listTeams(db as any, userId);
+    state.failAfterWrites = true;
+
+    await expect(updateTeam(db as any, userId, {
+      id: team.id,
+      name: 'Rollback attempted update',
+      element: 'Water',
+      type: 'Manual',
+      gridId: grid.id,
+      characters: [{ characterId: third.id, slotIndex: 4 }]
+    })).rejects.toThrow('synthetic D1 batch failure');
+
+    state.failAfterWrites = false;
+    expect(await listTeams(db as any, userId)).toEqual(before);
+    expect(state.batchCount).toBe(1);
+    expect(state.batchSizes).toEqual([3]);
   });
 
   test('grid and team listings batch child reads without weakening user scoping', async () => {
