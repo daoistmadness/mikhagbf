@@ -21,7 +21,7 @@ import { importRegistryRows } from '../app/lib/services/sync';
 import { listProgression, updateProgression } from '../app/lib/services/progression';
 import { copySchema, exportQuerySchema, syncImportSchema } from '../app/lib/validation/p1-p2';
 
-function createTestDb() {
+function createTestDb(logger?: { logQuery: (query: string, params: unknown[]) => void }) {
   const sqlite = new Database(':memory:');
   sqlite.run('PRAGMA foreign_keys = ON');
   const migrationsDir = join(import.meta.dir, '../migrations');
@@ -30,7 +30,17 @@ function createTestDb() {
       if (statement.trim()) sqlite.run(statement);
     }
   }
-  return drizzle(sqlite, { schema });
+  return drizzle(sqlite, { schema, logger });
+}
+
+function createCountingTestDb() {
+  let queryCount = 0;
+  const db = createTestDb({ logQuery: () => { queryCount += 1; } });
+  return {
+    db,
+    getQueryCount: () => queryCount,
+    resetQueryCount: () => { queryCount = 0; }
+  };
 }
 
 async function seedUser(db: ReturnType<typeof createTestDb>, id: string) {
@@ -189,6 +199,59 @@ describe('TanStack Start P0 services', () => {
     await expect(createTeam(db as any, userId, { name: 'Bad duplicate team', element: 'Fire', type: 'FA', gridId: userGrid.data.id, characters: [{ characterId: first.id, slotIndex: 0 }, { characterId: second.id, slotIndex: 0 }] })).rejects.toThrow('Each slot can only contain one character');
     await expect(createTeam(db as any, userId, { name: 'Wrong grid team', element: 'Fire', type: 'FA', gridId: otherGrid.data.id })).rejects.toThrow('Grid not found');
     expect(team.data.id).toBeGreaterThan(0);
+  });
+
+  test('grid and team listings batch child reads without weakening user scoping', async () => {
+    const counted = createCountingTestDb();
+    const db = counted.db;
+    const userId = 'p1-batched-list-user';
+    const otherUserId = 'p1-other-batched-list-user';
+    await seedUser(db, userId);
+    await seedUser(db, otherUserId);
+    const [eligible] = await db.insert(schema.weapons).values({ name: 'P1 Batched Eligible', element: 'Fire', type: 'Sword', series: 'Omega', isHighlanderEligible: true }).returning();
+    const [character] = await db.insert(schema.characters).values({ name: 'P1 Batched Character', element: 'Fire', version: 'Standard' }).returning();
+    const [userGrid, secondUserGrid, otherGrid] = await db.insert(schema.grids).values([
+      { userId, name: 'Batched Fire', element: 'Fire', highlanderEnabled: true, updatedAt: Date.now() },
+      { userId, name: 'Batched Water', element: 'Water', updatedAt: Date.now() },
+      { userId: otherUserId, name: 'Other Fire', element: 'Fire', updatedAt: Date.now() }
+    ]).returning();
+    await db.insert(schema.gridWeapons).values([
+      { gridId: userGrid.id, slotType: 'basic', slotIndex: 0, weaponId: eligible.id },
+      { gridId: userGrid.id, slotType: 'extra', slotIndex: 0, weaponId: eligible.id },
+      { gridId: secondUserGrid.id, slotType: 'basic', slotIndex: 0, weaponId: eligible.id },
+      { gridId: otherGrid.id, slotType: 'basic', slotIndex: 0, weaponId: eligible.id }
+    ]);
+    const [firstSummon] = await db.insert(schema.summons).values({ name: 'P1 Batched Summon', element: 'Fire', series: 'Omega' }).returning();
+    const [secondSummon] = await db.insert(schema.summons).values({ name: 'P1 Batched Friend', element: 'Fire', series: 'Omega' }).returning();
+    await db.insert(schema.gridSummons).values([
+      { gridId: userGrid.id, slotType: 'main', slotIndex: 0, summonId: firstSummon.id },
+      { gridId: userGrid.id, slotType: 'friend', slotIndex: 0, summonId: secondSummon.id }
+    ]);
+    const [userTeam, secondUserTeam, otherTeam] = await db.insert(schema.teams).values([
+      { userId, name: 'Batched Fire Team', element: 'Fire', type: 'FA', gridId: userGrid.id, updatedAt: Date.now() },
+      { userId, name: 'Batched Water Team', element: 'Water', type: 'FA', gridId: secondUserGrid.id, updatedAt: Date.now() },
+      { userId: otherUserId, name: 'Other Fire Team', element: 'Fire', type: 'FA', gridId: otherGrid.id, updatedAt: Date.now() }
+    ]).returning();
+    await db.insert(schema.teamCharacters).values([
+      { teamId: userTeam.id, characterId: character.id, slotIndex: 0 },
+      { teamId: secondUserTeam.id, characterId: character.id, slotIndex: 0 },
+      { teamId: otherTeam.id, characterId: character.id, slotIndex: 0 }
+    ]);
+
+    counted.resetQueryCount();
+    const grids = await listGrids(db as any, userId);
+    expect(counted.getQueryCount()).toBe(4);
+    expect(grids.data).toHaveLength(2);
+    expect(grids.data.find((grid) => grid.id === userGrid.id)).toMatchObject({ weaponCount: 2, summonCount: 2, teamCount: 1, highlanderReady: false });
+    expect(grids.data.find((grid) => grid.id === secondUserGrid.id)).toMatchObject({ weaponCount: 1, summonCount: 0, teamCount: 1 });
+    expect(grids.data.some((grid) => grid.id === otherGrid.id)).toBe(false);
+
+    counted.resetQueryCount();
+    const teams = await listTeams(db as any, userId);
+    expect(counted.getQueryCount()).toBe(2);
+    expect(teams.data).toHaveLength(2);
+    expect(teams.data.find((team) => team.id === userTeam.id)).toMatchObject({ grid: { id: userGrid.id, highlanderReady: false }, characters: [{ slotIndex: 0, character: { id: character.id } }] });
+    expect(teams.data.some((team) => team.id === otherTeam.id)).toBe(false);
   });
 
   test('recurring tasks seed templates, use stable period keys, and isolate status by user', async () => {

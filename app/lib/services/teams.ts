@@ -3,6 +3,8 @@ import type { AppDb } from '../auth';
 import { characters, elements, gridWeapons, grids, teamCharacterSlotRoles, teamCharacters, teamTypes, teams, weapons } from '../../db/schema';
 import { evaluateHighlanderGrid } from './highlander';
 
+const TEAM_GRID_ID_BATCH_SIZE = 99;
+
 type Element = Exclude<(typeof elements)[number], 'Any'>;
 type TeamType = (typeof teamTypes)[number];
 type SlotRole = (typeof teamCharacterSlotRoles)[number];
@@ -39,13 +41,27 @@ async function replaceCharacters(db: AppDb, teamId: number, slots?: TeamSlotInpu
 
 async function serializeTeams(db: AppDb, userId: string, element?: Element) {
   const rows = await db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential, slotRole: teamCharacters.slotRole }).from(teams).leftJoin(grids, and(eq(teams.gridId, grids.id), eq(grids.userId, userId))).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).where(element ? and(eq(teams.userId, userId), eq(teams.element, element)) : eq(teams.userId, userId)).orderBy(asc(teams.element), asc(teams.name), asc(teamCharacters.slotIndex));
+  const gridIds = Array.from(new Set(rows.flatMap((row) => row.grid ? [row.grid.id] : [])));
+  const weaponRows: Array<{ gridId: number; slotType: string; weapon: typeof weapons.$inferSelect }> = [];
+  for (let start = 0; start < gridIds.length; start += TEAM_GRID_ID_BATCH_SIZE) {
+    const idBatch = gridIds.slice(start, start + TEAM_GRID_ID_BATCH_SIZE);
+    weaponRows.push(...await db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, weapon: weapons })
+      .from(gridWeapons)
+      .innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id))
+      .where(inArray(gridWeapons.gridId, idBatch)));
+  }
+  const weaponsByGridId = new Map<number, Array<{ gridId: number; slotType: string; weapon: typeof weapons.$inferSelect }>>();
+  for (const row of weaponRows) {
+    const group = weaponsByGridId.get(row.gridId) ?? [];
+    group.push(row);
+    weaponsByGridId.set(row.gridId, group);
+  }
   const output = new Map<number, any>();
   for (const row of rows) {
     if (!output.has(row.team.id)) {
       let highlanderReady = false;
       if (row.grid) {
-        const weaponRows = await db.select({ slotType: gridWeapons.slotType, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, row.grid.id));
-        const result = evaluateHighlanderGrid(row.grid.highlanderEnabled, weaponRows, row.grid.highlanderReason);
+        const result = evaluateHighlanderGrid(row.grid.highlanderEnabled, weaponsByGridId.get(row.grid.id) ?? [], row.grid.highlanderReason);
         highlanderReady = 'ready' in result ? Boolean(result.ready) : false;
       }
       output.set(row.team.id, { ...row.team, grid: row.grid ? { id: row.grid.id, name: row.grid.name, element: row.grid.element, category: row.grid.category, highlanderReady } : null, characters: [] });

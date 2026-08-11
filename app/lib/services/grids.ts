@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { AppDb } from '../auth';
 import {
   elements,
@@ -70,12 +70,51 @@ function highlanderForRows(enabled: boolean, reason: string | null, rows: Array<
   return evaluateHighlanderGrid(enabled, rows, reason);
 }
 
-async function summarizeGrid(db: AppDb, userId: string, grid: typeof grids.$inferSelect) {
-  const [weaponRows, summonRows, linkedTeams] = await Promise.all([
-    db.select({ slotType: gridWeapons.slotType, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, grid.id)),
-    db.select({ id: gridSummons.id }).from(gridSummons).where(eq(gridSummons.gridId, grid.id)),
-    db.select({ id: teams.id }).from(teams).where(and(eq(teams.userId, userId), eq(teams.gridId, grid.id)))
-  ]);
+const GRID_ID_BATCH_SIZE = 99;
+
+function groupByGridId<T extends { gridId: number }>(rows: T[]) {
+  const grouped = new Map<number, T[]>();
+  for (const row of rows) {
+    const group = grouped.get(row.gridId) ?? [];
+    group.push(row);
+    grouped.set(row.gridId, group);
+  }
+  return grouped;
+}
+
+async function fetchGridSummaryRows(db: AppDb, userId: string, gridIds: number[]) {
+  const weaponRows: Array<{ gridId: number; slotType: string; weapon: typeof weapons.$inferSelect }> = [];
+  const summonRows: Array<{ gridId: number; id: number }> = [];
+  const linkedTeams: Array<{ gridId: number; id: number }> = [];
+
+  for (let start = 0; start < gridIds.length; start += GRID_ID_BATCH_SIZE) {
+    const idBatch = gridIds.slice(start, start + GRID_ID_BATCH_SIZE);
+    const [batchWeapons, batchSummons, batchTeams] = await Promise.all([
+      db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, weapon: weapons })
+        .from(gridWeapons)
+        .innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id))
+        .where(inArray(gridWeapons.gridId, idBatch)),
+      db.select({ gridId: gridSummons.gridId, id: gridSummons.id })
+        .from(gridSummons)
+        .where(inArray(gridSummons.gridId, idBatch)),
+      db.select({ gridId: teams.gridId, id: teams.id })
+        .from(teams)
+        .where(and(eq(teams.userId, userId), inArray(teams.gridId, idBatch)))
+    ]);
+    weaponRows.push(...batchWeapons);
+    summonRows.push(...batchSummons);
+    linkedTeams.push(...batchTeams.filter((row): row is { gridId: number; id: number } => row.gridId !== null));
+  }
+
+  return { weaponRows, summonRows, linkedTeams };
+}
+
+function gridSummary(
+  grid: typeof grids.$inferSelect,
+  weaponRows: Array<{ slotType: string; weapon: typeof weapons.$inferSelect }>,
+  summonRows: Array<{ id: number }>,
+  linkedTeams: Array<{ id: number }>
+) {
   const highlander = highlanderForRows(grid.highlanderEnabled, grid.highlanderReason, weaponRows);
   return {
     id: grid.id,
@@ -93,9 +132,29 @@ async function summarizeGrid(db: AppDb, userId: string, grid: typeof grids.$infe
   };
 }
 
+async function summarizeGrid(db: AppDb, userId: string, grid: typeof grids.$inferSelect) {
+  const [weaponRows, summonRows, linkedTeams] = await Promise.all([
+    db.select({ slotType: gridWeapons.slotType, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, grid.id)),
+    db.select({ id: gridSummons.id }).from(gridSummons).where(eq(gridSummons.gridId, grid.id)),
+    db.select({ id: teams.id }).from(teams).where(and(eq(teams.userId, userId), eq(teams.gridId, grid.id)))
+  ]);
+  return gridSummary(grid, weaponRows, summonRows, linkedTeams);
+}
+
 export async function listGrids(db: AppDb, userId: string, element?: CombatElement) {
   const rows = await db.select().from(grids).where(element ? and(eq(grids.userId, userId), eq(grids.element, element)) : eq(grids.userId, userId)).orderBy(asc(grids.element), asc(grids.name));
-  return { data: await Promise.all(rows.map((grid) => summarizeGrid(db, userId, grid))) };
+  const groupedRows = await fetchGridSummaryRows(db, userId, rows.map((grid) => grid.id));
+  const weaponsByGridId = groupByGridId(groupedRows.weaponRows);
+  const summonsByGridId = groupByGridId(groupedRows.summonRows);
+  const teamsByGridId = groupByGridId(groupedRows.linkedTeams);
+  return {
+    data: rows.map((grid) => gridSummary(
+      grid,
+      weaponsByGridId.get(grid.id) ?? [],
+      summonsByGridId.get(grid.id) ?? [],
+      teamsByGridId.get(grid.id) ?? []
+    ))
+  };
 }
 
 export async function createGrid(db: AppDb, userId: string, body: { name?: string; element: CombatElement; category?: string; highlanderEnabled?: boolean; highlanderReason?: string | null }) {

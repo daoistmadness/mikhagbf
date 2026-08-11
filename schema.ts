@@ -240,7 +240,9 @@ export const grids = sqliteTable('grids', {
   highlanderReason: text('highlander_reason'),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
-});
+}, (table) => ({
+  userElementNameIndex: index('grids_user_id_element_name_idx').on(table.userId, table.element, table.name)
+}));
 
 export const gridWeapons = sqliteTable('grid_weapons', {
   id: integer('id').primaryKey({ autoIncrement: true }),
