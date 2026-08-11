@@ -417,11 +417,7 @@ export async function upsertGridSlot(db: AppDb, userId: string, element: CombatE
   if (body.gridId && !grid) throw new GridServiceError(404, 'Grid not found.');
   let parent = grid;
   if (!parent && (hasWeapon ? body.weaponId === null : body.summonId === null)) return { data: { cleared: true } };
-  if (!parent) {
-    const created = await createGrid(db, userId, { element, name: body.gridName, category: body.category });
-    parent = await gridForUser(db, userId, created.data.id, element);
-  }
-  if (!parent) throw new GridServiceError(500, 'Failed to create grid.');
+  if (!parent) throw new GridServiceError(404, 'Grid not found. Create a grid before assigning slots.');
 
   if (hasWeapon) {
     const existing = await db.select().from(gridWeapons).where(eq(gridWeapons.gridId, parent.id));

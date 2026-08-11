@@ -194,6 +194,45 @@ describe('TanStack Start P0 services', () => {
     await expect(upsertGridSlot(db as any, userId, 'Fire', { gridId: grid.data.id, slotType: 'basic', slotIndex: 1, weaponId: eligible.id, weaponCopyId: otherCopy.id, stars: 5, transcendenceLevel: 3 })).rejects.toThrow('Weapon copy not found');
   });
 
+  test('implicit first-slot writes never create an empty grid when the parent is absent', async () => {
+    const { db, state } = createD1BatchTestDb();
+    const userId = 'implicit-grid-user';
+    const otherUserId = 'implicit-grid-other-user';
+    await seedUser(db, userId);
+    await seedUser(db, otherUserId);
+    const [weapon] = await db.insert(schema.weapons).values({ name: 'Implicit Grid Weapon', element: 'Fire', type: 'Sword', series: 'Omega' }).returning();
+    const [summon] = await db.insert(schema.summons).values({ name: 'Implicit Grid Summon', element: 'Fire', series: 'Omega' }).returning();
+    const [weaponCopy] = await db.insert(schema.weaponCopies).values({ userId, weaponId: weapon.id, stars: 5, transcendenceLevel: 0, quantity: 1 }).returning();
+    const [otherWeaponCopy] = await db.insert(schema.weaponCopies).values({ userId: otherUserId, weaponId: weapon.id, stars: 5, transcendenceLevel: 0, quantity: 1 }).returning();
+    const [summonCopy] = await db.insert(schema.summonCopies).values({ userId, summonId: summon.id, stars: 4, transcendenceLevel: 0, quantity: 1 }).returning();
+    const [otherSummonCopy] = await db.insert(schema.summonCopies).values({ userId: otherUserId, summonId: summon.id, stars: 4, transcendenceLevel: 0, quantity: 1 }).returning();
+
+    const expectNoGrid = async (operation: Promise<unknown>, message = 'Grid not found') => {
+      await expect(operation).rejects.toThrow(message);
+      expect(await db.select({ id: schema.grids.id }).from(schema.grids).where(eq(schema.grids.userId, userId))).toHaveLength(0);
+    };
+
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'basic', slotIndex: 0, weaponId: 999999 }));
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'basic', slotIndex: 0, weaponId: weapon.id, weaponCopyId: 999999, stars: 5 }));
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'basic', slotIndex: 0, weaponId: weapon.id, weaponCopyId: otherWeaponCopy.id, stars: 5 }));
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'main', slotIndex: 0, summonId: 999999 }));
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'main', slotIndex: 0, summonId: summon.id, summonCopyId: 999999, stars: 4 }));
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'main', slotIndex: 0, summonId: summon.id, summonCopyId: otherSummonCopy.id, stars: 4 }));
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'basic', slotIndex: 9, weaponId: weapon.id }), 'Invalid weapon slot type or index');
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'not-a-slot', slotIndex: 0, weaponId: weapon.id }), 'Invalid weapon slot type or index');
+
+    state.failAfterWrites = true;
+    await expectNoGrid(upsertGridSlot(db as any, userId, 'Fire', { slotType: 'basic', slotIndex: 0, weaponId: weapon.id, weaponCopyId: weaponCopy.id, stars: 5 }));
+    state.failAfterWrites = false;
+
+    const emptyGrid = (await createGrid(db as any, userId, { element: 'Fire', name: 'Intentional empty grid' })).data;
+    expect(emptyGrid.id).toBeGreaterThan(0);
+    await expect(upsertGridSlot(db as any, userId, 'Fire', { gridId: emptyGrid.id, slotType: 'basic', slotIndex: 0, weaponId: weapon.id, weaponCopyId: weaponCopy.id, stars: 5 })).resolves.toEqual({ data: { upserted: true } });
+    const summonGrid = (await createGrid(db as any, userId, { element: 'Fire', name: 'First summon grid' })).data;
+    await expect(upsertGridSlot(db as any, userId, 'Fire', { gridId: summonGrid.id, slotType: 'main', slotIndex: 0, summonId: summon.id, summonCopyId: summonCopy.id, stars: 4 })).resolves.toEqual({ data: { upserted: true } });
+    expect(await db.select({ id: schema.grids.id }).from(schema.grids).where(eq(schema.grids.userId, userId))).toHaveLength(2);
+  });
+
   test('bounded grid replacement validates every reference before atomically replacing mixed slots', async () => {
     const { db, state } = createD1BatchTestDb();
     const userId = 'grid-replacement-user';
