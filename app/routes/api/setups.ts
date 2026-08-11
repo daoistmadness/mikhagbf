@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { apiError, apiOk } from '../../lib/api-response';
-import { authenticateRequest } from '../../lib/route-auth';
+import { authenticateRequest, isAdministrator, requireAdministrator } from '../../lib/route-auth';
 import {
   deleteSetupGuide,
   getSetupGuideBySlug,
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/api/setups')({
 
         const auth = await authenticateRequest(request);
         if (auth instanceof Response) return auth;
-        const isAdmin = Boolean(auth.env.ADMIN_USER_ID && auth.user.id === auth.env.ADMIN_USER_ID);
+        const isAdmin = isAdministrator(auth);
 
         try {
           if (slug) {
@@ -38,9 +38,8 @@ export const Route = createFileRoute('/api/setups')({
         const auth = await authenticateRequest(request);
         if (auth instanceof Response) return auth;
 
-        if (!auth.env.ADMIN_USER_ID || auth.user.id !== auth.env.ADMIN_USER_ID) {
-          return apiError(403, 'FORBIDDEN', 'Administrator privileges required.');
-        }
+        const administrator = requireAdministrator(auth);
+        if (administrator) return administrator;
 
         try {
           const body = await request.json().catch(() => null);
@@ -60,9 +59,8 @@ export const Route = createFileRoute('/api/setups')({
         const auth = await authenticateRequest(request);
         if (auth instanceof Response) return auth;
 
-        if (!auth.env.ADMIN_USER_ID || auth.user.id !== auth.env.ADMIN_USER_ID) {
-          return apiError(403, 'FORBIDDEN', 'Administrator privileges required.');
-        }
+        const administrator = requireAdministrator(auth);
+        if (administrator) return administrator;
 
         try {
           const body = await request.json().catch(() => null);
@@ -82,9 +80,8 @@ export const Route = createFileRoute('/api/setups')({
         const auth = await authenticateRequest(request);
         if (auth instanceof Response) return auth;
 
-        if (!auth.env.ADMIN_USER_ID || auth.user.id !== auth.env.ADMIN_USER_ID) {
-          return apiError(403, 'FORBIDDEN', 'Administrator privileges required.');
-        }
+        const administrator = requireAdministrator(auth);
+        if (administrator) return administrator;
 
         try {
           const url = new URL(request.url);

@@ -4,6 +4,8 @@ import { isSameOriginMutation } from './http';
 import type { AppDb, AuthUser } from './auth';
 import type { RuntimeEnv } from './runtime';
 import { resolveAuthenticatedSession } from './auth-session';
+export { isAdministrator, requireAdministrator } from './admin-auth';
+import { isAdministrator, requireAdministrator } from './admin-auth';
 
 export type AuthenticatedRouteContext = {
   env: RuntimeEnv & { DB: D1Database };

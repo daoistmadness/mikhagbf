@@ -81,6 +81,7 @@ test.describe('UI/UX testing roadmap', () => {
     await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByText(/administrator privileges are required for registry synchronization/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /fetch|import|apply/i })).toHaveCount(0);
   });
 
   test('Phase 3 — roster pages provide search, element filters, and accessible controls', async ({ page }) => {

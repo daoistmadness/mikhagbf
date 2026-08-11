@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { apiError, apiOk } from '../../lib/api-response';
-import { authenticateRequest } from '../../lib/route-auth';
+import { authenticateRequest, requireAdministrator } from '../../lib/route-auth';
 import { bulkUpdateCharacters, CharacterServiceError, createCharacter, listCharacters, updateCharacter } from '../../lib/services/characters';
 import { registryListQuerySchema } from '../../lib/validation/p1-p2';
 
@@ -30,17 +30,24 @@ export const Route = createFileRoute('/api/characters')({
     },
     POST: async ({ request }) => {
       const auth = await authenticateRequest(request); if (auth instanceof Response) return auth;
+      const administrator = requireAdministrator(auth); if (administrator) return administrator;
       const parsed = createSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', parsed.error.issues);
       try { return apiOk({ data: await createCharacter(auth.db, auth.user.id, parsed.data) }, 201); } catch (error) { return handleServiceError(error); }
     },
     PUT: async ({ request }) => {
       const auth = await authenticateRequest(request); if (auth instanceof Response) return auth;
       const parsed = updateSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', parsed.error.issues);
+      if (['name', 'element', 'version'].some((field) => field in parsed.data)) {
+        const administrator = requireAdministrator(auth); if (administrator) return administrator;
+      }
       try { return apiOk({ data: await updateCharacter(auth.db, auth.user.id, parsed.data) }); } catch (error) { return handleServiceError(error); }
     },
     PATCH: async ({ request }) => {
       const auth = await authenticateRequest(request); if (auth instanceof Response) return auth;
       const parsed = bulkSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return apiError(400, 'VALIDATION_ERROR', 'Validation failed.', parsed.error.issues);
+      if (parsed.data.updates.some((update) => ['name', 'element', 'version'].some((field) => field in update))) {
+        const administrator = requireAdministrator(auth); if (administrator) return administrator;
+      }
       try { return apiOk(await bulkUpdateCharacters(auth.db, auth.user.id, parsed.data.updates)); } catch (error) { return handleServiceError(error); }
     },
     DELETE: async () => apiError(403, 'FORBIDDEN', 'Registry deletion is restricted.')

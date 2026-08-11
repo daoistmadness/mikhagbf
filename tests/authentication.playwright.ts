@@ -147,6 +147,11 @@ test.describe('public to private authentication boundary', () => {
 
   test('sync APIs distinguish anonymous from authenticated non-admin access', async ({ page }) => {
     expect((await page.request.get(absoluteE2EUrl('/api/wiki?title=Alexiel', page))).status()).toBe(401);
+    for (const path of ['/api/characters', '/api/weapons', '/api/summons']) {
+      const response = await page.request.post(absoluteE2EUrl(path, page), { data: {} });
+      expect(response.status(), path).toBe(401);
+      expect((await response.json()).code).toBe('UNAUTHORIZED');
+    }
     const crossOrigin = await page.request.post(absoluteE2EUrl('/api/auth/register', page), {
       headers: { Origin: 'https://evil.example' },
       data: {}
@@ -160,6 +165,19 @@ test.describe('public to private authentication boundary', () => {
     const importResponse = await page.request.post(absoluteE2EUrl('/api/sync/import/characters', page), { data: {} });
     expect(importResponse.status()).toBe(403);
     expect((await importResponse.json()).code).toBe('FORBIDDEN');
+
+    const registryMutations = [
+      page.request.post(absoluteE2EUrl('/api/characters', page), { data: {} }),
+      page.request.put(absoluteE2EUrl('/api/characters', page), { data: { id: 1, name: 'Denied' } }),
+      page.request.post(absoluteE2EUrl('/api/weapons', page), { data: {} }),
+      page.request.put(absoluteE2EUrl('/api/weapons', page), { data: { id: 1, name: 'Denied' } }),
+      page.request.post(absoluteE2EUrl('/api/summons', page), { data: {} }),
+      page.request.put(absoluteE2EUrl('/api/summons', page), { data: { id: 1, name: 'Denied' } })
+    ];
+    for (const response of await Promise.all(registryMutations)) {
+      expect(response.status()).toBe(403);
+      expect((await response.json()).code).toBe('FORBIDDEN');
+    }
   });
 
   test('session cookie and logout boundary behave safely', async ({ page, context }) => {

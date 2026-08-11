@@ -7,6 +7,7 @@ import * as schema from '../app/db/schema';
 import { validateSession } from '../app/lib/auth';
 import { resolveSession } from '../app/lib/auth-session-core';
 import { authEntryHref, isAuthenticationEntryPath, isPublicPagePath, safeReturnPath } from '../app/lib/route-security';
+import { isAdministrator, requireAdministrator } from '../app/lib/admin-auth';
 import { resolveRouteSessionForRequest } from '../app/lib/route-session';
 
 function createAuthDb() {
@@ -53,6 +54,18 @@ describe('authentication route security helpers', () => {
     expect(isAuthenticationEntryPath('/login')).toBe(true);
     expect(isAuthenticationEntryPath('/welcome')).toBe(true);
     expect(isAuthenticationEntryPath('/landing')).toBe(false);
+  });
+
+  test('centralizes administrator authorization for shared mutations', async () => {
+    const admin = { env: { ADMIN_USER_ID: 'admin-user' }, user: { id: 'admin-user' } } as any;
+    const nonAdmin = { env: { ADMIN_USER_ID: 'admin-user' }, user: { id: 'regular-user' } } as any;
+
+    expect(isAdministrator(admin)).toBe(true);
+    expect(requireAdministrator(admin)).toBeNull();
+    expect(isAdministrator(nonAdmin)).toBe(false);
+    const denied = requireAdministrator(nonAdmin);
+    expect(denied?.status).toBe(403);
+    expect(await denied?.json()).toMatchObject({ code: 'FORBIDDEN' });
   });
 
   test('expired sessions fail closed and are removed during validation', async () => {
