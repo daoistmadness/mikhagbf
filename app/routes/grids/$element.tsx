@@ -4,7 +4,7 @@ import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
 
 type Copy = { id:number; stars:number; quantity:number; transcendenceLevel:number };
 type Item = { id:number; name:string; element:string; copies:Copy[]; isHighlanderEligible?:boolean };
-type Slot = { slotIndex:number; stars:number; transcendenceLevel:number; weaponCopyId?:number|null; summonCopyId?:number|null; keySkill2?:string|null; keySkill3?:string|null; weapon?:{id:number;name:string}; summon?:{id:number;name:string} };
+type Slot = { slotIndex:number; stars:number; transcendenceLevel:number; augmentation?:string|null; weaponCopyId?:number|null; summonCopyId?:number|null; keySkill2?:string|null; keySkill3?:string|null; weapon?:{id:number;name:string}; summon?:{id:number;name:string} };
 type Detail = { data: { grid:{id:number;name:string;element:string;category:string;highlanderEnabled:boolean;highlanderReason:string|null}; weapons:{mainhand:Slot[];basic:Slot[];extra:Slot[]}; summons:{main:Slot[];friend:Slot[];sub:Slot[];sub_aura:Slot[]} } | null };
 type Summary = { id:number; name:string; element:string; category:string; highlanderEnabled:boolean; highlanderReason:string|null };
 type LoaderData = { grids:{data:Summary[]}; weapons:{data:Item[]}; summons:{data:Item[]}; detail:Detail };
@@ -34,7 +34,24 @@ function GridBuilderPage() {
   const { element } = Route.useParams(); const initial = Route.useLoaderData(); const navigate = useNavigate(); const [detail, setDetail] = useState(initial.detail.data); const [error, setError] = useState<string|null>(null); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(detail?.grid.name ?? `${element} Grid`); const [category, setCategory] = useState(detail?.grid.category ?? ''); const [highlander, setHighlander] = useState(detail?.grid.highlanderEnabled ?? false); const [reason, setReason] = useState(detail?.grid.highlanderReason ?? '');
   const saveMeta = async () => { if (!detail) return; setBusy(true); const response = await fetch(`/api/grids/${element}`, {method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:detail.grid.id,name,category,highlanderEnabled:highlander,highlanderReason:reason})}); setBusy(false); if (!response.ok) {setError('Grid details could not be saved.'); return;} setDetail({...detail,grid:{...detail.grid,name,category,highlanderEnabled:highlander,highlanderReason:reason}}); };
-  const saveSlot = async (slotType:string, slotIndex:number, value:string, kind:'weapon'|'summon', skills: { keySkill2?: string|null; keySkill3?: string|null } = {}) => { if (!detail) {setError('Create a grid before assigning slots.');return;} const [itemId,copyId] = value ? value.split('-').map(Number) : [null,null]; const item = kind==='weapon' ? initial.weapons.data.find((x)=>x.id===itemId) : initial.summons.data.find((x)=>x.id===itemId); const copy = item?.copies.find((x)=>x.id===copyId); const body = {gridId:detail.grid.id,slotType,slotIndex,...(kind==='weapon'?{weaponId:itemId,weaponCopyId:copyId,...skills}:{summonId:itemId,summonCopyId:copyId}),stars:copy?.stars ?? 0,transcendenceLevel:copy?.transcendenceLevel ?? 0}; const response=await fetch(`/api/grids/${element}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); if(!response.ok){setError('Slot update failed.');return;} const fresh=await fetch(`/api/grids/${element}?grid_id=${detail.grid.id}`).then((r)=>r.json()) as Detail; setDetail(fresh.data); };
+  const currentWeaponSlots = () => !detail ? [] : (['mainhand', 'basic', 'extra'] as const).flatMap((slotType) => detail.weapons[slotType].flatMap((slot) => slot.weapon ? [{ slotType, slotIndex: slot.slotIndex, weaponId: slot.weapon.id, weaponCopyId: slot.weaponCopyId ?? null, stars: slot.stars, transcendenceLevel: slot.transcendenceLevel, augmentation: slot.augmentation ?? null, keySkill2: slot.keySkill2 ?? null, keySkill3: slot.keySkill3 ?? null }] : []));
+  const currentSummonSlots = () => !detail ? [] : (['main', 'friend', 'sub', 'sub_aura'] as const).flatMap((slotType) => detail.summons[slotType].flatMap((slot) => slot.summon ? [{ slotType, slotIndex: slot.slotIndex, summonId: slot.summon.id, summonCopyId: slot.summonCopyId ?? null, stars: slot.stars, transcendenceLevel: slot.transcendenceLevel }] : []));
+  const saveSlot = async (slotType:string, slotIndex:number, value:string, kind:'weapon'|'summon', skills: { keySkill2?: string|null; keySkill3?: string|null } = {}) => {
+    if (!detail) {setError('Create a grid before assigning slots.');return;}
+    const [itemId,copyId] = value ? value.split('-').map(Number) : [null,null];
+    const item = kind==='weapon' ? initial.weapons.data.find((x)=>x.id===itemId) : initial.summons.data.find((x)=>x.id===itemId);
+    const copy = item?.copies.find((x)=>x.id===copyId);
+    if (value && (!item || !copy)) {setError('Slot reference is no longer available.');return;}
+    const weaponSlots = currentWeaponSlots().filter((slot)=>slot.slotType!==slotType || slot.slotIndex!==slotIndex);
+    const summonSlots = currentSummonSlots().filter((slot)=>slot.slotType!==slotType || slot.slotIndex!==slotIndex);
+    if (value && kind==='weapon' && item && copy) weaponSlots.push({slotType:slotType as 'mainhand'|'basic'|'extra',slotIndex,weaponId:item.id,weaponCopyId:copy.id,stars:copy.stars,transcendenceLevel:copy.transcendenceLevel,augmentation:null,keySkill2:skills.keySkill2 ?? null,keySkill3:skills.keySkill3 ?? null});
+    if (value && kind==='summon' && item && copy) summonSlots.push({slotType:slotType as 'main'|'friend'|'sub'|'sub_aura',slotIndex,summonId:item.id,summonCopyId:copy.id,stars:copy.stars,transcendenceLevel:copy.transcendenceLevel});
+    const body = {gridId:detail.grid.id,weaponSlots,summonSlots};
+    const response=await fetch(`/api/grids/${element}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!response.ok){setError('Slot update failed.');return;}
+    const fresh=await fetch(`/api/grids/${element}?grid_id=${detail.grid.id}`).then((r)=>r.json()) as Detail;
+    setDetail(fresh.data);
+  };
   const clearSlot = (slotType:string, slotIndex:number, kind:'weapon'|'summon') => saveSlot(slotType,slotIndex,'',kind);
   const selectGrid = (id:string) => { if(id) void navigate({to:'/grids/$element',params:{element},search:{grid_id:Number(id)} as any}); };
   const weaponOptions = initial.weapons.data.flatMap((item)=>item.copies.map((copy)=>({value:optionValue(item,copy),label:`${item.name} (${copy.stars}★${copy.transcendenceLevel ? ` · Trans ${copy.transcendenceLevel}`:''})`})));
