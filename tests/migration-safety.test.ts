@@ -30,11 +30,11 @@ describe('migration safety', () => {
     for (const table of ['users', 'sessions', 'characters', 'weapons', 'summons', 'grids', 'teams', 'setup_guides']) {
       expect(tableNames).toContain(table);
     }
-    expect(migrations.at(-1)).toBe('0010_tough_lord_tyger.sql');
+    expect(migrations.at(-1)).toBe('0011_worried_hiroim.sql');
     db.close();
   });
 
-  test('Drizzle metadata covers every committed migration through 0010', () => {
+  test('Drizzle metadata covers every committed migration through 0011', () => {
     const journal = JSON.parse(readFileSync(join(metadataDir, '_journal.json'), 'utf8')) as {
       entries: Array<{ idx: number; tag: string; version: string; when: number; breakpoints: boolean }>;
     };
@@ -42,15 +42,16 @@ describe('migration safety', () => {
 
     expect(journal.entries.map((entry) => `${entry.tag}.sql`)).toEqual(migrationNames);
     expect(journal.entries.at(-1)).toEqual({
-      idx: 10,
+      idx: 11,
       version: '6',
       when: expect.any(Number),
-      tag: '0010_tough_lord_tyger',
+      tag: '0011_worried_hiroim',
       breakpoints: true
     });
     expect(existsSync(join(metadataDir, '0008_snapshot.json'))).toBe(true);
     expect(existsSync(join(metadataDir, '0009_snapshot.json'))).toBe(true);
     expect(existsSync(join(metadataDir, '0010_snapshot.json'))).toBe(true);
+    expect(existsSync(join(metadataDir, '0011_snapshot.json'))).toBe(true);
 
     const previous = JSON.parse(readFileSync(join(metadataDir, '0007_snapshot.json'), 'utf8')) as { id: string };
     const current = JSON.parse(readFileSync(join(metadataDir, '0008_snapshot.json'), 'utf8')) as {
@@ -61,15 +62,23 @@ describe('migration safety', () => {
     expect(current.tables.setup_guides.columns.created_at.default).toBeUndefined();
     expect(current.tables.setup_guides.columns.updated_at.default).toBeUndefined();
 
-    const latest = JSON.parse(readFileSync(join(metadataDir, '0009_snapshot.json'), 'utf8')) as { prevId: string };
-    expect(latest.prevId).toBe(currentId(join(metadataDir, '0008_snapshot.json')));
+    const snapshot0009 = JSON.parse(readFileSync(join(metadataDir, '0009_snapshot.json'), 'utf8')) as { prevId: string };
+    expect(snapshot0009.prevId).toBe(currentId(join(metadataDir, '0008_snapshot.json')));
     const next = JSON.parse(readFileSync(join(metadataDir, '0010_snapshot.json'), 'utf8')) as { prevId: string };
     expect(next.prevId).toBe(currentId(join(metadataDir, '0009_snapshot.json')));
+    const snapshot0011 = JSON.parse(readFileSync(join(metadataDir, '0011_snapshot.json'), 'utf8')) as { prevId: string };
+    expect(snapshot0011.prevId).toBe(currentId(join(metadataDir, '0010_snapshot.json')));
   });
 
   test('0010 adds only the focused grid listing index', () => {
     expect(readFileSync(join(migrationsDir, '0010_tough_lord_tyger.sql'), 'utf8')).toBe(
       'CREATE INDEX `grids_user_id_element_name_idx` ON `grids` (`user_id`,`element`,`name`);'
+    );
+  });
+
+  test('0011 adds only the focused latest-grid ordering index', () => {
+    expect(readFileSync(join(migrationsDir, '0011_worried_hiroim.sql'), 'utf8')).toBe(
+      'CREATE INDEX `grids_user_id_element_id_idx` ON `grids` (`user_id`,`element`,`id`);'
     );
   });
 

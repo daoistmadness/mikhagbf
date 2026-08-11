@@ -241,7 +241,8 @@ export const grids = sqliteTable('grids', {
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
 }, (table) => ({
-  userElementNameIndex: index('grids_user_id_element_name_idx').on(table.userId, table.element, table.name)
+  userElementNameIndex: index('grids_user_id_element_name_idx').on(table.userId, table.element, table.name),
+  userElementIdIndex: index('grids_user_id_element_id_idx').on(table.userId, table.element, table.id)
 }));
 
 export const gridWeapons = sqliteTable('grid_weapons', {
