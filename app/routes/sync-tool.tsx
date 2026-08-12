@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Database, FileJson2, Info, Play, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { apiFetch, type ServerLoaderContext } from '../lib/api-fetch';
 import {
@@ -153,9 +153,9 @@ function SyncToolPage() {
   const busy = syncState === 'fetching' || syncState === 'syncing';
 
   if (accessDenied) return (
-    <div className="max-w-6xl mx-auto space-y-6 p-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader eyebrow="Tools / Registry" title="Sync Tool" description="Synchronize the shared character, weapon, and summon registry from the GBF Wiki." />
-      <Alert variant="destructive">
+      <Alert variant="destructive" className="app-surface">
         <AlertCircle className="size-4" />
         <div>
           <AlertTitle>Administrator access required</AlertTitle>
@@ -166,14 +166,12 @@ function SyncToolPage() {
   );
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 p-6">
-      <PageHeader eyebrow="Tools / Registry" title="Sync Tool" description="Stage canonical character, weapon, and summon metadata from public sources before an explicit database import." actions={<span className="badge badge-info badge-outline">Fetch is read-only</span>} />
+    <div className="mx-auto max-w-7xl space-y-6">
+      <PageHeader eyebrow="Tools / Registry" title="Sync Tool" description="Stage canonical character, weapon, and summon metadata from public sources before an explicit database import." actions={<span className="badge badge-info badge-outline"><Database aria-hidden="true" className="size-4" /> Fetch is read-only</span>} />
 
       {/* Safety Banner */}
-      <div className="alert alert-info shadow-sm border border-info/20 text-sm">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" className="stroke-current shrink-0 w-6 h-6">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-        </svg>
+      <div className="alert alert-info app-surface text-sm">
+        <Info aria-hidden="true" className="size-5 shrink-0" />
         <div>
           <span className="font-semibold">Safe Merge Policy Engaged:</span> Sync operations update canonical metadata tables only. Your personal grid assignments, ownership caps, ring stats, and notes remain untouched.
         </div>
@@ -187,10 +185,10 @@ function SyncToolPage() {
       {message && syncState !== 'syncing' && syncState !== 'complete' && <div className="alert alert-info text-sm shadow-sm">{message}</div>}
 
       {/* Input / Method Section */}
-      <div className="card bg-base-200 border border-base-300 shadow-sm">
+      <div className="app-surface p-5">
         <div className="card-body p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-base-300 pb-3">
-            <h2 className="card-title text-base">1. Select Data Source</h2>
+            <div><p className="app-eyebrow">Stage 01</p><h2 className="mt-1 text-lg font-semibold">Select data source</h2></div>
             <div className="tabs tabs-boxed bg-base-300 text-xs">
               <button
                 className={`tab ${activeTab === 'cargo' ? 'tab-active' : ''}`}
@@ -212,41 +210,44 @@ function SyncToolPage() {
           {activeTab === 'cargo' ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div className="form-control w-full col-span-2">
-                <label className="label">
+                <label htmlFor="sync-registry-type" className="label">
                   <span className="label-text font-medium">Target Registry</span>
                 </label>
-                <select className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setSyncState('idle'); setError(''); setMessage(''); }}>
+                <select id="sync-registry-type" className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setSyncState('idle'); setError(''); setMessage(''); }}>
                   <option value="characters">Characters (GBF Wiki Cargo)</option>
                   <option value="weapons">Weapons (GBF Wiki Cargo)</option>
                   <option value="summons">Summons (GBF Wiki Cargo)</option>
                 </select>
               </div>
               <button
+                type="button"
                 onClick={() => void fetchRows()}
                 className="btn btn-primary w-full"
                 disabled={busy}
               >
-                {syncState === 'fetching' ? 'Fetching...' : 'Fetch & Stage Preview'}
+                <RefreshCw aria-hidden="true" className="size-4" /> {syncState === 'fetching' ? 'Fetching...' : 'Fetch & Stage Preview'}
               </button>
             </div>
           ) : (
             <div className="space-y-3">
-              <label className="label">
+              <label htmlFor="sync-manual-json" className="label">
                 <span className="label-text font-medium">Paste Raw Cargo JSON Response</span>
               </label>
               <textarea
-                className="textarea textarea-bordered w-full h-32 font-mono text-xs"
+                id="sync-manual-json"
+                className="textarea textarea-bordered h-32 w-full font-mono text-xs"
                 placeholder='[{"id": "3040001000", "name": "Lancelot", ...}]'
                 value={manualJson}
                 disabled={busy}
                 onChange={(e) => setManualJson(e.target.value)}
               />
               <button
+                type="button"
                 onClick={() => void loadManualJson()}
                 className="btn btn-primary btn-sm"
                 disabled={busy || !manualJson.trim()}
               >
-                {syncState === 'fetching' ? 'Parsing...' : 'Parse & Stage JSON'}
+                <FileJson2 aria-hidden="true" className="size-4" /> {syncState === 'fetching' ? 'Parsing...' : 'Parse & Stage JSON'}
               </button>
             </div>
           )}
@@ -266,31 +267,31 @@ function SyncToolPage() {
 
       {/* Preview Section */}
       {(syncState === 'preview' || syncState === 'syncing' || syncState === 'complete') && (
-        <div className="card bg-base-200 border border-base-300 shadow-sm">
+        <div className="app-surface p-5">
           <div className="card-body p-6 space-y-6">
             <div className="flex items-center justify-between border-b border-base-300 pb-3">
-              <h2 className="card-title text-base">2. Staged Diff & Impact Analysis</h2>
+              <div><p className="app-eyebrow">Stage 02</p><h2 className="mt-1 text-lg font-semibold">Staged diff & impact analysis</h2></div>
               <span className="badge badge-primary font-mono text-xs">{rows.length} Records Staged</span>
             </div>
 
             {/* Metrics Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="stat bg-base-100 rounded-lg border border-base-300 p-4">
+              <div className="app-surface p-4">
                 <div className="stat-title text-xs font-semibold text-success">New Entries</div>
                 <div className="stat-value text-2xl text-success">+{stats.newEntries}</div>
                 <div className="stat-desc text-xs">Ready to insert</div>
               </div>
-              <div className="stat bg-base-100 rounded-lg border border-base-300 p-4">
+              <div className="app-surface p-4">
                 <div className="stat-title text-xs font-semibold text-warning">Updated Rows</div>
                 <div className="stat-value text-2xl text-warning">{stats.updatedRows}</div>
                 <div className="stat-desc text-xs">Metadata changes</div>
               </div>
-              <div className="stat bg-base-100 rounded-lg border border-base-300 p-4">
+              <div className="app-surface p-4">
                 <div className="stat-title text-xs font-semibold text-base-content/60">Unchanged</div>
                 <div className="stat-value text-2xl text-base-content/60">{stats.unchanged}</div>
                 <div className="stat-desc text-xs">Untouched rows</div>
               </div>
-              <div className="stat bg-base-100 rounded-lg border border-base-300 p-4">
+              <div className="app-surface p-4">
                 <div className="stat-title text-xs font-semibold text-info">Protected User Rows</div>
                 <div className="stat-value text-2xl text-info">100%</div>
                 <div className="stat-desc text-xs">0 user fields overwritten</div>
@@ -313,19 +314,19 @@ function SyncToolPage() {
             {/* Action Buttons */}
             {syncState === 'preview' && (
               <div className="flex justify-end gap-3 pt-2">
-                <button onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-ghost btn-sm">
+                <button type="button" onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-ghost btn-sm">
                   Discard
                 </button>
-                <button onClick={() => void importRows()} className="btn btn-success btn-sm text-white">
-                  Confirm & Commit Sync ({rows.length} Changes)
+                <button type="button" onClick={() => void importRows()} className="btn btn-success btn-sm text-white">
+                  <Play aria-hidden="true" className="size-4" /> Confirm & Commit Sync ({rows.length} Changes)
                 </button>
               </div>
             )}
 
             {syncState === 'complete' && (
               <div className="alert alert-success text-sm shadow-sm">
-                <span>{message}</span>
-                <button onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-xs btn-outline ml-auto">
+                <CheckCircle2 aria-hidden="true" className="size-5" /><span>{message}</span>
+                <button type="button" onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-xs btn-outline ml-auto">
                   Done
                 </button>
               </div>
