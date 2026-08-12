@@ -72,6 +72,16 @@ Run targeted or full E2E when the release touches routing, authenticated flows, 
 bun run test:e2e
 ```
 
+For Worker/binding/D1/Alchemy lifecycle changes, also run the explicit real-cloud gate:
+
+```bash
+bun run test:cloud
+```
+
+This creates billable disposable Cloudflare resources. Confirm its unique stage,
+successful destroy, and post-destroy absence. It does not authorize or deploy a
+production release.
+
 ### Export/API Contract
 
 ```bash

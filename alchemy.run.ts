@@ -10,10 +10,11 @@ import * as Output from 'alchemy/Output';
 import * as Redacted from 'effect/Redacted';
 
 import { Ingest, Logs, Traces } from './src/observability';
-import { STAGE_PUBLIC_SITE_URLS } from './app/lib/runtime-identity';
+import { isEphemeralCloudTestStage, STAGE_PUBLIC_SITE_URLS } from './app/lib/runtime-identity';
 
-const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
-const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
+export const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
+export const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
+export const PRODUCTION_WORKER_NAME = 'gbf-account-manager-production';
 const PRODUCTION_SITE_URL = STAGE_PUBLIC_SITE_URLS.production;
 const STAGING_SITE_URL = STAGE_PUBLIC_SITE_URLS.staging;
 
@@ -42,12 +43,35 @@ const Database = Effect.gen(function* () {
   return stage === 'production' ? yield* ProductionDatabase : yield* StageDatabase;
 });
 
+export function cloudResourceNames(stage: string) {
+  return {
+    worker: `gbf-account-manager-${stage}`,
+    database: `gbf-account-db-${stage}`
+  };
+}
+
+export function databaseLogicalResource(stage: string) {
+  return stage === 'production' ? 'ProductionDatabase' : 'StageDatabase';
+}
+
+export function assertEphemeralCloudTestSafety(stage: string) {
+  if (!isEphemeralCloudTestStage(stage)) throw new Error(`Unsafe cloud-test stage: ${stage || '<empty>'}`);
+  const names = cloudResourceNames(stage);
+  if (names.worker === PRODUCTION_WORKER_NAME || names.database === PRODUCTION_DATABASE_NAME) {
+    throw new Error('Cloud-test resource identity collides with production.');
+  }
+  if (databaseLogicalResource(stage) === 'ProductionDatabase') {
+    throw new Error('Cloud-test stage selected the production logical database.');
+  }
+  return names;
+}
+
 export const Website = Cloudflare.Website.Vite(
   'TanStackStart',
   Effect.gen(function* () {
     const stage = yield* Stage;
     return {
-      name: `gbf-account-manager-${stage}`,
+      name: cloudResourceNames(stage).worker,
       compatibility: {
         date: '2025-07-19',
         flags: ['nodejs_compat']
@@ -59,7 +83,13 @@ export const Website = Cloudflare.Website.Vite(
       env: {
         DB: yield* Database,
         DEPLOYMENT_STAGE: stage,
-        PUBLIC_SITE_URL: stage === 'production' ? PRODUCTION_SITE_URL : stage === 'staging' ? STAGING_SITE_URL : Config.string('PUBLIC_SITE_URL')
+        PUBLIC_SITE_URL: stage === 'production'
+          ? PRODUCTION_SITE_URL
+          : stage === 'staging'
+            ? STAGING_SITE_URL
+            : isEphemeralCloudTestStage(stage)
+              ? ''
+              : Config.string('PUBLIC_SITE_URL')
       }
     };
   })

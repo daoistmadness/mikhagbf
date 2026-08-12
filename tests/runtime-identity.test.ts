@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { isRuntimeIdentityValid, resolveDeploymentStage, STAGE_PUBLIC_SITE_URLS } from '../app/lib/runtime-identity';
+import { classifyRuntimeStage, isEphemeralCloudTestStage, isRuntimeIdentityValid, resolveDeploymentStage, STAGE_PUBLIC_SITE_URLS } from '../app/lib/runtime-identity';
 
 describe('runtime deployment identity', () => {
   test('resolves every supported stage without using NODE_ENV', () => {
@@ -7,6 +7,23 @@ describe('runtime deployment identity', () => {
       expect(resolveDeploymentStage(stage, STAGE_PUBLIC_SITE_URLS[stage])).toBe(stage);
       expect(isRuntimeIdentityValid(stage, STAGE_PUBLIC_SITE_URLS[stage])).toBe(true);
     }
+  });
+
+  test('accepts only explicit unique ephemeral cloud-test stages', () => {
+    const valid = ['alchemy-test-abc12345', 'ci-run123456', 'pr-42-run123456'];
+    for (const stage of valid) expect(isEphemeralCloudTestStage(stage)).toBe(true);
+
+    const invalid = ['', 'test', 'shared', 'prod', 'production', 'staging', 'local', 'e2e', 'alchemy-test-short', 'alchemy-test-path/escape', 'alchemy-test-UPPERCASE1'];
+    for (const stage of invalid) expect(isEphemeralCloudTestStage(stage)).toBe(false);
+  });
+
+  test('classifies ephemeral stages without weakening fixed production identity', () => {
+    const stage = 'alchemy-test-abc12345';
+    expect(classifyRuntimeStage(stage).isEphemeralCloudTest).toBe(true);
+    expect(resolveDeploymentStage(stage, undefined)).toBe(stage);
+    expect(isRuntimeIdentityValid(stage, undefined, `https://gbf-account-manager-${stage}.mikhailryu.workers.dev/api/health`)).toBe(true);
+    expect(isRuntimeIdentityValid(stage, undefined, 'https://gbf-account-manager-production.mikhailryu.workers.dev/api/health')).toBe(false);
+    expect(isRuntimeIdentityValid('production', STAGE_PUBLIC_SITE_URLS.production, 'https://example.workers.dev/api/health')).toBe(true);
   });
 
   test('does not accept impossible remote stage and URL combinations', () => {

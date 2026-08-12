@@ -261,6 +261,7 @@ Verified commands only:
 - Run unit and integration tests: `bun run test`
 - Run recurring-period tests: `bun run test:periods`
 - Run Playwright smoke tests: `bun run test:e2e`
+- Run the explicit real-cloud lifecycle suite: `bun run test:cloud` (creates and destroys a uniquely named Cloudflare Worker and D1 database; never part of `bun run test` or `test:e2e`)
 - Run Playwright headed: `bun run test:e2e:headed`
 - Run Playwright UI mode: `bun run test:e2e:ui`
 - Open the Playwright report: `bun run test:e2e:report`
@@ -269,6 +270,7 @@ Verified commands only:
 - Apply migrations to production D1: `bun run db:migrate:prod`
 - Release/deploy runbook: `docs/RELEASE_CHECKLIST.md`
 - Production infrastructure is managed by Alchemy v2; run a plan preview and obtain explicit confirmation before `bun alchemy deploy`.
+- Cloud integration tests use `alchemy/Test/Bun` with strict `alchemy-test-*`, `ci-*`, or `pr-*-*` stages. They use Alchemy for lifecycle; direct Wrangler is inspection/operations tooling only.
 - Start via the script alias: `bun run start`
 - Preview with Wrangler local mode: `bun run preview`
 - Whitespace check before finishing: `git diff --check`

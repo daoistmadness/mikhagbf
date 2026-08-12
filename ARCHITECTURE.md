@@ -44,8 +44,19 @@ This document outlines the architectural design, technical stack, and key engine
 - **Database**: Cloudflare D1 (SQLite).
 - **ORM**: Drizzle ORM.
 - **Styling**: Tailwind CSS 4.x with DaisyUI 5.x.
-- **Verification**: Playwright for E2E and UI regression checks.
-- **Local persistence**: Deterministic Wrangler/D1 state at `./wrangler-state`.
+- **Verification**: Bun for unit/fixture integration, Playwright for local browser E2E, and opt-in `alchemy/Test/Bun` for disposable real-cloud lifecycle checks.
+- **Local persistence**: Alchemy local/e2e stages persist under `.alchemy/`; `wrangler-state/` is retained only for direct Wrangler compatibility workflows.
+
+### 2.1 Testing layers
+
+1. Bun unit/domain tests.
+2. Bun SQLite/Drizzle fixture integration.
+3. Playwright browser E2E through `alchemy dev --stage e2e`, local workerd, and local D1.
+4. Explicit `bun run test:cloud` real-cloud integration using a unique ephemeral Worker and D1 managed by `alchemy/Test/Bun`.
+5. Read-only anonymous production smoke checks.
+6. Manual, approval-gated authenticated production acceptance.
+
+The cloud suite supplements rather than replaces Bun or Playwright. Its job is to prove the real Cloudflare resource graph, bindings, D1 migrations, HTTP runtime, and safe destroy lifecycle. Production D1 is structurally excluded by stage classification and resource-name assertions.
 
 ## 3. Key Architectural Decisions
 

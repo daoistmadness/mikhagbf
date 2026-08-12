@@ -27,11 +27,11 @@ adoption; it is never cloned, reset, deleted, or used for tests.
 
 ## Alchemy state
 
-`alchemy.run.ts` uses `Cloudflare.state()`. The local `.alchemy/` directory is
-ignored local state and is not a portable source of truth for CI. Each stage is
-selected explicitly (`local`, `staging`, or `production`) and state must be shared
-or otherwise deliberately provisioned before a future CI deploy workflow is
-introduced.
+`alchemy.run.ts` uses `Cloudflare.state()` for cloud stacks. The state service is
+shared infrastructure, but stack records are isolated by stack and stage. The
+cloud-test launcher sets `CI=1`, so a missing or outdated state-store Worker fails
+closed instead of prompting to bootstrap or upgrade. Local `alchemy dev` state is
+kept under ignored `.alchemy/`; `wrangler-state/` is compatibility-only.
 
 Until shared CI state has been explicitly designed and approved:
 
@@ -171,6 +171,13 @@ Keep the existing layered model:
 3. Local Worker/D1 integration.
 4. Playwright browser flows.
 5. Explicit post-deploy smoke checks, never production test fixtures.
+6. Manual authenticated production acceptance with approved credentials.
+
+The opt-in fourth layer is `bun run test:cloud`. It uses `alchemy/Test/Bun` and one
+unique disposable stage for one deploy, multiple HTTP/resource assertions, and one
+destroy. It is intentionally absent from normal unit and Playwright scripts. Run it
+manually until cleanup reliability and least-privilege CI credentials have been
+reviewed; a later progression may add it to main/release gates and then selected PRs.
 
 The local D1 fixture has historically contended under parallel browser workers.
 CI therefore runs Playwright serially (`--workers=1`) instead of hiding the issue

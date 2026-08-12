@@ -74,3 +74,8 @@ deployed requests. Alchemy plan/apply output is infrastructure evidence, not an
 application request trace. Production incidents should record stage, release,
 route, request ID, status, and whether D1 was involved, without recording private
 roster data.
+
+Short-lived `alchemy/Test/Bun` stages intentionally do not provision Axiom/OTLP
+resources. Their diagnostic surface is bounded test logging (stage, Worker name,
+D1 name, workers.dev URL), Alchemy plan/apply output, `/api/health`, and Cloudflare
+inspection during cleanup. Never log credentials or test-state authentication.

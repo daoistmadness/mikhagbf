@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { applySecurityHeaders } from '../../middleware/context';
 import { getRuntimeEnv } from '../../lib/runtime';
-import { isDeploymentStage, isRuntimeIdentityValid, resolveDeploymentStage } from '../../lib/runtime-identity';
+import { isEphemeralCloudTestStage, isRuntimeIdentityValid, isRuntimeStage, resolveDeploymentStage } from '../../lib/runtime-identity';
 
 export const EXPORT_SCHEMA_VERSION = '2.2.0';
 export const BACKUP_SCHEMA_VERSION = 9;
@@ -15,14 +15,20 @@ export const Route = createFileRoute('/api/health')({
         const env = getRuntimeEnv();
         const dbBindingExists = Boolean(env.DB);
         const environment = resolveDeploymentStage(env.DEPLOYMENT_STAGE, env.PUBLIC_SITE_URL);
-        const runtimeConfigValid = isDeploymentStage(environment) && isRuntimeIdentityValid(environment, env.PUBLIC_SITE_URL);
+        const runtimeConfigValid = isRuntimeStage(environment) && isRuntimeIdentityValid(environment, env.PUBLIC_SITE_URL, request.url);
         let dbQuerySucceeds = false;
         let dbError: string | null = null;
+        let migrations: { count: number; latest: string | null; names: string[] } | undefined;
 
         if (env.DB) {
           try {
             await getDb(env.DB).run(sql`SELECT 1`);
             dbQuerySucceeds = true;
+            if (isEphemeralCloudTestStage(environment)) {
+              const result = await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id ASC').all<{ name: string }>();
+              const names = result.results.map((row) => row.name);
+              migrations = { count: names.length, latest: names.at(-1) ?? null, names };
+            }
           } catch (error) {
             dbError = error instanceof Error ? error.message : String(error);
           }
@@ -41,7 +47,8 @@ export const Route = createFileRoute('/api/health')({
           versions: {
             export_schema_version: EXPORT_SCHEMA_VERSION,
             backup_schema_version: BACKUP_SCHEMA_VERSION
-          }
+          },
+          ...(migrations ? { migrations } : {})
         }, { status: healthy ? 200 : 500 });
         applySecurityHeaders(response.headers);
         return response;

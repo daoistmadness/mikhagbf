@@ -302,9 +302,14 @@ The recurring-task UI E2E has previously flaked while waiting for the post-respo
 commands again after runtime or harness changes; historical counts are not a
 substitute for a fresh result from the current checkout.
 
-Live HTTP tests must be explicitly gated with `BASE_URL` and must not write to
-production D1. Unit tests use isolated SQLite/Drizzle fixtures. E2E uses the local
-Wrangler/D1 state and may create disposable local rows.
+Live HTTP tests must be explicitly gated and must not write to production D1.
+Unit tests use isolated SQLite/Drizzle fixtures. Playwright uses `start-dev.sh` and
+the Alchemy `e2e` stage with local workerd/D1 state under `.alchemy/`; it may create
+disposable local rows. `bun run test:cloud` is a separate manual real-cloud gate:
+it uses a strict unique stage, creates a disposable Worker and D1, verifies health,
+migrations through `0012`, routing, and the anonymous admin boundary, then destroys
+and independently checks both resources. It is not included in `bun run test` or
+`bun run test:e2e`.
 
 ## 9. Design System and Images
 

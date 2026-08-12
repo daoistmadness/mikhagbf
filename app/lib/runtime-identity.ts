@@ -1,5 +1,13 @@
 export const DEPLOYMENT_STAGES = ['local', 'e2e', 'staging', 'production'] as const;
 export type DeploymentStage = (typeof DEPLOYMENT_STAGES)[number];
+export type EphemeralCloudTestStage = `alchemy-test-${string}` | `ci-${string}` | `pr-${string}`;
+export type RuntimeStage = DeploymentStage | EphemeralCloudTestStage;
+
+const EPHEMERAL_STAGE_PATTERNS = [
+  /^alchemy-test-[a-z0-9][a-z0-9-]{7,31}$/,
+  /^ci-[a-z0-9][a-z0-9-]{7,39}$/,
+  /^pr-[1-9][0-9]*-[a-z0-9][a-z0-9-]{7,31}$/
+] as const;
 
 export const STAGE_PUBLIC_SITE_URLS: Record<DeploymentStage, string> = {
   local: 'http://localhost:3000',
@@ -10,6 +18,27 @@ export const STAGE_PUBLIC_SITE_URLS: Record<DeploymentStage, string> = {
 
 export function isDeploymentStage(value: unknown): value is DeploymentStage {
   return typeof value === 'string' && DEPLOYMENT_STAGES.includes(value as DeploymentStage);
+}
+
+export function isEphemeralCloudTestStage(value: unknown): value is EphemeralCloudTestStage {
+  return typeof value === 'string'
+    && value.length <= 48
+    && EPHEMERAL_STAGE_PATTERNS.some((pattern) => pattern.test(value));
+}
+
+export function isRuntimeStage(value: unknown): value is RuntimeStage {
+  return isDeploymentStage(value) || isEphemeralCloudTestStage(value);
+}
+
+export function classifyRuntimeStage(value: unknown) {
+  return {
+    stage: isRuntimeStage(value) ? value : 'unknown',
+    isProduction: value === 'production',
+    isStaging: value === 'staging',
+    isLocal: value === 'local',
+    isE2E: value === 'e2e',
+    isEphemeralCloudTest: isEphemeralCloudTestStage(value)
+  } as const;
 }
 
 export function inferStage(publicSiteUrl: string | undefined): DeploymentStage | 'unknown' {
@@ -25,12 +54,23 @@ export function inferStage(publicSiteUrl: string | undefined): DeploymentStage |
   }
 }
 
-export function resolveDeploymentStage(configuredStage: unknown, publicSiteUrl: string | undefined) {
-  if (isDeploymentStage(configuredStage)) return configuredStage;
+export function resolveDeploymentStage(configuredStage: unknown, publicSiteUrl: string | undefined): RuntimeStage | 'unknown' {
+  if (isRuntimeStage(configuredStage)) return configuredStage;
   return inferStage(publicSiteUrl);
 }
 
-export function isRuntimeIdentityValid(stage: DeploymentStage, publicSiteUrl: string | undefined) {
+export function isRuntimeIdentityValid(stage: RuntimeStage, publicSiteUrl: string | undefined, requestUrl?: string) {
+  if (isEphemeralCloudTestStage(stage)) {
+    if (!requestUrl) return false;
+    try {
+      const url = new URL(requestUrl);
+      return url.protocol === 'https:'
+        && url.hostname === `gbf-account-manager-${stage}.mikhailryu.workers.dev`;
+    } catch {
+      return false;
+    }
+  }
+
   if (!publicSiteUrl) return false;
 
   try {

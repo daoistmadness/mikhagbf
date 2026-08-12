@@ -8,6 +8,11 @@ Production URL:
 https://gbfroster.mikuy.my.id
 ```
 
+`bun run test:cloud` is not a production smoke test. It creates only uniquely named
+ephemeral Worker/D1 resources and must never target this URL or `gbf-account-db`.
+Production checks in this document remain read-only unless a separately approved,
+credential-safe acceptance step explicitly permits a reversible user action.
+
 ## Credential Safety
 
 - [ ] Use a dedicated production smoke-test account when possible.
