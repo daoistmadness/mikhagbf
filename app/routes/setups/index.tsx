@@ -1,5 +1,6 @@
 import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { ArrowRight, BookOpen, LibraryBig } from 'lucide-react';
 import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
 
 export const Route = createFileRoute('/setups/')({
@@ -26,51 +27,42 @@ function SetupsPage() {
   const guides: any[] = Route.useLoaderData();
 
   return (
-    <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-base-300 pb-6">
-        <div className="max-w-3xl space-y-3">
+    <main className="mx-auto max-w-7xl space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+        <div className="max-w-3xl">
           <div className="flex flex-wrap gap-2">
-            <span className="badge badge-primary badge-outline">Setup Library</span>
-            <span className="text-xs uppercase tracking-wide text-base-content/70">Admin-authored notes</span>
+            <p className="app-eyebrow">Knowledge base</p>
           </div>
-          <h1 className="text-3xl font-extrabold">GBF Setup Guides</h1>
-          <p className="text-base-content/75">
+          <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">GBF Setup Guides</h1>
+          <p className="mt-2 text-sm leading-6 text-base-content/65 sm:text-base">
             Curated public setup notes for teams, grids, substitutions, and failure points. These guides do not expose private roster data.
           </p>
         </div>
-        <div>
-          <Link to="/setups/manage" className="btn btn-outline btn-sm">
-            Manage Guides (Admin)
-          </Link>
-        </div>
+        <div className="flex items-center gap-3 text-sm text-base-content/55"><LibraryBig aria-hidden="true" className="size-5 text-primary" /><span>{guides.length} published guides</span></div>
       </header>
 
-      <section className="grid gap-5 md:grid-cols-2" aria-label="Published setup guides">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Published setup guides">
         {guides.map((guide) => (
-          <Link key={guide.slug} to="/setups/$slug" params={{ slug: guide.slug }} className="card border border-base-300 bg-base-100 transition-colors hover:border-primary">
-            <article className="card-body gap-4">
-              <div className="flex flex-wrap gap-2">
-                <span className="badge badge-primary badge-outline">{guide.element}</span>
-                <span className="badge badge-outline">{guide.contentType}</span>
-                <span className="badge badge-outline">{guide.difficulty}</span>
-                <span className="badge badge-outline">{guide.teamType}</span>
-              </div>
-              <h2 className="card-title text-lg">{guide.title}</h2>
-              <p className="text-sm text-base-content/75">{guide.summary}</p>
-              <div className="flex flex-wrap gap-2">
-                {guide.tags?.map((tag: string) => (
-                  <span key={tag} className="badge badge-ghost border border-base-300">
-                    {tag}
-                  </span>
+          <Link key={guide.slug} to="/setups/$slug" params={{ slug: guide.slug }} className="app-surface group flex h-full flex-col p-5 transition-colors hover:border-primary/60">
+            <article className="flex h-full flex-col">
+              <div className="flex items-start justify-between gap-3"><span className="badge badge-primary badge-outline">{guide.element}</span><BookOpen aria-hidden="true" className="size-5 text-base-content/40 transition-colors group-hover:text-primary" /></div>
+              <div className="mt-4 flex flex-wrap gap-2 text-xs text-base-content/55"><span>{guide.contentType}</span><span aria-hidden="true">/</span><span>{guide.difficulty}</span><span aria-hidden="true">/</span><span>{guide.teamType}</span></div>
+              <h2 className="mt-3 text-lg font-semibold leading-snug">{guide.title}</h2>
+              <p className="mt-2 line-clamp-3 text-sm leading-6 text-base-content/65">{guide.summary}</p>
+              <div className="mt-auto flex flex-wrap gap-2 pt-5">
+                {guide.tags?.slice(0, 4).map((tag: string) => (
+                  <span key={tag} className="badge badge-ghost border border-border">{tag}</span>
                 ))}
               </div>
-              <p className="text-xs uppercase tracking-wide text-base-content/60">Updated {guide.updatedAt}</p>
+              <div className="mt-5 flex items-center justify-between border-t border-border pt-4 text-xs text-base-content/50"><span>Updated {guide.updatedAt}</span><span className="inline-flex items-center gap-1 text-primary">Open guide <ArrowRight aria-hidden="true" className="size-3.5" /></span></div>
             </article>
           </Link>
         ))}
         {guides.length === 0 && (
-          <div className="alert border border-base-300 bg-base-200 md:col-span-2">
-            <p>No published setup guides available yet.</p>
+          <div className="app-surface grid gap-3 p-8 text-center md:col-span-2 xl:col-span-3">
+            <BookOpen aria-hidden="true" className="mx-auto size-8 text-base-content/40" />
+            <p className="font-medium">No published setup guides available yet.</p>
+            <p className="text-sm text-base-content/60">Published admin-authored notes will appear here when they are ready.</p>
           </div>
         )}
       </section>
