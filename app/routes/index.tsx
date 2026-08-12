@@ -1,9 +1,10 @@
 import React from 'react';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
-import { AlertCircle, ArrowRight } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Grid2X2, Sparkles, Swords, Users } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Progress, ProgressLabel } from '@/components/ui/progress';
 import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../lib/api-fetch';
 import { MarketingLanding } from '../lib/components/marketing-landing';
 import { PageHeader } from '../lib/components/page-header';
@@ -277,6 +278,15 @@ function DashboardPage() {
     { label: 'Weekly', value: counts.weekly },
     { label: 'Monthly', value: counts.monthly }
   ];
+  const percent = (current: number, total: number) => total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+  const completedTasks = counts.daily.complete + counts.weekly.complete + counts.monthly.complete;
+  const totalTasks = counts.daily.total + counts.weekly.total + counts.monthly.total;
+  const statCards = [
+    { label: 'Characters', current: counts.characters, total: data.registryCharactersTotal ?? 0, href: '/roster/characters', icon: Users },
+    { label: 'Weapons', current: counts.weapons, total: data.registryWeaponsTotal ?? 0, href: '/roster/weapons', icon: Swords },
+    { label: 'Summons', current: counts.summons, total: data.registrySummonsTotal ?? 0, href: '/roster/summons', icon: Sparkles },
+    { label: 'Ready grids', current: counts.completeGrids, total: counts.grids, href: '/readiness', icon: Grid2X2 }
+  ] as const;
 
   if (isUnauthenticated) {
     return <MarketingLanding />;
@@ -289,13 +299,14 @@ function DashboardPage() {
       {hasDataError && <Alert variant="destructive"><AlertCircle className="size-4" /><div><AlertTitle>Dashboard data unavailable.</AlertTitle><AlertDescription>{data.error}</AlertDescription></div><Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => window.location.reload()}>Retry</Button></Alert>}
 
       {!hasDataError && isEmptyAccount ? <section className="app-surface-elevated grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_0.8fr] lg:items-start"><div><p className="app-eyebrow">Fresh workspace</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Start with the registry, then make it yours.</h2><p className="mt-4 max-w-2xl text-base leading-7 text-base-content/65">Your account is empty. Sync the GBF Wiki registry, restore a previous backup, or intentionally create the Rank 120 Wind Omega starter account.</p><div className="mt-7 flex flex-wrap gap-3"><Link to="/sync-tool" className="btn btn-primary">Sync catalog</Link><Link to="/backup" className="btn btn-outline">Restore backup</Link><Link to="/setups" className="btn btn-ghost">Browse guides</Link></div></div><div className="rounded-xl border border-base-content/10 bg-base-100/35 p-5"><p className="text-sm font-semibold">First planning pass</p><ol className="mt-4 space-y-4 text-sm">{['Sync the shared registry', 'Mark the roster you own', 'Build a first grid or team'].map((label, index) => <li key={label} className="flex items-start gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{index + 1}</span><span className="pt-0.5 text-base-content/70">{label}</span></li>)}</ol></div></section> : !hasDataError && <>
-        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            ['Owned characters', counts.characters, 'Roster coverage', 'text-primary', '/roster/characters'],
-            ['Owned weapons', counts.weapons, 'Copy state tracked', 'text-secondary', '/roster/weapons'],
-            ['Owned summons', counts.summons, 'Summon state tracked', 'text-accent', '/roster/summons'],
-            ['Complete teams', counts.completeTeams, `${counts.teams} teams tracked`, 'text-success', '/teams']
-          ].map(([label, value, hint, color, href]) => <Link key={label} to={href as any} className="app-surface group p-5 hover:border-primary/40 hover:bg-base-200"><p className="text-sm text-base-content/60">{label}</p><p className={`mt-2 text-3xl font-semibold tracking-tight ${color}`}>{value}</p><p className="mt-1 text-sm text-base-content/50">{hint}</p><span className="mt-4 block text-sm font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100">Open view →</span></Link>)}
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Account collection summary">
+          {statCards.map(({ label, current, total, href, icon: Icon }) => {
+            const progress = percent(current, total);
+            return <Link key={label} to={href as any} className="group rounded-xl border border-border bg-card p-4 shadow-xs transition hover:border-primary/40 hover:shadow-sm">
+              <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{current}<span className="ml-1 text-sm font-normal text-muted-foreground">/ {total}</span></p></div><span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon aria-hidden="true" className="size-4" /></span></div>
+              <Progress value={progress} className="mt-4 gap-2"><ProgressLabel className="text-xs text-muted-foreground">Coverage</ProgressLabel><span className="ml-auto text-xs tabular-nums text-muted-foreground">{progress}%</span></Progress>
+            </Link>;
+          })}
         </section>
 
         <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)]">
@@ -307,9 +318,10 @@ function DashboardPage() {
             <ol className="mt-6 divide-y divide-base-content/10">{onboardingSteps.slice(0, 6).map((step, index) => <li key={step.label} className="flex flex-wrap items-center gap-3 py-3"><span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${step.complete ? 'bg-success/15 text-success' : 'bg-base-300 text-base-content/55'}`}>{step.complete ? '✓' : index + 1}</span><span className={`min-w-0 flex-1 text-sm ${step.complete ? 'text-base-content/55 line-through' : 'font-medium'}`}>{step.label}</span><span className={`badge badge-sm ${step.complete ? 'badge-success badge-outline' : 'badge-ghost'}`}>{step.complete ? 'Done' : 'Next'}</span>{!step.complete && <Link to={step.href as any} className="btn btn-ghost btn-sm text-primary">Open</Link>}</li>)}</ol>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-4">
             <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Build health</p><h2 className="mt-2 text-xl font-semibold">Grid readiness</h2></div><Link to="/readiness" className="btn btn-ghost btn-sm">Details</Link></div><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-success/10 p-4"><p className="text-sm text-base-content/65">Complete</p><p className="mt-1 text-2xl font-semibold text-success">{counts.completeGrids}</p></div><div className="rounded-xl bg-warning/10 p-4"><p className="text-sm text-base-content/65">Needs review</p><p className="mt-1 text-2xl font-semibold text-warning">{counts.incompleteGrids}</p></div></div><div className="mt-5 space-y-2">{nextFixes.slice(0, 3).map((fix) => <div key={`${fix.element}-${fix.message}`} className="flex items-start gap-2 text-sm"><span className={`badge badge-sm ${fix.severity === 'Warning' ? 'badge-warning' : 'badge-error'}`}>{fix.element}</span><span className="text-base-content/70">{fix.message}</span></div>)}{!nextFixes.length && <p className="text-sm text-base-content/60">No setup blockers found.</p>}</div></section>
-            <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Routine</p><h2 className="mt-2 text-xl font-semibold">Task pulse</h2></div><Link to="/recurring-tasks" className="btn btn-ghost btn-sm">Open tasks</Link></div><div className="mt-5 grid grid-cols-3 gap-2 text-center">{taskSummary.map(({ label, value }) => <div key={label} className="rounded-xl bg-base-200 p-3"><p className="text-xs text-base-content/55">{label}</p><p className="mt-1 text-lg font-semibold">{value.complete}/{value.total}</p></div>)}</div></section>
+            <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Routine</p><h2 className="mt-2 text-xl font-semibold">Task pulse</h2></div><Link to="/recurring-tasks" className="btn btn-ghost btn-sm">Open tasks</Link></div><Progress value={percent(completedTasks, totalTasks)} className="mt-5"><ProgressLabel>{completedTasks} completed</ProgressLabel><span className="ml-auto text-sm tabular-nums text-muted-foreground">{totalTasks} active</span></Progress><div className="mt-4 grid grid-cols-3 gap-2 text-center">{taskSummary.map(({ label, value }) => <div key={label} className="rounded-lg border border-border bg-muted/45 p-2.5"><p className="text-[0.65rem] uppercase tracking-wide text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold tabular-nums">{value.complete}/{value.total}</p></div>)}</div></section>
+            <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Workspace</p><h2 className="mt-2 text-xl font-semibold">Current signals</h2></div><CheckCircle2 aria-hidden="true" className="size-5 text-muted-foreground" /></div><ul className="mt-4 divide-y divide-border text-sm"><li className="flex items-center justify-between gap-4 py-3"><span className="text-muted-foreground">Roster records owned</span><strong className="tabular-nums">{counts.characters + counts.weapons + counts.summons}</strong></li><li className="flex items-center justify-between gap-4 py-3"><span className="text-muted-foreground">Builds configured</span><strong className="tabular-nums">{counts.grids + counts.teams}</strong></li><li className="flex items-center justify-between gap-4 py-3"><span className="text-muted-foreground">Readiness blockers</span><strong className="tabular-nums">{nextFixes.length}</strong></li></ul><p className="mt-3 text-xs leading-5 text-muted-foreground">The app does not currently store a timestamped activity feed, so this panel reports live account signals only.</p></section>
           </div>
         </section>
 
