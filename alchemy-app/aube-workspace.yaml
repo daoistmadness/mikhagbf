@@ -1,0 +1,10 @@
+# Aube's strict dependency security baseline.
+paranoid: true
+
+# Alchemy's transitive tooling dependencies remain on the existing Bun
+# lockfile, with only the vulnerable packages forced to patched versions.
+overrides:
+  "@hono/node-server": 1.19.10
+  hono: 4.12.25
+  lodash: 4.18.0
+  sharp: 0.35.3
