@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../lib/api-fetch';
 import { loadProfileData } from '../lib/server-loader-data';
 import { PageHeader } from '../lib/components/page-header';
+import { Eye, EyeOff, Save, ShieldCheck, UserRound } from 'lucide-react';
 
 type Status = { enabled: boolean; slug: string | null; url: string | null };
 type Profile = { rank: number | null; default_mc_class: string | null; master_level: number | null; hard_mode_unlocked: boolean; notes: string | null };
@@ -47,8 +48,8 @@ function ProfilePage() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8">
-      <PageHeader eyebrow="Account" title="Account Profile & Public Sharing" description="Manage your public roster URL and export privacy controls." actions={<span className={`badge badge-outline ${publicExport ? 'badge-success' : ''}`}>{publicExport ? 'Sharing enabled' : 'Private'}</span>} />
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader eyebrow="Account" title="Account Profile & Public Sharing" description="Keep progression context current and control whether prompt exports can be shared." actions={<span className={`badge badge-outline ${publicExport ? 'badge-success' : ''}`}>{publicExport ? <Eye aria-hidden="true" className="size-4" /> : <EyeOff aria-hidden="true" className="size-4" />}{publicExport ? 'Sharing enabled' : 'Private'}</span>} />
 
       {statusMsg && (
         <div className="alert alert-success text-sm">
@@ -56,9 +57,9 @@ function ProfilePage() {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
-        <section className="card border border-base-300 bg-base-100 shadow-sm"><div className="card-body gap-4"><h2 className="card-title">Account progress</h2><div className="grid gap-4 sm:grid-cols-3"><label className="form-control"><span className="label-text">Rank</span><input id="rank" className="input input-bordered" type="number" min="1" value={rank} onChange={(e) => setRank(e.target.value)} /></label><label className="form-control"><span className="label-text">Default MC class</span><input id="default-mc-class" className="input input-bordered" value={mcClass} onChange={(e) => setMcClass(e.target.value)} /></label><label className="form-control"><span className="label-text">Master level</span><input id="master-level" className="input input-bordered" type="number" min="0" max="30" value={masterLevel} onChange={(e) => setMasterLevel(e.target.value)} /></label></div><label className="label cursor-pointer justify-start gap-3"><input id="hard-mode" type="checkbox" className="checkbox checkbox-primary" checked={hardMode} onChange={(e) => setHardMode(e.target.checked)} /><span className="label-text">Hard mode unlocked</span></label><label className="form-control"><span className="label-text">Private account notes</span><textarea id="account-notes" className="textarea textarea-bordered" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></label></div></section>
-        <section className="card border border-base-300 bg-base-100 shadow-sm"><div className="card-body gap-6">
+      <form onSubmit={handleSave} className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
+        <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Progress context</p><h2 className="mt-2 text-xl font-semibold">Account progress</h2><p className="mt-1 text-sm text-base-content/60">Used as context for readiness and roster exports.</p></div><UserRound aria-hidden="true" className="size-5 text-primary" /></div><div className="mt-5 grid gap-4 sm:grid-cols-3"><label className="form-control"><span className="label-text text-xs">Rank</span><input id="rank" className="input input-bordered input-sm mt-1" type="number" min="1" value={rank} onChange={(e) => setRank(e.target.value)} /></label><label className="form-control"><span className="label-text text-xs">Default MC class</span><input id="default-mc-class" className="input input-bordered input-sm mt-1" value={mcClass} onChange={(e) => setMcClass(e.target.value)} /></label><label className="form-control"><span className="label-text text-xs">Master level</span><input id="master-level" className="input input-bordered input-sm mt-1" type="number" min="0" max="30" value={masterLevel} onChange={(e) => setMasterLevel(e.target.value)} /></label></div><label className="mt-5 flex cursor-pointer items-center justify-between rounded-xl border border-border p-3"><span><span className="block text-sm font-medium">Hard mode unlocked</span><span className="mt-1 block text-xs text-base-content/55">Include this progression milestone in account context.</span></span><input id="hard-mode" type="checkbox" className="checkbox checkbox-primary" checked={hardMode} onChange={(e) => setHardMode(e.target.checked)} /></label><label className="form-control mt-5"><span className="label-text text-xs">Private account notes</span><textarea id="account-notes" className="textarea textarea-bordered mt-1 min-h-28" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /><span className="mt-1 text-right text-xs tabular-nums text-base-content/45">{notes.length}/500</span></label></section>
+        <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Privacy</p><h2 className="mt-2 text-xl font-semibold">Public sharing</h2></div><ShieldCheck aria-hidden="true" className="size-5 text-primary" /></div><div className="mt-5 space-y-5">
         <div>
           <label htmlFor="publicSlug" className="block text-sm font-medium text-base-content mb-1">
             Public Profile Slug
@@ -75,7 +76,8 @@ function ProfilePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-border p-3">
+          <span><span className="block text-sm font-medium">Allow public prompt exports</span><span className="mt-1 block text-xs leading-5 text-base-content/55">Enables prompt exports from your shared profile link.</span></span>
           <input
             type="checkbox"
             id="publicExport"
@@ -83,12 +85,9 @@ function ProfilePage() {
             onChange={(e) => setPublicExport(e.target.checked)}
             className="checkbox checkbox-primary"
           />
-          <label htmlFor="publicExport" className="text-sm text-base-content font-medium">
-            Allow public prompt exports on shared profile link
-          </label>
-        </div>
+        </label>
 
-        </div></section><button type="submit" className="btn btn-primary w-full">Save Account Settings</button></form>
+        </div></section><button type="submit" className="btn btn-primary lg:col-span-2 lg:justify-self-end"><Save aria-hidden="true" className="size-4" /> Save Account Settings</button></form>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { AlertCircle, Pencil } from 'lucide-react';
+import { AlertCircle, Heart, Pencil, Search, Users } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -47,6 +47,12 @@ function CharactersPage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Character | null>(null);
   const visible = characters.filter((character) => (element === 'All' || character.element === element) && (!ownedOnly || character.isOwned) && character.name.toLowerCase().includes(search.toLowerCase()));
+  const rosterSummary = [
+    { label: 'Registry', value: characters.length, icon: Users },
+    { label: 'Owned', value: characters.filter((character) => character.isOwned).length, icon: Users },
+    { label: 'Favorites', value: characters.filter((character) => character.isFavorite).length, icon: Heart },
+    { label: 'Filtered', value: visible.length, icon: Search }
+  ] as const;
 
   const save = async (id: number, patch: Record<string, unknown>) => {
     setError(null);
@@ -67,14 +73,24 @@ function CharactersPage() {
 
       {error && <Alert variant="destructive" role="alert"><AlertCircle className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
 
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Character roster summary">
+        {rosterSummary.map(({ label, value, icon: Icon }) => <div key={label} className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 shadow-xs"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon aria-hidden="true" className="size-4" /></span><div className="min-w-0"><p className="truncate text-[0.65rem] uppercase tracking-wide text-muted-foreground">{label}</p><p className="text-lg font-semibold tabular-nums">{value}</p></div></div>)}
+      </section>
+
       <section className="app-surface grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
         <label className="form-control"><span className="label-text">Search name</span><Input aria-label="Search characters" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="e.g. Narmaya" /></label>
         <label className="form-control"><span className="label-text">Element</span><select aria-label="Filter characters by element" className="select" value={element} onChange={(event) => setElement(event.target.value)}><option>All</option>{['Fire','Water','Earth','Wind','Light','Dark','Any'].map((value) => <option key={value}>{value}</option>)}</select></label>
         <label className="flex min-h-9 items-center gap-3 sm:pb-1"><Checkbox checked={ownedOnly} onCheckedChange={(checked) => setOwnedOnly(checked === true)} /><span className="text-sm font-medium">Owned only</span></label>
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card/70" aria-label="Character roster table">
-        <div className="overflow-x-auto">
+      <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Character roster">
+        <div className="divide-y divide-border md:hidden">
+          {visible.map((character) => {
+            const imgUrl = character.imageUrl ?? (character.imageFile ? buildWikiImageRedirectUrl(character.imageFile) : null);
+            return <article key={character.id} className="p-4"><div className="flex items-start gap-3"><EntityAvatar name={character.name} src={imgUrl} /><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 className="truncate font-semibold">{character.name}</h2><p className="truncate text-xs text-muted-foreground">{character.version || 'Standard variant'}</p></div><Button variant="ghost" size="icon-sm" aria-label={`Edit ${character.name}`} onClick={() => setEditing(character)}><Pencil /></Button></div><div className="mt-3 flex flex-wrap items-center gap-2"><ElementBadge element={character.element} /><span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">Lv. {character.level || 80}</span>{character.roleTags && <span className="text-xs text-primary">{character.roleTags}</span>}</div><div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3"><span className="truncate text-xs text-muted-foreground">{character.notes || 'No private notes'}</span><label className="flex shrink-0 items-center gap-2 text-xs font-medium"><Checkbox aria-label={`Mark ${character.name} as owned`} checked={character.isOwned} onCheckedChange={(checked) => void save(character.id, { is_owned: checked === true })} />Owned</label></div></div></div></article>;
+          })}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
           <table className="table min-w-[760px]">
             <thead><tr className="border-b border-border bg-muted/40"><th>Unit</th><th>Element</th><th>Version</th><th>Level</th><th>Owned</th><th>Notes</th><th className="text-right">Action</th></tr></thead>
             <tbody>

@@ -1,3 +1,50 @@
-import React from 'react'; import { createFileRoute, Link } from '@tanstack/react-router'; import { getGbfPage } from '../../lib/content/gbf-pages';
-export const Route = createFileRoute('/gbf/$slug')({ loader: ({ params }) => { const page = getGbfPage(params.slug); if (!page) throw new Error('GBF guide not found.'); return page; }, head: ({ loaderData }) => ({ meta: [{ title: loaderData ? `${loaderData.title} | Mikhagbf` : 'GBF Guide | Mikhagbf' }, { name: 'description', content: loaderData?.intro ?? 'Granblue Fantasy planning guide.' }] }), component: GbfDetailPage });
-function GbfDetailPage() { const page = Route.useLoaderData(); return <main className="mx-auto max-w-4xl space-y-8 px-4 py-10"><nav className="breadcrumbs text-sm"><ul><li><Link to="/gbf">Planning Library</Link></li><li aria-current="page">{page.h1}</li></ul></nav><header className="space-y-4"><span className="badge badge-primary badge-outline">{page.hubBadge}</span><h1 className="text-3xl font-extrabold sm:text-4xl">{page.h1}</h1><p className="text-lg leading-relaxed text-base-content/75">{page.intro}</p></header>{page.sections.map((section) => <section key={section.title} className="card border border-base-300 bg-base-100"><div className="card-body"><h2 className="card-title">{section.title}</h2><p className="whitespace-pre-line text-base-content/80">{section.content}</p></div></section>)}<section className="card border border-base-300 bg-base-200"><div className="card-body"><h2 className="card-title">FAQ</h2>{page.faq.map((item) => <div key={item.question} className="border-b border-base-300 py-3 last:border-b-0"><h3 className="font-semibold">{item.question}</h3><p className="mt-1 text-sm text-base-content/75">{item.answer}</p></div>)}</div></section><Link to="/gbf" className="btn btn-outline">Back to Library</Link></main>; }
+import React from 'react';
+import { ArrowLeft, BookOpen, CircleHelp, LockKeyhole } from 'lucide-react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { getGbfPage } from '../../lib/content/gbf-pages';
+
+export const Route = createFileRoute('/gbf/$slug')({
+  loader: ({ params }) => {
+    const page = getGbfPage(params.slug);
+    if (!page) throw new Error('GBF guide not found.');
+    return page;
+  },
+  head: ({ loaderData }) => ({ meta: [
+    { title: loaderData ? `${loaderData.title} | Mikhagbf` : 'GBF Guide | Mikhagbf' },
+    { name: 'description', content: loaderData?.intro ?? 'Granblue Fantasy planning guide.' }
+  ] }),
+  component: GbfDetailPage
+});
+
+function GbfDetailPage() {
+  const page = Route.useLoaderData();
+
+  return (
+    <main className="app-page space-y-6 px-4 py-8 sm:px-6 lg:py-10">
+      <nav className="breadcrumbs text-sm" aria-label="Breadcrumbs"><ul><li><Link to="/gbf">Planning Library</Link></li><li aria-current="page">{page.h1}</li></ul></nav>
+
+      <header className="app-surface-elevated grid gap-5 p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-start">
+        <span className="grid size-11 place-items-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><BookOpen aria-hidden="true" className="size-5" /></span>
+        <div><div className="flex flex-wrap items-center gap-2"><p className="app-eyebrow">{page.hubBadge}</p><span className="badge badge-outline badge-sm">Public reference</span></div><h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{page.h1}</h1><p className="mt-3 max-w-3xl text-base leading-7 text-muted-foreground">{page.intro}</p></div>
+      </header>
+
+      <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
+        <div className="space-y-4">
+          {page.sections.map((section, index) => (
+            <section key={section.title} className="app-surface p-5 sm:p-6">
+              <div className="flex items-start gap-3"><span className="font-mono text-sm text-primary">0{index + 1}</span><div><h2 className="text-xl font-semibold">{section.title}</h2><p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted-foreground">{section.content}</p></div></div>
+            </section>
+          ))}
+        </div>
+
+        <aside className="app-surface h-fit p-5 lg:sticky lg:top-6">
+          <div className="flex items-center gap-2"><CircleHelp aria-hidden="true" className="size-4 text-primary" /><h2 className="text-sm font-semibold">Common questions</h2></div>
+          <div className="mt-4 divide-y divide-border">{page.faq.map((item) => <div key={item.question} className="py-4 first:pt-0 last:pb-0"><h3 className="text-sm font-medium">{item.question}</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.answer}</p></div>)}</div>
+          <div className="mt-5 border-t border-border pt-4"><p className="app-eyebrow">Next step</p><p className="mt-2 text-sm leading-6 text-muted-foreground">Use the private workspace to record your own account state when this reference is relevant.</p><Link to="/welcome" className="btn btn-primary btn-sm mt-4"><LockKeyhole aria-hidden="true" className="size-4" /> Open workspace</Link></div>
+        </aside>
+      </div>
+
+      <Link to="/gbf" className="btn btn-outline"><ArrowLeft aria-hidden="true" className="size-4" /> Back to library</Link>
+    </main>
+  );
+}

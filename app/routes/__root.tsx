@@ -157,7 +157,7 @@ function Navigation({ pathname, onNavigate, id }: { pathname: string; onNavigate
 }
 
 function RootLayout() {
-  const [theme, setTheme] = useState<'skyfall' | 'dark'>('skyfall');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
@@ -167,11 +167,13 @@ function RootLayout() {
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem('mikhagbf-theme');
-    if (savedTheme === 'skyfall' || savedTheme === 'dark') setTheme(savedTheme);
+    if (savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme);
+    else if (savedTheme === 'skyfall') setTheme('dark');
   }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     window.localStorage.setItem('mikhagbf-theme', theme);
   }, [theme]);
 
@@ -222,9 +224,9 @@ function RootLayout() {
             </Link>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <Button variant="ghost" size="sm" className="gap-2" onClick={() => setTheme((prev) => prev === 'skyfall' ? 'dark' : 'skyfall')} aria-label="Toggle color theme">
-              {theme === 'skyfall' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
-              <span className="hidden sm:inline">{theme === 'skyfall' ? 'Dark mode' : 'Skyfall mode'}</span>
+            <Button variant="ghost" size="sm" className="gap-2" onClick={() => setTheme((prev) => prev === 'light' ? 'dark' : 'light')} aria-label="Toggle color theme">
+              {theme === 'light' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+              <span className="hidden sm:inline">{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
             </Button>
             <Link to="/profile" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-2')} aria-label="Profile"><UserCircle2 /><span className="hidden sm:inline">Profile</span></Link>
             <Button variant="ghost" size="sm" onClick={handleLogout} disabled={loggingOut}><LogOut /><span className="hidden sm:inline">{loggingOut ? 'Signing out…' : 'Log out'}</span></Button>

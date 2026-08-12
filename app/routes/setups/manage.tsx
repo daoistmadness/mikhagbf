@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
+import { Edit3, Eye, EyeOff, FilePlus2, Save, Trash2, X } from 'lucide-react';
 import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
 
 interface ManageLoaderData {
@@ -53,7 +54,7 @@ function ManageSetupGuidesPage() {
     return (
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 text-center">
         <div className="alert alert-error">
-          <span>Access Denied: Administrator privileges required (`ADMIN_USER_ID`).</span>
+          <span>Access denied: administrator privileges are required.</span>
         </div>
         <Link to="/setups" className="btn btn-primary">
           Return to Setup Guides
@@ -165,7 +166,7 @@ function ManageSetupGuidesPage() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
+    <main className="mx-auto max-w-7xl space-y-6">
       <nav className="breadcrumbs text-sm" aria-label="Breadcrumbs">
         <ul>
           <li><Link to="/">Home</Link></li>
@@ -174,13 +175,13 @@ function ManageSetupGuidesPage() {
         </ul>
       </nav>
 
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-base-300 pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
         <div>
-          <h1 className="text-3xl font-extrabold">Setup Guide Admin Manager</h1>
-          <p className="text-sm text-base-content/75">Create, edit, publish, and manage database-backed setup guides.</p>
+          <p className="app-eyebrow">Tools / Content</p><h1 className="mt-2 text-3xl font-semibold">Setup Guide Admin Manager</h1>
+          <p className="mt-2 text-sm text-base-content/65">Create, edit, publish, and manage database-backed setup guides.</p>
         </div>
-        <button onClick={openCreate} className="btn btn-primary btn-sm">
-          + Create New Guide
+        <button type="button" onClick={openCreate} className="btn btn-primary btn-sm">
+          <FilePlus2 aria-hidden="true" className="size-4" /> Create New Guide
         </button>
       </header>
 
@@ -188,55 +189,55 @@ function ManageSetupGuidesPage() {
       {successMsg && <div className="alert alert-success"><span>{successMsg}</span></div>}
 
       {isCreating && (
-        <section className="card border border-base-300 bg-base-100 p-6 shadow-md">
-          <h2 className="text-xl font-bold mb-4">{editingGuide ? 'Edit Setup Guide' : 'Create Setup Guide'}</h2>
+        <section className="app-surface p-5">
+          <div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Editor</p><h2 className="mt-1 text-xl font-semibold">{editingGuide ? 'Edit Setup Guide' : 'Create Setup Guide'}</h2></div><button type="button" onClick={() => setIsCreating(false)} className="btn btn-ghost btn-sm" aria-label="Close guide editor"><X aria-hidden="true" className="size-4" /></button></div>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="label text-sm font-semibold">Title</label>
-                <input type="text" value={formTitle} onChange={(e) => setFormTitle(e.target.value)} required className="input input-bordered w-full" placeholder="Water NM200 Full Auto Setup" />
+                <label htmlFor="guide-title" className="label text-sm font-semibold">Title</label>
+                <input id="guide-title" type="text" value={formTitle} onChange={(e) => setFormTitle(e.target.value)} required className="input input-bordered w-full" placeholder="Water NM200 Full Auto Setup" />
               </div>
               <div>
-                <label className="label text-sm font-semibold">Slug</label>
-                <input type="text" value={formSlug} onChange={(e) => setFormSlug(e.target.value)} required className="input input-bordered w-full" placeholder="water-nm200-fa" />
+                <label htmlFor="guide-slug" className="label text-sm font-semibold">Slug</label>
+                <input id="guide-slug" type="text" value={formSlug} onChange={(e) => setFormSlug(e.target.value)} required className="input input-bordered w-full" placeholder="water-nm200-fa" />
               </div>
             </div>
 
             <div>
-              <label className="label text-sm font-semibold">Summary</label>
-              <textarea value={formSummary} onChange={(e) => setFormSummary(e.target.value)} required className="textarea textarea-bordered w-full" rows={2} placeholder="Brief summary of setup..." />
+              <label htmlFor="guide-summary" className="label text-sm font-semibold">Summary</label>
+              <textarea id="guide-summary" value={formSummary} onChange={(e) => setFormSummary(e.target.value)} required className="textarea textarea-bordered w-full" rows={2} placeholder="Brief summary of setup..." />
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
-                <label className="label text-sm font-semibold">Element</label>
-                <select value={formElement} onChange={(e) => setFormElement(e.target.value)} className="select select-bordered w-full">
+                <label htmlFor="guide-element" className="label text-sm font-semibold">Element</label>
+                <select id="guide-element" value={formElement} onChange={(e) => setFormElement(e.target.value)} className="select select-bordered w-full">
                   {['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'].map((el) => <option key={el} value={el}>{el}</option>)}
                 </select>
               </div>
               <div>
-                <label className="label text-sm font-semibold">Content Type</label>
-                <input type="text" value={formContentType} onChange={(e) => setFormContentType(e.target.value)} className="input input-bordered w-full" />
+                <label htmlFor="guide-content-type" className="label text-sm font-semibold">Content Type</label>
+                <input id="guide-content-type" type="text" value={formContentType} onChange={(e) => setFormContentType(e.target.value)} className="input input-bordered w-full" />
               </div>
               <div>
-                <label className="label text-sm font-semibold">Difficulty</label>
-                <input type="text" value={formDifficulty} onChange={(e) => setFormDifficulty(e.target.value)} className="input input-bordered w-full" />
+                <label htmlFor="guide-difficulty" className="label text-sm font-semibold">Difficulty</label>
+                <input id="guide-difficulty" type="text" value={formDifficulty} onChange={(e) => setFormDifficulty(e.target.value)} className="input input-bordered w-full" />
               </div>
               <div>
-                <label className="label text-sm font-semibold">Team Type</label>
-                <input type="text" value={formTeamType} onChange={(e) => setFormTeamType(e.target.value)} className="input input-bordered w-full" />
+                <label htmlFor="guide-team-type" className="label text-sm font-semibold">Team Type</label>
+                <input id="guide-team-type" type="text" value={formTeamType} onChange={(e) => setFormTeamType(e.target.value)} className="input input-bordered w-full" />
               </div>
             </div>
 
             <div>
-              <label className="label text-sm font-semibold">Tags (comma-separated)</label>
-              <input type="text" value={formTags} onChange={(e) => setFormTags(e.target.value)} className="input input-bordered w-full" />
+              <label htmlFor="guide-tags" className="label text-sm font-semibold">Tags (comma-separated)</label>
+              <input id="guide-tags" type="text" value={formTags} onChange={(e) => setFormTags(e.target.value)} className="input input-bordered w-full" />
             </div>
 
             <div className="border-t border-base-300 pt-4 space-y-3">
               <h3 className="font-bold text-md">Guide Section 1</h3>
-              <input type="text" value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} className="input input-bordered w-full" placeholder="Section Title" />
-              <textarea value={sectionBody} onChange={(e) => setSectionBody(e.target.value)} className="textarea textarea-bordered w-full" rows={4} placeholder="Detailed guide content..." />
+              <label htmlFor="guide-section-title" className="sr-only">Section title</label><input id="guide-section-title" type="text" value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} className="input input-bordered w-full" placeholder="Section Title" />
+              <label htmlFor="guide-section-body" className="sr-only">Section body</label><textarea id="guide-section-body" value={sectionBody} onChange={(e) => setSectionBody(e.target.value)} className="textarea textarea-bordered w-full" rows={4} placeholder="Detailed guide content..." />
             </div>
 
             <div className="flex items-center gap-3 pt-2">
@@ -245,16 +246,15 @@ function ManageSetupGuidesPage() {
             </div>
 
             <div className="flex gap-3 pt-4">
-              <button type="submit" className="btn btn-primary">{editingGuide ? 'Save Changes' : 'Create Guide'}</button>
+              <button type="submit" className="btn btn-primary"><Save aria-hidden="true" className="size-4" /> {editingGuide ? 'Save Changes' : 'Create Guide'}</button>
               <button type="button" onClick={() => setIsCreating(false)} className="btn btn-ghost">Cancel</button>
             </div>
           </form>
         </section>
       )}
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-bold">All Database Guides ({guides.length})</h2>
-        <div className="overflow-x-auto">
+      <section className="app-surface overflow-hidden">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4"><div><p className="app-eyebrow">Content inventory</p><h2 className="mt-1 text-lg font-semibold">All Database Guides</h2></div><span className="badge badge-outline">{guides.length} total</span></header><div className="overflow-x-auto">
           <table className="table border border-base-300 w-full">
             <thead>
               <tr className="bg-base-200">
@@ -282,16 +282,17 @@ function ManageSetupGuidesPage() {
                   <td><span className="badge badge-outline">{guide.element}</span></td>
                   <td>{guide.contentType} ({guide.difficulty})</td>
                   <td className="flex items-center gap-2">
-                    <button onClick={() => openEdit(guide)} className="btn btn-xs btn-outline">Edit</button>
-                    <button onClick={() => togglePublish(guide)} className="btn btn-xs btn-ghost">
-                      {guide.published ? 'Unpublish' : 'Publish'}
+                    <button type="button" onClick={() => openEdit(guide)} className="btn btn-xs btn-outline"><Edit3 aria-hidden="true" className="size-3.5" /> Edit</button>
+                    <button type="button" onClick={() => togglePublish(guide)} className="btn btn-xs btn-ghost">
+                      {guide.published ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Eye aria-hidden="true" className="size-3.5" />} {guide.published ? 'Unpublish' : 'Publish'}
                     </button>
-                    <button onClick={() => handleDelete(guide.id)} className="btn btn-xs btn-error btn-outline">Delete</button>
+                    <button type="button" onClick={() => handleDelete(guide.id)} className="btn btn-xs btn-error btn-outline"><Trash2 aria-hidden="true" className="size-3.5" /> Delete</button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {guides.length === 0 && <div className="p-10 text-center text-sm text-base-content/60">No setup guides are available yet. Create a draft to begin the library.</div>}
         </div>
       </section>
     </main>

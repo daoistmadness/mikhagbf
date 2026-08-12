@@ -1,4 +1,75 @@
-import React from 'react'; import { createFileRoute, Link } from '@tanstack/react-router'; import { gbfPages } from '../../lib/content/gbf-pages';
-export const Route = createFileRoute('/gbf/')({ loader: () => Object.values(gbfPages), head: () => ({ meta: [{ title: 'GBF Planning Library | Mikhagbf' }, { name: 'description', content: 'Explore Granblue Fantasy planning guides for roster tracking, grid building, team setup, and structured exports.' }] }), component: GbfHubPage });
-const sections = [{ category: 'core', title: '1. Core Planning Guides', description: 'Learn the structural foundations of roster, grid, and team management.' }, { category: 'workflow', title: '2. Workflows & Checklists', description: 'Optimize daily schedules and prepare for competitive team events.' }, { category: 'template', title: '3. Manual Planning Templates', description: 'Copyable formats to plan grids and party setups in text archives.' }] as const;
-function GbfHubPage() { const pages = Route.useLoaderData(); return <main className="mx-auto max-w-5xl space-y-12 px-4 pb-12 pt-14"><section className="mx-auto max-w-3xl space-y-4 text-center"><span className="badge badge-primary badge-outline">Planning Resources · Library Hub</span><h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Granblue Fantasy Planning Library</h1><p className="text-lg leading-relaxed text-base-content/75">A curated collection of operational manuals for roster, grid, team, setup, sync, export, and backup planning. Mikhagbf is a privacy-first workspace for organizing your own account data.</p></section><section className="alert alert-info border border-info/20 bg-info/10"><div><p className="font-bold">Privacy-First Policy</p><p className="text-sm">No email, username, or game credentials are collected. Roster data remains isolated behind private Token + PIN access.</p></div></section>{sections.map((section) => <section key={section.category} className="space-y-5"><div className="border-b border-base-300 pb-2"><h2 className="text-2xl font-extrabold">{section.title}</h2><p className="text-sm text-base-content/70">{section.description}</p></div><div className="grid gap-5 md:grid-cols-3">{pages.filter((page) => page.hubCategory === section.category).map((page) => <Link key={page.slug} to="/gbf/$slug" params={{ slug: page.slug }} className="card border border-base-300 bg-base-100 transition-colors hover:border-primary"><div className="card-body gap-3"><span className="badge badge-sm badge-outline">{page.hubBadge}</span><h3 className="card-title text-base">{page.hubTitle}</h3><p className="text-sm text-base-content/75">{page.hubDescription}</p><span className="text-xs font-semibold text-primary">Read Manual →</span></div></Link>)}</div></section>)}<section className="card border border-base-300 bg-base-200 p-8 text-center"><h2 className="text-2xl font-bold">Ready to Start Planning Your Account?</h2><p className="mx-auto mt-3 max-w-xl text-sm text-base-content/75">Create a private roster partition, import public registry data, and export structured JSON when you need a tactical review.</p><div className="mt-5 flex flex-wrap justify-center gap-3"><Link to="/welcome" className="btn btn-primary">Create Private Account</Link><Link to="/login" className="btn btn-outline">Log in to Account</Link></div></section></main>; }
+import React from 'react';
+import { ArrowRight, BookOpen, ClipboardList, FileText, Layers3, LockKeyhole } from 'lucide-react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { gbfPages } from '../../lib/content/gbf-pages';
+
+export const Route = createFileRoute('/gbf/')({
+  loader: () => Object.values(gbfPages),
+  head: () => ({
+    meta: [
+      { title: 'GBF Planning Library | Mikhagbf' },
+      { name: 'description', content: 'Explore Granblue Fantasy planning guides for roster tracking, grid building, team setup, and structured exports.' }
+    ]
+  }),
+  component: GbfHubPage
+});
+
+const sections = [
+  { category: 'core', title: 'Core planning guides', description: 'Build the structural record behind your roster, grids, and teams.', icon: Layers3 },
+  { category: 'workflow', title: 'Workflows and checklists', description: 'Keep recurring work, events, exports, and long-term audits organized.', icon: ClipboardList },
+  { category: 'template', title: 'Manual planning templates', description: 'Use copyable formats when a lightweight planning document is enough.', icon: FileText }
+] as const;
+
+function GbfHubPage() {
+  const pages = Route.useLoaderData();
+
+  return (
+    <main className="app-page space-y-8 px-4 pb-12 pt-10 sm:px-6 lg:pt-14">
+      <header className="app-surface-elevated grid gap-8 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div className="max-w-3xl">
+          <p className="app-eyebrow">Planning resources · library hub</p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">Granblue Fantasy Planning Library</h1>
+          <p className="mt-4 text-base leading-7 text-muted-foreground sm:text-lg">A curated collection of operational manuals for roster, grid, team, setup, sync, export, and backup planning.</p>
+        </div>
+        <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-1">
+          <div className="rounded-lg border border-border bg-muted/35 px-4 py-3"><p className="app-eyebrow">Guides</p><p className="mt-1 text-xl font-semibold tabular-nums">{pages.length}</p></div>
+          <div className="rounded-lg border border-border bg-muted/35 px-4 py-3"><p className="app-eyebrow">Access</p><p className="mt-1 font-medium">Public reference</p></div>
+        </div>
+      </header>
+
+      <section className="app-surface grid gap-3 p-5 sm:grid-cols-[auto_1fr] sm:items-start">
+        <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary"><LockKeyhole aria-hidden="true" className="size-4" /></span>
+        <div><p className="font-semibold">Privacy-first policy</p><p className="mt-1 text-sm leading-6 text-muted-foreground">No email, username, or game credentials are collected. Roster data remains isolated behind private Token + PIN access.</p></div>
+      </section>
+
+      <div className="space-y-8">
+        {sections.map(({ category, title, description, icon: Icon }) => {
+          const categoryPages = pages.filter((page) => page.hubCategory === category);
+          return (
+            <section key={category} className="space-y-4" aria-labelledby={`${category}-heading`}>
+              <header className="flex items-end justify-between gap-4 border-b border-border pb-3">
+                <div><p className="app-eyebrow">{categoryPages.length} guides</p><h2 id={`${category}-heading`} className="mt-1 text-2xl font-semibold tracking-tight">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{description}</p></div>
+                <Icon aria-hidden="true" className="hidden size-5 text-primary sm:block" />
+              </header>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {categoryPages.map((page) => (
+                  <Link key={page.slug} to="/gbf/$slug" params={{ slug: page.slug }} className="app-surface group flex h-full flex-col p-5 transition-colors hover:border-primary/60">
+                    <div className="flex items-start justify-between gap-3"><span className="badge badge-outline badge-sm">{page.hubBadge}</span><ArrowRight aria-hidden="true" className="size-4 text-primary opacity-60 transition-transform group-hover:translate-x-1" /></div>
+                    <h3 className="mt-5 text-base font-semibold leading-6">{page.hubTitle}</h3>
+                    <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{page.hubDescription}</p>
+                    <span className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-primary">Read manual</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      <section className="app-surface-elevated grid gap-5 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div><p className="app-eyebrow">Private workspace</p><h2 className="mt-2 text-2xl font-semibold tracking-tight">Ready to start planning your account?</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Create a private roster partition, import public registry data, and export structured JSON when you need a tactical review.</p></div>
+        <div className="flex flex-wrap gap-2"><Link to="/welcome" className="btn btn-primary">Create private account</Link><Link to="/login" className="btn btn-outline">Log in</Link></div>
+      </section>
+    </main>
+  );
+}
