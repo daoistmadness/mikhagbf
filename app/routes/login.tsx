@@ -62,16 +62,27 @@ function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-background px-4 py-12 text-foreground sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary"><LockKeyhole className="size-5" /></div>
-        <p className="mt-4 text-center font-mono text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-primary">Mikhagbf · Private workspace</p>
-        <h1 className="mt-5 text-center text-3xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="mt-2 text-center text-muted-foreground">Sign in with the Recovery Token and PIN saved for this workspace.</p>
-      </div>
+    <div className="flex min-h-screen flex-col justify-center bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-5xl">
+        <header className="mx-auto max-w-xl text-center">
+          <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary"><LockKeyhole aria-hidden="true" className="size-5" /></div>
+          <p className="mt-4 font-mono text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-primary">Mikhagbf · Private workspace</p>
+          <h1 className="mt-5 text-3xl font-semibold tracking-tight">Welcome back</h1>
+          <p className="mt-2 text-muted-foreground">Sign in with the Recovery Token and PIN saved for this workspace.</p>
+        </header>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="app-surface-elevated px-4 py-8 sm:px-10">
+        <div className="app-surface-elevated mx-auto mt-8 grid max-w-4xl overflow-hidden md:grid-cols-[0.8fr_1.2fr]">
+          <aside className="hidden border-b border-border bg-muted/35 p-8 md:block md:border-b-0 md:border-r">
+            <p className="app-eyebrow">Private entry</p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight">Keep the account context intact.</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">Your roster, grids, teams, and notes stay behind the credentials created for this workspace.</p>
+            <dl className="mt-8 space-y-4 text-sm">
+              <div className="border-t border-border pt-3"><dt className="font-medium">Recovery Token</dt><dd className="mt-1 text-muted-foreground">20 digits, shown once at creation.</dd></div>
+              <div className="border-t border-border pt-3"><dt className="font-medium">PIN</dt><dd className="mt-1 text-muted-foreground">The 4–8 digit code you set privately.</dd></div>
+            </dl>
+          </aside>
+
+          <section className="p-5 sm:p-8">
           {error && (
             <Alert id="login-error" variant="destructive" className="mb-6"><KeyRound className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>
           )}
@@ -144,6 +155,7 @@ function LoginPage() {
             </Link>
           </div>
           <p className="mt-5 text-center text-xs leading-5 text-muted-foreground">Your Recovery Token is shown once during account creation. Store it safely; it cannot be recovered for you.</p>
+          </section>
         </div>
       </div>
     </div>

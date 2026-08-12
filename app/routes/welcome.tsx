@@ -82,16 +82,27 @@ function WelcomePage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-background px-4 py-12 text-foreground sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary"><LockKeyhole className="size-5" /></div>
-        <p className="mt-4 text-center font-mono text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-primary">Mikhagbf · Private workspace</p>
-        <h1 className="mt-5 text-center text-3xl font-semibold tracking-tight">Create your workspace</h1>
-        <p className="mt-2 text-center text-muted-foreground">No email or game-account connection required.</p>
-      </div>
+    <div className="flex min-h-screen flex-col justify-center bg-background px-4 py-10 text-foreground sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-5xl">
+        <header className="mx-auto max-w-xl text-center">
+          <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary"><LockKeyhole aria-hidden="true" className="size-5" /></div>
+          <p className="mt-4 font-mono text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-primary">Mikhagbf · Private workspace</p>
+          <h1 className="mt-5 text-3xl font-semibold tracking-tight">Create your workspace</h1>
+          <p className="mt-2 text-muted-foreground">No email or game-account connection required.</p>
+        </header>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="app-surface-elevated px-4 py-8 sm:px-10">
+        <div className="app-surface-elevated mx-auto mt-8 grid max-w-4xl overflow-hidden md:grid-cols-[0.8fr_1.2fr]">
+          <aside className="hidden border-b border-border bg-muted/35 p-8 md:block md:border-b-0 md:border-r">
+            <p className="app-eyebrow">Private by default</p>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight">Start with a workspace you control.</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">No email or game-account connection is required. Your token and PIN are the entry point for this account.</p>
+            <ol className="mt-8 space-y-4 text-sm">
+              <li className="flex gap-3 border-t border-border pt-3"><span className="font-mono text-primary">01</span><span><strong className="font-medium">Choose a PIN.</strong><span className="mt-1 block text-muted-foreground">Use 4–8 digits you can keep private.</span></span></li>
+              <li className="flex gap-3 border-t border-border pt-3"><span className="font-mono text-primary">02</span><span><strong className="font-medium">Save the token.</strong><span className="mt-1 block text-muted-foreground">It is displayed once after account creation.</span></span></li>
+            </ol>
+          </aside>
+
+          <section className="p-5 sm:p-8">
           {generatedToken ? (
             <div className="space-y-6 text-center">
               <Alert className="text-left" role="status" aria-live="polite"><Check className="size-4 text-success" /><AlertDescription><strong className="text-foreground">Account created.</strong><span className="mt-1 block">Save this Recovery Token before continuing. It is shown once and cannot be recovered.</span></AlertDescription></Alert>
@@ -159,6 +170,7 @@ function WelcomePage() {
             </form>
           )}
           {!generatedToken && <p className="mt-6 text-center text-sm text-muted-foreground">Already have a workspace? <Link to={loginHref(new URLSearchParams(location.search).get('next'))} className="font-medium text-primary underline-offset-4 hover:underline">Log in</Link></p>}
+          </section>
         </div>
       </div>
     </div>
