@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **Registry Image Synchronization & Admin Gating**:
-  - `/sync-tool`, the bounded `/api/wiki` proxy, and registry import API endpoints (`/api/sync/import/*`) require an authenticated session and the configured `ADMIN_USER_ID`.
+  - `/sync-tool`, the bounded `/api/wiki` proxy, and registry import API endpoints (`/api/sync/import/*`) require an authenticated session whose current `users.role` is `admin`.
   - Added new nullable database columns `image_file`, `image_url`, and `image_synced_at` to characters, weapons, and summons registry tables.
   - Implemented client-side caching pipeline that checks and skips `imageinfo` lookups for cached registry images within a 180-day freshness window.
   - Reduced Wiki traffic with safe metadata-only Cargo defaults, 500-row pages, one-second inter-page spacing, 50-title image batches, two concurrent image batches, and 250ms spacing before later image batches.

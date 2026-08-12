@@ -25,7 +25,7 @@ export const Route = createFileRoute('/api/auth/session')({
 
         const response = apiOk({
           authenticated: true,
-          user: { id: auth.user.id, pin_set: auth.user.pinSet }
+          user: { id: auth.user.id, role: auth.user.role, pin_set: auth.user.pinSet }
         });
         if (shouldRefreshSession(auth.user.session)) {
           await refreshSession(auth.db, auth.user.session.id);

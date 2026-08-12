@@ -6,8 +6,8 @@ const baseUrl = E2E_BASE_URL;
 async function loginAsDemoUser(page: Page) {
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page.getByText(/Login successful/i)).toBeVisible({ timeout: 5000 });
   await expect(page).toHaveURL(/\/protected-test/, { timeout: 5000 });
+  await expect(page.getByText(/Authenticated Session Verified via D1 & HttpOnly Cookie/i)).toBeVisible({ timeout: 5000 });
 
   const sessionId = (await page.context().cookies(baseUrl)).find((cookie) => cookie.name === 'spike_session')?.value;
   expect(sessionId).toBeTruthy();
@@ -36,7 +36,7 @@ async function expectAccessibleControls(page: Page) {
     return elements
       .filter((element) => {
         const input = element as HTMLInputElement;
-        return input.type !== 'hidden' && !element.hasAttribute('disabled');
+        return input.type !== 'hidden' && element.getAttribute('aria-hidden') !== 'true' && !element.hasAttribute('disabled');
       })
       .filter((element) => {
         const text = element.textContent?.trim();

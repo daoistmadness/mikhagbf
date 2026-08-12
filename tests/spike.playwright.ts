@@ -1,9 +1,11 @@
 import { expect, test, type Page } from './fixtures';
 import { E2E_BASE_URL, absoluteE2EUrl } from './e2e-url';
 
-async function loginPage(page: Page) {
+async function loginPage(page: Page, username = 'demo-user', password = 'spike123') {
   const baseUrl = E2E_BASE_URL;
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
+  await page.locator('input[type="text"]').fill(username);
+  await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page.getByText(/Login successful/i)).toBeVisible({ timeout: 5000 });
   await expect(page).toHaveURL(/\/protected-test/, { timeout: 5000 });
@@ -132,7 +134,7 @@ test.describe('Phase B0 Architectural Proof Suite', () => {
   });
 
   test('E2E — Setup Guide Admin Manager CRUD workflow', async ({ page }) => {
-    await loginPage(page);
+    await loginPage(page, 'e2e-admin', 'e2e-admin-pass');
 
     await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: /Setup Guide Admin Manager/i })).toBeVisible();

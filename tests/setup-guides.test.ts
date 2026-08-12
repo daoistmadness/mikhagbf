@@ -9,6 +9,7 @@ import {
   SetupGuideServiceError,
   upsertSetupGuide
 } from '../app/lib/services/setup-guides';
+import { isAdministrator } from '../app/lib/admin-auth';
 
 function createTestDb() {
   const sqlite = new Database(':memory:');
@@ -130,27 +131,7 @@ describe('Setup Guide Service DB-Backed CRUD Engine', () => {
   });
 
   test('Admin gating enforces 403 FORBIDDEN for non-admin user on setup guide mutations', async () => {
-    // Non-admin check assertion logic
-    const adminUserId = 'admin-user-123';
-    const nonAdminUser = { id: 'regular-user-456' };
-    const adminUser = { id: 'admin-user-123' };
-
-    const checkAdminAccess = (user: { id: string }, envAdminId: string) => {
-      if (!envAdminId || user.id !== envAdminId) {
-        return { status: 403, code: 'FORBIDDEN', message: 'Administrator privileges required.' };
-      }
-      return { status: 200, code: 'OK', message: 'Authorized' };
-    };
-
-    // Assert non-admin user gets rejected with 403 FORBIDDEN
-    const nonAdminResult = checkAdminAccess(nonAdminUser, adminUserId);
-    expect(nonAdminResult.status).toBe(403);
-    expect(nonAdminResult.code).toBe('FORBIDDEN');
-    expect(nonAdminResult.message).toBe('Administrator privileges required.');
-
-    // Assert admin user passes authorization check with 200 OK
-    const adminResult = checkAdminAccess(adminUser, adminUserId);
-    expect(adminResult.status).toBe(200);
-    expect(adminResult.code).toBe('OK');
+    expect(isAdministrator({ user: { role: 'user' } })).toBe(false);
+    expect(isAdministrator({ user: { role: 'admin' } })).toBe(true);
   });
 });

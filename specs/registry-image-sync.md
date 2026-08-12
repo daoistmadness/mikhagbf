@@ -1,11 +1,18 @@
 # Spec: Registry Image Synchronization
 
+Current-architecture note: this specification preserves the feature design and
+older SvelteKit file inventory, but the active root application authorizes
+administrator access from the authenticated user's D1 row (`users.role =
+'admin'`). The former `ADMIN_USER_ID` binding is retired and must not be
+reintroduced. Current runtime/API documentation is authoritative for paths and
+authorization behavior.
+
 The active root application uses the administrator-only sync requirements below.
 The intermediate authenticated-user policy in
 [`specs/sync-authenticated-access.md`](sync-authenticated-access.md) was rejected
 before release and is retained only as historical evidence.
 
-Status: Active administrator-gated design; no production sync was run.
+Status: Implemented administrator-gated design; no production sync was run.
 
 Scope:
 - [schema.ts](file:///home/mikhailryu/projects/mikhagbf/schema.ts)
@@ -30,7 +37,7 @@ Scope:
 
 This specification outlines the design and plan to introduce registry image metadata and synchronization capabilities to the roster manager. The goal is to obtain, validate, cache, and display stable artwork redirect links from `gbf.wiki` for character zoom portraits, weapon icons, and summon card artwork. 
 
-To protect the integrity of the shared registry, sync operations are gated behind a single-admin authorization check using a private environment identifier `ADMIN_USER_ID` read from Cloudflare Platform context. Browser-side synchronization logic retrieves image metadata dynamically using a cached, rate-limited, and circuit-broken MediaWiki lookup pipeline that avoids redundant wiki API calls for fresh, unchanged, and unexpired cached records.
+To protect the integrity of the shared registry, sync operations are gated behind a centralized administrator authorization check using the authenticated user's current D1 role (`users.role = 'admin'`). Browser-side synchronization logic retrieves image metadata dynamically using a cached, rate-limited, and circuit-broken MediaWiki lookup pipeline that avoids redundant wiki API calls for fresh, unchanged, and unexpired cached records.
 
 ---
 
@@ -41,7 +48,7 @@ The registry tables (`characters`, `weapons`, and `summons`) lack associated vis
 
 ### Goals
 - **Stable Redirect Storage**: Store raw wiki filenames and derived redirect URLs in the global registry database.
-- **Admin-Gated Imports**: Allow only the configured administrator (defined via `ADMIN_USER_ID` secret in platform context) to invoke import endpoints and load the sync-tool view.
+- **Admin-Gated Imports**: Allow only an authenticated administrator (`users.role = 'admin'`) to invoke import endpoints and load the sync-tool view.
 - **Deduplicated & Fresh Client-Side Lookup**: Sync image metadata via browser-side MediaWiki query, using a local SQLite cache check to skip lookup requests for known, unchanged entities within a 180-day freshness window.
 - **Resilient Pipeline**: Limit MediaWiki batch sizes (50 items), cap concurrency, utilize exponential backoff, and use a circuit breaker to abort fetches upon consecutive network errors.
 
@@ -81,20 +88,18 @@ A read-only audit of the codebase established the following baseline constraints
 
 ## 4. Admin-Restricted Sync Design
 
-- **Admin Identifier**: A single environment-supplied string secret `ADMIN_USER_ID` is defined. This is read at runtime using SvelteKit's Cloudflare bindings:
-  ```typescript
-  const adminUserId = platform?.env?.ADMIN_USER_ID;
-  ```
+- **Administrator role**: The authenticated session resolves the current D1
+  `users.role` value. No environment-supplied administrator identifier is used.
 - **Authorization Gating Rules**:
   - Unauthenticated requests: Handled by [src/hooks.server.ts](file:///home/mikhailryu/projects/mikhagbf/src/hooks.server.ts) (returns a 401 response for APIs and redirects to login for pages).
-  - Authenticated but non-admin users: If `locals.user.id !== adminUserId`, the endpoint returns a `403 Forbidden` response using the `'FORBIDDEN'` error code for APIs or throws a 403 SvelteKit error for pages.
+  - Authenticated but non-admin users: If the resolved role is not `admin`, the endpoint returns a `403 Forbidden` response using the `'FORBIDDEN'` error code for APIs or throws a 403 error for pages.
 - **Endpoints Gated**:
   - `src/routes/sync-tool/+page.server.ts` (New load file throwing `error(403, 'Forbidden')` for non-admins).
   - `src/routes/api/sync/import/characters/+server.ts` (POST)
   - `src/routes/api/sync/import/weapons/+server.ts` (POST)
   - `src/routes/api/sync/import/summons/+server.ts` (POST)
 - **Defensive Audits in Tests**:
-  - Existing tests in [tests/sync-import.test.ts](file:///home/mikhailryu/projects/mikhagbf/tests/sync-import.test.ts) invoke the router handlers by executing `POST({ request, platform })`. Since they do not define a SvelteKit `locals` block, the routing checks must use optional chaining (`locals?.user?.id !== adminUserId`) or tests must be updated to pass a mock admin configuration context to prevent Null Pointer Exceptions.
+  - Existing tests in [tests/sync-import.test.ts](file:///home/mikhailryu/projects/mikhagbf/tests/sync-import.test.ts) invoke the router handlers by executing `POST({ request, platform })`. Since they do not define a SvelteKit `locals` block, the routing checks must use an explicit authenticated role fixture or tests must be updated to pass a mock administrator session context to prevent null authorization state.
 
 ---
 
@@ -261,11 +266,11 @@ graph TD
 - Replace generated migrations with explicit additive `ALTER TABLE` D1 scripts.
 
 ### Phase 3: Import Endpoint Support & Admin Gating
-- Implement the `ADMIN_USER_ID` checks on POST handlers in `/api/sync/import/*`.
+- Implement the centralized `users.role = 'admin'` checks on POST handlers in `/api/sync/import/*`.
 - Support new columns in the upsert paths.
 
 ### Phase 4: Client Caching & Bounded Resolution Pipeline
-- Create [src/routes/sync-tool/+page.server.ts](file:///home/mikhailryu/projects/mikhagbf/src/routes/sync-tool/+page.server.ts) to restrict sync page access to the admin user.
+- Create [src/routes/sync-tool/+page.server.ts](file:///home/mikhailryu/projects/mikhagbf/src/routes/sync-tool/+page.server.ts) to restrict sync page access to an authenticated user with role `admin`.
 - Modify [src/routes/sync-tool/+page.svelte](file:///home/mikhailryu/projects/mikhagbf/src/routes/sync-tool/+page.svelte) to incorporate the client-side caching pipeline (180 days limit), MediaWiki batching (50 titles limit), concurrency limits (3 parallel fetches), retry handlers, and the circuit breaker (5 consecutive errors limit, scoped per-entity-type).
 
 ### Phase 5: Automated Testing, Docs & Verification
@@ -279,7 +284,7 @@ graph TD
 We must implement tests covering the new functionality:
 1. **Authorization Gating Tests**:
    - Verify that requests to import endpoints and `/sync-tool` server load return a 403 response code for authenticated, non-admin users.
-   - Verify that import requests succeed if the caller's ID matches the configured `ADMIN_USER_ID`.
+   - Verify that import requests succeed when the caller's current database role is `admin`.
 2. **Caching & Freshness Validation Tests**:
    - Verify that lookups are bypassed ("reused") for records where `image_file` is unchanged and `image_synced_at` is within the 180-day window.
    - Verify that lookups are executed if the cached timestamp is older than 180 days.
@@ -295,7 +300,7 @@ We must implement tests covering the new functionality:
 
 1. Add `image_file`, `image_url`, and `image_synced_at` columns to `characters`, `weapons`, and `summons` tables in the SQLite database.
 2. Synchronizing registry records correctly URL-encodes filenames and saves them.
-3. Only the configured admin user (matching `ADMIN_USER_ID` in platform configuration) can trigger `/sync-tool` page loads or call registry import endpoints; all other authenticated callers receive a `403 Forbidden` response.
+3. Only an authenticated user whose current D1 role is `admin` can trigger `/sync-tool` page loads or call registry import endpoints; all other authenticated callers receive a `403 Forbidden` response.
 4. Ordinary user reads (e.g. roster tables, grid views) are completely unaffected by the new admin checks.
 5. Imageinfo fetches are skipped for fresh, unchanged, and unexpired cached registry records.
 6. The client circuit breaker halts subsequent wiki requests after 5 consecutive fetch failures within a single run (scoped per-entity-type).

@@ -101,8 +101,8 @@ architectural proof pages used by the disposable E2E harness.
 
 This page guard is not the API security boundary. Every private API must still
 call `authenticateRequest`, derive the user ID from the validated `auth_session`
-cookie, and return `401` for anonymous access. Admin APIs then apply the separate
-`ADMIN_USER_ID` check and return `403` for authenticated non-admin users. The
+cookie, and return `401` for anonymous access. Admin APIs then apply the centralized
+`users.role = 'admin'` check and return `403` for authenticated non-admin users. The
 `/api/auth/session` probe is `private, no-store` and refreshes the 30-day session
 when it reaches the sliding-refresh threshold.
 
@@ -116,8 +116,9 @@ returns the browser to the public landing flow. Auth/API JSON responses use
 ## Configuration and secrets
 
 - Public configuration may use normal Alchemy configuration bindings.
-- Protected single-Worker configuration such as `ADMIN_USER_ID` uses redacted
-  external configuration and is never committed or logged.
+- Administrator authorization is database-backed. The current user's `role` is
+  loaded from D1 during session validation and is never accepted from a client
+  payload, cookie, or environment binding.
 - `Alchemy.Random` is for infrastructure-generated machine credentials, not user
   recovery tokens or D1 authentication records.
 - Cloudflare Secrets Store is reserved for secrets that genuinely need shared,
@@ -142,7 +143,7 @@ to Alchemy and starts the Website resource on `http://localhost:3000`. Alchemy
 owns Vite, workerd, HMR, and the local `StageDatabase` emulator. It applies the
 resource's `migrationsDir` during reconciliation; the wrapper does not start a
 second Wrangler or Vite process and does not delete local Alchemy/D1 state.
-`ADMIN_USER_ID` and `PUBLIC_SITE_URL` must be present as non-empty values in the
+`PUBLIC_SITE_URL` must be present as a non-empty value in the
 single `.env` file passed by the supported launcher. `bun run dev` remains a
 Vite-only UI server and is not the binding-aware SSR workflow.
 

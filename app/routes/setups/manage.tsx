@@ -6,17 +6,24 @@ import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
 interface ManageLoaderData {
   isAdmin: boolean;
   guides: any[];
+  error?: string;
 }
 
 export const Route = createFileRoute('/setups/manage')({
-  loader: async (ctx: any): Promise<ManageLoaderData> => {
+  loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<ManageLoaderData> => {
     try {
-      const res = await apiFetch('/api/setups', undefined, ctx);
-      if (!res.ok) return { isAdmin: true, guides: [] };
+      const sessionResponse = await apiFetch('/api/auth/session', undefined, serverContext);
+      if (sessionResponse.status === 401) return { isAdmin: false, guides: [], error: 'Sign in to manage setup guides.' };
+      if (!sessionResponse.ok) return { isAdmin: false, guides: [], error: 'Could not verify administrator access.' };
+      const sessionJson: any = await sessionResponse.json();
+      if (sessionJson.user?.role !== 'admin') return { isAdmin: false, guides: [], error: 'Administrator privileges are required.' };
+
+      const res = await apiFetch('/api/setups', undefined, serverContext);
+      if (!res.ok) return { isAdmin: false, guides: [], error: 'Could not load setup guides.' };
       const json: any = await res.json();
-      return { isAdmin: true, guides: json.data || [] };
+      return { isAdmin: true, guides: json.data ?? json ?? [] };
     } catch {
-      return { isAdmin: true, guides: [] };
+      return { isAdmin: false, guides: [], error: 'Could not verify administrator access.' };
     }
   },
   head: () => ({

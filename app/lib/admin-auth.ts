@@ -1,12 +1,12 @@
 import { apiError } from './api-response';
+import type { UserRole } from '../db/schema';
 
 export type AdministratorContext = {
-  env: { ADMIN_USER_ID?: string };
-  user: { id: string };
+  user: { role: UserRole };
 };
 
 export function isAdministrator(auth: AdministratorContext) {
-  return Boolean(auth.env.ADMIN_USER_ID && auth.user.id === auth.env.ADMIN_USER_ID);
+  return auth.user.role === 'admin';
 }
 
 export function requireAdministrator(auth: AdministratorContext) {

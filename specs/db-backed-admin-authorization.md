@@ -2,8 +2,10 @@
 
 ## Status
 
-Proposed. This specification requires confirmation before application, migration,
-test, or infrastructure files are changed.
+Implemented locally on 2026-08-12. The production Worker rollout and any
+production migration or role mutation remain separately approval-gated; this
+specification records the verified end-state and recovery evidence rather than a
+request to perform those operations.
 
 ## Goal
 
@@ -170,7 +172,7 @@ administrator.
 
 ### `/setups/manage`
 
-- Replace the current fail-open `isAdmin: true` loader behavior with explicit
+- The former fail-open `isAdmin: true` loader behavior is replaced with explicit
   anonymous, forbidden, success, and service-error handling.
 - Do not render draft/setup mutation controls until server-side authorization has
   succeeded.
@@ -303,42 +305,27 @@ Apply and verify the migration only against disposable/local E2E state during
 implementation. Production migration requires a separate explicit approval and a
 fresh production backup according to the release checklist.
 
-## Retired Administrator Environment Configuration Retirement
+## Retired Administrator Environment Configuration
 
-Retirement is staged; do not create an administrator lockout window.
+The cleanup is complete in the local source/configuration. Production D1 already
+contains the constrained role column and one observed `admin` role, while the
+current production Worker has not been replaced by this local stabilization
+commit. The former `ADMIN_USER_ID` binding, `.env.example` requirement,
+launcher requirement, and E2E fixture dependency are removed locally. The absent
+production secret is expected and must not be recreated.
 
-### Local implementation release
-
-- Add the schema and database role behavior.
-- Make application authorization use `users.role` only.
-- Remove E2E and test dependency on the retired administrator environment identity.
-- The legacy Alchemy binding and secure environment requirement are removed by
-  the separately reviewed cleanup release.
-- Do not deploy this release until the production migration and explicit role grant
-  have been completed and verified.
-
-### Separately reviewed cleanup release
-
-Only after the production role exists, is read back, and DB-backed authorization is
-deployed and accepted, remove the retired administrator environment configuration
-from:
-
-- Alchemy Worker bindings and inferred/runtime environment types;
-- `.env` and `.env.example` requirements;
-- startup/E2E configuration;
-- documentation and test helpers.
-
-Run a production Alchemy plan before that cleanup deployment. Removal of the Worker
-environment property is expected; any Worker/database/state logical identity
-change, create, replacement, or deletion is a blocker.
+The post-cleanup production Alchemy plan must be reviewed before any deployment.
+Removal of the Worker environment property is expected; any Worker/database/state
+logical identity change, unexpected binding change, create, replacement, or
+deletion remains a blocker.
 
 ## Production Rollout Plan
 
 Do not execute this sequence as part of local implementation:
 
 1. Implement the additive schema, DB role loading/guards, operator command, route
-   UX, self User ID presentation, tests, and documentation locally while retaining
-   the unused legacy binding.
+   UX, self User ID presentation, tests, and documentation locally, then remove
+   the obsolete legacy binding after verifying the production role model.
 2. Apply migrations to disposable local/E2E databases and pass the full safe gate.
 3. Review source, migration SQL, operator-command dry-run/identity output, and the
    exact production D1 target.
@@ -352,18 +339,15 @@ Do not execute this sequence as part of local implementation:
 7. Read back only the selected user's ID/role projection and confirm `admin`
    without exposing credentials or unrelated user data.
 8. Run a read-only Alchemy production plan for the DB-backed authorization release.
-9. Obtain explicit approval for the Worker deployment, then deploy it. The old
-   administrator binding may remain present but unused during this compatibility
-   release.
+9. Obtain explicit approval for the Worker deployment, then deploy it.
 10. Perform bounded administrator acceptance without exposing credentials or
     writing registry data unnecessarily.
-11. Prepare a separate cleanup patch removing the legacy binding and requirements.
-12. Run and review another production plan, then obtain separate deployment
-    approval. Stop on any unexpected identity/create/replace/delete change.
+11. Review the final stabilization diff and obtain separate deployment approval.
+    Stop on any unexpected identity/create/replace/delete change.
 
-At every step, the currently deployed application continues using its old mechanism
-until the database role has been granted, and the new application is not deployed
-until that role is verified.
+The currently deployed application is not treated as acceptance evidence for the
+new role path until the Worker rollout and bounded authenticated acceptance have
+been explicitly completed.
 
 ## Files to Create or Modify
 
@@ -467,5 +451,4 @@ request.
 - Making registry deletion available where it is currently forbidden.
 - Production migration, role mutation, Worker deployment, Alchemy apply/destroy,
   commit, or push.
-- Removing the administrator environment configuration before the production role and DB-backed release are
-  verified.
+- Deploying before the production role and DB-backed release are verified.

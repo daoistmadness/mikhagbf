@@ -1,6 +1,20 @@
 # Canonical Registry Schema Reconciliation
 
-Status: staging ledger repair and `0009` are complete; production remains at `0008` pending separate approval. Character cleanup is still blocked pending an explicit data policy. See [D1 migration ledger compatibility](d1-migration-ledger-compatibility.md).
+Status: historical `0009` staging reconciliation record; superseded by the
+read-only current verification below. See [D1 migration ledger compatibility](d1-migration-ledger-compatibility.md).
+
+## Current verification — 2026-08-12
+
+The current checkout contains ordered migrations `0000` through
+`0012_tidy_timeslip.sql`; `migrations/meta/_journal.json` ends at `0012`, and the
+production `gbf-account-db` `d1_migrations` journal reports the same ordered names.
+No production migration was applied during this verification. Production health
+reported a successful D1 query, and a read-only schema query found no
+`routine_tasks` table. The original production `0012` SQL bytes and generating
+commit are not recoverable; Git only proves an older equivalent cleanup migration.
+
+The environment table and dated snapshots below preserve their original historical
+state and must not be used as current production status.
 
 ## Scope
 
@@ -119,7 +133,7 @@ The full Playwright run remains an existing harness issue: 27 passed, 5 failed, 
 | Authentication: session/logout | Same relative request-context URL error after 201 | Existing / No | Auth harness gate remains red |
 | UI roadmap: sync tool | Admin privilege message expectation not found | Existing / No | Sync-tool UI gate remains red |
 
-The targeted post-`0009` D1/Drizzle, grid, roster, and export tests passed. Staging post-migration verification passed after the approved native execution; production remains at `0008`.
+The targeted post-`0009` D1/Drizzle, grid, roster, and export tests passed. Staging post-migration verification passed after the approved native execution; the historical production snapshot at that time remained at `0008`.
 
 ## Application reference audit
 
@@ -135,7 +149,7 @@ Summons registry result: `MATCH`; no legacy user-state fields; no registry migra
 
 ## Migration decision
 
-Migration `0009_registry_copy_constraints.sql` is authored for the independent, data-clean constraint gap. It rebuilds only `weapon_copies` and `summon_copies`, preserving all rows, indexes, foreign keys, grid references, and existing checks while adding the three declared checks. It uses D1-compatible deferred foreign-key enforcement during the rebuild. It is applied to local/E2E/staging; production remains at `0008` pending separate approval.
+Migration `0009_registry_copy_constraints.sql` is authored for the independent, data-clean constraint gap. It rebuilds only `weapon_copies` and `summon_copies`, preserving all rows, indexes, foreign keys, grid references, and existing checks while adding the three declared checks. It uses D1-compatible deferred foreign-key enforcement during the rebuild. At that historical phase it was applied to local/E2E/staging; the historical production snapshot remained at `0008` pending separate approval.
 
 Staging preflight passed with zero rows in both copy tables and zero invalid values. The first native apply intentionally exposed the migration-ledger mismatch and rolled back cleanly. The subsequent approved native Windows run obtained Time Travel protection, reconstructed the ledger to the Wrangler-compatible schema while preserving all nine historical names/timestamps, confirmed only `0009` pending, and applied `0009` once. Post-apply checks verified the new constraints, indexes, grid references, row counts, and foreign-key integrity. The complete ledger execution record is in [D1 migration ledger compatibility](d1-migration-ledger-compatibility.md).
 
@@ -179,7 +193,7 @@ The execution plan is:
 5. Apply only after local, E2E, and staging validation and a fresh production D1 backup.
 6. Run an Alchemy production plan and require that `ProductionDatabase` continues to adopt `gbf-account-db` with ID `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`; any database replacement or deletion proposal is a stop condition.
 
-The read-only production Alchemy plan resolved the adopted `ProductionDatabase` as `gbf-account-db` with ID `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`; no replacement or deletion was proposed. The plan also showed unrelated observability creates and application updates, so no production deploy was authorized or performed. A future controlled apply still requires a fresh private D1 backup, a clean staging result, and a plan containing only the approved database migration effect.
+The historical read-only production Alchemy plan resolved the adopted `ProductionDatabase` as `gbf-account-db` with ID `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`; no replacement or deletion was proposed. The pre-cleanup 2026-08-12 plan reported `ProductionDatabase: noop`, `TanStackStart: update`, and `TanStackStart/ADMIN_USER_ID: create`. That legacy resource was removed from the active configuration after D1-backed role authorization was verified; the post-cleanup plan is recorded in the recovery log. No production deploy was authorized or performed.
 
 ### Human policy decision required for Michael
 
@@ -192,9 +206,14 @@ The evidence supports `LEGACY OWNERSHIP REAL BUT USER UNKNOWN`, not a safe autom
 
 No option was selected by this phase, and no character cleanup migration was created. Any future migration must encode the selected policy explicitly.
 
-### Production preflight snapshot
+### Historical production preflight snapshot (pre-0012 reconciliation)
 
-The latest read-only production snapshot remains at migration `0008` with `0009` pending. It contains 21 weapon copies and 7 summon copies, with zero invalid copy values. Existing grid references include 10 `grid_weapons.weapon_copy_id` references and 8 `grid_summons.summon_copy_id` references. The referenced foreign keys use `ON DELETE SET NULL` and remain intact. A fresh private D1 backup was not created in this phase.
+The pre-`0012` read-only production snapshot preserved here reported migration
+`0008` with `0009` pending. It contained 21 weapon copies and 7 summon copies,
+with zero invalid copy values. Existing grid references included 10
+`grid_weapons.weapon_copy_id` references and 8 `grid_summons.summon_copy_id`
+references. The referenced foreign keys used `ON DELETE SET NULL` and remained
+intact. A fresh private D1 backup was not created in that phase.
 
 The staging recovery phase performed only the approved ledger reconstruction and one normal `0009` migration apply. It performed no Worker deployment. Production received only the read-only refresh described above; no production migration, DDL, DML, ledger repair, or Alchemy deployment was performed.
 

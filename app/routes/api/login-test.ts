@@ -20,12 +20,14 @@ export const Route = createFileRoute('/api/login-test')({
       }
       if (!env.DB) return new Response(JSON.stringify({ ok: false, message: 'D1 binding is unavailable.' }), { status: 500, headers });
       const db = getDb(env.DB);
-      const userId = isAdminFixture ? env.ADMIN_USER_ID : 'user_spike_001';
-      if (!userId) return new Response(JSON.stringify({ ok: false, message: 'E2E admin fixture is unavailable.' }), { status: 500, headers });
+      const userId = isAdminFixture ? 'e2e-admin-user' : 'user_spike_001';
+      const role = isAdminFixture ? 'admin' : 'user';
       const now = Date.now();
       const existing = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get();
       if (!existing) {
-        await db.insert(users).values({ id: userId, tokenHash: `spike-token-hash-${userId}`, pinHash: 'spike-pin-hash', pinSet: true, createdAt: now, updatedAt: now });
+        await db.insert(users).values({ id: userId, role, tokenHash: `spike-token-hash-${userId}`, pinHash: 'spike-pin-hash', pinSet: true, createdAt: now, updatedAt: now });
+      } else {
+        await db.update(users).set({ role, updatedAt: now }).where(eq(users.id, userId));
       }
       const sessionId = `spike_session_${now}_${crypto.randomUUID()}`;
       await db.insert(sessions).values({ id: sessionId, userId, expiresAt: now + 86_400_000 });

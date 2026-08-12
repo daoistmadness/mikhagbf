@@ -6,7 +6,6 @@ export type RuntimeEnv = {
   DB?: D1Database;
   DEPLOYMENT_STAGE?: DeploymentStage;
   PUBLIC_SITE_URL?: string;
-  ADMIN_USER_ID?: string;
 };
 
 export function getRuntimeEnv() {

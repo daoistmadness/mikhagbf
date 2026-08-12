@@ -22,7 +22,7 @@ The active application is TanStack Start with React 19, deployed as a Cloudflare
 Worker backed by D1. The former SvelteKit implementation is archived for reference
 and rollback; it is not the active development target.
 
-Latest recorded environment evidence is from 2026-08-10:
+Latest recorded environment evidence is from 2026-08-12:
 
 - `https://gbfroster.mikuy.my.id` resolves through Cloudflare and serves the
   TanStack Start application, not the archived SvelteKit app.
@@ -30,6 +30,22 @@ Latest recorded environment evidence is from 2026-08-10:
   `https://gbf-account-manager-production.mikhailryu.workers.dev`.
 - `/api/health` is healthy and reports a successful D1 query on both production
   URLs.
+- The production Worker and custom domain both return the expected anonymous
+  redirects and login/health responses. The health response reports production
+  D1 binding presence, a successful query, export schema `2.2.0`, and backup
+  schema `9`.
+- The repository, Drizzle journal, and production `d1_migrations` journal now
+  agree through `0012_tidy_timeslip.sql`. The original production migration
+  bytes and exact generating commit are not recoverable; Git proves the
+  equivalent historical `routine_tasks` cleanup, while production D1 currently
+  also has the database-backed `users.role` column and one `admin` role.
+- The read-only production Alchemy plan resolves `ProductionDatabase` to noop,
+  `TanStackStart` to update, with no administrator secret/config resource. No
+  delete, replacement, database recreation, adoption, or bootstrap operation was
+  proposed. The update is not a deployment approval.
+- Read-only Worker deployment history records the latest production deployment
+  deleting the obsolete `ADMIN_USER_ID` secret. The current source now derives
+  administrator authorization from `users.role`; the secret must not be recreated.
 - The source contains the authenticated SSR/direct-service and Worker-first asset
   fixes from commits `fe2847d` and `d956849`. Recheck the deployed Worker and
   custom domain independently before claiming that the live dashboard and assets
@@ -75,7 +91,7 @@ subdirectory no longer exists; the active application is at the repository root.
 - `app/env.ts` — dev-safe Proxy around `cloudflare:workers` bindings.
 - `app/lib/runtime.ts` — typed runtime binding access and request IP helpers.
 - `alchemy.run.ts` — Alchemy v2 stages, D1 resources, Worker bindings, and Stack.
-- `migrations/` — generated SQL migrations `0000` through `0009` plus Drizzle
+- `migrations/` — generated SQL migrations `0000` through `0012` plus Drizzle
   metadata. Do not edit migration SQL casually.
 - `schema.ts` — root schema reference; the active runtime imports the identical
   `app/db/schema.ts` copy.
@@ -125,17 +141,24 @@ Production D1 is:
 - **Name:** `gbf-account-db`
 - **ID:** `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`
 
-The repository currently contains ten migrations, `0000_initial_schema.sql` through
-`0009_registry_copy_constraints.sql`. Migration `0006_watery_morlun.sql` is
+The repository currently contains thirteen migrations, `0000_initial_schema.sql` through
+`0012_tidy_timeslip.sql`. Migration `0006_watery_morlun.sql` is
 documented as a ledger reconciliation: its QoL columns were already present in
 production, so the repair reconciled migration state rather than blindly replaying
 those column additions. `0009_registry_copy_constraints.sql` adds the declared
 non-negative copy-table checks while preserving copy rows, grid references, and
-foreign-key behavior.
+foreign-key behavior. `0012_tidy_timeslip.sql` is a replay-safe cumulative
+reconciliation: it drops the obsolete `routine_tasks` table if present and defines
+the database-backed `users.role` column with its `user`/`admin` default and check
+constraint. Git proves that an older migration lineage used the same cleanup; the
+original production `0012` SQL bytes, role-column provenance, and generating commit
+are unavailable.
 
-The latest recorded remote snapshots say staging is at `0009` after a separate
-ledger-schema repair and one verified apply, while production remains at `0008`
-with `0009` pending. Staging is `gbf-account-db-staging`
+The 2026-08-12 read-only verification found production at `0012_tidy_timeslip.sql`,
+with no `routine_tasks` table. Repository SQL files, `migrations/meta/_journal.json`,
+and production `d1_migrations` have the same ordered `0000`–`0012` names. Staging
+historical evidence remains documented separately; current release decisions must
+use a fresh stage-specific check. Staging is `gbf-account-db-staging`
 (`a7194219-a4cf-40b6-9e26-112c74a255f2`); production is `gbf-account-db`
 (`4208d1ff-4b33-43b3-a8e5-900b43ee37cf`). See
 [`docs/registry-schema-reconciliation.md`](docs/registry-schema-reconciliation.md)
@@ -144,7 +167,7 @@ for the evidence. Treat any future production schema drift as an operational
 recovery event; follow the read-only comparison, backup, approval, and verification
 steps in [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
 
-The committed Drizzle metadata file `migrations/meta/_journal.json` ends at `0009`
+The committed Drizzle metadata file `migrations/meta/_journal.json` ends at `0012`
 and matches the active SQL migration list. Do not hand-edit that generated metadata;
 check the migration generator/list output before creating another migration and
 resolve any metadata drift deliberately.
@@ -167,11 +190,11 @@ Authentication is Token + PIN with no email or other required PII:
   access is rate-limited separately to 10 requests per IP per minute.
 - Session and rate-limit cleanup is lazy and D1-backed; there is no cron dependency.
 
-The configured `ADMIN_USER_ID` identifies the confirmed administrator account. It
-is supplied through Alchemy's redacted secret/config mechanism and must remain in
-the secret store or local ignored environment files, not in source or routine
-documentation. It protects setup-guide mutations, registry synchronization, and
-other explicitly admin-only surfaces.
+Administrator authorization is database-backed. `validateSession()` loads the
+current `users.role` value from D1, and admin-only surfaces require
+`role = 'admin'`. The role is not copied into a session row or cookie and is not
+accepted from a client payload. The former `ADMIN_USER_ID` binding was retired;
+its absence from production is expected.
 
 ## 7. Infrastructure and Deployment — Alchemy v2
 
@@ -181,7 +204,7 @@ other explicitly admin-only surfaces.
   `adopt(true)` for the existing D1 above.
 - `StageDatabase` is used for local/staging and maps to stage-specific databases.
 - `TanStackStart` is a module-level `Cloudflare.Website.Vite` resource with
-  `assets.runWorkerFirst: true`, `DB`, redacted `ADMIN_USER_ID`, and
+  `assets.runWorkerFirst: true`, `DB`, and
   `PUBLIC_SITE_URL` bindings. Static `/assets/*` requests must be delegated to
   `env.ASSETS.fetch(request)` in `app/server.ts` before falling through to the
   TanStack handler.
@@ -236,27 +259,37 @@ bun run test:e2e
 git diff --check
 ```
 
-The committed active unit/integration suite has 15 files:
+The committed active unit/integration suite has 19 files and the current run reports
+103 passing tests, 0 failures, and 763 `expect()` calls:
 
-`api-fetch.test.ts`, `auth-route-security.test.ts`, `backup-restore.test.ts`,
-`live-export-diff.test.ts`, `migration-safety.test.ts`, `observability.test.ts`,
-`p0-services.test.ts`, `prompt-builder.test.ts`, `registry-schema-parity.test.ts`,
-`setup-guides.test.ts`, `ssr-data-boundary.test.ts`, `sync-wiki-cli.test.ts`,
-`wiki-cargo-fixtures.test.ts`, `wiki-proxy.test.ts`, and `wiki-sync.test.ts`.
+`admin-role.test.ts`, `api-fetch.test.ts`, `auth-route-security.test.ts`,
+`backup-restore.test.ts`, `export-prompt-signature.test.ts`,
+`ledger-compatibility.test.ts`, `live-export-diff.test.ts`,
+`migration-safety.test.ts`, `observability.test.ts`, `p0-services.test.ts`,
+`prompt-builder.test.ts`, `registry-schema-parity.test.ts`,
+`runtime-identity.test.ts`, `setup-guides.test.ts`, `ssr-data-boundary.test.ts`,
+`sync-wiki-cli.test.ts`, `wiki-cargo-fixtures.test.ts`, `wiki-proxy.test.ts`, and
+`wiki-sync.test.ts`.
 
-The current Playwright suite has three files: `authentication.playwright.ts`,
-`spike.playwright.ts`, and `ui-roadmap.playwright.ts`. The committed Playwright
+The current Playwright suite has four files: `admin-authorization.playwright.ts`,
+`authentication.playwright.ts`, `spike.playwright.ts`, and `ui-roadmap.playwright.ts`. The committed Playwright
 configuration runs one worker with `fullyParallel: false` because local shared-D1
 contention previously caused false failures. Do not treat a serial pass as proof
 that parallel isolation is solved.
 
-Verification on 2026-08-10 in the current working tree reported:
+Verification on 2026-08-12 for the committed stabilization baseline reported:
 
-- `bun run test`: 78 passing tests, 0 failures, 646 `expect()` calls across 17
+- `aube ci --frozen-lockfile`: passed with the lockfile regenerated for the current Aube
+  workspace overrides; project Wrangler is `4.121.0`.
+- `aubr test`: 103 passing tests, 0 failures, 763 `expect()` calls across 19
   files.
-- `bun run check`: passed.
-- `bun run build`, Playwright, and live HTTP acceptance were not rerun for this
-  documentation-only update. Run the full gate below before a runtime release.
+- `aubr check`, `aubr lint`, `aubr build`, and the high-severity
+  dependency audit passed.
+- The isolated `E2E_STAGE=e2e` Alchemy E2E stage reported 35 passed, 0 failed, and 1
+  intentionally skipped test. Alchemy emitted a teardown exit-143 warning only
+  after the complete passing summary; no processes remained afterward.
+- The `E2E_STAGE=local` admin fixture is intentionally unavailable; the complete
+  admin suite uses the isolated `e2e` stage and does not point at production.
 - A historical two-worker `bun run test:e2e` run reproduced a disposable
   cookie-login failure under shared local-D1 contention; the complete suite passed
   serially. The committed configuration now makes serial execution explicit while
@@ -340,8 +373,8 @@ D1 state. Do not use `bun run db:migrate:prod` without an explicit production
 migration gate and approval.
 
 Alchemy's `--env-file` selects one dotenv file; it does not merge `.env` and
-`.dev.vars`. The supported launcher defaults to `.env` and requires non-empty
-`ADMIN_USER_ID` and `PUBLIC_SITE_URL` values without printing them. Use a separate
+`.dev.vars`. The supported launcher defaults to `.env` and requires a non-empty
+`PUBLIC_SITE_URL` value without printing it. Use a separate
 file only by explicitly setting `ALCHEMY_ENV_FILE` and re-checking the selected
 stage.
 
@@ -364,4 +397,4 @@ session and posts to the local app. The browser `/sync-tool` path remains prefer
 - [`docs/d1-migration-ledger-compatibility.md`](docs/d1-migration-ledger-compatibility.md)
   — Alchemy/Wrangler ledger mismatch, repair evidence, and staging execution.
 
-Last updated: 2026-08-10.
+Last updated: 2026-08-12.

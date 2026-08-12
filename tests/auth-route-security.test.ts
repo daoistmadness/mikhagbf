@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
+import { eq } from 'drizzle-orm';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
@@ -56,9 +57,9 @@ describe('authentication route security helpers', () => {
     expect(isAuthenticationEntryPath('/landing')).toBe(false);
   });
 
-  test('centralizes administrator authorization for shared mutations', async () => {
-    const admin = { env: { ADMIN_USER_ID: 'admin-user' }, user: { id: 'admin-user' } } as any;
-    const nonAdmin = { env: { ADMIN_USER_ID: 'admin-user' }, user: { id: 'regular-user' } } as any;
+  test('centralizes database-role administrator authorization for shared mutations', async () => {
+    const admin = { user: { id: 'admin-user', role: 'admin' } } as any;
+    const nonAdmin = { user: { id: 'regular-user', role: 'user' } } as any;
 
     expect(isAdministrator(admin)).toBe(true);
     expect(requireAdministrator(admin)).toBeNull();
@@ -66,6 +67,34 @@ describe('authentication route security helpers', () => {
     const denied = requireAdministrator(nonAdmin);
     expect(denied?.status).toBe(403);
     expect(await denied?.json()).toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  test('loads the current role with the session and observes role changes without replacing the session', async () => {
+    const db = createAuthDb();
+    await db.insert(schema.users).values({
+      id: 'role-changing-user',
+      tokenHash: 'not-a-token',
+      pinHash: 'not-a-pin',
+      pinSet: true,
+      role: 'user',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    await db.insert(schema.sessions).values({
+      id: 'role-changing-session',
+      userId: 'role-changing-user',
+      expiresAt: Date.now() + 60_000
+    });
+
+    const userSession = await validateSession(db as any, 'role-changing-session');
+    expect(userSession?.role).toBe('user');
+    expect(isAdministrator({ user: userSession! })).toBe(false);
+
+    await db.update(schema.users).set({ role: 'admin' }).where(eq(schema.users.id, 'role-changing-user'));
+    const adminSession = await validateSession(db as any, 'role-changing-session');
+    expect(adminSession?.session.id).toBe('role-changing-session');
+    expect(adminSession?.role).toBe('admin');
+    expect(isAdministrator({ user: adminSession! })).toBe(true);
   });
 
   test('expired sessions fail closed and are removed during validation', async () => {

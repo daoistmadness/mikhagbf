@@ -58,7 +58,7 @@ The browser posts raw Cargo rows to the following REST endpoints:
 - `POST /api/sync/import/weapons`
 - `POST /api/sync/import/summons`
 
-These endpoints, along with the `/sync-tool` page route and `/api/wiki` proxy, are protected by a single-admin gate. Access is granted only if the authenticated user's ID matches the `ADMIN_USER_ID` environment variable retrieved through the Worker binding proxy in `app/env.ts`. If this variable is unconfigured, all sync requests are rejected with a `403 Forbidden` response.
+These endpoints, along with the `/sync-tool` page route and `/api/wiki` proxy, are protected by a single-admin gate. Access is granted only when the authenticated session resolves the current `users` row with `role = 'admin'`. The role is loaded from D1 on each session validation; it is not copied into the session cookie or accepted from the client.
 
 The Cargo transport is bounded: it limits page size and offset, retries only transient HTTP failures with a timeout and capped backoff, reads the response as text before parsing JSON, and reports short diagnostics for HTML challenges or malformed responses. Import remains explicit after a local preview, and missing Cargo rows are never deleted automatically.
 

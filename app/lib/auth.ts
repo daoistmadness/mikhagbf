@@ -1,6 +1,6 @@
 import { and, eq, lt, isNull } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
-import { sessions, users } from '../db/schema';
+import { sessions, users, type UserRole } from '../db/schema';
 import type { D1Database } from '@cloudflare/workers-types';
 import { getDb } from '../db/client';
 
@@ -20,6 +20,7 @@ export const PENDING_REGISTRATION_TTL_SECONDS = PENDING_TTL_SECONDS;
 
 export type AuthUser = {
   id: string;
+  role: UserRole;
   pinSet: boolean;
   publicSlug: string | null;
   publicExport: boolean;
@@ -123,6 +124,7 @@ export async function validateSession(db: AppDb, sessionId: string): Promise<Aut
       sessionId: sessions.id,
       expiresAt: sessions.expiresAt,
       userId: users.id,
+      role: users.role,
       pinSet: users.pinSet,
       publicSlug: users.publicSlug,
       publicExport: users.publicExport
@@ -141,6 +143,7 @@ export async function validateSession(db: AppDb, sessionId: string): Promise<Aut
 
   return {
     id: row.userId,
+    role: row.role,
     pinSet: row.pinSet,
     publicSlug: row.publicSlug,
     publicExport: row.publicExport,

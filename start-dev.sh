@@ -32,7 +32,7 @@ check_local_config() {
   fi
 
   local key
-  for key in ADMIN_USER_ID PUBLIC_SITE_URL; do
+  for key in PUBLIC_SITE_URL; do
     if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=[[:space:]]*[^[:space:]#]+" "$ALCHEMY_ENV_FILE"; then
       log_error "$key is required as a non-empty value in $ALCHEMY_ENV_FILE; its value is never printed."
       return 1

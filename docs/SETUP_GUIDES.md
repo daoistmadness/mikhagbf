@@ -34,7 +34,7 @@ app/lib/content/setup-guides.ts
 
 ## How to Add or Edit Guides
 
-1. **Admin UI Manager (Recommended)**: Log in as Admin (`ADMIN_USER_ID`) and navigate to `/setups/manage`. Use the interactive CRUD form to create, edit, unpublish, or delete guides.
+1. **Admin UI Manager (Recommended)**: Log in with an account whose database role is `admin` and navigate to `/setups/manage`. Use the interactive CRUD form to create, edit, unpublish, or delete guides.
 2. **API Endpoint**: Perform authenticated `POST`, `PUT`, or `DELETE` requests to `/api/setups`.
 3. **Database Seed**: Add new static default entries to `app/lib/content/setup-guides.ts` for fresh environment initialization.
 

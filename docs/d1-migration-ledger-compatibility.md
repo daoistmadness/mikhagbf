@@ -1,10 +1,31 @@
 # D1 Migration Ledger Compatibility
 
-Status: `STAGING LEDGER REPAIRED; 0009 APPLIED AND VERIFIED`
+Status: historical `STAGING LEDGER REPAIRED; 0009 APPLIED AND VERIFIED`; current
+production verification is recorded below. Production remained read-only during
+the current recovery.
 
 The investigation and disposable proof below were followed by the separately
 approved staging execution recorded near the end of this document. Production
 remained read-only.
+
+## Current recovery verification — 2026-08-12
+
+The local project toolchain now uses Wrangler `4.121.0` and Alchemy
+`2.0.0-beta.70`. The older Wrangler `4.110.0` references in this document are
+historical evidence for the ledger-compatibility experiment. A fresh read-only
+production query reports the ordered migration journal through
+`0012_tidy_timeslip.sql`, matching the current repository SQL list and Drizzle
+journal. No production migration, ledger repair, or deployment was performed.
+
+The exact production `0012_tidy_timeslip.sql` source bytes and generating commit
+could not be recovered. An older Git migration proves the same obsolete
+`routine_tasks` cleanup intent, so the current local migration is documented as a
+replay-safe reconciliation rather than claimed to be the original file.
+
+The production schema also contains the database-backed `users.role` column with
+the `user`/`admin` constraint and default. The local reconciled `0012` retains the
+same journal identity while including that additive schema definition for fresh
+replay; no production migration was applied during this verification.
 
 ## Exact root cause
 
@@ -101,6 +122,10 @@ repository. The documentation/source mismatch is material: beta.70 explicitly
 supplies `id` and `applied_at`, while Wrangler 4.110.0 relies on defaults.
 
 ## Environment matrix
+
+The matrix below is a preserved historical snapshot from the pre-`0012`
+reconciliation investigation. It is not the current production migration state;
+the current read-only result is recorded at the top of this document.
 
 | Property | Local persisted D1 | E2E | Staging | Production | Fresh Wrangler probe |
 | --- | --- | --- | --- | --- | --- |

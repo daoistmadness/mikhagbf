@@ -82,6 +82,8 @@ export const summonSeries = [
 export const gridWeaponSlotTypes = ['mainhand', 'basic', 'extra'] as const;
 export const gridSummonSlotTypes = ['main', 'friend', 'sub', 'sub_aura'] as const;
 export const teamTypes = ['FA', 'Manual', 'Burst', 'OTK'] as const;
+export const userRoles = ['user', 'admin'] as const;
+export type UserRole = (typeof userRoles)[number];
 
 export const recurringTaskFrequencies = ['daily', 'weekly', 'monthly'] as const;
 export const recurringTaskPriorities = ['high', 'medium', 'low', 'optional'] as const;
@@ -106,9 +108,12 @@ export const users = sqliteTable('users', {
   pinSet: integer('pin_set', { mode: 'boolean' }).notNull().default(false),
   publicSlug: text('public_slug').unique(),
   publicExport: integer('public_export', { mode: 'boolean' }).notNull().default(false),
+  role: text('role', { enum: userRoles }).notNull().default('user'),
   createdAt: integer('created_at').notNull().default(nowMs),
   updatedAt: integer('updated_at').notNull().default(nowMs)
-});
+}, (table) => ({
+  roleValid: check('users_role_valid', sql`${table.role} IN ('user', 'admin')`)
+}));
 
 export const sessions = sqliteTable('sessions', {
   id: text('id').primaryKey(),

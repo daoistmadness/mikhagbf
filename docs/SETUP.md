@@ -24,8 +24,9 @@ bun install
 
 ## 3. Alchemy and D1 Configuration
 
-1. Copy `.env.example` to `.env` and set local `ADMIN_USER_ID` and
-   `PUBLIC_SITE_URL` values. Keep `.env` uncommitted. The supported launcher
+1. Copy `.env.example` to `.env` and set the local `PUBLIC_SITE_URL` value. Keep
+   `.env` uncommitted. Administrator authorization is database-backed through
+   `users.role`; no local administrator ID binding is required. The supported launcher
    passes this single file to Alchemy; it does not merge `.dev.vars`.
 2. Do not create, reset, or point local development at the production D1. The
    `local` Alchemy stage creates the disposable `StageDatabase` emulator and

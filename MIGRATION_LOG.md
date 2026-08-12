@@ -123,7 +123,7 @@ Verification: check/test/e2e/build = pass
 
 ### [Item 21] DB-Backed Setup Guide Admin CRUD Editor & /api/setups — 2026-08-09
 Files: `spike-tanstack-alchemy/app/db/schema.ts`, `migrations/0008_setup_guides.sql`, `spike-tanstack-alchemy/app/lib/services/setup-guides.ts`, `spike-tanstack-alchemy/app/routes/api/setups.ts`, `spike-tanstack-alchemy/app/routes/setups.tsx`, `spike-tanstack-alchemy/app/routes/setups/$slug.tsx`, `spike-tanstack-alchemy/app/routes/setups/manage.tsx`, `spike-tanstack-alchemy/tests/setup-guides.test.ts`, `spike-tanstack-alchemy/tests/spike.playwright.ts`, `docs/SETUP_GUIDES.md`, `docs/API.md`, `docs/migration_parity_map.md`
-Behavior: Added `setup_guides` database table and seeded default static guides. Created `listSetupGuides`, `getSetupGuideBySlug`, `upsertSetupGuide`, and `deleteSetupGuide` service layer. Built Admin API `/api/setups` (gated by `ADMIN_USER_ID`) and Admin Manager UI `/setups/manage` for in-app guide creation, editing, publishing, and deletion. Updated `/setups` and `/setups/$slug` to load published guides from DB. Updated documentation and migration parity map (marked as beyond-parity addition).
+Behavior at that historical commit: Added `setup_guides` database table and seeded default static guides. Created `listSetupGuides`, `getSetupGuideBySlug`, `upsertSetupGuide`, and `deleteSetupGuide` service layer. Built Admin API `/api/setups` (then gated by `ADMIN_USER_ID`) and Admin Manager UI `/setups/manage` for in-app guide creation, editing, publishing, and deletion. Updated `/setups` and `/setups/$slug` to load published guides from DB. Updated documentation and migration parity map (marked as beyond-parity addition). The current gate is `users.role = 'admin'`; this entry preserves the historical implementation state.
 Tests: Added `setup-guides.test.ts` CRUD & admin gating tests and updated Playwright E2E suite.
 Verification: check/test/e2e/build = pass
 
@@ -148,3 +148,106 @@ Files: `app/lib/wiki-sync.ts`, `scripts/sync-wiki.ts`, `tests/fixtures/wiki-carg
 Behavior: Live differential probes showed that `characters` Cargo queries succeed without `image` but return HTTP 200 `internal_api_error_MediaWiki\\Exception\\MWException` when selecting `image` alone at offsets 0 and 1. The sync now tries the Cargo field first, then falls back to page-title Cargo plus bounded filename-based core `imageinfo` lookup; weapons and summons retain direct image extraction.
 Follow-up: Monitor the structured `wiki.cargo.image_field_available` event and remove the fallback only after the wiki field is demonstrably stable. Existing character image metadata remains preserved by the import coalesce behavior.
 Verification: 66 repository tests pass, focused Cargo fixture tests pass, typecheck passes, and production build passes. No production deploy, D1 migration, or import was performed.
+## Admin Authorization Reconciliation — 2026-08-12
+
+The owner-reported migration from `ADMIN_USER_ID` to database-backed roles was
+verified rather than assumed. Production `gbf-account-db` exposes a `users.role`
+column with `NOT NULL DEFAULT 'user'` and a `users_role_valid` check allowing only
+`user` and `admin`; a read-only aggregate found one `admin` row and two `user`
+rows. No user identifiers, credentials, or role mutations were retrieved.
+
+The active repository now matches that model: `validateSession()` loads the
+current role from D1, `isAdministrator()` checks only `auth.user.role ===
+'admin'`, and protected API boundaries continue to distinguish anonymous `401`
+from authenticated non-admin `403`. Local E2E fixtures assign explicit roles and
+role-change tests prove that an existing session observes the current D1 role on
+the next request.
+
+The production role column is already present even though the production journal
+has no separately recoverable role-migration filename. The reconciled local
+`0012_tidy_timeslip.sql` preserves its journal identity and contains both the
+historical `routine_tasks` cleanup and the additive role definition needed for a
+fresh replay. The exact original production SQL bytes, generating checkout, and
+operator are unknown; this is a cumulative-schema reconciliation, not a claim to
+have recovered those bytes. No production migration was applied.
+
+The active Alchemy binding, launcher requirement, E2E fixture dependency, and
+current documentation references to `ADMIN_USER_ID` were removed. The absence of
+the production secret is therefore expected and the secret must not be recreated.
+The remaining references in dated changelog/specification material describe the
+former architecture and are retained as historical evidence. The post-cleanup
+production plan is `ProductionDatabase: noop`, `TanStackStart: update`, with no
+`ADMIN_USER_ID` resource, create, delete, replacement, adoption, bootstrap, or
+database recreation operation. The Worker update represents the intentionally
+local, undeployed role/configuration stabilization and is not a deployment.
+
+# Stabilization recovery — 2026-08-12
+
+Historical conversational context is unavailable; this recovery record is
+reconstructed from the current checkout, Git history/reflog, migration metadata,
+read-only Cloudflare/D1 state, current production responses, and fresh local
+verification. No production deployment, migration, or data mutation was performed
+for this recovery.
+
+## Proven
+
+- Local `main` and live `origin/main` were both
+  `3756887082a6615d09e5a8f1aef4a6ab4764eaec` at the start of the recovery.
+- Production `gbf-account-db` already reported ordered migrations through
+  `0012_tidy_timeslip.sql`; a read-only schema query found no `routine_tasks` table.
+- The local migration chain and Drizzle journal were reconciled through `0012`.
+  The migration is replay-safe and contains `DROP TABLE IF EXISTS
+  \`routine_tasks\`;`. Its safety test and snapshot metadata are present.
+- Commit `7ade856` in an older Git lineage introduced
+  `0012_worried_lord_hawal.sql` with the same `routine_tasks` cleanup intent. No
+  reachable, reflogged, or inspected unreachable object contained the production
+  filename `0012_tidy_timeslip.sql`.
+- The lockfile was stale relative to the current Aube workspace overrides. A
+  supported `AUBE_MINIMUM_RELEASE_AGE=0 aube install --fix-lockfile` regenerated
+  only the required lockfile resolution, and `aube ci --frozen` then passed.
+- The two prior E2E failures were test-harness expectation issues: login redirects
+  before the transient success toast assertion, and the accessibility helper
+  counted `aria-hidden` native checkbox implementation inputs. The helpers now
+  assert the authenticated destination/session marker and exclude hidden controls.
+- Before this reconciliation, the active admin boundary compared the
+  authenticated user ID with the redacted `ADMIN_USER_ID` binding. That finding
+  is superseded by the role reconciliation above; the role-management scripts
+  were evidence of the intended transition, not proof that the runtime had
+  already completed it.
+- The earlier read-only production Alchemy plan showed
+  `ProductionDatabase: noop`, `TanStackStart: update`, and
+  `TanStackStart/ADMIN_USER_ID: create`. That was a historical pre-cleanup plan;
+  the final post-cleanup plan is the authoritative result for this recovery.
+- Read-only Worker deployment history records the latest production deployment
+  deleting the `ADMIN_USER_ID` secret, and `wrangler secret list` returned no
+  production secrets. The secret was not recreated.
+
+## Inferred or unrecoverable
+
+- The production `0012_tidy_timeslip.sql` almost certainly represents the same
+  obsolete `routine_tasks` cleanup proven by the older Git migration, but the
+  original production SQL bytes, generating checkout, and operator are unknown.
+- The `TanStackStart` plan update reflects current local code/configuration not
+  being the deployed Worker; this plan was inspection-only and was not applied.
+
+## Final recovery verification
+
+- Unit/integration: 103 passed, 0 failed, 763 assertions across 19 files.
+- Isolated E2E: 35 passed, 0 failed, 1 intentional skip; teardown exit 143 came
+  only after the complete pass and cleanup was confirmed.
+- Typecheck, lint, build, and high-severity dependency audit passed.
+- Production Worker and custom domain anonymous root/login/health checks passed;
+  health reported production environment, D1 binding/query success, export schema
+  `2.2.0`, and backup schema `9`.
+- Authenticated production acceptance remains not verified because no safe
+  dedicated credentials were available. Do not create a production account,
+  change a role, or recreate the retired secret for routine verification.
+
+## Current baseline note
+
+The stabilization changes are committed locally in the stabilization baseline
+commit. They include the reconciled `0012`
+migration metadata, lockfile resolution, E2E assertion fixes, database-backed
+admin authorization, legacy-binding cleanup, and this documentation. The commit
+was not pushed and does not authorize deployment, migration, or production data
+mutation.

@@ -2,7 +2,8 @@
 
 Access-policy note: the active root application keeps the browser sync page,
 bounded `/api/wiki` proxy, and registry import endpoints administrator-only via
-`ADMIN_USER_ID`. The intermediate authenticated-user policy in
+the authenticated user's database-backed `users.role = 'admin'`. The former
+`ADMIN_USER_ID` binding is retired. The intermediate authenticated-user policy in
 [`specs/sync-authenticated-access.md`](sync-authenticated-access.md) was rejected
 before release.
 
@@ -17,7 +18,7 @@ Implemented after explicit approval. The remaining release step is live administ
 ## Current Findings
 
 - `app/routes/sync-tool.tsx` fetches Cargo data in the browser, shows bounded fetch/image progress, stages a preview, and retains manual JSON as a fallback. It retries transient responses and exposes bounded HTML/Cloudflare challenge diagnostics.
-- `app/routes/api/wiki.ts` forwards only the bounded allowlisted query shapes to `https://gbf.wiki/api.php` and requires an authenticated administrator session.
+- `app/routes/api/wiki.ts` forwards only the bounded allowlisted query shapes to `https://gbf.wiki/api.php` and requires an authenticated session with `users.role = 'admin'`.
 - `app/routes/api/sync/import/$type.ts` and `app/lib/services/sync.ts` provide the administrator-authorized, idempotent registry import path and preserve user-owned state. Their response shape should remain compatible.
 - The legacy `.legacy-sveltekit-src/lib/wiki-audit.ts` contains a tested tolerant Cargo fetch layer: bounded pagination, timeout, exponential backoff for `429`/`5xx`, non-JSON detection, and isolated row warnings.
 - The legacy sync page also contains image metadata caching, bounded MediaWiki image lookup, URL validation, and optional character detail enrichment. These are suitable for a focused port, but the full visual diff/audit engine should remain a separate follow-up unless explicitly included.
@@ -47,7 +48,7 @@ Implemented after explicit approval. The remaining release step is live administ
 
 ## Transport and security design
 
-1. The sync page runs only for the configured administrator. The import routes remain the authority for writes.
+1. The sync page runs only for an authenticated administrator whose current D1 role is `admin`. The import routes remain the authority for writes.
 2. The browser tries the public MediaWiki Cargo endpoint with `origin=*` where CORS permits; it falls back to the same-origin `/api/wiki` proxy when direct browser access is blocked. The proxy is a compatibility path, not a Cloudflare challenge bypass.
 3. The proxy always targets the fixed `https://gbf.wiki/api.php` origin. It permits only:
    - `cargoquery` for the three configured tables and configured field/where combinations;

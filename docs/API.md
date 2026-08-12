@@ -131,9 +131,9 @@ Singleton enforcement: rows are seeded at migration time keyed by name. Updates 
 
 ### Sync
 - `GET /api/wiki` — Admin-only same-origin compatibility proxy for the browser sync tool. It accepts only the configured Cargo queries and bounded MediaWiki `imageinfo`/`parse` requests, always targets `https://gbf.wiki/api.php`, and forces JSON output. Unknown actions, tables, fields, parameters, oversized pages, and unbounded title lists are rejected with `400 VALIDATION_ERROR`. Upstream status and a sanitized response body are preserved for diagnostics; responses are not cached.
-- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
-- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
-- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync. Scoped strictly to the configured `ADMIN_USER_ID`.
+- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync. Requires the authenticated user's database role to be `admin`.
+- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync. Requires the authenticated user's database role to be `admin`.
+- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync. Requires the authenticated user's database role to be `admin`.
 
 These endpoints require administrator privileges. The sync page first tries the public wiki endpoint from the browser and falls back to `/api/wiki` when browser CORS or the wiki challenge blocks the direct request. The proxy is a bounded compatibility path, not a challenge bypass. Anonymous callers receive `401 UNAUTHORIZED`; authenticated non-admin callers receive `403 FORBIDDEN` before proxy or import validation.
 
@@ -200,10 +200,10 @@ The following endpoints are retired tombstones and return `410 Gone` with `{ suc
 
 ### Setup Guides (`/api/setups`)
 
-- **GET `/api/setups`**: Public or Admin listing of setup guides. Unauthenticated callers receive published guides only. Authenticated Admin (`ADMIN_USER_ID`) receives all guides (published and draft). Optional query parameter `?slug=...` returns a single guide.
-- **POST `/api/setups`**: Admin endpoint (`ADMIN_USER_ID` required). Creates a new database-backed setup guide. Body expects `{ slug, title, summary, element, contentType, difficulty, teamType, tags, published, sections, setup }`. Returns HTTP 201.
-- **PUT `/api/setups`**: Admin endpoint (`ADMIN_USER_ID` required). Updates an existing database-backed setup guide by `id` or `slug`. Returns HTTP 200.
-- **DELETE `/api/setups?id=...`**: Admin endpoint (`ADMIN_USER_ID` required). Deletes a database-backed setup guide by `id`. Returns HTTP 200.
+- **GET `/api/setups`**: Public or Admin listing of setup guides. Unauthenticated callers receive published guides only. Authenticated users with `role = 'admin'` receive all guides (published and draft). Optional query parameter `?slug=...` returns a single guide.
+- **POST `/api/setups`**: Admin endpoint (`users.role = 'admin'` required). Creates a new database-backed setup guide. Body expects `{ slug, title, summary, element, contentType, difficulty, teamType, tags, published, sections, setup }`. Returns HTTP 201.
+- **PUT `/api/setups`**: Admin endpoint (`users.role = 'admin'` required). Updates an existing database-backed setup guide by `id` or `slug`. Returns HTTP 200.
+- **DELETE `/api/setups?id=...`**: Admin endpoint (`users.role = 'admin'` required). Deletes a database-backed setup guide by `id`. Returns HTTP 200.
 
 
 ### Export (`/api/export/roster`)
