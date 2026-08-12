@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { getQuestionPlaceholder, type PromptIntent, type PromptModel, type PromptDetail } from '../lib/prompt-builder';
 import { PageHeader } from '../lib/components/page-header';
+import { Bot, ClipboardCopy, Download, FileJson2, SlidersHorizontal } from 'lucide-react';
 
 export const Route = createFileRoute('/export')({
   component: ExportPage
@@ -67,15 +68,16 @@ function ExportPage() {
     <div className="space-y-8">
       <PageHeader eyebrow="Output" title="Export & AI prompt builder" description="Generate structured schema 2.2.0 JSON or copy optimized prompts for AI tactical analysis." actions={<span className="badge badge-outline">Private export</span>} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="space-y-6 bg-base-200 p-6 rounded-xl border border-base-300">
-          <h2 className="text-lg font-semibold text-base-content">1. Export Options</h2>
+      <div className="grid gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <section className="app-surface p-5">
+          <div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Configuration</p><h2 className="mt-2 text-xl font-semibold">Export options</h2></div><SlidersHorizontal aria-hidden="true" className="size-5 text-primary" /></div>
+          <div className="mt-5 space-y-5">
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
+            <label htmlFor="export-scope" className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
               Scope
             </label>
-            <select value={scope} onChange={(e) => setScope(e.target.value)} className="select select-bordered w-full">
+            <select id="export-scope" value={scope} onChange={(e) => setScope(e.target.value)} className="select select-bordered select-sm w-full">
               <option value="full">Full Account Export</option>
               <option value="owned-characters">Owned Characters Only</option>
               <option value="characters">Characters by Element</option>
@@ -86,10 +88,10 @@ function ExportPage() {
 
           {['characters', 'team', 'element'].includes(scope) && (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
+              <label htmlFor="export-element" className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
                 Element
               </label>
-              <select value={element} onChange={(e) => setElement(e.target.value)} className="select select-bordered w-full">
+              <select id="export-element" value={element} onChange={(e) => setElement(e.target.value)} className="select select-bordered select-sm w-full">
                 {['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'].map((el) => (
                   <option key={el} value={el}>{el}</option>
                 ))}
@@ -98,9 +100,9 @@ function ExportPage() {
           )}
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
+            <p className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
               Prompt Detail
-            </label>
+            </p>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { id: 'full', label: 'Full Detail' },
@@ -110,6 +112,7 @@ function ExportPage() {
               ].map((d) => (
                 <button
                   key={d.id}
+                  type="button"
                   onClick={() => setDetail(d.id as PromptDetail)}
                   className={`btn btn-sm ${detail === d.id ? 'btn-primary' : 'btn-outline'}`}
                 >
@@ -120,10 +123,10 @@ function ExportPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
+            <label htmlFor="export-model" className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
               AI Target Model
             </label>
-            <select value={model} onChange={(e) => setModel(e.target.value as PromptModel)} className="select select-bordered w-full">
+            <select id="export-model" value={model} onChange={(e) => setModel(e.target.value as PromptModel)} className="select select-bordered select-sm w-full">
               <option value="openai">OpenAI (ChatGPT)</option>
               <option value="gemini">Google Gemini</option>
               <option value="claude">Anthropic Claude</option>
@@ -133,10 +136,11 @@ function ExportPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
+            <label htmlFor="export-question" className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
               Question / Prompt Goal
             </label>
             <textarea
+              id="export-question"
               value={userQuestion}
               onChange={(e) => setUserQuestion(e.target.value)}
               placeholder={getQuestionPlaceholder(intent, element)}
@@ -145,21 +149,23 @@ function ExportPage() {
             />
           </div>
 
-          <button onClick={handleGenerate} disabled={loading} className="btn btn-primary w-full">
+          <button type="button" onClick={handleGenerate} disabled={loading} className="btn btn-primary w-full">
+            <Bot aria-hidden="true" className="size-4" />
             {loading ? 'Building Prompt...' : 'Generate AI Prompt'}
           </button>
-        </div>
+          </div>
+        </section>
 
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-lg font-semibold text-base-content">Generated Prompt Output</h2>
+        <section className="app-surface overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+            <div><p className="app-eyebrow">Private output</p><h2 className="mt-1 text-lg font-semibold">Generated prompt</h2></div>
             {generatedPrompt && (
               <div className="flex gap-2">
                 <button onClick={handleCopy} className="btn btn-sm btn-outline">
-                  Copy Prompt
+                  <ClipboardCopy aria-hidden="true" className="size-4" /> Copy Prompt
                 </button>
                 <button onClick={handleDownload} className="btn btn-sm btn-secondary">
-                  Download
+                  <Download aria-hidden="true" className="size-4" /> Download
                 </button>
               </div>
             )}
@@ -169,14 +175,14 @@ function ExportPage() {
             <textarea
               readOnly
               value={generatedPrompt}
-              className="textarea textarea-bordered w-full h-[550px] font-mono text-xs leading-relaxed select-all bg-base-200"
+              aria-label="Generated prompt output"
+              className="textarea h-[34rem] w-full resize-none rounded-none border-0 bg-muted/35 p-5 font-mono text-xs leading-relaxed focus:outline-none"
             />
           ) : (
-            <div className="flex h-[550px] items-center justify-center rounded-xl border-2 border-dashed border-base-300 p-8 text-center text-base-content/50">
-              Select your export options on the left and click "Generate AI Prompt".
+            <div className="grid min-h-[34rem] place-items-center p-8 text-center text-base-content/50"><div><FileJson2 aria-hidden="true" className="mx-auto size-9" /><p className="mt-3 font-medium text-base-content/70">No prompt generated yet.</p><p className="mt-1 max-w-sm text-sm">Choose a scope and detail level, then generate a private export.</p></div>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );
