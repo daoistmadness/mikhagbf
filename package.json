@@ -4,6 +4,9 @@
 	"private": true,
 	"packageManager": "aube@1.38.0",
 	"type": "module",
+	"intent": {
+		"skills": ["@tanstack/*"]
+	},
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
@@ -24,13 +27,20 @@
 		"start": "bash start-dev.sh",
 		"test:ui": "bun run test:e2e",
 		"test:ui:headed": "bun run test:e2e:headed",
-		"ci:assert-safe-stage": "bun scripts/assert-safe-stage.ts"
+		"ci:assert-safe-stage": "bun scripts/assert-safe-stage.ts",
+		"tanstack": "tanstack",
+		"tanstack:search-docs": "tanstack search-docs",
+		"intent:list": "intent list --json",
+		"intent:load:table": "intent load @tanstack/react-table#getting-started",
+		"intent:load:start": "intent load @tanstack/react-start#react-start"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.7.0",
 		"@fontsource-variable/geist-mono": "^5.3.0",
+		"@tanstack/react-form": "1.33.5",
 		"@tanstack/react-router": "^1.170.24",
 		"@tanstack/react-start": "^1.168.41",
+		"@tanstack/react-table": "9.1.2",
 		"@tanstack/start-storage-context": "1.167.22",
 		"bcryptjs": "^3.0.3",
 		"class-variance-authority": "^0.7.1",
@@ -51,6 +61,8 @@
 		"@effect/platform-node": "4.0.0-beta.102",
 		"@playwright/test": "^1.60.0",
 		"@tailwindcss/vite": "^4.3.1",
+		"@tanstack/cli": "0.70.2",
+		"@tanstack/intent": "0.3.6",
 		"@types/bcryptjs": "^2.4.6",
 		"@types/bun": "^1.3.14",
 		"@types/node": "^24.12.4",

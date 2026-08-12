@@ -130,6 +130,21 @@ safe placeholders only. Never put PINs, recovery tokens, session cookies, API
 tokens, hashes, backups, or secret binding values in source, fixtures, screenshots,
 logs, or documentation.
 
+## TanStack UI composition
+
+Use TanStack Table v9 as a typed, headless state engine only where a surface
+needs sorting, filtering, pagination, selection, or complex row actions. Keep
+semantic table markup, responsive overflow/card behavior, accessible sort
+controls, and DaisyUI/Base UI styling in the application renderer. The current
+shared renderer is `app/lib/components/data-table.tsx`; the selected surfaces
+are the characters registry and admin setup-guide inventory.
+
+Use TanStack Form for non-trivial editable state through `useForm`, `form.Field`,
+and `form.Subscribe`. Shared field feedback is in
+`app/lib/components/form-fields.tsx`. Client validators are for immediate UX
+only; server validation, existing API contracts, D1 ownership scoping, and the
+database-backed `users.role` authorization boundary remain authoritative.
+
 ## Local development
 
 The Alchemy-native command is:

@@ -1,13 +1,57 @@
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useForm } from '@tanstack/react-form';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
-import { Edit3, Eye, EyeOff, FilePlus2, Save, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Edit3,
+  Eye,
+  EyeOff,
+  FilePlus2,
+  Save,
+  Trash2,
+  X
+} from 'lucide-react';
+import {
+  columnFilteringFeature,
+  createColumnHelper,
+  createFilteredRowModel,
+  createSortedRowModel,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
+  type ColumnFiltersState,
+  type SortingState
+} from '@tanstack/react-table';
 import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
+import { DataTable } from '../../lib/components/data-table';
+import { FieldError, FormError, FormHint } from '../../lib/components/form-fields';
 
-interface ManageLoaderData {
-  isAdmin: boolean;
-  guides: any[];
-  error?: string;
-}
+type SetupGuide = {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  element: string;
+  contentType: string;
+  difficulty: string;
+  teamType: string;
+  tags: string[];
+  published: boolean;
+  sections?: Array<{ title: string; body: string }>;
+};
+type SetupGuideFormValues = { slug: string; title: string; summary: string; element: string; contentType: string; difficulty: string; teamType: string; tags: string; sectionTitle: string; sectionBody: string; published: boolean };
+interface ManageLoaderData { isAdmin: boolean; guides: SetupGuide[]; error?: string }
+
+const DEFAULT_GUIDE_FORM: SetupGuideFormValues = { slug: '', title: '', summary: '', element: 'Fire', contentType: 'Unite and Fight', difficulty: 'NM200', teamType: 'FA', tags: 'Fire, Full Auto', sectionTitle: 'Overview', sectionBody: '', published: false };
+const setupTableFeatures = tableFeatures({
+  columnFilteringFeature,
+  rowSortingFeature,
+  filteredRowModel: createFilteredRowModel(),
+  sortedRowModel: createSortedRowModel()
+});
+const setupColumnHelper = createColumnHelper<typeof setupTableFeatures, SetupGuide>();
 
 export const Route = createFileRoute('/setups/manage')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<ManageLoaderData> => {
@@ -15,13 +59,13 @@ export const Route = createFileRoute('/setups/manage')({
       const sessionResponse = await apiFetch('/api/auth/session', undefined, serverContext);
       if (sessionResponse.status === 401) return { isAdmin: false, guides: [], error: 'Sign in to manage setup guides.' };
       if (!sessionResponse.ok) return { isAdmin: false, guides: [], error: 'Could not verify administrator access.' };
-      const sessionJson: any = await sessionResponse.json();
+      const sessionJson: { user?: { role?: string } } = await sessionResponse.json();
       if (sessionJson.user?.role !== 'admin') return { isAdmin: false, guides: [], error: 'Administrator privileges are required.' };
 
       const res = await apiFetch('/api/setups', undefined, serverContext);
       if (!res.ok) return { isAdmin: false, guides: [], error: 'Could not load setup guides.' };
-      const json: any = await res.json();
-      return { isAdmin: true, guides: json.data ?? json ?? [] };
+      const json: { data?: SetupGuide[] } | SetupGuide[] = await res.json();
+      return { isAdmin: true, guides: Array.isArray(json) ? json : json.data ?? [] };
     } catch {
       return { isAdmin: false, guides: [], error: 'Could not verify administrator access.' };
     }
@@ -35,114 +79,105 @@ export const Route = createFileRoute('/setups/manage')({
   component: ManageSetupGuidesPage
 });
 
+function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
+  if (direction === 'asc') return <ArrowUp aria-hidden="true" className="size-3.5" />;
+  if (direction === 'desc') return <ArrowDown aria-hidden="true" className="size-3.5" />;
+  return <ArrowUpDown aria-hidden="true" className="size-3.5 opacity-60" />;
+}
+
 function ManageSetupGuidesPage() {
   const { isAdmin, guides: initialGuides } = Route.useLoaderData();
   const router = useRouter();
-  const [guides, setGuides] = useState<any[]>(initialGuides);
-  const [editingGuide, setEditingGuide] = useState<any>(null);
+  const [guides, setGuides] = useState<SetupGuide[]>(initialGuides);
+  const [editingGuide, setEditingGuide] = useState<SetupGuide | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [search, setSearch] = useState('');
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [sorting, setSorting] = useState<SortingState>([]);
 
-  // Form State
-  const [formSlug, setFormSlug] = useState('');
-  const [formTitle, setFormTitle] = useState('');
-  const [formSummary, setFormSummary] = useState('');
-  const [formElement, setFormElement] = useState('Fire');
-  const [formContentType, setFormContentType] = useState('Unite and Fight');
-  const [formDifficulty, setFormDifficulty] = useState('NM200');
-  const [formTeamType, setFormTeamType] = useState('FA');
-  const [formTags, setFormTags] = useState('Fire, Full Auto');
-  const [formPublished, setFormPublished] = useState(false);
-  const [sectionTitle, setSectionTitle] = useState('Overview');
-  const [sectionBody, setSectionBody] = useState('');
+  const form = useForm({
+    defaultValues: DEFAULT_GUIDE_FORM,
+    onSubmit: async ({ value }) => {
+      setErrorMsg('');
+      setSuccessMsg('');
+      const body = {
+        id: editingGuide?.id,
+        slug: value.slug.trim(),
+        title: value.title.trim(),
+        summary: value.summary.trim(),
+        element: value.element,
+        contentType: value.contentType.trim(),
+        difficulty: value.difficulty.trim(),
+        teamType: value.teamType.trim(),
+        tags: value.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+        published: value.published,
+        sections: [{ title: value.sectionTitle.trim(), body: value.sectionBody.trim() }]
+      };
+      try {
+        const res = await fetch('/api/setups', { method: editingGuide ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await res.json().catch(() => ({})) as { error?: { message?: string }; message?: string; data?: SetupGuide };
+        if (!res.ok) throw new Error(data.error?.message || data.message || 'Failed to save setup guide');
+        const savedGuide = data.data;
+        if (savedGuide) setGuides((current) => editingGuide ? current.map((guide) => guide.id === savedGuide.id ? savedGuide : guide) : [...current, savedGuide]);
+        setSuccessMsg(editingGuide ? 'Guide updated successfully.' : 'Guide created successfully.');
+        setIsCreating(false);
+        setEditingGuide(null);
+        router.invalidate();
+      } catch (error) {
+        setErrorMsg(error instanceof Error ? error.message : 'Failed to save setup guide');
+      }
+    }
+  });
 
-  if (!isAdmin) {
-    return (
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 text-center">
-        <div className="alert alert-error">
-          <span>Access denied: administrator privileges are required.</span>
-        </div>
-        <Link to="/setups" className="btn btn-primary">
-          Return to Setup Guides
-        </Link>
-      </div>
-    );
-  }
+  const columns = useMemo(() => setupColumnHelper.columns([
+    setupColumnHelper.accessor('published', {
+      header: 'Status',
+      cell: ({ getValue }) => getValue() ? <span className="badge badge-success badge-sm">Published</span> : <span className="badge badge-warning badge-sm">Draft</span>
+    }),
+    setupColumnHelper.accessor('title', {
+      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Title" aria-pressed={column.getIsSorted() !== false}><span>Title / Slug</span><SortIcon direction={column.getIsSorted()} /></button>,
+      cell: ({ row }) => <div><div className="font-bold">{row.original.title}</div><div className="font-mono text-xs text-base-content/60">{row.original.slug}</div></div>
+    }),
+    setupColumnHelper.accessor('element', {
+      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Element" aria-pressed={column.getIsSorted() !== false}><span>Element</span><SortIcon direction={column.getIsSorted()} /></button>,
+      cell: ({ getValue }) => <span className="badge badge-outline">{getValue()}</span>
+    }),
+    setupColumnHelper.accessor('contentType', {
+      header: 'Type',
+      cell: ({ row }) => `${row.original.contentType} (${row.original.difficulty})`
+    }),
+    setupColumnHelper.display({
+      id: 'actions',
+      header: 'Actions',
+      cell: ({ row }) => <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => openEdit(row.original)} className="btn btn-xs btn-outline"><Edit3 aria-hidden="true" className="size-3.5" /> Edit</button><button type="button" onClick={() => void togglePublish(row.original)} className="btn btn-xs btn-ghost">{row.original.published ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Eye aria-hidden="true" className="size-3.5" />} {row.original.published ? 'Unpublish' : 'Publish'}</button><button type="button" onClick={() => void handleDelete(row.original.id)} className="btn btn-xs btn-error btn-outline"><Trash2 aria-hidden="true" className="size-3.5" /> Delete</button></div>
+    })
+  ]), [editingGuide]);
+
+  const table = useTable({
+    features: setupTableFeatures,
+    data: guides,
+    columns,
+    state: { columnFilters, sorting },
+    onColumnFiltersChange: setColumnFilters,
+    onSortingChange: setSorting
+  }, (state) => ({ columnFilters: state.columnFilters, sorting: state.sorting }));
 
   const openCreate = () => {
     setEditingGuide(null);
-    setFormSlug('');
-    setFormTitle('');
-    setFormSummary('');
-    setFormElement('Fire');
-    setFormContentType('Unite and Fight');
-    setFormDifficulty('NM200');
-    setFormTeamType('FA');
-    setFormTags('Fire, Full Auto');
-    setFormPublished(false);
-    setSectionTitle('Overview');
-    setSectionBody('');
+    form.reset(DEFAULT_GUIDE_FORM);
     setErrorMsg('');
     setSuccessMsg('');
     setIsCreating(true);
   };
 
-  const openEdit = (guide: any) => {
+  const openEdit = (guide: SetupGuide) => {
     setEditingGuide(guide);
-    setFormSlug(guide.slug);
-    setFormTitle(guide.title);
-    setFormSummary(guide.summary);
-    setFormElement(guide.element);
-    setFormContentType(guide.contentType);
-    setFormDifficulty(guide.difficulty);
-    setFormTeamType(guide.teamType);
-    setFormTags(guide.tags ? guide.tags.join(', ') : '');
-    setFormPublished(guide.published);
-    setSectionTitle(guide.sections?.[0]?.title || 'Overview');
-    setSectionBody(guide.sections?.[0]?.body || '');
+    form.reset({ slug: guide.slug, title: guide.title, summary: guide.summary, element: guide.element, contentType: guide.contentType, difficulty: guide.difficulty, teamType: guide.teamType, tags: guide.tags?.join(', ') ?? '', sectionTitle: guide.sections?.[0]?.title ?? 'Overview', sectionBody: guide.sections?.[0]?.body ?? '', published: guide.published });
     setErrorMsg('');
     setSuccessMsg('');
     setIsCreating(true);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-    setSuccessMsg('');
-
-    const body = {
-      id: editingGuide?.id,
-      slug: formSlug,
-      title: formTitle,
-      summary: formSummary,
-      element: formElement,
-      contentType: formContentType,
-      difficulty: formDifficulty,
-      teamType: formTeamType,
-      tags: formTags.split(',').map((s) => s.trim()).filter(Boolean),
-      published: formPublished,
-      sections: [{ title: sectionTitle, body: sectionBody }]
-    };
-
-    const method = editingGuide ? 'PUT' : 'POST';
-    try {
-      const res = await fetch('/api/setups', {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const data: any = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error?.message || data.message || 'Failed to save setup guide');
-      }
-
-      setSuccessMsg(editingGuide ? 'Guide updated successfully.' : 'Guide created successfully.');
-      setIsCreating(false);
-      router.invalidate();
-    } catch (err: any) {
-      setErrorMsg(err.message);
-    }
   };
 
   const handleDelete = async (id: number) => {
@@ -150,158 +185,66 @@ function ManageSetupGuidesPage() {
     try {
       const res = await fetch(`/api/setups?id=${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Failed to delete guide');
+      setGuides((current) => current.filter((guide) => guide.id !== id));
       setSuccessMsg('Guide deleted.');
       router.invalidate();
-    } catch (err: any) {
-      setErrorMsg(err.message);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Failed to delete guide');
     }
   };
 
-  const togglePublish = async (guide: any) => {
+  const togglePublish = async (guide: SetupGuide) => {
     try {
-      const res = await fetch('/api/setups', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...guide, published: !guide.published })
-      });
+      const res = await fetch('/api/setups', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...guide, published: !guide.published }) });
       if (!res.ok) throw new Error('Failed to toggle publish state');
+      setGuides((current) => current.map((item) => item.id === guide.id ? { ...item, published: !guide.published } : item));
       setSuccessMsg(`Guide "${guide.title}" ${!guide.published ? 'published' : 'unpublished'}.`);
       router.invalidate();
-    } catch (err: any) {
-      setErrorMsg(err.message);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Failed to toggle publish state');
     }
   };
+
+  if (!isAdmin) {
+    return <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 text-center"><div className="alert alert-error"><span>Access denied: administrator privileges are required.</span></div><Link to="/setups" className="btn btn-primary">Return to Setup Guides</Link></div>;
+  }
 
   return (
     <main className="mx-auto max-w-7xl space-y-6">
-      <nav className="breadcrumbs text-sm" aria-label="Breadcrumbs">
-        <ul>
-          <li><Link to="/">Home</Link></li>
-          <li><Link to="/setups">Setup Guides</Link></li>
-          <li aria-current="page">Admin Manager</li>
-        </ul>
-      </nav>
+      <nav className="breadcrumbs text-sm" aria-label="Breadcrumbs"><ul><li><Link to="/">Home</Link></li><li><Link to="/setups">Setup Guides</Link></li><li aria-current="page">Admin Manager</li></ul></nav>
 
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
-        <div>
-          <p className="app-eyebrow">Tools / Content</p><h1 className="mt-2 text-3xl font-semibold">Setup Guide Admin Manager</h1>
-          <p className="mt-2 text-sm text-base-content/65">Create, edit, publish, and manage database-backed setup guides.</p>
-        </div>
-        <button type="button" onClick={openCreate} className="btn btn-primary btn-sm">
-          <FilePlus2 aria-hidden="true" className="size-4" /> Create New Guide
-        </button>
-      </header>
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6"><div><p className="app-eyebrow">Tools / Content</p><h1 className="mt-2 text-3xl font-semibold">Setup Guide Admin Manager</h1><p className="mt-2 text-sm text-base-content/65">Create, edit, publish, and manage database-backed setup guides.</p></div><button type="button" onClick={openCreate} className="btn btn-primary btn-sm"><FilePlus2 aria-hidden="true" className="size-4" /> Create New Guide</button></header>
 
-      {errorMsg && <div className="alert alert-error"><span>{errorMsg}</span></div>}
-      {successMsg && <div className="alert alert-success"><span>{successMsg}</span></div>}
+      {errorMsg && <FormError id="setup-form-error">{errorMsg}</FormError>}
+      {successMsg && <div className="alert alert-success" role="status"><span>{successMsg}</span></div>}
 
-      {isCreating && (
-        <section className="app-surface p-5">
-          <div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Editor</p><h2 className="mt-1 text-xl font-semibold">{editingGuide ? 'Edit Setup Guide' : 'Create Setup Guide'}</h2></div><button type="button" onClick={() => setIsCreating(false)} className="btn btn-ghost btn-sm" aria-label="Close guide editor"><X aria-hidden="true" className="size-4" /></button></div>
-          <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="guide-title" className="label text-sm font-semibold">Title</label>
-                <input id="guide-title" type="text" value={formTitle} onChange={(e) => setFormTitle(e.target.value)} required className="input input-bordered w-full" placeholder="Water NM200 Full Auto Setup" />
-              </div>
-              <div>
-                <label htmlFor="guide-slug" className="label text-sm font-semibold">Slug</label>
-                <input id="guide-slug" type="text" value={formSlug} onChange={(e) => setFormSlug(e.target.value)} required className="input input-bordered w-full" placeholder="water-nm200-fa" />
-              </div>
-            </div>
+      {isCreating && <section className="app-surface p-5"><div className="flex items-start justify-between gap-3"><div><p className="app-eyebrow">Editor</p><h2 className="mt-1 text-xl font-semibold">{editingGuide ? 'Edit Setup Guide' : 'Create Setup Guide'}</h2></div><button type="button" onClick={() => { setIsCreating(false); setEditingGuide(null); }} className="btn btn-ghost btn-sm" aria-label="Close guide editor"><X aria-hidden="true" className="size-4" /></button></div>
+        <form onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); void form.handleSubmit(); }} className="space-y-4" aria-describedby={errorMsg ? 'setup-form-error' : undefined}>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <form.Field name="title" validators={{ onChange: ({ value }) => value.trim() ? undefined : 'Title is required.' }}>{(field) => <div><label htmlFor="guide-title" className="label text-sm font-semibold">Title</label><input id="guide-title" type="text" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} aria-invalid={field.state.meta.errors.length > 0} aria-describedby="guide-title-error" className="input input-bordered w-full" placeholder="Water NM200 Full Auto Setup" /><FieldError id="guide-title-error" errors={field.state.meta.errors} /></div>}</form.Field>
+            <form.Field name="slug" validators={{ onChange: ({ value }) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.trim()) ? undefined : 'Use lowercase letters, numbers, and hyphens for the slug.' }}>{(field) => <div><label htmlFor="guide-slug" className="label text-sm font-semibold">Slug</label><input id="guide-slug" type="text" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} aria-invalid={field.state.meta.errors.length > 0} aria-describedby="guide-slug-error" className="input input-bordered w-full" placeholder="water-nm200-fa" /><FieldError id="guide-slug-error" errors={field.state.meta.errors} /></div>}</form.Field>
+          </div>
 
-            <div>
-              <label htmlFor="guide-summary" className="label text-sm font-semibold">Summary</label>
-              <textarea id="guide-summary" value={formSummary} onChange={(e) => setFormSummary(e.target.value)} required className="textarea textarea-bordered w-full" rows={2} placeholder="Brief summary of setup..." />
-            </div>
+          <form.Field name="summary" validators={{ onChange: ({ value }) => value.trim() ? undefined : 'Summary is required.' }}>{(field) => <div><label htmlFor="guide-summary" className="label text-sm font-semibold">Summary</label><textarea id="guide-summary" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} aria-invalid={field.state.meta.errors.length > 0} aria-describedby="guide-summary-error" required className="textarea textarea-bordered w-full" rows={2} placeholder="Brief summary of setup..." /><FieldError id="guide-summary-error" errors={field.state.meta.errors} /></div>}</form.Field>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <label htmlFor="guide-element" className="label text-sm font-semibold">Element</label>
-                <select id="guide-element" value={formElement} onChange={(e) => setFormElement(e.target.value)} className="select select-bordered w-full">
-                  {['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'].map((el) => <option key={el} value={el}>{el}</option>)}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="guide-content-type" className="label text-sm font-semibold">Content Type</label>
-                <input id="guide-content-type" type="text" value={formContentType} onChange={(e) => setFormContentType(e.target.value)} className="input input-bordered w-full" />
-              </div>
-              <div>
-                <label htmlFor="guide-difficulty" className="label text-sm font-semibold">Difficulty</label>
-                <input id="guide-difficulty" type="text" value={formDifficulty} onChange={(e) => setFormDifficulty(e.target.value)} className="input input-bordered w-full" />
-              </div>
-              <div>
-                <label htmlFor="guide-team-type" className="label text-sm font-semibold">Team Type</label>
-                <input id="guide-team-type" type="text" value={formTeamType} onChange={(e) => setFormTeamType(e.target.value)} className="input input-bordered w-full" />
-              </div>
-            </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <form.Field name="element">{(field) => <div><label htmlFor="guide-element" className="label text-sm font-semibold">Element</label><select id="guide-element" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} className="select select-bordered w-full">{['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'].map((element) => <option key={element} value={element}>{element}</option>)}</select></div>}</form.Field>
+            <form.Field name="contentType">{(field) => <div><label htmlFor="guide-content-type" className="label text-sm font-semibold">Content Type</label><input id="guide-content-type" type="text" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} className="input input-bordered w-full" /></div>}</form.Field>
+            <form.Field name="difficulty">{(field) => <div><label htmlFor="guide-difficulty" className="label text-sm font-semibold">Difficulty</label><input id="guide-difficulty" type="text" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} className="input input-bordered w-full" /></div>}</form.Field>
+            <form.Field name="teamType">{(field) => <div><label htmlFor="guide-team-type" className="label text-sm font-semibold">Team Type</label><input id="guide-team-type" type="text" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} className="input input-bordered w-full" /></div>}</form.Field>
+          </div>
 
-            <div>
-              <label htmlFor="guide-tags" className="label text-sm font-semibold">Tags (comma-separated)</label>
-              <input id="guide-tags" type="text" value={formTags} onChange={(e) => setFormTags(e.target.value)} className="input input-bordered w-full" />
-            </div>
+          <form.Field name="tags">{(field) => <div><label htmlFor="guide-tags" className="label text-sm font-semibold">Tags (comma-separated)</label><input id="guide-tags" type="text" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} className="input input-bordered w-full" /><FormHint id="guide-tags-hint">Use short tags that help filter and scan the guide inventory.</FormHint></div>}</form.Field>
 
-            <div className="border-t border-base-300 pt-4 space-y-3">
-              <h3 className="font-bold text-md">Guide Section 1</h3>
-              <label htmlFor="guide-section-title" className="sr-only">Section title</label><input id="guide-section-title" type="text" value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} className="input input-bordered w-full" placeholder="Section Title" />
-              <label htmlFor="guide-section-body" className="sr-only">Section body</label><textarea id="guide-section-body" value={sectionBody} onChange={(e) => setSectionBody(e.target.value)} className="textarea textarea-bordered w-full" rows={4} placeholder="Detailed guide content..." />
-            </div>
+          <div className="space-y-3 border-t border-base-300 pt-4"><h3 className="text-md font-bold">Guide Section 1</h3><form.Field name="sectionTitle" validators={{ onChange: ({ value }) => value.trim() ? undefined : 'Section title is required.' }}>{(field) => <div><label htmlFor="guide-section-title" className="sr-only">Section title</label><input id="guide-section-title" type="text" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} onBlur={field.handleBlur} aria-invalid={field.state.meta.errors.length > 0} aria-describedby="guide-section-title-error" className="input input-bordered w-full" placeholder="Section Title" /><FieldError id="guide-section-title-error" errors={field.state.meta.errors} /></div>}</form.Field><form.Field name="sectionBody">{(field) => <div><label htmlFor="guide-section-body" className="sr-only">Section body</label><textarea id="guide-section-body" value={field.state.value} onChange={(event) => field.handleChange(event.target.value)} className="textarea textarea-bordered w-full" rows={4} placeholder="Detailed guide content..." /></div>}</form.Field></div>
 
-            <div className="flex items-center gap-3 pt-2">
-              <input type="checkbox" checked={formPublished} onChange={(e) => setFormPublished(e.target.checked)} className="checkbox checkbox-primary" id="published-chk" />
-              <label htmlFor="published-chk" className="text-sm font-medium cursor-pointer">Publish immediately</label>
-            </div>
+          <form.Field name="published">{(field) => <div className="flex items-center gap-3 pt-2"><input type="checkbox" checked={field.state.value} onChange={(event) => field.handleChange(event.target.checked)} className="checkbox checkbox-primary" id="published-chk" /><label htmlFor="published-chk" className="cursor-pointer text-sm font-medium">Publish immediately</label></div>}</form.Field>
 
-            <div className="flex gap-3 pt-4">
-              <button type="submit" className="btn btn-primary"><Save aria-hidden="true" className="size-4" /> {editingGuide ? 'Save Changes' : 'Create Guide'}</button>
-              <button type="button" onClick={() => setIsCreating(false)} className="btn btn-ghost">Cancel</button>
-            </div>
-          </form>
-        </section>
-      )}
+          <div className="flex gap-3 pt-4"><form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>{({ canSubmit, isSubmitting }) => <button type="submit" disabled={!canSubmit || isSubmitting} className="btn btn-primary"><Save aria-hidden="true" className="size-4" /> {isSubmitting ? 'Saving…' : editingGuide ? 'Save Changes' : 'Create Guide'}</button>}</form.Subscribe><button type="button" onClick={() => { setIsCreating(false); setEditingGuide(null); }} className="btn btn-ghost">Cancel</button></div>
+        </form>
+      </section>}
 
-      <section className="app-surface overflow-hidden">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4"><div><p className="app-eyebrow">Content inventory</p><h2 className="mt-1 text-lg font-semibold">All Database Guides</h2></div><span className="badge badge-outline">{guides.length} total</span></header><div className="overflow-x-auto">
-          <table className="table border border-base-300 w-full">
-            <thead>
-              <tr className="bg-base-200">
-                <th>Status</th>
-                <th>Title / Slug</th>
-                <th>Element</th>
-                <th>Type</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {guides.map((guide: any) => (
-                <tr key={guide.id}>
-                  <td>
-                    {guide.published ? (
-                      <span className="badge badge-success badge-sm">Published</span>
-                    ) : (
-                      <span className="badge badge-warning badge-sm">Draft</span>
-                    )}
-                  </td>
-                  <td>
-                    <div className="font-bold">{guide.title}</div>
-                    <div className="text-xs text-base-content/60 font-mono">{guide.slug}</div>
-                  </td>
-                  <td><span className="badge badge-outline">{guide.element}</span></td>
-                  <td>{guide.contentType} ({guide.difficulty})</td>
-                  <td className="flex items-center gap-2">
-                    <button type="button" onClick={() => openEdit(guide)} className="btn btn-xs btn-outline"><Edit3 aria-hidden="true" className="size-3.5" /> Edit</button>
-                    <button type="button" onClick={() => togglePublish(guide)} className="btn btn-xs btn-ghost">
-                      {guide.published ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Eye aria-hidden="true" className="size-3.5" />} {guide.published ? 'Unpublish' : 'Publish'}
-                    </button>
-                    <button type="button" onClick={() => handleDelete(guide.id)} className="btn btn-xs btn-error btn-outline"><Trash2 aria-hidden="true" className="size-3.5" /> Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {guides.length === 0 && <div className="p-10 text-center text-sm text-base-content/60">No setup guides are available yet. Create a draft to begin the library.</div>}
-        </div>
-      </section>
+      <section className="app-surface overflow-hidden"><header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4"><div><p className="app-eyebrow">Content inventory</p><h2 className="mt-1 text-lg font-semibold">All Database Guides</h2></div><div className="flex items-center gap-3"><input aria-label="Search setup guides" className="input input-bordered input-sm w-52" value={search} onChange={(event) => { setSearch(event.target.value); table.getColumn('title')?.setFilterValue(event.target.value); }} placeholder="Search guides" /><span className="badge badge-outline">{table.getRowModel().rows.length} shown · {guides.length} total</span></div></header><DataTable table={table} ariaLabel="Setup guide inventory" emptyMessage="No setup guides are available yet. Create a draft to begin the library." tableClassName="min-w-[760px]" /></section>
     </main>
   );
 }

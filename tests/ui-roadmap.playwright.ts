@@ -90,6 +90,8 @@ test.describe('UI/UX testing roadmap', () => {
     await expectPageHeading(page, '/roster/characters', 'Character Roster');
     await expect(page.getByLabel('Search characters')).toBeVisible();
     await expect(page.getByLabel('Filter characters by element')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sort by Unit' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sort by Element' })).toBeVisible();
     await expectAccessibleControls(page);
 
     await expectPageHeading(page, '/roster/weapons', 'Weapons');
@@ -118,6 +120,8 @@ test.describe('UI/UX testing roadmap', () => {
   test('Phase 4 — account profile persists scoped progress fields', async ({ page }) => {
     await loginAsDemoUser(page);
     await expectPageHeading(page, '/profile', 'Account Profile & Public Sharing');
+    await page.locator('#rank').fill('0');
+    await expect(page.getByText(/whole number of at least 1/i)).toBeVisible();
     await page.locator('#rank').fill('180');
     await page.locator('#default-mc-class').fill('Viking');
     await page.locator('#master-level').fill('30');
@@ -206,9 +210,9 @@ test.describe('UI/UX testing roadmap', () => {
     await loginAsDemoUser(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByRole('button', { name: 'Toggle color theme' })).toBeVisible();
-    await page.getByRole('button', { name: 'Toggle color theme' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    await expect(page.getByRole('button', { name: 'Toggle color theme' })).toHaveCount(0);
 
     await page.setViewportSize({ width: 390, height: 844 });
     const menuButton = page.getByRole('button', { name: 'Open navigation menu' });

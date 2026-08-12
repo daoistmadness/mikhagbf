@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRootRoute, HeadContent, Link, Outlet, Scripts, redirect, useLocation, useMatches } from '@tanstack/react-router';
 import type { ErrorComponentProps } from '@tanstack/react-router';
-import { BookOpen, Boxes, CheckCircle2, ChevronRight, CircleGauge, ClipboardCheck, Download, Grid2X2, Library, LogOut, Menu, Moon, RefreshCw, Shield, ShieldCheck, Sparkles, Sun, Swords, UserCircle2, Users, Zap } from 'lucide-react';
+import { BookOpen, Boxes, CheckCircle2, ChevronRight, CircleGauge, ClipboardCheck, Download, Grid2X2, Library, LogOut, Menu, RefreshCw, Shield, ShieldCheck, Sparkles, Swords, UserCircle2, Users, Zap } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -157,7 +157,6 @@ function Navigation({ pathname, onNavigate, id }: { pathname: string; onNavigate
 }
 
 function RootLayout() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
@@ -166,16 +165,10 @@ function RootLayout() {
   useEffect(() => { document.documentElement.dataset.hydrated = 'true'; }, []);
 
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem('mikhagbf-theme');
-    if (savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme);
-    else if (savedTheme === 'skyfall') setTheme('dark');
+    if (window.localStorage.getItem('mikhagbf-theme') !== 'dark') window.localStorage.setItem('mikhagbf-theme', 'dark');
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.documentElement.classList.add('dark');
   }, []);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    window.localStorage.setItem('mikhagbf-theme', theme);
-  }, [theme]);
 
   useEffect(() => {
     if (isPublicPagePath(location.pathname) || isAuthenticationEntryPath(location.pathname)) return;
@@ -224,10 +217,6 @@ function RootLayout() {
             </Link>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <Button variant="ghost" size="sm" className="gap-2" onClick={() => setTheme((prev) => prev === 'light' ? 'dark' : 'light')} aria-label="Toggle color theme">
-              {theme === 'light' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
-              <span className="hidden sm:inline">{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
-            </Button>
             <Link to="/profile" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-2')} aria-label="Profile"><UserCircle2 /><span className="hidden sm:inline">Profile</span></Link>
             <Button variant="ghost" size="sm" onClick={handleLogout} disabled={loggingOut}><LogOut /><span className="hidden sm:inline">{loggingOut ? 'Signing out…' : 'Log out'}</span></Button>
           </div>
@@ -247,7 +236,7 @@ function RootLayout() {
   );
 
   return (
-    <html data-hydrated="false">
+    <html data-theme="dark" className="dark" data-hydrated="false">
       <head><HeadContent /></head>
       <body><TooltipProvider>{content}</TooltipProvider><Scripts /></body>
     </html>

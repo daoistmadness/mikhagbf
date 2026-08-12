@@ -209,6 +209,16 @@ The Export page distinguishes export scope from Full Auto team coverage. `scope=
 
 Feature development follows a spec-driven workflow: new features are specced under `specs/` and confirmed before implementation. `specs/README.md` documents the workflow. Agent sub-skills are in `skills/`.
 
+### 3.12.1 TanStack UI integration
+
+The application uses TanStack Table v9 as a typed, headless state engine for the characters registry and admin setup-guide inventory. Shared rendering lives in `app/lib/components/data-table.tsx`; each route owns its typed columns, filters, sorting, row actions, and responsive presentation. The current loader still fetches the bounded character dataset from the existing API, so Table does not replace server-side data ownership or introduce client pagination over an unbounded registry.
+
+Non-trivial profile and setup-guide editing use `@tanstack/react-form`. Shared field feedback lives in `app/lib/components/form-fields.tsx`. Client validators are UX guidance only: route APIs, service validation, authenticated session resolution, and D1-backed `users.role` authorization remain authoritative. The Start-specific Form adapter is deliberately not installed because these routes preserve the existing HTTP API boundary rather than using Start server functions.
+
+TanStack CLI is repository-local discovery/composition tooling only. This existing application was not scaffolded or replaced; future agents must review any add-on in a disposable copy before applying it. TanStack Intent is configured as consumer guidance with an `@tanstack/*` allowlist. Installed React Table/Start skills are loaded selectively, while React Form uses its installed declarations and official documentation because the package currently exposes no Intent skill.
+
+The active runtime theme is dark-only during the current design cycle. `app/styles/app.css` retains the light/Skyfall definitions for a future redesign, but SSR emits `data-theme="dark"`, hydration enforces dark, and no theme toggle is exposed.
+
 ### 3.13 TanStack Start and Alchemy boundary
 
 The promoted repository root is the active TanStack Start application; the former

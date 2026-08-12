@@ -1,6 +1,26 @@
-import React, { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { AlertCircle, Heart, Pencil, Search, Users } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  AlertCircle,
+  Heart,
+  Pencil,
+  Search,
+  Users
+} from 'lucide-react';
+import {
+  columnFilteringFeature,
+  createColumnHelper,
+  createFilteredRowModel,
+  createSortedRowModel,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
+  type ColumnFiltersState,
+  type SortingState
+} from '@tanstack/react-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -8,6 +28,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { DataTable } from '../../lib/components/data-table';
 import { ElementBadge } from '../../lib/components/element-badge';
 import { EntityAvatar } from '../../lib/components/entity-avatar';
 import { PageHeader } from '../../lib/components/page-header';
@@ -17,6 +38,14 @@ import { loadCharactersData } from '../../lib/server-loader-data';
 
 type Character = { id:number; name:string; element:string; version:string; imageFile:string | null; imageUrl:string | null; isOwned:boolean; notes:string; level:number; awakeningType:string; awakeningLevel:number; empNotes:string; ringEarringNotes:string; roleTags:string; isFavorite:boolean };
 type CharacterResponse = { data: Character[]; total: number; limit: number; offset: number };
+
+const characterTableFeatures = tableFeatures({
+  columnFilteringFeature,
+  rowSortingFeature,
+  filteredRowModel: createFilteredRowModel(),
+  sortedRowModel: createSortedRowModel()
+});
+const characterColumnHelper = createColumnHelper<typeof characterTableFeatures, Character>();
 
 export const Route = createFileRoute('/roster/characters')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<CharacterResponse> => {
@@ -38,29 +67,87 @@ export const Route = createFileRoute('/roster/characters')({
   component: CharactersPage
 });
 
+function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
+  if (direction === 'asc') return <ArrowUp aria-hidden="true" className="size-3.5" />;
+  if (direction === 'desc') return <ArrowDown aria-hidden="true" className="size-3.5" />;
+  return <ArrowUpDown aria-hidden="true" className="size-3.5 opacity-60" />;
+}
+
 function CharactersPage() {
   const initial = Route.useLoaderData();
   const [characters, setCharacters] = useState(initial.data);
   const [element, setElement] = useState('All');
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [search, setSearch] = useState('');
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [sorting, setSorting] = useState<SortingState>([]);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Character | null>(null);
-  const visible = characters.filter((character) => (element === 'All' || character.element === element) && (!ownedOnly || character.isOwned) && character.name.toLowerCase().includes(search.toLowerCase()));
-  const rosterSummary = [
-    { label: 'Registry', value: characters.length, icon: Users },
-    { label: 'Owned', value: characters.filter((character) => character.isOwned).length, icon: Users },
-    { label: 'Favorites', value: characters.filter((character) => character.isFavorite).length, icon: Heart },
-    { label: 'Filtered', value: visible.length, icon: Search }
-  ] as const;
 
-  const save = async (id: number, patch: Record<string, unknown>) => {
+  const save = useCallback(async (id: number, patch: Record<string, unknown>) => {
     setError(null);
     const response = await fetch('/api/characters', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...patch }) });
     if (!response.ok) { setError('Character update failed.'); return; }
     const body = await response.json() as { data: Character };
     setCharacters((rows) => rows.map((row) => row.id === id ? body.data : row));
-  };
+  }, []);
+
+  const columns = useMemo(() => characterColumnHelper.columns([
+    characterColumnHelper.accessor('name', {
+      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Unit" aria-pressed={column.getIsSorted() !== false}><span>Unit</span><SortIcon direction={column.getIsSorted()} /></button>,
+      cell: ({ row }) => {
+        const character = row.original;
+        const imgUrl = character.imageUrl ?? (character.imageFile ? buildWikiImageRedirectUrl(character.imageFile) : null);
+        return <div className="flex items-center gap-3"><EntityAvatar name={character.name} src={imgUrl} /><div><div className="font-semibold">{character.name}</div>{character.roleTags && <div className="text-xs text-primary">{character.roleTags}</div>}</div></div>;
+      }
+    }),
+    characterColumnHelper.accessor('element', {
+      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Element" aria-pressed={column.getIsSorted() !== false}><span>Element</span><SortIcon direction={column.getIsSorted()} /></button>,
+      cell: ({ getValue }) => <ElementBadge element={getValue()} />
+    }),
+    characterColumnHelper.accessor('version', {
+      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Version" aria-pressed={column.getIsSorted() !== false}><span>Version</span><SortIcon direction={column.getIsSorted()} /></button>,
+      cell: ({ getValue }) => <span className="text-xs text-muted-foreground">{getValue()}</span>
+    }),
+    characterColumnHelper.accessor('level', {
+      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Level" aria-pressed={column.getIsSorted() !== false}><span>Level</span><SortIcon direction={column.getIsSorted()} /></button>,
+      cell: ({ getValue }) => <span className="rounded-md bg-muted px-2 py-1 font-mono text-xs font-semibold">Lv. {getValue() || 80}</span>
+    }),
+    characterColumnHelper.accessor('isOwned', {
+      header: 'Owned',
+      filterFn: (row, columnId, filterValue) => filterValue !== true || row.getValue<boolean>(columnId),
+      cell: ({ row }) => <Checkbox aria-label={`Mark ${row.original.name} as owned`} checked={row.original.isOwned} onCheckedChange={(checked) => void save(row.original.id, { is_owned: checked === true })} />
+    }),
+    characterColumnHelper.accessor('notes', {
+      header: 'Notes',
+      enableSorting: false,
+      cell: ({ getValue }) => <span className="block max-w-xs truncate text-xs text-muted-foreground">{getValue() || '—'}</span>
+    }),
+    characterColumnHelper.display({
+      id: 'action',
+      header: 'Action',
+      cell: ({ row }) => <Button variant="outline" size="sm" onClick={() => setEditing(row.original)}><Pencil aria-hidden="true" />Edit</Button>
+    })
+  ]), [save]);
+
+  const table = useTable({
+    features: characterTableFeatures,
+    data: characters,
+    columns,
+    state: { columnFilters, sorting },
+    onColumnFiltersChange: setColumnFilters,
+    onSortingChange: setSorting
+  }, (state) => ({ columnFilters: state.columnFilters, sorting: state.sorting }));
+  const filteredRows = table.getRowModel().rows;
+  const filteredCharacters = filteredRows.map((row) => row.original);
+  const rosterSummary = [
+    { label: 'Registry', value: characters.length, icon: Users },
+    { label: 'Owned', value: characters.filter((character) => character.isOwned).length, icon: Users },
+    { label: 'Favorites', value: characters.filter((character) => character.isFavorite).length, icon: Heart },
+    { label: 'Filtered', value: filteredCharacters.length, icon: Search }
+  ] as const;
+
+  const updateFilter = (id: string, value: unknown) => table.getColumn(id)?.setFilterValue(value);
 
   return (
     <div className="space-y-6 pb-10">
@@ -68,7 +155,7 @@ function CharactersPage() {
         eyebrow="Roster / Characters"
         title="Character Roster"
         description="Track owned units, awakening, level progression, and role notes without losing variant identity."
-        actions={<span className="badge badge-outline">{visible.length} shown · {characters.filter((character) => character.isOwned).length} owned</span>}
+        actions={<span className="badge badge-outline">{filteredCharacters.length} shown · {characters.filter((character) => character.isOwned).length} owned</span>}
       />
 
       {error && <Alert variant="destructive" role="alert"><AlertCircle className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
@@ -78,38 +165,22 @@ function CharactersPage() {
       </section>
 
       <section className="app-surface grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
-        <label className="form-control"><span className="label-text">Search name</span><Input aria-label="Search characters" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="e.g. Narmaya" /></label>
-        <label className="form-control"><span className="label-text">Element</span><select aria-label="Filter characters by element" className="select" value={element} onChange={(event) => setElement(event.target.value)}><option>All</option>{['Fire','Water','Earth','Wind','Light','Dark','Any'].map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label className="flex min-h-9 items-center gap-3 sm:pb-1"><Checkbox checked={ownedOnly} onCheckedChange={(checked) => setOwnedOnly(checked === true)} /><span className="text-sm font-medium">Owned only</span></label>
+        <label className="form-control"><span className="label-text">Search name</span><Input aria-label="Search characters" value={search} onChange={(event) => { setSearch(event.target.value); updateFilter('name', event.target.value); }} placeholder="e.g. Narmaya" /></label>
+        <label className="form-control"><span className="label-text">Element</span><select aria-label="Filter characters by element" className="select" value={element} onChange={(event) => { setElement(event.target.value); updateFilter('element', event.target.value === 'All' ? undefined : event.target.value); }}><option>All</option>{['Fire','Water','Earth','Wind','Light','Dark','Any'].map((value) => <option key={value}>{value}</option>)}</select></label>
+        <label className="flex min-h-9 items-center gap-3 sm:pb-1"><Checkbox checked={ownedOnly} onCheckedChange={(checked) => { const value = checked === true; setOwnedOnly(value); updateFilter('isOwned', value ? true : undefined); }} /><span className="text-sm font-medium">Owned only</span></label>
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Character roster">
         <div className="divide-y divide-border md:hidden">
-          {visible.map((character) => {
+          {filteredCharacters.map((character) => {
             const imgUrl = character.imageUrl ?? (character.imageFile ? buildWikiImageRedirectUrl(character.imageFile) : null);
             return <article key={character.id} className="p-4"><div className="flex items-start gap-3"><EntityAvatar name={character.name} src={imgUrl} /><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 className="truncate font-semibold">{character.name}</h2><p className="truncate text-xs text-muted-foreground">{character.version || 'Standard variant'}</p></div><Button variant="ghost" size="icon-sm" aria-label={`Edit ${character.name}`} onClick={() => setEditing(character)}><Pencil /></Button></div><div className="mt-3 flex flex-wrap items-center gap-2"><ElementBadge element={character.element} /><span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">Lv. {character.level || 80}</span>{character.roleTags && <span className="text-xs text-primary">{character.roleTags}</span>}</div><div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3"><span className="truncate text-xs text-muted-foreground">{character.notes || 'No private notes'}</span><label className="flex shrink-0 items-center gap-2 text-xs font-medium"><Checkbox aria-label={`Mark ${character.name} as owned`} checked={character.isOwned} onCheckedChange={(checked) => void save(character.id, { is_owned: checked === true })} />Owned</label></div></div></div></article>;
           })}
         </div>
-        <div className="hidden overflow-x-auto md:block">
-          <table className="table min-w-[760px]">
-            <thead><tr className="border-b border-border bg-muted/40"><th>Unit</th><th>Element</th><th>Version</th><th>Level</th><th>Owned</th><th>Notes</th><th className="text-right">Action</th></tr></thead>
-            <tbody>
-              {visible.map((character) => {
-                const imgUrl = character.imageUrl ?? (character.imageFile ? buildWikiImageRedirectUrl(character.imageFile) : null);
-                return <tr key={character.id}>
-                  <td><div className="flex items-center gap-3"><EntityAvatar name={character.name} src={imgUrl} /><div><div className="font-semibold">{character.name}</div>{character.roleTags && <div className="text-xs text-primary">{character.roleTags}</div>}</div></div></td>
-                  <td><ElementBadge element={character.element} /></td>
-                  <td className="text-xs text-muted-foreground">{character.version}</td>
-                  <td><span className="rounded-md bg-muted px-2 py-1 font-mono text-xs font-semibold">Lv. {character.level || 80}</span></td>
-                  <td><Checkbox aria-label={`Mark ${character.name} as owned`} checked={character.isOwned} onCheckedChange={(checked) => void save(character.id, { is_owned: checked === true })} /></td>
-                  <td className="max-w-xs truncate text-xs text-muted-foreground">{character.notes || '—'}</td>
-                  <td className="text-right"><Button variant="outline" size="sm" onClick={() => setEditing(character)}><Pencil />Edit</Button></td>
-                </tr>;
-              })}
-            </tbody>
-          </table>
+        <div className="hidden md:block">
+          <DataTable table={table} ariaLabel="Character roster table" emptyMessage="No characters match the current filters." tableClassName="min-w-[760px]" />
         </div>
-        {!visible.length && <div className="border-t border-border px-5 py-10 text-center text-sm text-muted-foreground">No characters match the current filters.</div>}
+        {!filteredRows.length && <div className="border-t border-border px-5 py-10 text-center text-sm text-muted-foreground md:hidden">No characters match the current filters.</div>}
       </section>
 
       <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>

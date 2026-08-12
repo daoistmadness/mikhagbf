@@ -65,8 +65,9 @@ authenticated SSR, and the primary dashboard must be checked separately.
   toolchain.
 - **Cloud:** Cloudflare Workers and D1, managed by Alchemy v2.
 - **Database:** SQLite/D1 through Drizzle ORM; `schema.ts` is the schema reference.
-- **Build/UI:** Vite 8, Tailwind CSS 4, shadcn/Base UI primitives, and semantic theme tokens.
-- **Verification:** Bun unit/integration tests and Playwright browser tests.
+- **Build/UI:** Vite 8, Tailwind CSS 4, shadcn/Base UI primitives, semantic theme tokens, TanStack Table v9, and TanStack Form.
+- **Agent tooling:** repository-local TanStack CLI 0.70.2 and Intent 0.3.6 with an explicit `@tanstack/*` skill allowlist. CLI is discovery/composition tooling; this existing app must not be scaffolded over.
+- **Verification:** Bun unit/integration tests and local Alchemy-backed Playwright browser tests.
 - **Wiki sync:** Browser-first GBF Wiki Cargo/MediaWiki image synchronization, with
   a bounded same-origin administrator proxy fallback.
 
@@ -313,8 +314,20 @@ and semantic success/warning/error colors. It also defines GBF element utility t
 Wind, Light, and Dark. The intended UI language is a tactical command deck: dense,
 readable, game-aware, and semantic-token driven.
 
-The root theme toggle uses the declared `skyfall` and `dark` names and persists the
-choice locally. Do not introduce dead theme names or stock DaisyUI presets.
+The active runtime theme is temporarily dark-only: SSR emits `data-theme="dark"`,
+hydration normalizes persisted values back to dark, and the theme toggle is hidden
+while only one runtime theme is available. The retained light/Skyfall CSS is not an
+active selectable theme and remains available for a future redesign. Do not
+introduce dead theme names or stock DaisyUI presets.
+
+The current TanStack Table migrations cover the characters registry and admin
+setup-guide inventory through the shared `app/lib/components/data-table.tsx`
+renderer. Profile and setup-guide editing use `@tanstack/react-form` with shared
+field error/hint composition in `app/lib/components/form-fields.tsx`. Client
+validation is UX feedback; API/service validation and D1-backed `users.role`
+authorization remain authoritative. Weapons, summons, grids, teams, recurring
+tasks, copy editors, sync, backup, login, and registration are intentional
+follow-up candidates rather than mechanically migrated surfaces.
 
 Character roster imagery is data-driven. The roster reads `characters.image_url`
 first and falls back to `characters.image_file` through the validated GBF Wiki

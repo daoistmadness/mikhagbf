@@ -73,6 +73,30 @@ bun run test
 bun run test:e2e
 ```
 
+### TanStack repository tooling
+
+The project keeps TanStack tooling local and reproducible:
+
+```bash
+# Inspect the installed CLI without changing the application
+bun run tanstack -- --help
+bun run tanstack:search-docs -- table
+
+# Discover the explicitly allowed local Intent catalog
+bun run intent:list
+```
+
+TanStack CLI is for documentation and carefully reviewed existing-project
+composition. Do not run `tanstack create` in this repository and do not accept
+starter/demo routes from an add-on. Intent uses the `@tanstack/*` package
+allowlist; load only the relevant local Table or Start skill before editing
+those areas. `@tanstack/react-form` currently has no packaged Intent skill, so
+use its installed API declarations and official documentation.
+
+The active application theme is dark-only for this implementation cycle. A
+stored light/Skyfall preference is normalized back to dark; the CSS definitions
+remain available for a future redesign.
+
 ## 6. First-Time App Data Setup
 
 After the local stack is running, create or log in to an app account:
