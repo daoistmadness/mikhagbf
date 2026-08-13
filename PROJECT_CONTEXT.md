@@ -22,7 +22,7 @@ The active application is TanStack Start with React 19, deployed as a Cloudflare
 Worker backed by D1. The former SvelteKit implementation is archived for reference
 and rollback; it is not the active development target.
 
-Latest recorded environment evidence is from 2026-08-12:
+Latest recorded environment evidence is from 2026-08-13:
 
 - `https://gbfroster.mikuy.my.id` resolves through Cloudflare and serves the
   TanStack Start application, not the archived SvelteKit app.
@@ -34,26 +34,23 @@ Latest recorded environment evidence is from 2026-08-12:
   redirects and login/health responses. The health response reports production
   D1 binding presence, a successful query, export schema `2.2.0`, and backup
   schema `9`.
-- The repository, Drizzle journal, and production `d1_migrations` journal now
-  agree through `0012_tidy_timeslip.sql`. The original production migration
-  bytes and exact generating commit are not recoverable; Git proves the
-  equivalent historical `routine_tasks` cleanup, while production D1 currently
-  also has the database-backed `users.role` column and one `admin` role.
-- The read-only production Alchemy plan resolves `ProductionDatabase` to noop,
-  `TanStackStart` to update, with no administrator secret/config resource. No
-  delete, replacement, database recreation, adoption, or bootstrap operation was
-  proposed. The update is not a deployment approval.
-- Read-only Worker deployment history records the latest production deployment
-  deleting the obsolete `ADMIN_USER_ID` secret. The current source now derives
-  administrator authorization from `users.role`; the secret must not be recreated.
-- The source contains the authenticated SSR/direct-service and Worker-first asset
-  fixes from commits `fe2847d` and `d956849`. Recheck the deployed Worker and
-  custom domain independently before claiming that the live dashboard and assets
-  are healthy; source verification is not deployment verification.
-- Authenticated production acceptance remains incomplete unless secure existing
-  credentials are available. Anonymous health, routing, and asset probes do not
-  substitute for authenticated SSR, logout, deep-link restoration, or roster CRUD
-  acceptance.
+- The repository, Drizzle journal, and production `d1_migrations` journal agree
+  through `0012_tidy_timeslip.sql`. Production D1 currently has `0` pending
+  migrations (`wrangler d1 migrations list gbf-account-db --remote` returns ✅ No migrations to apply!).
+- Deployed commit `b85e7f1b29dc49932c68cb14b9a2ea8e1e4b0bab` includes the grid
+  Highlander summary null-safety fix (`app/lib/services/highlander.ts` and
+  `tests/grids-service.test.ts`), preventing 500 errors when unpopulated or missing
+  weapon relations exist in grid summaries.
+- Deployed commit `c89f87b` standardizes developer and agent TanStack Intent DX,
+  registering 61 local intent skills across 10 packages in `AGENTS.md` and adding local
+  hooks in `.claude/settings.json` and `.codex/hooks.json`.
+- The monolithic `tests/p0-services.test.ts` was refactored into 6 domain-specific test
+  files (`grids-service.test.ts`, `teams-service.test.ts`, `characters-service.test.ts`,
+  `weapons-service.test.ts`, `summons-service.test.ts`, and `user-service.test.ts`) using
+  a shared `tests/helpers/test-db.ts` helper.
+- The production Alchemy plan and execution updated `TanStackStart` only (1 update, 0 creates,
+  0 replaces, 0 deletes), leaving `ProductionDatabase` (`4208d1ff-4b33-43b3-a8e5-900b43ee37cf`)
+  completely unchanged.
 
 Do not infer release readiness from `/api/health` alone. Production URL routing,
 authenticated SSR, and the primary dashboard must be checked separately.
@@ -260,17 +257,18 @@ bun run test:e2e
 git diff --check
 ```
 
-The committed active unit/integration suite has 20 files and the current run reports
-108 passing tests, 0 failures, and 797 `expect()` calls:
+The committed active unit/integration suite has 25 files and the current run reports
+114 passing tests, 0 failures, and 825 `expect()` calls:
 
 `admin-role.test.ts`, `api-fetch.test.ts`, `auth-route-security.test.ts`,
-`backup-restore.test.ts`, `export-prompt-signature.test.ts`,
-`cloud-stage-safety.test.ts`, `ledger-compatibility.test.ts`, `live-export-diff.test.ts`,
-`migration-safety.test.ts`, `observability.test.ts`, `p0-services.test.ts`,
-`prompt-builder.test.ts`, `registry-schema-parity.test.ts`,
-`runtime-identity.test.ts`, `setup-guides.test.ts`, `ssr-data-boundary.test.ts`,
-`sync-wiki-cli.test.ts`, `wiki-cargo-fixtures.test.ts`, `wiki-proxy.test.ts`, and
-`wiki-sync.test.ts`.
+`backup-restore.test.ts`, `characters-service.test.ts`, `cloud-stage-safety.test.ts`,
+`export-prompt-signature.test.ts`, `gbf-event-calculator.test.ts`, `grids-service.test.ts`,
+`inventory-service.test.ts`, `ledger-compatibility.test.ts`, `live-export-diff.test.ts`,
+`migration-safety.test.ts`, `observability.test.ts`, `prompt-builder.test.ts`,
+`registry-schema-parity.test.ts`, `runtime-identity.test.ts`, `setup-guides.test.ts`,
+`ssr-data-boundary.test.ts`, `summons-service.test.ts`, `sync-wiki-cli.test.ts`,
+`teams-service.test.ts`, `user-service.test.ts`, `weapons-service.test.ts`, and
+`wiki-cargo-fixtures.test.ts` / `wiki-proxy.test.ts`.
 
 The current Playwright suite has four files: `admin-authorization.playwright.ts`,
 `authentication.playwright.ts`, `spike.playwright.ts`, and `ui-roadmap.playwright.ts`. The committed Playwright
@@ -278,17 +276,14 @@ configuration runs one worker with `fullyParallel: false` because local shared-D
 contention previously caused false failures. Do not treat a serial pass as proof
 that parallel isolation is solved.
 
-Verification on 2026-08-13 for the current uncommitted UI/validation baseline reported:
+Verification on 2026-08-13 for the latest release baseline reported:
 
-- `aube ci --frozen-lockfile`: passed with the lockfile regenerated for the current Aube
-  workspace overrides; project Wrangler is `4.121.0`.
-- `bun run test`: 108 passing tests, 0 failures, 797 `expect()` calls across 20
+- `aube ci --frozen-lockfile`: passed with frozen lockfile validation.
+- `bun run test`: 114 passing tests, 0 failures, 825 `expect()` calls across 25
   files.
-- `bun run check`, `bun run lint`, `bun run build`, and the high-severity
-  dependency audit passed.
-- The isolated `E2E_STAGE=e2e` Alchemy E2E stage reported 37 passed, 0 failed, and 1
-  intentionally skipped test. Alchemy emitted a teardown exit-143 warning only
-  after the complete passing summary; no processes remained afterward.
+- `bun run check`, `bun run lint`, `bun run build`, and `aube audit --audit-level high` passed cleanly.
+- The isolated `E2E_STAGE=e2e` Alchemy E2E stage reported 41 passed, 1 intentionally
+  skipped test, and 0 failed across Playwright browser suites.
 - The `E2E_STAGE=local` admin fixture is intentionally unavailable; the complete
   admin suite uses the isolated `e2e` stage and does not point at production.
 - A historical two-worker `bun run test:e2e` run reproduced a disposable

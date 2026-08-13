@@ -169,4 +169,40 @@ describe('authenticated SSR data boundaries', () => {
     expect(detailSource).toContain('notFound');
     expect(readFileSync('app/lib/setup-guide.functions.ts', 'utf8')).toContain('publishedOnly: true');
   });
+
+  test('setup management server function enforces admin authorization and loads draft guides without HTTP self-fetch', async () => {
+    const db = createTestDb();
+    const userId = 'setup-manage-user';
+    await seedUser(db, userId);
+
+    const draft = await (await import('../app/lib/services/setup-guides')).upsertSetupGuide(db as any, {
+      slug: 'manage-draft-guide',
+      title: 'Manage Draft Guide',
+      summary: 'Draft summary',
+      element: 'Earth',
+      published: false
+    });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (() => { throw new Error('unexpected setup manage HTTP self-fetch'); }) as unknown as typeof fetch;
+
+    try {
+      const anonResult = await (await import('../app/lib/ssr-loader.functions')).loadSetupManagePageDataForAuthenticatedUser(null);
+      expect(anonResult).toEqual({ isAdmin: false, guides: [], error: 'Sign in to manage setup guides.' });
+
+      const userResult = await (await import('../app/lib/ssr-loader.functions')).loadSetupManagePageDataForAuthenticatedUser({ db: db as any, user: { id: userId, role: 'user' } as any });
+      expect(userResult).toEqual({ isAdmin: false, guides: [], error: 'Administrator privileges are required.' });
+
+      const adminResult = await (await import('../app/lib/ssr-loader.functions')).loadSetupManagePageDataForAuthenticatedUser({ db: db as any, user: { id: userId, role: 'admin' } as any });
+      expect(adminResult.isAdmin).toBe(true);
+      expect(adminResult.guides.some((g) => g.slug === draft.slug)).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    const manageSource = readFileSync('app/routes/setups/manage.tsx', 'utf8');
+    expect(manageSource).toContain('loadSetupManagePageData');
+    expect(manageSource).not.toContain("apiFetch('/api/auth/session'");
+    expect(manageSource).not.toContain("apiFetch('/api/setups'");
+  });
 });

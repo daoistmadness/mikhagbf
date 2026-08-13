@@ -144,12 +144,16 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
   });
 
-  test('Phase 2 — sync tool remains administrator-gated', async ({ page }) => {
+  test('Phase 2 — sync tool and setup management remain administrator-gated', async ({ page }) => {
     await loginAsDemoUser(page);
     await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByText(/administrator privileges are required for registry synchronization/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /fetch|import|apply/i })).toHaveCount(0);
+
+    await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/administrator privileges are required/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /create setup guide/i })).toHaveCount(0);
   });
 
   test('Phase 3 — roster pages provide search, element filters, and accessible controls', async ({ page }) => {

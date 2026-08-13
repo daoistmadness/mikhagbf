@@ -54,21 +54,9 @@ const setupTableFeatures = tableFeatures({
 const setupColumnHelper = createColumnHelper<typeof setupTableFeatures, SetupGuide>();
 
 export const Route = createFileRoute('/setups/manage')({
-  loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<ManageLoaderData> => {
-    try {
-      const sessionResponse = await apiFetch('/api/auth/session', undefined, serverContext);
-      if (sessionResponse.status === 401) return { isAdmin: false, guides: [], error: 'Sign in to manage setup guides.' };
-      if (!sessionResponse.ok) return { isAdmin: false, guides: [], error: 'Could not verify administrator access.' };
-      const sessionJson: { user?: { role?: string } } = await sessionResponse.json();
-      if (sessionJson.user?.role !== 'admin') return { isAdmin: false, guides: [], error: 'Administrator privileges are required.' };
-
-      const res = await apiFetch('/api/setups', undefined, serverContext);
-      if (!res.ok) return { isAdmin: false, guides: [], error: 'Could not load setup guides.' };
-      const json: { data?: SetupGuide[] } | SetupGuide[] = await res.json();
-      return { isAdmin: true, guides: Array.isArray(json) ? json : json.data ?? [] };
-    } catch {
-      return { isAdmin: false, guides: [], error: 'Could not verify administrator access.' };
-    }
+  loader: async (): Promise<ManageLoaderData> => {
+    const { loadSetupManagePageData } = await import('../../lib/ssr-loader.functions');
+    return loadSetupManagePageData();
   },
   head: () => ({
     meta: [

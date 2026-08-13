@@ -65,6 +65,15 @@ export function loadSyncToolPageDataForAuthenticatedUser(auth: LoaderAuthContext
   return { accessDenied: !isAdministrator(auth) };
 }
 
+export async function loadSetupManagePageDataForAuthenticatedUser(auth: LoaderAuthContext | null) {
+  if (!auth) return { isAdmin: false, guides: [], error: 'Sign in to manage setup guides.' };
+  if (!isAdministrator(auth)) return { isAdmin: false, guides: [], error: 'Administrator privileges are required.' };
+
+  const { listSetupGuides } = await import('./services/setup-guides');
+  const guides = await listSetupGuides(auth.db, { publishedOnly: false });
+  return { isAdmin: true, guides };
+}
+
 export const loadWeaponsPageData = createServerFn({ method: 'GET' }).handler(async () => {
   return loadWeaponsPageDataForAuthenticatedUser(await requireAuthenticatedLoaderSession());
 });
@@ -87,4 +96,12 @@ export const loadRecurringTasksPageData = createServerFn({ method: 'GET' }).hand
 
 export const loadSyncToolPageData = createServerFn({ method: 'GET' }).handler(async () => {
   return loadSyncToolPageDataForAuthenticatedUser(await requireAuthenticatedLoaderSession());
+});
+
+export const loadSetupManagePageData = createServerFn({ method: 'GET' }).handler(async () => {
+  const { resolveAuthenticatedSession } = await import('./auth-session');
+  const { getStartContext } = await import('@tanstack/start-storage-context');
+  const request = getStartContext({ throwIfNotFound: false })?.request;
+  const auth = request instanceof Request ? await resolveAuthenticatedSession(request) : null;
+  return loadSetupManagePageDataForAuthenticatedUser(auth);
 });
