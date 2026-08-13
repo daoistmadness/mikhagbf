@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Grid2X2, Link2, Plus, ShieldCheck } from 'lucide-react';
-import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
+import { loadGridList } from '../../lib/grid.functions';
 import { PageHeader } from '../../lib/components/page-header';
 
 type Grid = { id:number; name:string; element:string; category:string; weaponCount:number; summonCount:number; teamCount:number; highlanderReady:boolean; highlanderEnabled:boolean };
 type GridResponse = { data: Grid[] };
 
 export const Route = createFileRoute('/grids/')({
-  loader: async (ctx: any): Promise<GridResponse> => { const response = await apiFetch('/api/grids', undefined, ctx); if (!response.ok) return { data: [] }; return response.json() as Promise<GridResponse>; },
+  loader: async (): Promise<GridResponse> => {
+    const response = await loadGridList();
+    return { data: response.data.map((grid) => ({ ...grid, highlanderReady: grid.highlanderReady ?? false })) };
+  },
   head: () => ({ meta: [{ title: 'Grids | Mikhagbf' }, { name: 'description', content: 'Build and manage weapon and summon grids by element.' }] }),
   component: GridsPage
 });

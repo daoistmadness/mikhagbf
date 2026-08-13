@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { z } from 'zod';
 import { ArrowLeft, Save, ShieldCheck, Sparkles, Swords } from 'lucide-react';
-import { apiFetch } from '../../lib/api-fetch';
+import { loadGridBuilderData, loadGridBuilderInventory } from '../../lib/grid.functions';
 
 type Copy = { id: number; stars: number; quantity: number; transcendenceLevel: number };
 type Item = { id: number; name: string; element: string; copies: Copy[]; isHighlanderEligible?: boolean };
@@ -30,20 +30,11 @@ export const Route = createFileRoute('/grids/$element')({
   validateSearch: validateGridSearch,
   loaderDeps: ({ search }) => ({ gridId: search.grid_id }),
   loader: async (ctx): Promise<LoaderData> => {
-    const responses = await Promise.all([
-      apiFetch(`/api/grids?element=${ctx.params.element}`, undefined, ctx),
-      apiFetch('/api/weapons?owned=true&full=true', undefined, ctx),
-      apiFetch('/api/summons?owned=true&full=true', undefined, ctx)
+    const [gridData, inventory] = await Promise.all([
+      loadGridBuilderData({ data: { element: ctx.params.element, gridId: ctx.deps.gridId } }),
+      loadGridBuilderInventory()
     ]);
-    const [grids, weapons, summons] = await Promise.all([
-      readData<Summary[]>(responses[0], 'Grid list could not be loaded.'),
-      readData<Item[]>(responses[1], 'Owned weapons could not be loaded.'),
-      readData<Item[]>(responses[2], 'Owned summons could not be loaded.')
-    ]);
-    const query = ctx.deps.gridId ? `?grid_id=${ctx.deps.gridId}` : '';
-    const detailResponse = await apiFetch(`/api/grids/${ctx.params.element}${query}`, undefined, ctx);
-    const detail = await readData<GridDetail | null>(detailResponse, 'Grid detail could not be loaded.');
-    return { grids: { data: grids }, weapons: { data: weapons }, summons: { data: summons }, detail: { data: detail } };
+    return { grids: gridData.grids, weapons: { data: inventory.weapons.data }, summons: { data: inventory.summons.data }, detail: gridData.detail };
   },
   head: ({ params }) => ({ meta: [{ title: `${params.element} Grid | Mikhagbf` }, { name: 'description', content: `Build your ${params.element} weapon and summon grid.` }] }),
   component: GridBuilderPage

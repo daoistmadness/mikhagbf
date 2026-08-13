@@ -1,24 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { Database } from 'bun:sqlite';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { drizzle } from 'drizzle-orm/bun-sqlite';
-import * as schema from '../app/db/schema';
+import { createGrid } from '../app/lib/services/grids';
 import { getDashboardData } from '../app/lib/services/dashboard';
 import { getAccountProfile } from '../app/lib/services/profile';
 import { resolveLoaderRequest } from '../app/lib/api-fetch';
-
-function createTestDb() {
-  const sqlite = new Database(':memory:');
-  sqlite.run('PRAGMA foreign_keys = ON');
-  const migrationsDir = join(import.meta.dir, '../migrations');
-  for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
-    for (const statement of readFileSync(join(migrationsDir, file), 'utf8').split('--> statement-breakpoint')) {
-      if (statement.trim()) sqlite.run(statement);
-    }
-  }
-  return drizzle(sqlite, { schema });
-}
+import { loadGridBuilderDataForAuthenticatedUser, loadGridBuilderInventoryForAuthenticatedUser } from '../app/lib/grid.functions';
+import { createTestDb, seedUser } from './helpers/test-db';
 
 describe('authenticated SSR data boundaries', () => {
   test('recognizes the request passed through the route loader context', () => {
@@ -53,5 +39,40 @@ describe('authenticated SSR data boundaries', () => {
       notes: null,
       updated_at: null
     });
+  });
+
+  test('authenticated grid server-function data loads through the shared service without HTTP self-fetch', async () => {
+    const db = createTestDb();
+    const userId = 'ssr-grid-user';
+    await seedUser(db, userId);
+    const grid = (await createGrid(db as any, userId, { element: 'Fire', name: 'SSR grid boundary' })).data;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (() => { throw new Error('unexpected grid HTTP self-fetch'); }) as unknown as typeof fetch;
+    try {
+      const result = await loadGridBuilderDataForAuthenticatedUser(
+        { db: db as any, user: { id: userId } as any },
+        { element: 'Fire', gridId: grid.id }
+      );
+      expect(result.grids.data).toHaveLength(1);
+      expect(result.grids.data[0]?.id).toBe(grid.id);
+      expect(result.detail.data?.grid.id).toBe(grid.id);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('authenticated grid builder inventory loads through shared services without HTTP self-fetch', async () => {
+    const db = createTestDb();
+    const userId = 'ssr-grid-inventory-user';
+    await seedUser(db, userId);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (() => { throw new Error('unexpected grid inventory HTTP self-fetch'); }) as unknown as typeof fetch;
+    try {
+      const result = await loadGridBuilderInventoryForAuthenticatedUser({ db: db as any, user: { id: userId } as any });
+      expect(result.weapons.data).toEqual([]);
+      expect(result.summons.data).toEqual([]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

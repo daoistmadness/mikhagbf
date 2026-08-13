@@ -251,3 +251,43 @@ migration metadata, lockfile resolution, E2E assertion fixes, database-backed
 admin authorization, legacy-binding cleanup, and this documentation. The commit
 was not pushed and does not authorize deployment, migration, or production data
 mutation.
+
+## Grid SSR auth context loss — 2026-08-13
+
+Files: `specs/grid-ssr-auth-context-loss.md`, `app/lib/grid.functions.ts`, `app/routes/grids/index.tsx`, `app/routes/grids/$element.tsx`, `tests/ssr-data-boundary.test.ts`, `tests/grid-ssr-auth.playwright.ts`, `tests/ui-roadmap.playwright.ts`
+
+Behavior: Replaced all authenticated grid-builder SSR HTTP self-fetches for grid
+list/detail, owned weapons, and owned summons with `createServerFn` handlers. The
+handlers resolve the current request/session context and call the shared grid and
+inventory services with the authenticated user scope. Strict non-OK failure
+behavior and `grid_id` route selection remain unchanged. No migration,
+production write, or deployment was performed.
+
+Regression coverage: Added authenticated direct navigation, reload, mutation
+then hard refresh, lower-level server-function/service boundary, and
+client-navigation then hard-refresh coverage. Updated loader-failure injection to
+exercise the TanStack Start `/_serverFn/*` boundary. Remaining private
+`apiFetch` loader candidates are listed in the specification for follow-up.
+
+Release/audit status:
+
+```text
+5abb27c production deployment
+Infrastructure                 PASS
+Anonymous protections          PASS
+Grid mutation persistence      PASS
+Grid SPA navigation            PASS
+Grid direct SSR load           PASS
+Grid hard refresh              PASS
+Confirmed root cause:
+SSR_AUTH_CONTEXT_LOSS
++
+ISOMORPHIC_LOADER_INTERNAL_FETCH_BUG
+Production data corruption     NONE FOUND
+Migration issue                NONE
+Security bypass                NONE
+```
+
+Verification: `bun run check` pass; `bun run test` pass (116 tests, 0 failed);
+`bun run build` pass; `bun run test:e2e` pass (45 passed, 1 skipped, exit 0;
+expected Alchemy teardown code 143).
