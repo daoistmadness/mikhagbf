@@ -14,11 +14,14 @@ import {
   columnFilteringFeature,
   createColumnHelper,
   createFilteredRowModel,
+  createPaginatedRowModel,
   createSortedRowModel,
   rowSortingFeature,
+  rowPaginationFeature,
   tableFeatures,
   useTable,
   type ColumnFiltersState,
+  type PaginationState,
   type SortingState
 } from '@tanstack/react-table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -32,6 +35,7 @@ import { DataTable } from '../../lib/components/data-table';
 import { ElementBadge } from '../../lib/components/element-badge';
 import { EntityAvatar } from '../../lib/components/entity-avatar';
 import { PageHeader } from '../../lib/components/page-header';
+import { ROSTER_PAGE_SIZE, RosterPagination } from '../../lib/components/roster-pagination';
 import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../../lib/api-fetch';
 import { buildWikiImageRedirectUrl } from '../../lib/wiki-sync';
 import { loadCharactersData } from '../../lib/server-loader-data';
@@ -42,10 +46,14 @@ type CharacterResponse = { data: Character[]; total: number; limit: number; offs
 const characterTableFeatures = tableFeatures({
   columnFilteringFeature,
   rowSortingFeature,
+  rowPaginationFeature,
   filteredRowModel: createFilteredRowModel(),
-  sortedRowModel: createSortedRowModel()
+  sortedRowModel: createSortedRowModel(),
+  paginatedRowModel: createPaginatedRowModel()
 });
 const characterColumnHelper = createColumnHelper<typeof characterTableFeatures, Character>();
+const includesCharacterText = (row: any, columnId: string, filterValue: unknown) => String(row.getValue(columnId) ?? '').toLowerCase().includes(String(filterValue ?? '').trim().toLowerCase());
+const matchesCharacterValue = (row: any, columnId: string, filterValue: unknown) => !filterValue || row.getValue(columnId) === filterValue;
 
 export const Route = createFileRoute('/roster/characters')({
   loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<CharacterResponse> => {
@@ -59,7 +67,7 @@ export const Route = createFileRoute('/roster/characters')({
         throw new Error('Failed to load characters.');
       }
     }
-    const response = await apiFetch('/api/characters?limit=100&offset=0', undefined, serverContext);
+    const response = await apiFetch('/api/characters?full=true', undefined, serverContext);
     if (!response.ok) throw new Error(response.status === 401 ? 'Sign in to view characters.' : 'Failed to load characters.');
     return await response.json() as CharacterResponse;
   },
@@ -81,6 +89,7 @@ function CharactersPage() {
   const [search, setSearch] = useState('');
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: ROSTER_PAGE_SIZE });
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Character | null>(null);
 
@@ -94,6 +103,7 @@ function CharactersPage() {
 
   const columns = useMemo(() => characterColumnHelper.columns([
     characterColumnHelper.accessor('name', {
+      filterFn: includesCharacterText,
       header: ({ column }) => <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Unit" aria-pressed={column.getIsSorted() !== false}><span>Unit</span><SortIcon direction={column.getIsSorted()} /></button>,
       cell: ({ row }) => {
         const character = row.original;
@@ -102,6 +112,7 @@ function CharactersPage() {
       }
     }),
     characterColumnHelper.accessor('element', {
+      filterFn: matchesCharacterValue,
       header: ({ column }) => <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Element" aria-pressed={column.getIsSorted() !== false}><span>Element</span><SortIcon direction={column.getIsSorted()} /></button>,
       cell: ({ getValue }) => <ElementBadge element={getValue()} />
     }),
@@ -134,20 +145,28 @@ function CharactersPage() {
     features: characterTableFeatures,
     data: characters,
     columns,
-    state: { columnFilters, sorting },
+    state: { columnFilters, sorting, pagination },
     onColumnFiltersChange: setColumnFilters,
-    onSortingChange: setSorting
-  }, (state) => ({ columnFilters: state.columnFilters, sorting: state.sorting }));
-  const filteredRows = table.getRowModel().rows;
-  const filteredCharacters = filteredRows.map((row) => row.original);
+    onSortingChange: setSorting,
+    onPaginationChange: setPagination
+  }, (state) => ({ columnFilters: state.columnFilters, sorting: state.sorting, pagination: state.pagination }));
+  const filteredRows = table.getFilteredRowModel().rows;
+  const paginatedCharacters = table.getRowModel().rows.map((row) => row.original);
+  const filteredCharacters = paginatedCharacters;
+  const filteredCount = filteredRows.length;
+  const registryCount = characters.length;
+  const ownedCount = characters.filter((character) => character.isOwned).length;
   const rosterSummary = [
-    { label: 'Registry', value: characters.length, icon: Users },
-    { label: 'Owned', value: characters.filter((character) => character.isOwned).length, icon: Users },
+    { label: 'Registry', value: registryCount, icon: Users },
+    { label: 'Owned', value: ownedCount, icon: Users },
     { label: 'Favorites', value: characters.filter((character) => character.isFavorite).length, icon: Heart },
-    { label: 'Filtered', value: filteredCharacters.length, icon: Search }
+    { label: 'Filtered', value: filteredCount, icon: Search }
   ] as const;
 
-  const updateFilter = (id: string, value: unknown) => table.getColumn(id)?.setFilterValue(value);
+  const updateFilter = (id: string, value: unknown) => {
+    table.getColumn(id)?.setFilterValue(value);
+    table.setPageIndex(0);
+  };
 
   return (
     <div className="space-y-6 pb-10">
@@ -155,7 +174,7 @@ function CharactersPage() {
         eyebrow="Roster / Characters"
         title="Character Roster"
         description="Track owned units, awakening, level progression, and role notes without losing variant identity."
-        actions={<span className="badge badge-outline">{filteredCharacters.length} shown · {characters.filter((character) => character.isOwned).length} owned</span>}
+        actions={<span className="badge badge-outline">{filteredCount === registryCount ? `${registryCount} characters` : `${filteredCount} of ${registryCount} characters`} · {ownedCount} owned</span>}
       />
 
       {error && <Alert variant="destructive" role="alert"><AlertCircle className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
@@ -180,8 +199,10 @@ function CharactersPage() {
         <div className="hidden md:block">
           <DataTable table={table} ariaLabel="Character roster table" emptyMessage="No characters match the current filters." tableClassName="min-w-[760px]" />
         </div>
-        {!filteredRows.length && <div className="border-t border-border px-5 py-10 text-center text-sm text-muted-foreground md:hidden">No characters match the current filters.</div>}
+        {!filteredCount && <div className="border-t border-border px-5 py-10 text-center text-sm text-muted-foreground md:hidden">No characters match the current filters.</div>}
       </section>
+
+      <RosterPagination itemLabel="characters" totalRows={filteredCount} pageIndex={pagination.pageIndex} pageSize={pagination.pageSize} onPageChange={(pageIndex) => table.setPageIndex(pageIndex)} />
 
       <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <DialogContent>

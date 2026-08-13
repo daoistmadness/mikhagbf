@@ -6,8 +6,8 @@ import { drizzle } from 'drizzle-orm/bun-sqlite';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '../app/db/schema';
 import { buildRosterExport } from '../app/lib/services/export';
-import { bulkUpdateCharacters, listCharacters } from '../app/lib/services/characters';
-import { deleteSummonCopy, deleteWeaponCopy, listSummons, listWeapons, upsertSummonCopy, upsertWeaponCopy } from '../app/lib/services/inventory';
+import { bulkUpdateCharacters, listAllCharactersForRoster, listCharacters } from '../app/lib/services/characters';
+import { deleteSummonCopy, deleteWeaponCopy, listAllSummonsForRoster, listAllWeaponsForRoster, listSummons, listWeapons, upsertSummonCopy, upsertWeaponCopy } from '../app/lib/services/inventory';
 import { createGrid, deleteGrid, getGrid, listGrids, replaceGridSlots, upsertGridSlot } from '../app/lib/services/grids';
 import { createTeam, listTeams, updateTeam } from '../app/lib/services/teams';
 import { getDailyPeriodKey, getRecurringTasks, getWeeklyPeriodKey, upsertRecurringStatus } from '../app/lib/services/recurring-tasks';
@@ -171,6 +171,73 @@ describe('TanStack Start P0 services', () => {
     expect(weaponsPage.data).toHaveLength(100);
     expect(summonsPage.total).toBe(100);
     expect(weaponsPage.total).toBe(100);
+  });
+
+  test('full roster retrieval searches beyond 100 while preserving ownership and copy isolation', async () => {
+    const db = createTestDb();
+    const userId = 'full-roster-user';
+    const otherUserId = 'full-roster-other-user';
+    await seedUser(db, userId);
+    await seedUser(db, otherUserId);
+
+    const [targetCharacter] = await db.insert(schema.characters).values({ name: 'Full Registry Character Target', element: 'Water', version: 'Grand', updatedAt: 1 }).returning();
+    await db.insert(schema.characters).values(Array.from({ length: 150 }, (_, index) => ({ name: `Full Registry Character ${index}`, element: 'Fire' as const, version: 'Standard' as const, updatedAt: 1 })));
+    await db.insert(schema.characterOwnership).values([
+      { userId, characterId: targetCharacter.id, isOwned: true, notes: 'Private target note' },
+      { userId: otherUserId, characterId: targetCharacter.id, isOwned: true, notes: 'Other private note' }
+    ]);
+
+    const [targetWeapon] = await db.insert(schema.weapons).values({ name: 'Full Registry Weapon Target', element: 'Water', type: 'Sword', series: 'Omega', updatedAt: 1 }).returning();
+    await db.insert(schema.weapons).values(Array.from({ length: 150 }, (_, index) => ({ name: `Full Registry Weapon ${index}`, element: 'Fire' as const, type: 'Sword' as const, series: 'Omega' as const, updatedAt: 1 })));
+    await upsertWeaponCopy(db as any, userId, targetWeapon.id, { stars: 5, quantity: 2 });
+    await upsertWeaponCopy(db as any, otherUserId, targetWeapon.id, { stars: 4, quantity: 7 });
+
+    const [targetSummon] = await db.insert(schema.summons).values({ name: 'Full Registry Summon Target', element: 'Water', series: 'Omega', updatedAt: 1 }).returning();
+    await db.insert(schema.summons).values(Array.from({ length: 150 }, (_, index) => ({ name: `Full Registry Summon ${index}`, element: 'Fire' as const, series: 'Omega' as const, updatedAt: 1 })));
+    await upsertSummonCopy(db as any, userId, targetSummon.id, { stars: 4, quantity: 3 });
+    await upsertSummonCopy(db as any, otherUserId, targetSummon.id, { stars: 3, quantity: 9 });
+
+    const boundedCharacters = await listCharacters(db as any, userId, { limit: 100, offset: 0 });
+    const fullCharacters = await listAllCharactersForRoster(db as any, userId);
+    const fullWaterCharacters = await listAllCharactersForRoster(db as any, userId, { element: 'Water' });
+    expect(boundedCharacters.data.some((row: any) => row.id === targetCharacter.id)).toBe(false);
+    expect(fullCharacters.data).toHaveLength(151);
+    expect(fullCharacters.data.find((row: any) => row.id === targetCharacter.id)).toMatchObject({ isOwned: true, notes: 'Private target note' });
+    expect(fullCharacters.data.some((row: any) => row.isOwned === false)).toBe(true);
+    expect(fullWaterCharacters.data.map((row: any) => row.id)).toEqual([targetCharacter.id]);
+
+    const boundedWeapons = await listWeapons(db as any, userId, { limit: 100, offset: 0 });
+    const fullWeapons = await listAllWeaponsForRoster(db as any, userId);
+    const fullWaterWeapons = await listAllWeaponsForRoster(db as any, userId, { element: 'Water' });
+    expect(boundedWeapons.data.some((row: any) => row.id === targetWeapon.id)).toBe(false);
+    expect(fullWeapons.data).toHaveLength(151);
+    expect(fullWeapons.data.find((row: any) => row.id === targetWeapon.id)).toMatchObject({ isOwned: true, totalCopies: 2 });
+    expect(fullWeapons.data.find((row: any) => row.id === targetWeapon.id)?.copies).toHaveLength(1);
+    expect(fullWeapons.data.find((row: any) => row.id === targetWeapon.id)?.copies[0].stars).toBe(5);
+    expect(fullWaterWeapons.data.map((row: any) => row.id)).toEqual([targetWeapon.id]);
+
+    const boundedSummons = await listSummons(db as any, userId, { limit: 100, offset: 0 });
+    const fullSummons = await listAllSummonsForRoster(db as any, userId);
+    const fullWaterSummons = await listAllSummonsForRoster(db as any, userId, { element: 'Water' });
+    expect(boundedSummons.data.some((row: any) => row.id === targetSummon.id)).toBe(false);
+    expect(fullSummons.data).toHaveLength(151);
+    expect(fullSummons.data.find((row: any) => row.id === targetSummon.id)).toMatchObject({ isOwned: true, totalCopies: 3 });
+    expect(fullSummons.data.find((row: any) => row.id === targetSummon.id)?.copies).toHaveLength(1);
+    expect(fullSummons.data.find((row: any) => row.id === targetSummon.id)?.copies[0].stars).toBe(4);
+    expect(fullWaterSummons.data.map((row: any) => row.id)).toEqual([targetSummon.id]);
+  });
+
+  test('full weapon retrieval batches copy lookups instead of querying once per registry row', async () => {
+    const { db, getQueryCount, resetQueryCount } = createCountingTestDb();
+    const userId = 'full-roster-batch-user';
+    await seedUser(db, userId);
+    await db.insert(schema.weapons).values(Array.from({ length: 150 }, (_, index) => ({ name: `Full Batch Weapon ${index}`, element: 'Fire' as const, type: 'Sword' as const, series: 'Omega' as const, updatedAt: 1 })));
+    resetQueryCount();
+
+    const result = await listAllWeaponsForRoster(db as any, userId);
+
+    expect(result.data).toHaveLength(150);
+    expect(getQueryCount()).toBe(3);
   });
 
   test('grid slots are parent-scoped and Highlander ignores mainhand but rejects basic/extra duplicates', async () => {

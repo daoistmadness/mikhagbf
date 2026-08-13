@@ -21,6 +21,7 @@ export const syncImportSchema = z.object({
 export const registryListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
+  full: z.enum(['true', 'false']).optional(),
   element: z.string().trim().max(32).optional(),
   version: z.string().trim().max(32).optional(),
   series: z.string().trim().max(64).optional(),

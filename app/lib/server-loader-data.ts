@@ -30,8 +30,8 @@ export const loadCharactersData = createIsomorphicFn()
     const context = await getServerAuth();
     if (!context) return null;
 
-    const { listCharacters } = await import('./services/characters');
-    return listCharacters(context.auth.db, context.auth.user.id, { limit: 100, offset: 0 });
+    const { listAllCharactersForRoster } = await import('./services/characters');
+    return listAllCharactersForRoster(context.auth.db, context.auth.user.id);
   });
 
 export const loadProfileData = createIsomorphicFn()

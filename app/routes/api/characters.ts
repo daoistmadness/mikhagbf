@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { apiError, apiOk } from '../../lib/api-response';
 import { authenticateRequest, requireAdministrator } from '../../lib/route-auth';
-import { bulkUpdateCharacters, CharacterServiceError, createCharacter, listCharacters, updateCharacter } from '../../lib/services/characters';
+import { bulkUpdateCharacters, CharacterServiceError, createCharacter, listAllCharactersForRoster, listCharacters, updateCharacter } from '../../lib/services/characters';
 import { registryListQuerySchema } from '../../lib/validation/p1-p2';
 
 const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'] as const;
@@ -26,7 +26,12 @@ export const Route = createFileRoute('/api/characters')({
       const url = new URL(request.url);
       const parsed = registryListQuerySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
       if (!parsed.success) return apiError(400, 'VALIDATION_ERROR', 'Invalid character query.', parsed.error.issues);
-      try { return apiOk(await listCharacters(auth.db, auth.user.id, { ...parsed.data, ownedOnly: parsed.data.owned === 'true' })); } catch (error) { return handleServiceError(error); }
+      try {
+        const query = { ...parsed.data, ownedOnly: parsed.data.owned === 'true' };
+        return apiOk(parsed.data.full === 'true'
+          ? await listAllCharactersForRoster(auth.db, auth.user.id, query)
+          : await listCharacters(auth.db, auth.user.id, query));
+      } catch (error) { return handleServiceError(error); }
     },
     POST: async ({ request }) => {
       const auth = await authenticateRequest(request); if (auth instanceof Response) return auth;

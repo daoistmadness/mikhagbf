@@ -4,7 +4,13 @@ import { absoluteE2EUrl, E2E_BASE_URL } from './e2e-url';
 const baseUrl = E2E_BASE_URL;
 
 async function loginAsDemoUser(page: Page) {
+  await loginAsFixture(page, 'demo-user', 'spike123');
+}
+
+async function loginAsFixture(page: Page, username: string, password: string) {
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
+  await page.locator('input[type="text"]').fill(username);
+  await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page).toHaveURL(/\/protected-test/, { timeout: 5000 });
   await expect(page.getByText(/Authenticated Session Verified via D1 & HttpOnly Cookie/i)).toBeVisible({ timeout: 5000 });
@@ -15,6 +21,33 @@ async function loginAsDemoUser(page: Page) {
   await page.context().addCookies([
     { name: 'auth_session', value: sessionId!, url: baseUrl }
   ]);
+}
+
+async function seedLargeRosterFixture(page: Page) {
+  const surfaces = [
+    { api: '/api/characters?full=true', importPath: '/api/sync/import/characters', name: 'E2E Full Registry Character', payload: (index: number) => ({ name: `E2E Full Registry Character ${index}`, element: index % 2 ? 'Fire' : 'Water', series: 'Standard' }) },
+    { api: '/api/weapons?full=true', importPath: '/api/sync/import/weapons', name: 'E2E Full Registry Weapon', payload: (index: number) => ({ name: `E2E Full Registry Weapon ${index}`, element: index % 2 ? 'Fire' : 'Water', type: 'Sword', series: 'Omega' }) },
+    { api: '/api/summons?full=true', importPath: '/api/sync/import/summons', name: 'E2E Full Registry Summon', payload: (index: number) => ({ name: `E2E Full Registry Summon ${index}`, element: index % 2 ? 'Fire' : 'Water', series: 'Omega' }) }
+  ] as const;
+
+  await loginAsDemoUser(page);
+  const existing = await Promise.all(surfaces.map(async (surface) => {
+    const response = await page.request.get(absoluteE2EUrl(surface.api, page));
+    expect(response.status()).toBe(200);
+    return await response.json() as { data: Array<{ name: string }> };
+  }));
+  if (existing.every((body) => body.data.length > 100)) return;
+
+  await page.context().clearCookies();
+  await loginAsFixture(page, 'e2e-admin', 'e2e-admin-pass');
+  for (const surface of surfaces) {
+    const response = await page.request.post(absoluteE2EUrl(surface.importPath, page), {
+      data: { rows: Array.from({ length: 121 }, (_, index) => ({ title: surface.payload(index) })) }
+    });
+    expect(response.status(), `${surface.importPath} should seed the complete fixture`).toBe(200);
+  }
+  await page.context().clearCookies();
+  await loginAsDemoUser(page);
 }
 
 async function expectPageHeading(page: Page, path: string, heading: RegExp | string) {
@@ -103,6 +136,51 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.getByLabel('Search summons')).toBeVisible();
     await expect(page.getByLabel('Filter summons by element')).toBeVisible();
     await expectAccessibleControls(page);
+  });
+
+  test('Phase 3 — roster search and filters cover the complete registry before pagination', async ({ page }) => {
+    await seedLargeRosterFixture(page);
+
+    const surfaces = [
+      { path: '/roster/characters', api: '/api/characters?full=true', search: 'Search characters', filter: 'Filter characters by element', itemLabel: 'characters', heading: 'Character Roster' },
+      { path: '/roster/weapons', api: '/api/weapons?full=true', search: 'Search weapons', filter: 'Filter weapons by element', itemLabel: 'weapons', heading: 'Weapons' },
+      { path: '/roster/summons', api: '/api/summons?full=true', search: 'Search summons', filter: 'Filter summons by element', itemLabel: 'summons', heading: 'Summons' }
+    ] as const;
+
+    for (const surface of surfaces) {
+      const startedAt = Date.now();
+      const response = await page.request.get(absoluteE2EUrl(surface.api, page));
+      expect(response.status(), `${surface.api} should return the complete roster`).toBe(200);
+      const payload = await response.body();
+      const body = JSON.parse(payload.toString()) as { data: Array<{ id: number; name: string; element: string }>; total: number };
+      console.info(`[roster-full-registry] ${surface.itemLabel}: ${body.data.length} rows, ${payload.byteLength} bytes, ${Date.now() - startedAt}ms`);
+      expect(body.data.length).toBeGreaterThan(100);
+      expect(body.total).toBe(body.data.length);
+
+      const target = body.data[120]!;
+      const boundedResponse = await page.request.get(absoluteE2EUrl(surface.api.replace('full=true', 'limit=100&offset=0'), page));
+      expect(boundedResponse.status()).toBe(200);
+      const boundedBody = await boundedResponse.json() as { data: Array<{ id: number }> };
+      expect(boundedBody.data.some((row) => row.id === target.id)).toBe(false);
+      await expectPageHeading(page, surface.path, surface.heading);
+      await expect(page.getByRole('button', { name: `Next ${surface.itemLabel} page` })).toBeEnabled();
+      await page.getByRole('button', { name: `Next ${surface.itemLabel} page` }).click();
+      await expect(page.getByText(/Page 2 of/i)).toBeVisible();
+
+      const search = page.getByLabel(surface.search);
+      await search.fill(target.name);
+      await expect(page.getByText(target.name, { exact: true }).last()).toBeVisible();
+      await expect(page.getByText(new RegExp(`1 of ${body.total} ${surface.itemLabel}`, 'i')).first()).toBeVisible();
+
+      await search.fill('');
+      await page.getByLabel(surface.filter).selectOption(target.element);
+      await search.fill(target.name);
+      await expect(page.getByText(target.name, { exact: true }).last()).toBeVisible();
+
+      await search.fill('');
+      await page.getByLabel(surface.filter).selectOption('All');
+      await expect(page.getByText(new RegExp(`${body.total} ${surface.itemLabel}`, 'i')).first()).toBeVisible();
+    }
   });
 
   test('Phase 4 — grids and teams expose builder entry points', async ({ page }) => {

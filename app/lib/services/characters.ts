@@ -58,18 +58,19 @@ function scopedCharacterQuery(db: AppDb, userId: string) {
   );
 }
 
-export type CharacterListParams = {
-  limit: number;
-  offset: number;
+export type CharacterListFilters = {
   element?: string;
   version?: string;
   ownedOnly?: boolean;
   name?: string;
 };
 
-export async function listCharacters(db: AppDb, userId: string, params: CharacterListParams) {
-  const limit = Math.min(Math.max(params.limit || 50, 1), 100);
-  const offset = Math.max(params.offset || 0, 0);
+export type CharacterListParams = CharacterListFilters & {
+  limit: number;
+  offset: number;
+};
+
+function characterFilters(userId: string, params: CharacterListFilters) {
   const filters = [] as ReturnType<typeof eq>[];
   if (params.element && params.element !== 'All') {
     if (!elements.includes(params.element as typeof elements[number])) throw new CharacterServiceError(400, 'Invalid element filter.');
@@ -81,13 +82,25 @@ export async function listCharacters(db: AppDb, userId: string, params: Characte
   }
   if (params.ownedOnly) filters.push(eq(characterOwnership.isOwned, true), eq(characterOwnership.userId, userId));
   if (params.name?.trim()) filters.push(sql`${characters.name} LIKE ${`%${params.name.trim()}%`} `);
-  const where = filters.length > 0 ? and(...filters) : undefined;
+  return filters.length > 0 ? and(...filters) : undefined;
+}
+
+export async function listCharacters(db: AppDb, userId: string, params: CharacterListParams) {
+  const limit = Math.min(Math.max(params.limit || 50, 1), 100);
+  const offset = Math.max(params.offset || 0, 0);
+  const where = characterFilters(userId, params);
   const [{ count }] = await db.select({ count: sql<number>`count(*)` }).from(characters).leftJoin(
     characterOwnership,
     and(eq(characterOwnership.characterId, characters.id), eq(characterOwnership.userId, userId))
   ).where(where);
   const data = await scopedCharacterQuery(db, userId).where(where).orderBy(desc(characters.updatedAt), desc(characters.id)).limit(limit).offset(offset);
   return { data, total: Number(count), limit, offset };
+}
+
+export async function listAllCharactersForRoster(db: AppDb, userId: string, params: CharacterListFilters = {}) {
+  const where = characterFilters(userId, params);
+  const data = await scopedCharacterQuery(db, userId).where(where).orderBy(desc(characters.updatedAt), desc(characters.id));
+  return { data, total: data.length, limit: data.length, offset: 0 };
 }
 
 export class CharacterServiceError extends Error {
