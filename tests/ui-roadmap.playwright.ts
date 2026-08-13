@@ -287,6 +287,72 @@ test.describe('UI/UX testing roadmap', () => {
     await page.unroute(`**/api/grids/Fire?grid_id=${firstGrid.id}`);
   });
 
+  test('Phase 4 — sparse grid slots render and mutate by canonical slotIndex', async ({ page }) => {
+    test.setTimeout(120_000);
+    const fixture = await seedOwnedPickerFixture(page);
+    const weaponsResponse = await page.request.get(absoluteE2EUrl('/api/weapons?full=true', page));
+    expect(weaponsResponse.status()).toBe(200);
+    const weapons = await weaponsResponse.json() as { data: Array<{ id: number; name: string }> };
+    const replacementWeapon = weapons.data.find((weapon) => weapon.id !== fixture.weapon.id)!;
+    expect(replacementWeapon).toBeTruthy();
+    const replacementCopyResponse = await page.request.post(absoluteE2EUrl(`/api/weapons/${replacementWeapon.id}/copies`, page), { data: { stars: 4, quantity: 1, transcendence_level: 0 } });
+    expect(replacementCopyResponse.status()).toBe(200);
+    const replacementCopy = (await replacementCopyResponse.json() as { data: { id: number } }).data;
+    const grid = await createFixtureGrid(page, `Sparse slot identity ${Date.now()}`);
+    const weaponValue = `${fixture.weapon.id}-${fixture.weaponCopy.id}`;
+    const replacementWeaponValue = `${replacementWeapon.id}-${replacementCopy.id}`;
+    const summonValue = `${fixture.summon.id}-${fixture.summonCopy.id}`;
+
+    const initialResponse = await page.request.post(absoluteE2EUrl('/api/grids/Fire', page), {
+      data: {
+        gridId: grid.id,
+        weaponSlots: [{ slotType: 'basic', slotIndex: 1, weaponId: fixture.weapon.id, weaponCopyId: fixture.weaponCopy.id, stars: 5, transcendenceLevel: 0 }],
+        summonSlots: [{ slotType: 'sub', slotIndex: 1, summonId: fixture.summon.id, summonCopyId: fixture.summonCopy.id, stars: 5, transcendenceLevel: 0 }]
+      }
+    });
+    expect(initialResponse.status()).toBe(200);
+
+    await page.goto(`/grids/Fire?grid_id=${grid.id}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: /Fire Grid Builder/i })).toBeVisible();
+    const basicOne = page.locator('#weapon-basic-0');
+    const basicTwo = page.locator('#weapon-basic-1');
+    const subOne = page.locator('#summon-sub-0');
+    const subTwo = page.locator('#summon-sub-1');
+    await expect(basicOne).toHaveValue('');
+    await expect(basicTwo).toHaveValue(weaponValue);
+    await expect(subOne).toHaveValue('');
+    await expect(subTwo).toHaveValue(summonValue);
+
+    const replacementRequest = page.waitForRequest((request) => request.url().includes('/api/grids/Fire') && request.method() === 'POST');
+    await basicTwo.selectOption(replacementWeaponValue);
+    const replacementPayload = JSON.parse((await replacementRequest).postData()!);
+    expect(replacementPayload.weaponSlots).toEqual(expect.arrayContaining([expect.objectContaining({ slotType: 'basic', slotIndex: 1, weaponId: replacementWeapon.id })]));
+    await expect(basicOne).toHaveValue('');
+    await expect(basicTwo).toHaveValue(replacementWeaponValue);
+
+    const persisted = await page.request.get(absoluteE2EUrl(`/api/grids/Fire?grid_id=${grid.id}`, page));
+    expect(persisted.status()).toBe(200);
+    const persistedBody = await persisted.json() as { data: { weapons: { basic: Array<{ slotIndex: number; weapon?: { id: number } }> }; summons: { sub: Array<{ slotIndex: number }> } } };
+    expect(persistedBody.data.weapons.basic).toEqual([expect.objectContaining({ slotIndex: 1, weapon: expect.objectContaining({ id: replacementWeapon.id }) })]);
+    expect(persistedBody.data.summons.sub).toEqual([expect.objectContaining({ slotIndex: 1 })]);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(basicOne).toHaveValue('');
+    await expect(basicTwo).toHaveValue(replacementWeaponValue);
+    await expect(subOne).toHaveValue('');
+    await expect(subTwo).toHaveValue(summonValue);
+
+    const clearRequest = page.waitForRequest((request) => request.url().includes('/api/grids/Fire') && request.method() === 'POST');
+    await page.getByRole('button', { name: 'Clear basic weapon slot 2' }).click();
+    const clearPayload = JSON.parse((await clearRequest).postData()!);
+    expect(clearPayload.weaponSlots).not.toEqual(expect.arrayContaining([expect.objectContaining({ slotType: 'basic', slotIndex: 0 })]));
+    await expect(basicOne).toHaveValue('');
+    await expect(basicTwo).toHaveValue('');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(basicOne).toHaveValue('');
+    await expect(basicTwo).toHaveValue('');
+  });
+
   test('Phase 4 — team deep links and character references beyond the old picker boundary persist', async ({ page }) => {
     test.setTimeout(120_000);
     const fixture = await seedOwnedPickerFixture(page);
