@@ -1,6 +1,18 @@
 # Aube's strict dependency security baseline.
 paranoid: true
 
+# This exact Alchemy beta.72 baseline is intentionally reviewed in
+# specs/alchemy-beta72-migration.md; keep the global maturity gate intact.
+minimumReleaseAgeExclude:
+  - alchemy
+  - '@alchemy.run/cloudflare-runtime'
+  - '@distilled.cloud/aws'
+  - '@distilled.cloud/axiom'
+  - '@distilled.cloud/cloudflare'
+  - '@distilled.cloud/core'
+  - '@distilled.cloud/neon'
+  - '@distilled.cloud/planetscale'
+
 # Narrow security overrides for transitive packages. These keep the existing
 # Bun lockfile format while forcing patched versions in the affected ranges.
 overrides:
