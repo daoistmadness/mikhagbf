@@ -5,6 +5,7 @@ import { getDashboardData } from '../app/lib/services/dashboard';
 import { getAccountProfile } from '../app/lib/services/profile';
 import { resolveLoaderRequest } from '../app/lib/api-fetch';
 import { loadGridBuilderDataForAuthenticatedUser, loadGridBuilderInventoryForAuthenticatedUser } from '../app/lib/grid.functions';
+import { loadPublicSetupGuideForDb, loadPublicSetupGuidesForDb } from '../app/lib/setup-guide.functions';
 import {
   loadReadinessPageDataForAuthenticatedUser,
   loadRecurringTasksPageDataForAuthenticatedUser,
@@ -133,5 +134,39 @@ describe('authenticated SSR data boundaries', () => {
     }
 
     expect(readFileSync('app/routes/recurring-tasks.tsx', 'utf8')).not.toContain('return { data: [] }');
+  });
+
+  test('public setup server functions use published-only service reads without HTTP self-fetches', async () => {
+    const db = createTestDb();
+    const draft = await (await import('../app/lib/services/setup-guides')).upsertSetupGuide(db as any, {
+      slug: 'ssr-public-draft',
+      title: 'SSR Public Draft',
+      summary: 'Must remain private',
+      element: 'Fire',
+      published: false
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (() => { throw new Error('unexpected public setup HTTP self-fetch'); }) as unknown as typeof fetch;
+    try {
+      const guides = await loadPublicSetupGuidesForDb(db as any);
+      expect(guides.some((guide) => guide.slug === 'ssr-public-draft')).toBe(false);
+      expect(guides.some((guide) => guide.slug === 'water-nm200-full-auto-2026')).toBe(true);
+      expect(await loadPublicSetupGuideForDb(db as any, draft.slug)).toBeNull();
+      expect((await loadPublicSetupGuideForDb(db as any, 'water-nm200-full-auto-2026'))?.published).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('public setup route loaders call server functions and do not mask failures as empty data', () => {
+    const indexSource = readFileSync('app/routes/setups/index.tsx', 'utf8');
+    const detailSource = readFileSync('app/routes/setups/$slug.tsx', 'utf8');
+    expect(indexSource).toContain('loadPublicSetupGuides');
+    expect(detailSource).toContain('loadPublicSetupGuide');
+    expect(indexSource).not.toContain("apiFetch('/api/setups");
+    expect(detailSource).not.toContain("apiFetch('/api/setups");
+    expect(indexSource).not.toContain('catch');
+    expect(detailSource).toContain('notFound');
+    expect(readFileSync('app/lib/setup-guide.functions.ts', 'utf8')).toContain('publishedOnly: true');
   });
 });

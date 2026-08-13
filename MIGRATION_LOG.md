@@ -334,7 +334,20 @@ required; anonymous and invalid/expired sessions receive `401`; regular users
 receive published guides only; admins receive published and unpublished guides.
 List responses are direct arrays and slug responses are direct guide objects.
 The `/setups` and `/setups/$slug` paths remain classified public by route policy,
-but their current loaders do not yet deliver anonymous guide content because
-they call this authenticated API and currently expect an envelope shape that
-does not match the API's direct array/object responses. That public-content
-mismatch is recorded for separate runtime work.
+and their public-content access and response-shape mismatch is addressed by the
+P1 public Setup Guide route fix below.
+
+## Public Setup Guide routes — 2026-08-13
+
+Specification: `specs/setup-guide-public-routing.md`.
+
+Behavior: Added dedicated public `createServerFn` loaders for `/setups` and
+`/setups/$slug`. Both call the existing setup-guide service with hard-coded
+`publishedOnly: true`; the public index consumes a direct guide array and the
+detail route maps a missing/private guide to not-found semantics. The
+authenticated `GET /api/setups` Contract B remains unchanged, and
+`/setups/manage` remains separately tracked P2 authenticated SSR loopback debt.
+
+Regression coverage: Added lower-level published-only/no-self-fetch assertions
+and anonymous direct SSR/reload, draft privacy, missing-slug, regular-user, and
+admin management Playwright coverage.

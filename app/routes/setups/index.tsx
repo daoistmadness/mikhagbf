@@ -1,19 +1,10 @@
 import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, BookOpen, LibraryBig } from 'lucide-react';
-import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
+import { loadPublicSetupGuides } from '../../lib/setup-guide.functions';
 
 export const Route = createFileRoute('/setups/')({
-  loader: async (ctx: any) => {
-    try {
-      const res = await apiFetch('/api/setups', undefined, ctx);
-      if (!res.ok) return [];
-      const json: any = await res.json();
-      return json.data ?? [];
-    } catch {
-      return [];
-    }
-  },
+  loader: () => loadPublicSetupGuides(),
   head: () => ({
     meta: [
       { title: 'GBF Setup Guides | Mikhagbf' },

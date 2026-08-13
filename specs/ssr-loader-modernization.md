@@ -213,14 +213,13 @@ UNAUTHORIZED`; authenticated regular users receive published guides only; and
 admins receive published and unpublished guides. List responses are direct JSON
 arrays, while a slug response is one direct guide object or a `404` error.
 
-The route policy still classifies `/setups` and `/setups/$slug` as public paths,
-but their current loaders call this authenticated API. Consequently, anonymous
-`/setups` currently renders its empty-state shell after swallowing the `401`,
-and anonymous `/setups/<known-slug>` currently fails its loader. The loaders
-also currently read `json.data`, while this API returns a direct array for list
-requests and a direct guide object for slug requests. These are separate
-runtime/public-content mismatches and are not changed by this
-documentation-only follow-up.
+The route policy classifies `/setups` and `/setups/$slug` as public paths, but
+they are not part of the six authenticated routes migrated by `7e1220f`. Their
+P1 correction is specified separately in
+`specs/setup-guide-public-routing.md`: public loaders use dedicated
+published-only server functions and consume direct service values, while this
+authenticated API remains unchanged. `/setups/manage` remains the separate P2
+authenticated SSR loopback debt described above.
 
 ## Regression contract
 

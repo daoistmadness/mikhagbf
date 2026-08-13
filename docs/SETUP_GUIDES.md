@@ -16,20 +16,25 @@ setup payload notes that are intentionally written for public reading.
 
 ## Current Access Contract
 
-The route policy classifies `/setups` and `/setups/$slug` as public paths, but
-the current database-backed `GET /api/setups` handler requires an authenticated
-session. The API contract is therefore:
+The route policy classifies `/setups` and `/setups/$slug` as public paths. Their
+initial page data now comes from a dedicated published-only server-function
+boundary, so public rendering does not depend on an authenticated API request.
+The database-backed `GET /api/setups` API remains a separate authenticated
+contract:
 
 - anonymous or invalid/expired sessions: `401 UNAUTHORIZED`;
 - authenticated regular users: published guides only;
 - authenticated administrators: published and unpublished guides.
 
-This creates a known runtime mismatch for anonymous page content: `/setups`
-currently renders its empty-state shell after its loader swallows the API
-`401`, while `/setups/$slug` currently fails its loader for anonymous access.
-The documentation/specification correction records this behavior; it does not
-change the runtime or API in this phase. A future runtime fix must preserve the
-intended public accessibility of published guides without exposing drafts.
+The public server functions return direct `SetupGuide[]` and
+`SetupGuide | null` service values. They hard-code `publishedOnly: true`; a
+missing or unpublished detail slug renders the route's not-found state. Service
+or database failures remain route errors and are not converted into an empty
+list.
+
+`/setups/manage` remains an authenticated/admin surface and retains its legacy
+SSR API loopback. It is tracked separately as P2 architectural debt; this
+public-route fix does not change its authorization or mutation behavior.
 
 The setup guide library is not:
 
@@ -94,8 +99,7 @@ Optional fields:
 `publishedAt` and `updatedAt` are strings in the current registry. Use stable
 `YYYY-MM-DD` dates for consistency.
 
-The visibility rules below describe the intended public content contract; the
-current anonymous-loader mismatch documented above still applies.
+The visibility rules below describe the enforced public content contract.
 
 ## Published vs. Draft Behavior
 

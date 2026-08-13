@@ -201,6 +201,7 @@ The following endpoints are retired tombstones and return `410 Gone` with `{ suc
 ### Setup Guides (`/api/setups`)
 
 - **GET `/api/setups`**: Authenticated listing of setup guides. Anonymous callers and callers with a missing, invalid, or expired `auth_session` receive `401 UNAUTHORIZED`. Authenticated users with `role = 'user'` receive published guides only; authenticated users with `role = 'admin'` receive all guides, including drafts. Without `?slug`, the response is a direct JSON array. With `?slug=...`, the response is a direct guide object, filtered by the caller's published/draft visibility, or `404 NOT_FOUND` when unavailable.
+- Public `/setups` and `/setups/$slug` page loaders do not call this API. They use a separate published-only server-function boundary so the public page contract and authenticated API contract remain distinct.
 - **POST `/api/setups`**: Admin endpoint (`users.role = 'admin'` required). Creates a new database-backed setup guide. Body expects `{ slug, title, summary, element, contentType, difficulty, teamType, tags, published, sections, setup }`. Returns HTTP 201.
 - **PUT `/api/setups`**: Admin endpoint (`users.role = 'admin'` required). Updates an existing database-backed setup guide by `id` or `slug`. Returns HTTP 200.
 - **DELETE `/api/setups?id=...`**: Admin endpoint (`users.role = 'admin'` required). Deletes a database-backed setup guide by `id`. Returns HTTP 200.

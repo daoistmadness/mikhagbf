@@ -1,15 +1,13 @@
 import React from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { ArrowLeft, BookOpen, CheckCircle2, Info } from 'lucide-react';
-import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
+import { loadPublicSetupGuide } from '../../lib/setup-guide.functions';
 
 export const Route = createFileRoute('/setups/$slug')({
-  loader: async ({ params, serverContext }: { params: { slug: string }; serverContext?: ServerLoaderContext }) => {
-    const res = await apiFetch(`/api/setups?slug=${encodeURIComponent(params.slug)}`, undefined, serverContext);
-    if (res.status === 404) throw new Error('Setup guide not found.');
-    if (!res.ok) throw new Error('Failed to load setup guide.');
-    const json: any = await res.json();
-    return json.data;
+  loader: async ({ params }) => {
+    const guide = await loadPublicSetupGuide({ data: { slug: params.slug } });
+    if (!guide) throw notFound();
+    return guide;
   },
   head: ({ loaderData }) => ({
     meta: [
