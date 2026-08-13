@@ -317,3 +317,24 @@ pass with no known vulnerabilities; `bun run check` pass; `bun run lint` pass;
 pass; `E2E_STAGE=e2e bun run test:e2e` pass (53 passed, 1 intentional skip;
 expected Alchemy teardown code 143); `git diff --check` pass. No migration,
 production write, deployment, or infrastructure change was performed.
+
+## Setup API contract and remaining SSR debt — 2026-08-13
+
+The `7e1220f` modernization migrated the six primary authenticated SSR loader
+paths for weapons, summons, teams, readiness, recurring tasks, and sync-tool.
+A focused follow-up audit found that `/setups/manage` still uses the legacy
+authenticated `apiFetch` loopback during SSR: it checks `/api/auth/session`,
+then loads `/api/setups`. The route works in tested admin flows and its API
+continues to enforce administrator authorization, so this is **P2
+AUTHENTICATED SSR LOOPBACK DEBT**, not a release-blocking regression. A separate
+`createServerFn` migration is planned; no runtime change was made here.
+
+The same audit resolved the `GET /api/setups` contract: authentication is
+required; anonymous and invalid/expired sessions receive `401`; regular users
+receive published guides only; admins receive published and unpublished guides.
+List responses are direct arrays and slug responses are direct guide objects.
+The `/setups` and `/setups/$slug` paths remain classified public by route policy,
+but their current loaders do not yet deliver anonymous guide content because
+they call this authenticated API and currently expect an envelope shape that
+does not match the API's direct array/object responses. That public-content
+mismatch is recorded for separate runtime work.

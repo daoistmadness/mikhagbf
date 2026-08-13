@@ -27,9 +27,11 @@ client navigation. Server-only database and request-context work therefore stays
 inside `createServerFn`; the route loader only invokes the server function and
 consumes its serializable application-data result.
 
-The route loader must not import or call D1 bindings, server-only services,
-request-only implementation details, or an authenticated internal HTTP API
-loopback for its initial data.
+For the migrated primary routes in this specification, the route loader must
+not import or call D1 bindings, server-only services, request-only
+implementation details, or an authenticated internal HTTP API loopback for its
+initial data. This is a scoped modernization invariant, not a claim that every
+route in the repository has already reached the target architecture.
 
 ## Authentication contract
 
@@ -137,6 +139,88 @@ After this phase, none of the following route loaders may call authenticated
 `apiFetch` remains valid elsewhere, including legitimate public/share reads,
 browser operations, and non-migrated follow-up candidates. The invariant is
 scoped to the six migrated loader paths rather than being a global ban.
+
+## Primary route boundary
+
+The primary authenticated application surfaces are:
+
+```text
+Dashboard
+Characters
+Grids
+Weapons
+Summons
+Teams
+Readiness
+Recurring Tasks
+Profile
+Sync Tool
+```
+
+The six routes changed by commit `7e1220f` no longer use authenticated API
+self-fetches for their initial SSR data. Dashboard, Characters, and Profile
+use the repository's existing `createIsomorphicFn` server-loader services for
+server execution and retain client-navigation/API fallback branches. Those
+fallback branches are execution-mode fallbacks, not dead or universally
+unreachable code.
+
+## Known Out-of-Scope SSR Debt
+
+`/setups/manage` remains outside the `7e1220f` implementation scope.
+
+Its current initial loader path is:
+
+```text
+/setups/manage loader
+    ↓
+apiFetch('/api/auth/session')
+    ↓
+admin role check
+    ↓
+apiFetch('/api/setups')
+    ↓
+authenticated HTTP loopback during SSR
+```
+
+This is classified as **P2 AUTHENTICATED SSR LOOPBACK DEBT**. The route works
+in the tested admin flow and the API continues to enforce administrator
+authorization, but the execution boundary is not modernized. A separate
+follow-up should target:
+
+```text
+route loader
+    ↓
+loadSetupManageData createServerFn
+    ↓
+authoritative server-side session and admin authorization
+    ↓
+listSetupGuides(...)
+    ↓
+D1
+```
+
+That follow-up must preserve `/api/setups`, `/api/auth/session`, browser setup
+mutations, and the intended public `/setups` and `/setups/$slug` route policy.
+The future error contract is: anonymous means sign-in required, authenticated
+non-admin means administrator privileges required, admin means guides load, and
+infrastructure/service failures remain load errors rather than empty data.
+
+## Setup API and public-route contract note
+
+The current `GET /api/setups` handler is authenticated, including when a
+`slug` query is present. Anonymous and invalid/expired sessions receive `401
+UNAUTHORIZED`; authenticated regular users receive published guides only; and
+admins receive published and unpublished guides. List responses are direct JSON
+arrays, while a slug response is one direct guide object or a `404` error.
+
+The route policy still classifies `/setups` and `/setups/$slug` as public paths,
+but their current loaders call this authenticated API. Consequently, anonymous
+`/setups` currently renders its empty-state shell after swallowing the `401`,
+and anonymous `/setups/<known-slug>` currently fails its loader. The loaders
+also currently read `json.data`, while this API returns a direct array for list
+requests and a direct guide object for slug requests. These are separate
+runtime/public-content mismatches and are not changed by this
+documentation-only follow-up.
 
 ## Regression contract
 

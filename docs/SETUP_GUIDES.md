@@ -14,6 +14,23 @@ setup payload notes that are intentionally written for public reading.
 - Use `/setups` for authored setup notes, examples, and tested planning writeups.
 - Use `/gbf` for evergreen pSEO planning resources and general reference pages.
 
+## Current Access Contract
+
+The route policy classifies `/setups` and `/setups/$slug` as public paths, but
+the current database-backed `GET /api/setups` handler requires an authenticated
+session. The API contract is therefore:
+
+- anonymous or invalid/expired sessions: `401 UNAUTHORIZED`;
+- authenticated regular users: published guides only;
+- authenticated administrators: published and unpublished guides.
+
+This creates a known runtime mismatch for anonymous page content: `/setups`
+currently renders its empty-state shell after its loader swallows the API
+`401`, while `/setups/$slug` currently fails its loader for anonymous access.
+The documentation/specification correction records this behavior; it does not
+change the runtime or API in this phase. A future runtime fix must preserve the
+intended public accessibility of published guides without exposing drafts.
+
 The setup guide library is not:
 
 - a blog engine
@@ -76,6 +93,9 @@ Optional fields:
 
 `publishedAt` and `updatedAt` are strings in the current registry. Use stable
 `YYYY-MM-DD` dates for consistency.
+
+The visibility rules below describe the intended public content contract; the
+current anonymous-loader mismatch documented above still applies.
 
 ## Published vs. Draft Behavior
 
