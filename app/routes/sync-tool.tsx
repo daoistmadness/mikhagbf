@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { AlertCircle, CheckCircle2, Database, FileJson2, Info, Play, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { apiFetch, type ServerLoaderContext } from '../lib/api-fetch';
 import {
   canonicalCargoName,
   chunkWikiImportRows,
@@ -16,17 +15,13 @@ import {
   type WikiRegistryType
 } from '../lib/wiki-sync';
 import { PageHeader } from '../lib/components/page-header';
+import { loadSyncToolPageData } from '../lib/ssr-loader.functions';
 
 type SyncState = 'idle' | 'fetching' | 'preview' | 'syncing' | 'complete' | 'error';
 type RegistryResponse = { data: ExistingImageRow[]; total: number; limit: number; offset: number };
 
 export const Route = createFileRoute('/sync-tool')({
-  loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }) => {
-    const response = await apiFetch('/api/wiki', undefined, serverContext);
-    if (response.status === 401) throw new Error('Sign in to use the sync tool.');
-    if (response.status === 403) return { accessDenied: true };
-    return { accessDenied: false };
-  },
+  loader: () => loadSyncToolPageData(),
   head: () => ({ meta: [{ title: 'Sync Tool | Mikhagbf' }, { name: 'description', content: 'Safely synchronize the GBF Wiki registry into the shared catalog.' }] }),
   component: SyncToolPage
 });

@@ -1,8 +1,8 @@
 import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { AlertTriangle, ArrowRight, CheckCircle2, Grid2X2, ShieldCheck, Swords } from 'lucide-react';
-import { apiFetch, type ServerLoaderContext } from '../lib/api-fetch';
 import { PageHeader } from '../lib/components/page-header';
+import { loadReadinessPageData } from '../lib/ssr-loader.functions';
 
 type Check = { key: string; label: string; ready: boolean; fixHref: string };
 type Element = {
@@ -20,11 +20,7 @@ type Element = {
 type Report = { data: { aiExportReady: boolean; aiExportChecks: Check[]; elements: Element[]; nextFixes: Array<{ element: string; severity: string; message: string; fixHref: string }>; routineSummary: unknown } };
 
 export const Route = createFileRoute('/readiness')({
-  loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<Report> => {
-    const response = await apiFetch('/api/readiness', undefined, serverContext);
-    if (!response.ok) throw new Error(response.status === 401 ? 'Sign in to view readiness.' : 'Failed to load readiness.');
-    return response.json() as Promise<Report>;
-  },
+  loader: (): Promise<Report> => loadReadinessPageData(),
   head: () => ({ meta: [{ title: 'Readiness | Mikhagbf' }, { name: 'description', content: 'Assess account, grid, team, and export readiness before planning.' }] }),
   component: ReadinessPage
 });

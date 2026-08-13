@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { z } from 'zod';
 import { Link2, Plus, ShieldCheck, Users } from 'lucide-react';
-import { apiFetch } from '../lib/api-fetch';
 import { PageHeader } from '../lib/components/page-header';
+import { loadTeamsPageData } from '../lib/ssr-loader.functions';
 
 const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark'] as const;
 const types = ['FA', 'Manual', 'Burst', 'OTK'] as const;
@@ -32,19 +32,7 @@ async function readData<T>(response: Response, message: string): Promise<T> {
 
 export const Route = createFileRoute('/teams')({
   validateSearch: validateTeamSearch,
-  loader: async (ctx): Promise<Loader> => {
-    const responses = await Promise.all([
-      apiFetch('/api/teams', undefined, ctx),
-      apiFetch('/api/characters?owned=true&full=true', undefined, ctx),
-      apiFetch('/api/grids', undefined, ctx)
-    ]);
-    const [teams, characters, grids] = await Promise.all([
-      readData<Team[]>(responses[0], 'Teams could not be loaded.'),
-      readData<Character[]>(responses[1], 'Owned characters could not be loaded.'),
-      readData<Grid[]>(responses[2], 'Grids could not be loaded.')
-    ]);
-    return { teams: { data: teams }, characters: { data: characters }, grids: { data: grids } };
-  },
+  loader: (): Promise<Loader> => loadTeamsPageData(),
   head: () => ({ meta: [{ title: 'Teams | Mikhagbf' }, { name: 'description', content: 'Configure teams with linked grids, MC setup, and tactical character slots.' }] }),
   component: TeamsPage
 });

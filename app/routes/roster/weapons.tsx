@@ -6,19 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ElementBadge } from '../../lib/components/element-badge';
 import { PageHeader } from '../../lib/components/page-header';
-import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
 import { ROSTER_PAGE_SIZE, RosterPagination } from '../../lib/components/roster-pagination';
+import { loadWeaponsPageData } from '../../lib/ssr-loader.functions';
 
 type Copy = { id:number; stars:number; quantity:number; transcendenceLevel:number; awakeningType:string; awakeningLevel:number; notes:string; plusMarks:number; skillLevel:number; axSkills:string; isFavorite:boolean };
 type Weapon = { id:number; name:string; element:string; type:string; series:string; isOwned:boolean; totalCopies:number; copies:Copy[] };
 type ResponseShape = { data:Weapon[]; total:number; limit:number; offset:number };
 
 export const Route = createFileRoute('/roster/weapons')({
-  loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<ResponseShape> => {
-    const response = await apiFetch('/api/weapons?full=true', undefined, serverContext);
-    if (!response.ok) throw new Error(response.status === 401 ? 'Sign in to view weapons.' : 'Failed to load weapons.');
-    return await response.json() as ResponseShape;
-  },
+  loader: (): Promise<ResponseShape> => loadWeaponsPageData(),
   head: () => ({ meta: [{ title: 'Weapons | Mikhagbf' }, { name: 'description', content: 'Manage weapon copies, transcendence, awakening, and notes.' }] }),
   component: WeaponsPage
 });

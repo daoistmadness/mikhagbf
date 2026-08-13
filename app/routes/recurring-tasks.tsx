@@ -1,20 +1,16 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { CalendarDays, Check, CircleSlash2, Clock3, Settings2, Swords } from 'lucide-react';
-import { apiFetch } from '../lib/api-fetch';
 import { calculateUnFRequirements } from '../lib/gbf-event-calculator';
 import { PageHeader } from '../lib/components/page-header';
+import { loadRecurringTasksPageData } from '../lib/ssr-loader.functions';
 
 type Frequency = 'daily' | 'weekly' | 'monthly';
 type Priority = 'high' | 'medium' | 'low' | 'optional';
 type Task = { id: number; title: string; description: string; frequency: Frequency; category: string; effective_priority: Priority; period_key: string; is_enabled: boolean; custom_notes: string | null; status: { is_completed: boolean; skipped: boolean; skip_reason: string | null } };
 
 export const Route = createFileRoute('/recurring-tasks')({
-  loader: async (ctx: unknown): Promise<{ data: Task[] }> => {
-    const response = await apiFetch('/api/recurring-tasks?frequency=all&include_disabled=true', undefined, ctx as never);
-    if (!response.ok) return { data: [] };
-    return response.json() as Promise<{ data: Task[] }>;
-  },
+  loader: (): Promise<{ data: Task[] }> => loadRecurringTasksPageData(),
   head: () => ({ meta: [{ title: 'Tasks | Mikhagbf' }, { name: 'description', content: 'Track daily, weekly, and monthly Granblue Fantasy recurring tasks.' }] }),
   component: RecurringTasksPage
 });

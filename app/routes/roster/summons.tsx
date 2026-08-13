@@ -6,19 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ElementBadge } from '../../lib/components/element-badge';
 import { PageHeader } from '../../lib/components/page-header';
-import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
 import { ROSTER_PAGE_SIZE, RosterPagination } from '../../lib/components/roster-pagination';
+import { loadSummonsPageData } from '../../lib/ssr-loader.functions';
 
 type Copy = { id:number; stars:number; quantity:number; transcendenceLevel:number; notes:string; plusMarks:number; subAuraRelevance:boolean; isFavorite:boolean };
 type Summon = { id:number; name:string; element:string; series:string; totalCopies:number; copies:Copy[] };
 type Shape = { data:Summon[]; total:number; limit:number; offset:number };
 
 export const Route = createFileRoute('/roster/summons')({
-  loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<Shape> => {
-    const response = await apiFetch('/api/summons?full=true', undefined, serverContext);
-    if (!response.ok) throw new Error(response.status === 401 ? 'Sign in to view summons.' : 'Failed to load summons.');
-    return await response.json() as Shape;
-  },
+  loader: (): Promise<Shape> => loadSummonsPageData(),
   head: () => ({ meta: [{ title: 'Summons | Mikhagbf' }, { name: 'description', content: 'Manage summon copies, transcendence, and sub-aura relevance.' }] }),
   component: SummonsPage
 });

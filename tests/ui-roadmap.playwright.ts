@@ -393,15 +393,14 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.getByText('No grid exists yet. Create one from the grids list.')).toHaveCount(0);
     await page.unroute('**/_serverFn/**');
 
-    await page.route('**/api/teams', async (route) => {
-      if (route.request().method() === 'GET') await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'temporary failure' }) });
-      else await route.continue();
+    await page.route('**/_serverFn/**', async (route) => {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'temporary failure' }) });
     });
     await page.goto('/grids', { waitUntil: 'domcontentloaded' });
     await page.getByRole('link', { name: 'Teams', exact: true }).first().click();
     await expect(page.getByText('Page unavailable', { exact: true })).toBeVisible();
     await expect(page.getByText(/No Earth teams yet/i)).toHaveCount(0);
-    await page.unroute('**/api/teams');
+    await page.unroute('**/_serverFn/**');
   });
 
   test('Phase 4 — account profile persists scoped progress fields', async ({ page }) => {

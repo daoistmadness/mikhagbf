@@ -291,3 +291,29 @@ Security bypass                NONE
 Verification: `bun run check` pass; `bun run test` pass (116 tests, 0 failed);
 `bun run build` pass; `bun run test:e2e` pass (45 passed, 1 skipped, exit 0;
 expected Alchemy teardown code 143).
+
+## P2 SSR loader modernization — 2026-08-13
+
+Specification: `specs/ssr-loader-modernization.md`.
+
+Behavior: Migrated the initial authenticated SSR reads for weapons, summons,
+teams, readiness, recurring tasks, and sync-tool to explicit `createServerFn`
+handlers in `app/lib/ssr-loader.functions.ts`. Each handler resolves the
+current request/session on the server and reuses the existing shared service
+layer. The existing `/api/*` endpoints remain available for browser and
+external consumers; browser mutations and the sync-tool's browser-first Wiki
+preview/import flow remain unchanged. Recurring-task loader failures are no
+longer converted to an empty data state.
+
+Regression coverage: Added scoped no-self-fetch assertions, authenticated
+server-function/service-boundary coverage, admin/non-admin sync-tool checks,
+and direct authenticated SSR plus hard-reload coverage for all six routes.
+Target route browser requests did not call their former authenticated API
+self-fetch endpoints. The focused modernization suite passed 7 tests.
+
+Verification: `aube ci --frozen-lockfile` pass; `aube audit --audit-level high`
+pass with no known vulnerabilities; `bun run check` pass; `bun run lint` pass;
+`bun run test` pass (120 tests, 0 failed, 866 assertions); `bun run build`
+pass; `E2E_STAGE=e2e bun run test:e2e` pass (53 passed, 1 intentional skip;
+expected Alchemy teardown code 143); `git diff --check` pass. No migration,
+production write, deployment, or infrastructure change was performed.
