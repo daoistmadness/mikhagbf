@@ -31,7 +31,7 @@ All endpoints return errors in the following shape:
 | `INTERNAL_ERROR` | 500 | Unhandled server error |
 | `RATE_LIMITED` | 429 | Too many requests within the rate limit window |
 
-New endpoints must use `apiError` from `src/lib/server/api-response.ts` and must use a code from the table above. To add a new code, update both the `ErrorCode` type and this table in the same patch.
+New endpoints must use `apiError` from `app/lib/api-response.ts` and must use a code from the table above. To add a new code, update both the `ErrorCode` type and this table in the same patch.
 
 Validation failures may include an optional `issues` array with structured validation details.
 
@@ -60,12 +60,12 @@ Session cookies are `HttpOnly`, `Secure`, `SameSite=Strict`, and scoped to `/`. 
 ### Characters, Weapons, & Summons
 
 - `GET /api/[type]` - List all items.
-- `POST /api/[type]` - Create registry item (validated via Valibot).
+- `POST /api/[type]` - Create registry item (validated via Zod).
 
 TanStack Start currently exposes the character parity surface at `GET /api/characters`, `POST /api/characters`, `PUT /api/characters`, and `PATCH /api/characters`. Character reads and ownership/progression writes are scoped to the authenticated session user; `PATCH` accepts `{ "updates": [{ "id": number, ...ownershipFields }] }` for bulk updates. Registry deletion remains forbidden for regular users.
 
 The TanStack inventory surfaces expose `GET|POST|PUT|DELETE /api/weapons` and `GET|POST|PUT|DELETE /api/summons` for registry metadata, plus user-scoped copy operations at `/api/weapons/:id/copies` and `/api/summons/:id/copies`. Copy upserts are keyed by authenticated user, registry id, and `stars`; `transcendence_level` is stored independently, and quantity `0` removes that copy state.
-- `PUT /api/[type]` - Update metadata/notes (validated via Valibot).
+- `PUT /api/[type]` - Update metadata/notes (validated via Zod).
 - `DELETE /api/[type]` - Remove item.
 
 ### Inventory Copies

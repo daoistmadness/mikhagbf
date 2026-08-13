@@ -231,7 +231,7 @@ Versions below use `declared range -> resolved version` for direct packages. Can
 | `bun-types` | `1.3.13` | `1.3.14` | Patch | Transitive via `@types/bun` | Exact dependency of `@types/bun 1.3.14`. | Low | Accept only as explained transitive change. |
 | `@types/node` | `^24.0.0 -> 24.12.3` | `24.12.4` | Patch | Direct dev | Stays on the declared Node 24 type major; registry major 26 is unrelated to the selected runtime types. | Low | Optional types patch; defer major 26. |
 | `svelte-check` | `^4.0.0 -> 4.4.8` | `4.6.0` | Minor | Direct dev/check | Candidate accepts Svelte 5 and TypeScript >=5. | Low/Medium | Optional build/check patch, separate from security remediation. |
-| `valibot` | `^1.4.0 -> 1.4.0` | `1.4.1` | Patch | Direct runtime validation | Same major; peer accepts TypeScript >=5; validation APIs are widely used in routes. | Medium | Separate runtime patch with API validation tests. |
+| `valibot` | Removed | Transitive only | Cleanup | No active application imports remain; Alchemy tooling retains its own compatible transitive copy. | Low | Keep out of the application dependency graph; standardize active schemas on Zod. |
 | `bcryptjs` | `^3.0.3 -> 3.0.3` | `3.0.3` | None | Direct runtime authentication | Registry latest equals current. | High impact/low update risk | Keep; no auth change. |
 | `postcss` | `^8.5.14 -> 8.5.14` | `8.5.15` | Patch | Direct dev/build | Same major and broad Node support. | Low | Optional build-tool patch. |
 | `autoprefixer` | `^10.5.0 -> 10.5.0` | `10.5.0` | None | Direct dev/build | Registry latest equals current and peers with PostCSS 8. | Low | Keep. |
@@ -257,7 +257,7 @@ The table covers every current direct dependency and development dependency plus
 - `@types/bun 1.3.13 -> 1.3.14` and transitive `bun-types` alignment.
 - `@types/node 24.12.3 -> 24.12.4` and `svelte-check 4.4.8 -> 4.6.0`.
 - Tailwind and both Tailwind adapters `4.3.0 -> 4.3.1`, DaisyUI `5.5.19 -> 5.5.23`, PostCSS `8.5.14 -> 8.5.15`.
-- Valibot `1.4.0 -> 1.4.1` with validation contract tests.
+- Active application validation is standardized on the direct Zod dependency; Valibot is retained only when required transitively by tooling.
 
 ### Deferred or blocked
 
@@ -344,7 +344,7 @@ Deliver separately after explicit Node baseline resolution.
 
 ### Group E: runtime validation maintenance
 
-- `valibot@1.4.1` only, with focused validation/API tests.
+- Active application validation uses Zod. Valibot is not a direct application dependency; transitive copies required by tooling remain lockfile-managed.
 - Keep `bcryptjs` and Drizzle unchanged.
 
 ### Group F: optional agent tooling
@@ -403,7 +403,6 @@ bun update @tailwindcss/postcss@4.3.1
 bun update @tailwindcss/vite@4.3.1
 bun update daisyui@5.5.23
 bun update postcss@8.5.15
-bun update valibot@1.4.1
 ```
 
 `bun add -d <package>@<reviewed-version>` or `bun add <package>@<reviewed-version>` is appropriate when adding or deliberately changing a direct declaration. After each command, verify the saved range and resolved version. A full `bun update` is not recommended; if evaluated, every resulting direct and transitive change must be reviewed before retaining it.

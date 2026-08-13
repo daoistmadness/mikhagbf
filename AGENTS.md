@@ -287,6 +287,12 @@ No dedicated formatting script is defined in `package.json`; match the surroundi
 - `bun run intent:list` discovers the installed local Intent catalog. The package allowlist is `@tanstack/*`; load only the matching Table/Start guidance before editing those subsystems. React Form currently has no packaged Intent skill, so use its installed declarations and official documentation.
 - Runtime theme selection is intentionally dark-only for this cycle. Keep the disabled light/Skyfall CSS available for future redesign, but do not reintroduce a theme toggle or allow persisted values to reactivate it.
 
+## Validation Guidance
+
+- Zod is the active application validation standard. Reuse schemas under `app/lib/validation/` for API, service, import, export, and form contracts where applicable.
+- Server-side parsing, service rules, authenticated user scoping, and `users.role` authorization remain authoritative; TanStack Form validation is client feedback only.
+- Valibot is not a direct application dependency. Tooling may retain a transitive Valibot copy, but do not reintroduce it or remove it with broad lockfile overrides.
+
 ## Optional Local Agent Tooling
 
 - Portless and agent-browser are optional global workstation tools, not repository dependencies.

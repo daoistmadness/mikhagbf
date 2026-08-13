@@ -334,6 +334,10 @@ authorization remain authoritative. Weapons, summons, grids, teams, recurring
 tasks, copy editors, sync, backup, login, and registration are intentional
 follow-up candidates rather than mechanically migrated surfaces.
 
+Active application schemas use Zod. The direct Valibot dependency is retired;
+only tooling-owned transitive Valibot copies may remain in the lockfile. See
+`specs/validation-standardization.md` for the boundary and dependency rule.
+
 Character roster imagery is data-driven. The roster reads `characters.image_url`
 first and falls back to `characters.image_file` through the validated GBF Wiki
 redirect builder, then falls back to initials if no image is available. The Wiki
