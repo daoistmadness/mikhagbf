@@ -164,13 +164,13 @@ Vite-only UI server and is not the binding-aware SSR workflow.
 
 ## Testing and CI
 
-Keep the existing layered model:
+Keep the existing six-layer model:
 
-1. Pure service/unit tests.
-2. SQLite/Drizzle integration fixtures.
-3. Local Worker/D1 integration.
-4. Playwright browser flows.
-5. Explicit post-deploy smoke checks, never production test fixtures.
+1. Bun unit/domain tests.
+2. Bun SQLite/Drizzle integration fixtures.
+3. Playwright browser flows against the local Alchemy `e2e` Worker/D1 stage.
+4. Explicit `alchemy/Test/Bun` real-cloud integration.
+5. Anonymous post-deploy smoke checks, never production test fixtures.
 6. Manual authenticated production acceptance with approved credentials.
 
 The opt-in fourth layer is `bun run test:cloud`. It uses `alchemy/Test/Bun` and one

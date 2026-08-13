@@ -12,7 +12,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   const columns = table.getAllLeafColumns();
 
   return (
-    <div className="overflow-x-auto">
+    <div className="data-table-shell">
       <table className={`table w-full ${tableClassName ?? ''}`} aria-label={ariaLabel}>
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
@@ -27,7 +27,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
         </thead>
         <tbody>
           {rows.length > 0 ? rows.map((row) => (
-            <tr key={row.id}>
+            <tr key={row.id} className="transition-colors">
               {row.getAllCells().map((cell) => (
                 <td key={cell.id}>
                   <table.FlexRender cell={cell} />

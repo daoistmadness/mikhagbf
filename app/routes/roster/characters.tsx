@@ -94,7 +94,7 @@ function CharactersPage() {
 
   const columns = useMemo(() => characterColumnHelper.columns([
     characterColumnHelper.accessor('name', {
-      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Unit" aria-pressed={column.getIsSorted() !== false}><span>Unit</span><SortIcon direction={column.getIsSorted()} /></button>,
+      header: ({ column }) => <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Unit" aria-pressed={column.getIsSorted() !== false}><span>Unit</span><SortIcon direction={column.getIsSorted()} /></button>,
       cell: ({ row }) => {
         const character = row.original;
         const imgUrl = character.imageUrl ?? (character.imageFile ? buildWikiImageRedirectUrl(character.imageFile) : null);
@@ -102,15 +102,15 @@ function CharactersPage() {
       }
     }),
     characterColumnHelper.accessor('element', {
-      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Element" aria-pressed={column.getIsSorted() !== false}><span>Element</span><SortIcon direction={column.getIsSorted()} /></button>,
+      header: ({ column }) => <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Element" aria-pressed={column.getIsSorted() !== false}><span>Element</span><SortIcon direction={column.getIsSorted()} /></button>,
       cell: ({ getValue }) => <ElementBadge element={getValue()} />
     }),
     characterColumnHelper.accessor('version', {
-      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Version" aria-pressed={column.getIsSorted() !== false}><span>Version</span><SortIcon direction={column.getIsSorted()} /></button>,
+      header: ({ column }) => <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Version" aria-pressed={column.getIsSorted() !== false}><span>Version</span><SortIcon direction={column.getIsSorted()} /></button>,
       cell: ({ getValue }) => <span className="text-xs text-muted-foreground">{getValue()}</span>
     }),
     characterColumnHelper.accessor('level', {
-      header: ({ column }) => <button type="button" className="inline-flex items-center gap-1 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Level" aria-pressed={column.getIsSorted() !== false}><span>Level</span><SortIcon direction={column.getIsSorted()} /></button>,
+      header: ({ column }) => <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 font-semibold" onClick={column.getToggleSortingHandler()} aria-label="Sort by Level" aria-pressed={column.getIsSorted() !== false}><span>Level</span><SortIcon direction={column.getIsSorted()} /></button>,
       cell: ({ getValue }) => <span className="rounded-md bg-muted px-2 py-1 font-mono text-xs font-semibold">Lv. {getValue() || 80}</span>
     }),
     characterColumnHelper.accessor('isOwned', {
@@ -126,7 +126,7 @@ function CharactersPage() {
     characterColumnHelper.display({
       id: 'action',
       header: 'Action',
-      cell: ({ row }) => <Button variant="outline" size="sm" onClick={() => setEditing(row.original)}><Pencil aria-hidden="true" />Edit</Button>
+      cell: ({ row }) => <Button variant="outline" size="sm" className="min-h-10" onClick={() => setEditing(row.original)}><Pencil aria-hidden="true" />Edit</Button>
     })
   ]), [save]);
 
@@ -165,9 +165,9 @@ function CharactersPage() {
       </section>
 
       <section className="app-surface grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
-        <label className="form-control"><span className="label-text">Search name</span><Input aria-label="Search characters" value={search} onChange={(event) => { setSearch(event.target.value); updateFilter('name', event.target.value); }} placeholder="e.g. Narmaya" /></label>
-        <label className="form-control"><span className="label-text">Element</span><select aria-label="Filter characters by element" className="select" value={element} onChange={(event) => { setElement(event.target.value); updateFilter('element', event.target.value === 'All' ? undefined : event.target.value); }}><option>All</option>{['Fire','Water','Earth','Wind','Light','Dark','Any'].map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label className="flex min-h-9 items-center gap-3 sm:pb-1"><Checkbox checked={ownedOnly} onCheckedChange={(checked) => { const value = checked === true; setOwnedOnly(value); updateFilter('isOwned', value ? true : undefined); }} /><span className="text-sm font-medium">Owned only</span></label>
+        <label className="form-control"><span className="label-text">Search name</span><Input className="min-h-11 md:min-h-10" aria-label="Search characters" value={search} onChange={(event) => { setSearch(event.target.value); updateFilter('name', event.target.value); }} placeholder="e.g. Narmaya" /></label>
+        <label className="form-control"><span className="label-text">Element</span><select aria-label="Filter characters by element" className="select min-h-11 md:min-h-10" value={element} onChange={(event) => { setElement(event.target.value); updateFilter('element', event.target.value === 'All' ? undefined : event.target.value); }}><option>All</option>{['Fire','Water','Earth','Wind','Light','Dark','Any'].map((value) => <option key={value}>{value}</option>)}</select></label>
+        <label className="flex min-h-11 items-center gap-3 sm:pb-1"><Checkbox checked={ownedOnly} onCheckedChange={(checked) => { const value = checked === true; setOwnedOnly(value); updateFilter('isOwned', value ? true : undefined); }} /><span className="text-sm font-medium">Owned only</span></label>
       </section>
 
       <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Character roster">

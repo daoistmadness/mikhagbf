@@ -53,7 +53,7 @@ Login is protected by a D1-backed IP counter: 10 attempts are allowed per 15-min
 - `GET /api/backup/status` — Authenticated per-user row counts and schema version.
 - `POST /api/backup/reset` — Authenticated clear/seed utility with action-specific confirmation.
 
-Backup import is an intentional exception to the standard `apiOk` envelope and returns `{ success, error }` or the successful restore summary, matching the SvelteKit contract.
+Backup import is an intentional exception to the standard `apiOk` envelope and returns `{ success, error }` or the successful restore summary, preserving the established API contract.
 
 Session cookies are `HttpOnly`, `Secure`, `SameSite=Strict`, and scoped to `/`. Sessions expire after 30 days and are refreshed after a day of use.
 

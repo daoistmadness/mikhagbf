@@ -11,16 +11,16 @@ Thank you for contributing to the GBF Roster Manager! Please follow these guidel
 
 ### Styling & UI
 
-- **Tailwind CSS + DaisyUI**: The project uses **Tailwind CSS 4.x** with **DaisyUI 5.x**. Do not add other component libraries.
-- **Semantic Tokens**: Always use DaisyUI semantic tokens (e.g., `base-100`, `base-content`, `primary`, `btn-sm`) instead of hardcoded colors like `bg-white` or `text-slate-900`. This ensures automatic compatibility with light and dark themes.
+- **Tailwind CSS + shared primitives**: The project uses **Tailwind CSS 4.x**, Base UI primitives, and the shared application token stylesheet. Do not add another component library.
+- **Semantic Tokens**: Always use the application's semantic tokens (e.g., `base-100`, `base-content`, `primary`, `btn-sm`) instead of hardcoded colors like `bg-white` or `text-slate-900`. The active runtime theme is dark-only for the current design cycle; retained light/Skyfall source is not selectable.
 - **Responsive-First**: Use `md:` and `lg:` modifiers to ensure the UI remains usable on mobile (e.g., card-based layouts for mobile roster vs. tables for desktop).
-- **SSR by Default**: Keep SvelteKit SSR enabled. Use server `load` functions for initial page data. See `docs/UI_ENGINEERING_GUIDELINES.md` for full frontend rules.
+- **SSR by Default**: Keep TanStack Start SSR enabled. Use route loaders for initial page data. See `docs/UI_ENGINEERING_GUIDELINES.md` for full frontend rules.
 
 ### Interactions
 
 - **Optimistic Updates**: When updating stars or ownership, update the local state immediately and provide a fallback/revert mechanism if the API call fails.
 - **Stable Inputs**: Use `on:change` instead of `on:input` for number inputs (like awakening levels) to prevent database thrashing during rapid value changes.
-- **Centralized API Calls**: Always use the `apiFetch` helper in `src/lib/api.ts` to ensure consistent error handling and typing.
+- **Centralized API Calls**: Use the `apiFetch` helper in `app/lib/api-fetch.ts` to ensure consistent error handling and typing.
 - **Numeric Timestamps**: Never use `mode: 'timestamp_ms'` in schema definitions. Use raw `integer` types and pass `Date.now()` directly for `createdAt`/`updatedAt`.
 - **Registry vs. Copies**: Maintain the separation between immutable metadata (Weapons/Summons tables) and mutable inventory (WeaponCopies/SummonCopies tables).
 
@@ -32,16 +32,16 @@ If you need to add a new field or table:
 2. **Generate Migration**: Run `bun run db:generate`.
 3. **Apply Migration**: Run `bun run db:migrate:local`.
 4. **Update API**: Update relevant `+server.ts` routes using `Date.now()` for writes.
-5. **Update Export**: Ensure the new field is included in the JSON payload in `src/routes/api/export/roster/+server.ts`.
+5. **Update Export**: Ensure the new field is included in the JSON payload in `app/routes/api/export/roster.ts`.
 
 ## 4. Adding New Sync Entities
 
 To add a new entity from the GBF Wiki (e.g., Arcarum items):
 
-1. **Create Import Endpoint**: Create `src/routes/api/sync/import/[entity]/+server.ts`.
-2. **Add Shared Logic**: Add required mapping functions to `src/lib/utils.ts` or shared server sync helpers under `src/lib/server/sync/`.
+1. **Create Import Endpoint**: Create the appropriate route under `app/routes/api/sync/import/`.
+2. **Add Shared Logic**: Add required mapping functions under `app/lib/` or shared server sync helpers.
 3. **Implement Batching**: Follow the current batch-import pattern: canonical normalize -> chunk -> SQL-level upsert.
-4. **Update Sync Tool**: Add a new section to `src/routes/sync-tool/+page.svelte`.
+4. **Update Sync Tool**: Add a new section to `app/routes/sync-tool.tsx` or its current route module.
 
 ## 5. PR Checklist
 

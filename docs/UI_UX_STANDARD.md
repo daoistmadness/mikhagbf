@@ -7,9 +7,10 @@ panel.
 
 ## Design foundation
 
-The product uses the custom DaisyUI `skyfall` theme as the canonical default and
-`dark` as its alternate. The root theme toggle must use only those declared names.
-Components consume semantic DaisyUI tokens (`base-*`, `*-content`, `primary`,
+The product uses `dark` as its sole active runtime theme. The retained `skyfall`
+CSS/source is inactive and preserved for a future redesign; no runtime theme
+toggle is exposed while only one theme is active. Components consume semantic
+application tokens (`base-*`, `*-content`, `primary`,
 `secondary`, `accent`, `neutral`, `info`, `success`, `warning`, `error`) rather
 than hard-coded surface colors.
 
@@ -73,8 +74,8 @@ The landing page should explain what the product is, who it serves, why the priv
 workspace matters, and how to start. It should show product proof rather than a
 uniform wall of feature cards.
 
-The application shell should provide product identity, contextual tools, theme and
-account controls, grouped navigation, a single clear active state, and a mobile
+The application shell should provide product identity, contextual tools, account
+controls, grouped navigation, a single clear active state, and a mobile
 drawer. The dashboard should lead with account state, a primary next action, readable
 KPIs, a compact progress checklist, readiness, and a small set of quick actions.
 
@@ -115,6 +116,6 @@ animation.
 Before accepting a UI phase, inspect representative landing, login, dashboard,
 characters, grids, and teams views at mobile, compact, normal, and wide desktop
 sizes. Verify keyboard reachability, focus visibility, readable hierarchy, no
-horizontal overflow, coherent theme switching, and intentional empty/loading/error
+horizontal overflow, dark-only theme consistency, and intentional empty/loading/error
 states. Add a small number of durable Playwright assertions rather than hundreds of
 brittle screenshots.

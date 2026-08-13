@@ -16,8 +16,8 @@ Load in this exact order. Do not begin review until all six steps complete.
    - All timestamps are Unix ms integers
    - `transcendence_level` is present on `weapon_copies`, `summon_copies`,
      `grid_weapons`, `grid_summons`
-5. Read `src/lib/server/api-response.ts` — confirm `apiOk` / `apiError` signatures.
-6. Read `src/lib/server/highlander.ts` (or equivalent) — confirm it exists as a
+5. Read `app/lib/api-response.ts` — confirm `apiOk` / `apiError` signatures.
+6. Read `app/lib/services/highlander.ts` (or equivalent) — confirm it exists as a
    standalone helper module, not inlined.
 
 Confirm context is loaded, then proceed to Phase 1.
@@ -80,22 +80,22 @@ Inspect each changed file. For every item below, output one of:
 - [ ] No Postgres-only syntax (must be D1/SQLite compatible)
 
 ### 2e. UI & frontend (skip if no UI files changed)
-- [ ] Uses daisyUI semantic classes — no hardcoded color utilities
+- [ ] Uses the application's semantic tokens — no hardcoded color utilities
 - [ ] No unnecessary `dark:*` overrides
-- [ ] Readable in both `fantasy` and `night` themes
+- [ ] Readable in the active dark-only runtime theme
 - [ ] Accessible: focus states visible, icon-only buttons have `aria-label`,
       images have meaningful or empty `alt`
-- [ ] Meaningful `<svelte:head>` with `<title>` on every new route
-- [ ] Page data fetched in server `load()`, not `onMount`
+- [ ] Meaningful TanStack Router route head title on every new route
+- [ ] Page data fetched in route loaders, not browser-only effects
 
 ### 2f. Tests
 - [ ] Tests added or updated for all behavior changes
 - [ ] `bun run check` — no type errors
 - [ ] `bun run build` — production build succeeds
-- [ ] `bun run test` — all unit/integration tests pass; baseline is 168 pass /
-      16 skip / 0 fail. Flag any increase in skips or failures as ⚠️ Warning.
-- [ ] `bun run test:e2e` — all Playwright tests pass; baseline is 36 pass.
-      Skip count must not exceed baseline (2). Flag any decrease in passes,
+- [ ] `bun run test` — all unit/integration tests pass; current baseline is 108
+      pass / 0 fail / 797 expect calls. Flag any failures as ⚠️ Warning.
+- [ ] `bun run test:e2e` — all Playwright tests pass; current baseline is 37 pass
+      and 1 intentional skip. Flag any decrease in passes,
       increase in skips, or any failure as ⚠️ Warning.
 - [ ] `git diff --check` — no trailing whitespace or conflict markers
 

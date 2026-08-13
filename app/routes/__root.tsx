@@ -138,7 +138,7 @@ function Navigation({ pathname, onNavigate, id }: { pathname: string; onNavigate
                 <Link
                   key={link.href}
                   to={link.href}
-                  className="app-nav-link flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium"
+                  className="app-nav-link flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium"
                   data-active={active}
                   aria-current={active ? 'page' : undefined}
                   onClick={onNavigate}
@@ -217,8 +217,8 @@ function RootLayout() {
             </Link>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <Link to="/profile" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-2')} aria-label="Profile"><UserCircle2 /><span className="hidden sm:inline">Profile</span></Link>
-            <Button variant="ghost" size="sm" onClick={handleLogout} disabled={loggingOut}><LogOut /><span className="hidden sm:inline">{loggingOut ? 'Signing out…' : 'Log out'}</span></Button>
+            <Link to="/profile" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-10 gap-2')} aria-label="Profile"><UserCircle2 /><span className="hidden sm:inline">Profile</span></Link>
+            <Button variant="ghost" size="sm" className="min-h-10" onClick={handleLogout} disabled={loggingOut}><LogOut /><span className="hidden sm:inline">{loggingOut ? 'Signing out…' : 'Log out'}</span></Button>
           </div>
         </div>
       </header>

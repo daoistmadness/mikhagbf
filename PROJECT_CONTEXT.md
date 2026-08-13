@@ -260,12 +260,12 @@ bun run test:e2e
 git diff --check
 ```
 
-The committed active unit/integration suite has 19 files and the current run reports
-103 passing tests, 0 failures, and 763 `expect()` calls:
+The committed active unit/integration suite has 20 files and the current run reports
+108 passing tests, 0 failures, and 797 `expect()` calls:
 
 `admin-role.test.ts`, `api-fetch.test.ts`, `auth-route-security.test.ts`,
 `backup-restore.test.ts`, `export-prompt-signature.test.ts`,
-`ledger-compatibility.test.ts`, `live-export-diff.test.ts`,
+`cloud-stage-safety.test.ts`, `ledger-compatibility.test.ts`, `live-export-diff.test.ts`,
 `migration-safety.test.ts`, `observability.test.ts`, `p0-services.test.ts`,
 `prompt-builder.test.ts`, `registry-schema-parity.test.ts`,
 `runtime-identity.test.ts`, `setup-guides.test.ts`, `ssr-data-boundary.test.ts`,
@@ -278,15 +278,15 @@ configuration runs one worker with `fullyParallel: false` because local shared-D
 contention previously caused false failures. Do not treat a serial pass as proof
 that parallel isolation is solved.
 
-Verification on 2026-08-12 for the committed stabilization baseline reported:
+Verification on 2026-08-13 for the current uncommitted UI/validation baseline reported:
 
 - `aube ci --frozen-lockfile`: passed with the lockfile regenerated for the current Aube
   workspace overrides; project Wrangler is `4.121.0`.
-- `aubr test`: 103 passing tests, 0 failures, 763 `expect()` calls across 19
+- `bun run test`: 108 passing tests, 0 failures, 797 `expect()` calls across 20
   files.
-- `aubr check`, `aubr lint`, `aubr build`, and the high-severity
+- `bun run check`, `bun run lint`, `bun run build`, and the high-severity
   dependency audit passed.
-- The isolated `E2E_STAGE=e2e` Alchemy E2E stage reported 35 passed, 0 failed, and 1
+- The isolated `E2E_STAGE=e2e` Alchemy E2E stage reported 37 passed, 0 failed, and 1
   intentionally skipped test. Alchemy emitted a teardown exit-143 warning only
   after the complete passing summary; no processes remained afterward.
 - The `E2E_STAGE=local` admin fixture is intentionally unavailable; the complete
@@ -311,9 +311,16 @@ migrations through `0012`, routing, and the anonymous admin boundary, then destr
 and independently checks both resources. It is not included in `bun run test` or
 `bun run test:e2e`.
 
+The post-TanStack UI baseline keeps the dark runtime theme authoritative, improves
+shared control sizing/contrast/focus behavior, and adds durable mobile, tablet, and
+desktop browser checkpoints. Application validation uses Zod; the direct Valibot
+dependency is retired, while an Alchemy-owned transitive copy may remain in the
+lockfile. See [`specs/post-tanstack-ui-modernization.md`](specs/post-tanstack-ui-modernization.md)
+and [`specs/validation-standardization.md`](specs/validation-standardization.md).
+
 ## 9. Design System and Images
 
-`app/styles/app.css` defines custom DaisyUI `skyfall` and `dark` themes with layered
+`app/styles/app.css` defines custom semantic `skyfall` and `dark` token themes with layered
 midnight surfaces, cool sky-blue primary actions, restrained warm gold emphasis,
 and semantic success/warning/error colors. It also defines GBF element utility tokens for Fire, Water, Earth,
 Wind, Light, and Dark. The intended UI language is a tactical command deck: dense,
@@ -323,7 +330,7 @@ The active runtime theme is temporarily dark-only: SSR emits `data-theme="dark"`
 hydration normalizes persisted values back to dark, and the theme toggle is hidden
 while only one runtime theme is available. The retained light/Skyfall CSS is not an
 active selectable theme and remains available for a future redesign. Do not
-introduce dead theme names or stock DaisyUI presets.
+introduce dead theme names or stock theme presets.
 
 The current TanStack Table migrations cover the characters registry and admin
 setup-guide inventory through the shared `app/lib/components/data-table.tsx`
@@ -337,6 +344,12 @@ follow-up candidates rather than mechanically migrated surfaces.
 Active application schemas use Zod. The direct Valibot dependency is retired;
 only tooling-owned transitive Valibot copies may remain in the lockfile. See
 `specs/validation-standardization.md` for the boundary and dependency rule.
+
+The post-TanStack UI baseline keeps dark as the only active runtime theme and
+tunes shared controls, focus states, table separation, and secondary-text
+contrast for tablet-sized work surfaces. See
+`specs/post-tanstack-ui-modernization.md` for the intentionally limited
+surface-by-surface scope.
 
 Character roster imagery is data-driven. The roster reads `characters.image_url`
 first and falls back to `characters.image_file` through the validated GBF Wiki
@@ -419,4 +432,4 @@ session and posts to the local app. The browser `/sync-tool` path remains prefer
 - [`docs/d1-migration-ledger-compatibility.md`](docs/d1-migration-ledger-compatibility.md)
   — Alchemy/Wrangler ledger mismatch, repair evidence, and staging execution.
 
-Last updated: 2026-08-12.
+Last updated: 2026-08-13.

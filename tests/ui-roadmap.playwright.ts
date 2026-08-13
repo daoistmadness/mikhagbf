@@ -111,6 +111,11 @@ test.describe('UI/UX testing roadmap', () => {
     await expectPageHeading(page, '/grids', 'Grids');
     await expectPageHeading(page, '/grids/Fire', /Fire Grid Builder/i);
     await expect(page.getByText(/Weapons|No grid exists yet/i).first()).toBeVisible();
+    await expectAccessibleControls(page);
+    const clearActions = page.locator('button[aria-label^="Clear "]');
+    if (await clearActions.count()) {
+      await expect(clearActions.first()).toHaveCSS('min-height', '36px');
+    }
 
     await expectPageHeading(page, '/teams', 'Teams');
     await page.getByRole('button', { name: 'New team' }).click();
@@ -163,7 +168,11 @@ test.describe('UI/UX testing roadmap', () => {
     });
 
     await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    const detailOptions = page.locator('[role="group"][aria-label="Prompt detail"] button');
+    await expect(detailOptions).toHaveCount(4);
+    await expect(detailOptions.filter({ has: page.getByText('Full Detail', { exact: true }) })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Fast Names Only' }).click();
+    await expect(page.getByRole('button', { name: 'Fast Names Only' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Generate AI Prompt' }).click();
     await expect(page.locator('textarea[readonly]')).toContainText('LIMITATION WARNING');
     await expect(page.getByRole('button', { name: 'Copy Prompt' })).toBeVisible();
@@ -203,6 +212,40 @@ test.describe('UI/UX testing roadmap', () => {
     for (const path of ['/roster/characters', '/roster/weapons', '/roster/summons', '/teams', '/export', '/backup']) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expectNoMobileOverflow(page);
+    }
+  });
+
+  test('Tablet checkpoint — high-value controls remain readable and reachable', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await loginAsDemoUser(page);
+
+    await expectPageHeading(page, '/roster/characters', 'Character Roster');
+    await expectNoMobileOverflow(page);
+    await expect(page.getByRole('button', { name: 'Sort by Unit' })).toHaveCSS('min-height', '40px');
+
+    await expectPageHeading(page, '/readiness', 'Readiness Dashboard');
+    await expectNoMobileOverflow(page);
+
+    await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    await expect(page.getByRole('button', { name: 'Generate AI Prompt' })).toBeVisible();
+    await expectNoMobileOverflow(page);
+  });
+
+  test('Desktop checkpoint — primary planning surfaces remain composed at wide viewport', async ({ page }) => {
+    test.setTimeout(120_000);
+    await loginAsDemoUser(page);
+
+    for (const viewport of [
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 }
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const path of ['/roster/characters', '/grids/Fire', '/readiness', '/export']) {
+        await page.goto(path, { waitUntil: 'domcontentloaded' });
+        await expectNoMobileOverflow(page);
+      }
     }
   });
 

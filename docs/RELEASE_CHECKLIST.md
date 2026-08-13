@@ -22,7 +22,7 @@ https://gbfroster.mikuy.my.id
 | Release path | Examples | Required production D1 gate |
 |---|---|---|
 | Docs-only | `docs/`, `specs/`, changelog, smoke checklist | No |
-| UI/runtime code | Svelte pages, components, route loads, client behavior | No, unless schema is also touched |
+| UI/runtime code | TanStack Start routes, React components, route loaders, client behavior | No, unless schema is also touched |
 | Export/API contract | `/api/export/roster`, endpoint shapes, documented API behavior | No, unless schema is also touched |
 | Backup/export | backup service, backup schema/version, restore validation, backup preview | Maybe; yes if DB schema or backup schema depends on DB columns |
 | Schema/D1 migration | `schema.ts`, `migrations/`, D1 table/column/index changes | Yes |

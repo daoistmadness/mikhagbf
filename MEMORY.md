@@ -29,6 +29,7 @@ Concise durable project decisions for future agents.
 - **TanStack Start + Alchemy v2 Migration Proof**: Recreated application in `spike-tanstack-alchemy/` with 100% feature parity, 40/40 Playwright E2E tests passing, 0 typecheck errors, and zero-downtime rollback runbook in `docs/ROLLBACK_RUNBOOK.md`.
 - **Cloud tests are an explicit fourth layer, not a replacement.** `bun run test:cloud` uses Alchemy 2.0.0-beta.70 `alchemy/Test/Bun` to deploy and destroy one uniquely staged real Cloudflare Worker + D1 stack. Bun tests and local Alchemy-backed Playwright remain authoritative for deterministic domain/database and browser behavior. Production remains read-only outside approval-gated release work; see `specs/alchemy-cloud-testing.md`.
 - **Application validation uses Zod.** The direct Valibot dependency is retired because active application code has no Valibot imports; tooling-owned transitive copies remain acceptable. TanStack Form validation is UX feedback only; server parsing, service rules, user scoping, and `users.role` authorization remain authoritative. See `specs/validation-standardization.md`.
+- **Post-TanStack UI baseline is behavior-preserving and dark-only.** Shared controls and priority dashboard/readiness/export/grid/roster surfaces receive tablet target, contrast, focus, and semantic-state improvements; inactive Skyfall CSS remains retained for future work. See `specs/post-tanstack-ui-modernization.md`.
 
 ## Current Source Docs
 

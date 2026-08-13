@@ -103,7 +103,7 @@ function ExportPage() {
             <p className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
               Prompt Detail
             </p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Prompt detail">
               {[
                 { id: 'full', label: 'Full Detail' },
                 { id: 'compact', label: 'Compact' },
@@ -114,7 +114,8 @@ function ExportPage() {
                   key={d.id}
                   type="button"
                   onClick={() => setDetail(d.id as PromptDetail)}
-                  className={`btn btn-sm ${detail === d.id ? 'btn-primary' : 'btn-outline'}`}
+                  className={`btn btn-sm min-h-10 ${detail === d.id ? 'btn-primary' : 'btn-outline'}`}
+                  aria-pressed={detail === d.id}
                 >
                   {d.label}
                 </button>
@@ -176,7 +177,7 @@ function ExportPage() {
               readOnly
               value={generatedPrompt}
               aria-label="Generated prompt output"
-              className="textarea h-[34rem] w-full resize-none rounded-none border-0 bg-muted/35 p-5 font-mono text-xs leading-relaxed focus:outline-none"
+              className="textarea export-output h-[34rem] w-full resize-none rounded-none border-0 bg-muted/35 p-5 font-mono focus:outline-none"
             />
           ) : (
             <div className="grid min-h-[34rem] place-items-center p-8 text-center text-base-content/50"><div><FileJson2 aria-hidden="true" className="mx-auto size-9" /><p className="mt-3 font-medium text-base-content/70">No prompt generated yet.</p><p className="mt-1 max-w-sm text-sm">Choose a scope and detail level, then generate a private export.</p></div>

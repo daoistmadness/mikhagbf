@@ -166,7 +166,7 @@ Database backup export/import is also per-user. Backup payloads use `backup_type
 
 In v0.2.0, the application underwent a complete visual modernization. All hardcoded Slate/Blue Tailwind classes were replaced with DaisyUI theme-aware tokens.
 
-- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions). The active CSS and root toggle now share the custom `skyfall` and `dark` DaisyUI theme names; cool blue carries normal actions while gold is reserved for emphasis and GBF flavor.
+- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions). The active runtime is dark-only while the retained light/Skyfall definitions remain inactive for future redesign; cool blue carries normal actions while gold is reserved for emphasis and GBF flavor.
 - **Component Consistency**: Tables, Buttons, Badges, and Form inputs follow DaisyUI semantic patterns across all pages (Characters, Summons, Weapons, Teams, Grids).
 - **Protected Logic**: Styling changes were strictly decoupled from inventory mutation logic (Awakening, Copy management) and infinite-scroll sentinels.
 
@@ -229,6 +229,14 @@ Non-trivial profile and setup-guide editing use `@tanstack/react-form`. Shared f
 TanStack CLI is repository-local discovery/composition tooling only. This existing application was not scaffolded or replaced; future agents must review any add-on in a disposable copy before applying it. TanStack Intent is configured as consumer guidance with an `@tanstack/*` allowlist. Installed React Table/Start skills are loaded selectively, while React Form uses its installed declarations and official documentation because the package currently exposes no Intent skill.
 
 The active runtime theme is dark-only during the current design cycle. `app/styles/app.css` retains the light/Skyfall definitions for a future redesign, but SSR emits `data-theme="dark"`, hydration enforces dark, and no theme toggle is exposed.
+
+The post-TanStack UI baseline keeps the headless table and form layers thin and
+uses the existing semantic tokens and Base UI/DaisyUI primitives. Shared table
+rows, labels, focus states, and touch targets are tuned for tablet-sized work
+surfaces without changing API, schema, or authorization behavior. Readiness
+copy, export output, grid-slot controls, and roster filters use readable
+secondary text and explicit action states; simple static tables remain plain
+semantic markup.
 
 ### 3.13 TanStack Start and Alchemy boundary
 
