@@ -112,7 +112,7 @@ function WelcomePage() {
               <Button type="button" variant="outline" className="w-full" onClick={copyToken}>{copied ? <Check /> : <Copy />}{copied ? 'Copied Recovery Token' : 'Copy Recovery Token'}</Button>
               <p className="text-sm leading-6 text-muted-foreground">You will need this token together with your PIN on every device.</p>
               <label className="flex items-start gap-3 text-left text-sm"><Checkbox className="mt-0.5" checked={acknowledged} onCheckedChange={(checked) => setAcknowledged(checked === true)} /><span>I saved my Recovery Token somewhere safe.</span></label>
-              <Button type="button" className="w-full" disabled={!acknowledged} onClick={() => { window.location.href = postAuthPath(new URLSearchParams(location.search).get('next')); }}>Enter workspace</Button>
+              <Button type="button" className="w-full" disabled={!acknowledged} onClick={() => { window.location.href = postAuthPath(new URLSearchParams(location.searchStr).get('next')); }}>Enter workspace</Button>
             </div>
           ) : (
             <form className="space-y-6" onSubmit={handleRegister}>
@@ -169,7 +169,7 @@ function WelcomePage() {
               </Button>
             </form>
           )}
-          {!generatedToken && <p className="mt-6 text-center text-sm text-muted-foreground">Already have a workspace? <Link to={loginHref(new URLSearchParams(location.search).get('next'))} className="font-medium text-primary underline-offset-4 hover:underline">Log in</Link></p>}
+          {!generatedToken && <p className="mt-6 text-center text-sm text-muted-foreground">Already have a workspace? <Link to={loginHref(new URLSearchParams(location.searchStr).get('next'))} className="font-medium text-primary underline-offset-4 hover:underline">Log in</Link></p>}
           </section>
         </div>
       </div>

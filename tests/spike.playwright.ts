@@ -114,8 +114,8 @@ test.describe('Phase B0 Architectural Proof Suite', () => {
 
     await page.goto('/grids/Fire', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: /Fire Grid Builder/i })).toBeVisible();
-    await expect(page.getByText(/Weapons/i)).toBeVisible();
-    await expect(page.getByText(/Summons/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Weapons' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Summons' })).toBeVisible();
   });
 
   test('E2E — Teams builder UI flow', async ({ page }) => {

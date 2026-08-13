@@ -52,7 +52,7 @@ function LoginPage() {
             ? 'Too many failed login attempts. Try again in 15 minutes.'
             : 'Unable to sign in right now. Please try again.');
       } else {
-        window.location.href = postAuthPath(new URLSearchParams(location.search).get('next'));
+        window.location.href = postAuthPath(new URLSearchParams(location.searchStr).get('next'));
       }
     } catch {
       setError('Network error. Please try again.');
@@ -150,7 +150,7 @@ function LoginPage() {
 
           <div className="mt-6 text-center text-xs text-muted-foreground">
             New here?{' '}
-            <Link to={welcomeHref(new URLSearchParams(location.search).get('next'))} className="font-medium text-primary underline-offset-4 hover:underline">
+            <Link to={welcomeHref(new URLSearchParams(location.searchStr).get('next'))} className="font-medium text-primary underline-offset-4 hover:underline">
               Create an account
             </Link>
           </div>

@@ -41,7 +41,7 @@ function ProductPreview() {
 
 export function MarketingLanding() {
   const location = useLocation();
-  const next = new URLSearchParams(location.search).get('next');
+  const next = new URLSearchParams(location.searchStr).get('next');
   const login = loginHref(next);
   const welcome = welcomeHref(next);
 

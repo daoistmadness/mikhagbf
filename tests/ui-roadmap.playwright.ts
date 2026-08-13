@@ -50,6 +50,41 @@ async function seedLargeRosterFixture(page: Page) {
   await loginAsDemoUser(page);
 }
 
+async function seedOwnedPickerFixture(page: Page) {
+  await seedLargeRosterFixture(page);
+  const [charactersResponse, weaponsResponse, summonsResponse] = await Promise.all([
+    page.request.get(absoluteE2EUrl('/api/characters?full=true', page)),
+    page.request.get(absoluteE2EUrl('/api/weapons?full=true', page)),
+    page.request.get(absoluteE2EUrl('/api/summons?full=true', page))
+  ]);
+  const characters = await charactersResponse.json() as { data: Array<{ id: number; name: string }> };
+  const weapons = await weaponsResponse.json() as { data: Array<{ id: number; name: string; copies: Array<{ id: number }> }> };
+  const summons = await summonsResponse.json() as { data: Array<{ id: number; name: string; copies: Array<{ id: number }> }> };
+  const character = characters.data[120]!;
+  const weapon = weapons.data[120]!;
+  const summon = summons.data[120]!;
+
+  const characterOwnership = await page.request.put(absoluteE2EUrl('/api/characters', page), { data: { id: character.id, is_owned: true } });
+  expect(characterOwnership.status()).toBe(200);
+  const [weaponCopyResponse, summonCopyResponse] = await Promise.all([
+    page.request.post(absoluteE2EUrl(`/api/weapons/${weapon.id}/copies`, page), { data: { stars: 5, quantity: 1, transcendence_level: 0 } }),
+    page.request.post(absoluteE2EUrl(`/api/summons/${summon.id}/copies`, page), { data: { stars: 5, quantity: 1, transcendence_level: 0 } })
+  ]);
+  expect(weaponCopyResponse.status()).toBe(200);
+  expect(summonCopyResponse.status()).toBe(200);
+  const weaponCopy = (await weaponCopyResponse.json() as { data: { id: number } }).data;
+  const summonCopy = (await summonCopyResponse.json() as { data: { id: number } }).data;
+  expect(weaponCopy?.id).toBeTruthy();
+  expect(summonCopy?.id).toBeTruthy();
+  return { character, weapon, summon, weaponCopy, summonCopy };
+}
+
+async function createFixtureGrid(page: Page, name: string) {
+  const response = await page.request.post(absoluteE2EUrl('/api/grids', page), { data: { name, element: 'Fire', category: 'CRUD reliability' } });
+  expect(response.status()).toBe(201);
+  return (await response.json() as { data: { id: number; name: string; element: string } }).data;
+}
+
 async function expectPageHeading(page: Page, path: string, heading: RegExp | string) {
   const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
   expect(response?.status(), `${path} should return a successful document`).toBe(200);
@@ -198,6 +233,110 @@ test.describe('UI/UX testing roadmap', () => {
     await expectPageHeading(page, '/teams', 'Teams');
     await page.getByRole('button', { name: 'New team' }).click();
     await expect(page.getByRole('heading', { name: 'New team' })).toBeVisible();
+  });
+
+  test('Phase 4 — grid routing, reconciliation, and full owned pickers remain reliable', async ({ page }) => {
+    test.setTimeout(120_000);
+    const fixture = await seedOwnedPickerFixture(page);
+    const firstGrid = await createFixtureGrid(page, `CRUD reliability A ${Date.now()}`);
+    const secondGrid = await createFixtureGrid(page, `CRUD reliability B ${Date.now()}`);
+
+    await page.goto(`/grids/Fire?grid_id=${firstGrid.id}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: /Fire Grid Builder/i })).toBeVisible();
+    const weaponSelect = page.locator('#weapon-mainhand-0');
+    const summonSelect = page.locator('#summon-main-0');
+    const weaponValue = `${fixture.weapon.id}-${fixture.weaponCopy.id}`;
+    const summonValue = `${fixture.summon.id}-${fixture.summonCopy.id}`;
+    await expect(weaponSelect.locator(`option[value="${weaponValue}"]`)).toHaveCount(1);
+    await expect(summonSelect.locator(`option[value="${summonValue}"]`)).toHaveCount(1);
+
+    let delayedPostSeen = false;
+    await page.route('**/api/grids/Fire*', async (route) => {
+      if (route.request().method() !== 'POST' || delayedPostSeen) {
+        await route.continue();
+        return;
+      }
+      delayedPostSeen = true;
+      const response = await route.fetch();
+      await new Promise((resolve) => setTimeout(resolve, 750));
+      await route.fulfill({ response });
+    });
+    await weaponSelect.selectOption(weaponValue);
+    await expect(summonSelect).toBeDisabled();
+    await expect(weaponSelect).toBeEnabled();
+    await page.unroute('**/api/grids/Fire*');
+    await summonSelect.selectOption(summonValue);
+    await expect(summonSelect).toBeEnabled();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(weaponSelect).toHaveValue(weaponValue);
+    await expect(summonSelect).toHaveValue(summonValue);
+
+    const selectedGrid = page.locator('section.app-surface select').first();
+    await selectedGrid.selectOption(String(secondGrid.id));
+    await expect(page).toHaveURL(new RegExp(`[?&]grid_id=${secondGrid.id}(?:&|$)`));
+    await expect(page.locator('input').nth(0)).toHaveValue(secondGrid.name);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`[?&]grid_id=${firstGrid.id}(?:&|$)`));
+    await expect(page.locator('input').nth(0)).toHaveValue(firstGrid.name);
+
+    await page.route(`**/api/grids/Fire?grid_id=${firstGrid.id}`, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await weaponSelect.selectOption('');
+    await expect(page.getByText('No grid exists yet. Create one from the grids list.')).toHaveCount(0);
+    await page.unroute(`**/api/grids/Fire?grid_id=${firstGrid.id}`);
+  });
+
+  test('Phase 4 — team deep links and character references beyond the old picker boundary persist', async ({ page }) => {
+    test.setTimeout(120_000);
+    const fixture = await seedOwnedPickerFixture(page);
+    const grid = await createFixtureGrid(page, `Team CRUD reliability ${Date.now()}`);
+    const teamName = `Team CRUD reliability ${Date.now()}`;
+
+    await page.goto(`/teams?element=Fire`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'New team' }).click();
+    await page.getByLabel('Name').first().fill(teamName);
+    await page.getByLabel('Character slot 1', { exact: true }).selectOption(String(fixture.character.id));
+    await page.getByLabel('Linked grid').selectOption(String(grid.id));
+    await page.getByRole('button', { name: 'Save team' }).click();
+    await expect(page.getByText(teamName, { exact: true })).toBeVisible();
+
+    const teamResponse = await page.request.get(absoluteE2EUrl('/api/teams', page));
+    expect(teamResponse.status()).toBe(200);
+    const savedTeam = (await teamResponse.json() as { data: Array<{ id: number; name: string }> }).data.find((team) => team.name === teamName);
+    expect(savedTeam?.id).toBeTruthy();
+    await page.goto(`/teams?element=Fire&team_id=${savedTeam!.id}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Edit team' })).toBeVisible();
+    await expect(page.getByLabel('Character slot 1', { exact: true })).toHaveValue(String(fixture.character.id));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Edit team' })).toBeVisible();
+    await expect(page.getByLabel('Character slot 1', { exact: true })).toHaveValue(String(fixture.character.id));
+  });
+
+  test('Phase 4 — grid and team loader failures remain errors instead of false empty accounts', async ({ page }) => {
+    await loginAsDemoUser(page);
+    const gridsResponse = await page.request.get(absoluteE2EUrl('/api/grids?element=Fire', page));
+    expect(gridsResponse.status()).toBe(200);
+    const grid = (await gridsResponse.json() as { data: Array<{ id: number }> }).data[0]!;
+    await page.goto(`/grids/Fire?grid_id=${grid.id}`, { waitUntil: 'domcontentloaded' });
+    await page.route('**/api/weapons?owned=true&full=true', async (route) => {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'temporary failure' }) });
+    });
+    await page.goto('/grids', { waitUntil: 'domcontentloaded' });
+    await page.locator(`a[href="/grids/Fire?grid_id=${grid.id}"]`).click();
+    await expect(page.getByText('Page unavailable', { exact: true })).toBeVisible();
+    await expect(page.getByText('No grid exists yet. Create one from the grids list.')).toHaveCount(0);
+    await page.unroute('**/api/weapons?owned=true&full=true');
+
+    await page.route('**/api/teams', async (route) => {
+      if (route.request().method() === 'GET') await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'temporary failure' }) });
+      else await route.continue();
+    });
+    await page.goto('/grids', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: 'Teams', exact: true }).first().click();
+    await expect(page.getByText('Page unavailable', { exact: true })).toBeVisible();
+    await expect(page.getByText(/No Earth teams yet/i)).toHaveCount(0);
+    await page.unroute('**/api/teams');
   });
 
   test('Phase 4 — account profile persists scoped progress fields', async ({ page }) => {
