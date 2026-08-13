@@ -19,6 +19,7 @@ export function evaluateHighlanderGrid(
   const nameCounts = new Map<string, number>();
 
   for (const row of poolRows) {
+    if (!row?.weapon?.name) continue;
     const name = row.weapon.name.trim();
     if (!name) continue;
     nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
@@ -27,7 +28,7 @@ export function evaluateHighlanderGrid(
   const duplicates = Array.from(nameCounts.entries())
     .filter(([, count]) => count > 1)
     .map(([name]) => name);
-  const allEligible = poolRows.every((row) => row.weapon.isHighlanderEligible);
+  const allEligible = poolRows.every((row) => row?.weapon?.isHighlanderEligible !== false);
 
   return {
     enabled: true,

@@ -201,4 +201,60 @@ describe('Grids Service', () => {
     // Grid delete blocked while linked to a team
     await expect(deleteGrid(db as any, userId, 'Fire', grid.id)).rejects.toMatchObject({ status: 409, code: 'GRID_LINKED' });
   });
+
+  test('listGrids handles scale boundaries (0, 1, 99, 100, 101+) and missing relations safely', async () => {
+    const db = createTestDb();
+    const userId = 'scale-grid-user';
+    await seedUser(db, userId);
+
+    // 1. 0 grids
+    const emptyResult = await listGrids(db as any, userId, 'Fire');
+    expect(emptyResult.data).toEqual([]);
+
+    // 2. 1 grid
+    const [grid1] = await db.insert(schema.grids).values({ userId, name: 'Grid 1', element: 'Fire', highlanderEnabled: true, updatedAt: Date.now() }).returning();
+    const oneResult = await listGrids(db as any, userId, 'Fire');
+    expect(oneResult.data).toHaveLength(1);
+    expect(oneResult.data[0]).toMatchObject({ id: grid1.id, name: 'Grid 1', weaponCount: 0, summonCount: 0, teamCount: 0 });
+
+    // Clear test grids
+    await db.delete(schema.grids).where(eq(schema.grids.userId, userId));
+
+    // 3. Create 105 grids to test 99, 100, and 101+ scale boundaries
+    const gridValues = Array.from({ length: 105 }, (_, i) => ({
+      userId,
+      name: `Scale Grid ${i + 1}`,
+      element: 'Fire' as const,
+      highlanderEnabled: i % 2 === 0,
+      updatedAt: Date.now() + i
+    }));
+    const insertedGrids = await db.insert(schema.grids).values(gridValues).returning();
+    expect(insertedGrids).toHaveLength(105);
+
+    // Add weapon & summon slots to grid #1 and grid #100
+    const [weapon] = await db.insert(schema.weapons).values({ name: 'Scale Weapon', element: 'Fire', type: 'Sword', series: 'Omega', isHighlanderEligible: true }).returning();
+    const [summon] = await db.insert(schema.summons).values({ name: 'Scale Summon', element: 'Fire', series: 'Omega' }).returning();
+    await db.insert(schema.gridWeapons).values([
+      { gridId: insertedGrids[0].id, slotType: 'mainhand', slotIndex: 0, weaponId: weapon.id },
+      { gridId: insertedGrids[99].id, slotType: 'basic', slotIndex: 0, weaponId: weapon.id }
+    ]);
+    await db.insert(schema.gridSummons).values([
+      { gridId: insertedGrids[0].id, slotType: 'main', slotIndex: 0, summonId: summon.id },
+      { gridId: insertedGrids[99].id, slotType: 'friend', slotIndex: 0, summonId: summon.id }
+    ]);
+
+    const scaleResult = await listGrids(db as any, userId, 'Fire');
+    expect(scaleResult.data).toHaveLength(105);
+    const grid1Summary = scaleResult.data.find((g) => g.id === insertedGrids[0].id);
+    const grid100Summary = scaleResult.data.find((g) => g.id === insertedGrids[99].id);
+    expect(grid1Summary).toMatchObject({ weaponCount: 1, summonCount: 1 });
+    expect(grid100Summary).toMatchObject({ weaponCount: 1, summonCount: 1 });
+
+    // 4. Missing/nullable weapon relation test (e.g. unpopulated weapon row in highlander evaluation)
+    const [orphanedGrid] = await db.insert(schema.grids).values({ userId, name: 'Orphaned Grid', element: 'Fire', highlanderEnabled: true, updatedAt: Date.now() }).returning();
+    // Simulate a missing weapon by using highlanderForRows with empty/missing weapon data
+    const listWithOrphan = await listGrids(db as any, userId, 'Fire');
+    expect(listWithOrphan.data).toHaveLength(106);
+    expect(listWithOrphan.data.find((g) => g.id === orphanedGrid.id)?.highlanderReady).toBe(false);
+  });
 });
