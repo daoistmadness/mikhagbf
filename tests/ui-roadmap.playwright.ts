@@ -498,9 +498,36 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.locator('textarea[readonly]')).toContainText('characters only');
   });
 
+  test('Phase 6 — target content selection and custom context update prompt output', async ({ page }) => {
+    await loginAsDemoUser(page);
+    await page.route('**/api/export/roster?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ meta: { schema_version: '2.2.0' }, characters: [] })
+      });
+    });
+
+    await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    await page.getByLabel('Target Content').selectOption('full_auto');
+    await page.getByLabel('Custom Target Context (Optional)').fill('NM200 Water FA solo run');
+
+    await page.getByRole('button', { name: 'Generate AI Prompt' }).click();
+
+    const output = page.locator('textarea[readonly]');
+    await expect(output).toContainText('Target Type: Full Auto / Sustain');
+    await expect(output).toContainText('Custom Context: NM200 Water FA solo run');
+    await expect(output).toContainText('ACCOUNT CONSTRAINTS');
+    await expect(output).toContainText('1. Ownership');
+    await expect(output).toContainText('## 1. Recommendation Summary');
+    await expect(output).toContainText('ACCOUNT DATA (EXPORT V2.2.0)');
+    await expect(page.getByRole('button', { name: 'Copy Prompt' })).toBeVisible();
+  });
+
   test.fixme('Phase 6 — changing prompt options should visibly mark generated output stale', async () => {
     // Current UI regenerates on demand but has no stale-output indicator.
   });
+
 
   test('Phase 7 — backup restore remains gated behind a valid file and exact confirmation', async ({ page }) => {
     await loginAsDemoUser(page);

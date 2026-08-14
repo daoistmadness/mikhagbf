@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { getQuestionPlaceholder, type PromptIntent, type PromptModel, type PromptDetail } from '../lib/prompt-builder';
+import {
+  buildFullPrompt,
+  getQuestionPlaceholder,
+  TARGET_CONTENTS,
+  TARGET_CONTENT_LABELS,
+  type PromptIntent,
+  type PromptModel,
+  type PromptDetail,
+  type TargetContent
+} from '../lib/prompt-builder';
 import { PageHeader } from '../lib/components/page-header';
 import { Bot, ClipboardCopy, Download, FileJson2, SlidersHorizontal } from 'lucide-react';
 
@@ -12,6 +21,8 @@ function ExportPage() {
   const [scope, setScope] = useState('full');
   const [element, setElement] = useState('Fire');
   const [intent, setIntent] = useState<PromptIntent>('analyze');
+  const [targetContent, setTargetContent] = useState<TargetContent>('general_farming');
+  const [customTargetContext, setCustomTargetContext] = useState('');
   const [model, setModel] = useState<PromptModel>('openai');
   const [detail, setDetail] = useState<PromptDetail>('full');
   const [userQuestion, setUserQuestion] = useState('');
@@ -36,14 +47,20 @@ function ExportPage() {
         throw new Error(body.error || `Roster export failed (HTTP ${res.status}).`);
       }
       const json = await res.text();
-      let prefix = '';
-      if (detail === 'fast-names-only') {
-        prefix = '[LIMITATION WARNING] This is a fast names-only payload. Level, awakening, and readiness data are omitted.\n\n';
-      } else if (detail === 'characters-only') {
-        prefix = '[LIMITATION WARNING] This payload contains characters only. Weapons, summons, and grid setups are omitted.\n\n';
-      }
-      const q = userQuestion || getQuestionPlaceholder(intent, element);
-      setGeneratedPrompt(`${prefix}=== TARGET MODEL ===\n${model}\n\n=== USER QUESTION ===\n${q}\n\n=== ACCOUNT DATA (EXPORT V2.2.0) ===\n${json}`);
+      const prompt = buildFullPrompt(
+        {
+          intent,
+          model,
+          scope,
+          element,
+          promptDetail: detail,
+          userQuestion,
+          targetContent,
+          customTargetContext
+        },
+        json
+      );
+      setGeneratedPrompt(prompt);
       setFeedback({ kind: 'status', message: 'Prompt generated from the private export schema 2.2.0 payload.' });
     } catch (error) {
       setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Error generating prompt export.' });
@@ -113,6 +130,36 @@ function ExportPage() {
               </select>
             </div>
           )}
+
+          <div>
+            <label htmlFor="export-target-content" className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
+              Target Content
+            </label>
+            <select
+              id="export-target-content"
+              value={targetContent}
+              onChange={(e) => setTargetContent(e.target.value as TargetContent)}
+              className="select select-bordered select-sm w-full"
+            >
+              {TARGET_CONTENTS.map((tc) => (
+                <option key={tc} value={tc}>{TARGET_CONTENT_LABELS[tc]}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="export-custom-target" className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">
+              Custom Target Context (Optional)
+            </label>
+            <input
+              id="export-custom-target"
+              type="text"
+              value={customTargetContext}
+              onChange={(e) => setCustomTargetContext(e.target.value)}
+              placeholder="e.g. NM200 Water FA, Siete 4m burst, EX+ 0-button"
+              className="input input-bordered input-sm w-full text-sm"
+            />
+          </div>
 
           <div>
             <p className="block text-xs font-semibold uppercase tracking-wider text-base-content/70 mb-2">

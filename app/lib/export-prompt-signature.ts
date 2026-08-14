@@ -1,4 +1,4 @@
-import type { PromptDetail, PromptIntent, PromptModel } from './prompt-builder';
+import type { PromptDetail, PromptIntent, PromptModel, TargetContent } from './prompt-builder';
 
 export type ExportPromptSignatureInput = {
 	exportParamSignature: string;
@@ -7,6 +7,8 @@ export type ExportPromptSignatureInput = {
 	promptModel: PromptModel;
 	promptDetail: PromptDetail;
 	promptQuestion: string;
+	targetContent?: TargetContent;
+	customTargetContext?: string;
 };
 
 export function buildExportPayloadFreshnessSignature(payload: Record<string, any> | null) {
@@ -20,6 +22,8 @@ export function buildPromptSignature(input: ExportPromptSignatureInput) {
 		promptIntent: input.promptIntent,
 		promptModel: input.promptModel,
 		promptDetail: input.promptDetail,
-		promptQuestion: input.promptQuestion.trim()
+		promptQuestion: input.promptQuestion.trim(),
+		targetContent: input.targetContent ?? 'general_farming',
+		customTargetContext: input.customTargetContext?.trim() ?? ''
 	});
 }

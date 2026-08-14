@@ -54,4 +54,29 @@ describe('export prompt signature', () => {
 
 		expect(teamSignature).not.toBe(fullSignature);
 	});
+
+	test('changes when targetContent or customTargetContext changes', () => {
+		const base = {
+			exportParamSignature: JSON.stringify({ exportScope: 'full' }),
+			exportPayloadFreshnessSignature: '456',
+			promptIntent: 'analyze' as const,
+			promptModel: 'universal' as const,
+			promptDetail: 'full' as const,
+			promptQuestion: 'Full account analysis',
+			targetContent: 'general_farming' as const
+		};
+
+		const signatureFarm = buildPromptSignature(base);
+		const signatureBurst = buildPromptSignature({
+			...base,
+			targetContent: 'burst' as const
+		});
+		const signatureCustom = buildPromptSignature({
+			...base,
+			customTargetContext: 'NM200 Water FA'
+		});
+
+		expect(signatureFarm).not.toBe(signatureBurst);
+		expect(signatureFarm).not.toBe(signatureCustom);
+	});
 });
