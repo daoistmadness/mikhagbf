@@ -2,6 +2,11 @@ import { expect, test, type Page } from './fixtures';
 import { absoluteE2EUrl, E2E_BASE_URL } from './e2e-url';
 
 const baseUrl = E2E_BASE_URL;
+const backupTableNames = [
+  'weapon_copies', 'summon_copies', 'grids', 'grid_weapons', 'grid_summons', 'teams', 'team_characters',
+  'recurring_task_statuses', 'recurring_task_customizations', 'account_profile', 'unite_and_fight',
+  'eternals', 'evokers', 'sandbox_zones', 'proud_quests', 'character_ownership'
+];
 
 async function loginAsDemoUser(page: Page) {
   await loginAsFixture(page, 'demo-user', 'spike123');
@@ -505,9 +510,19 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.getByRole('button', { name: /Execute Destructive Restore/i })).toHaveCount(0);
 
     await page.getByLabel('Backup JSON file').setInputFiles({
-      name: 'invalid-fixture.json',
+      name: 'schema-v9-fixture.json',
       mimeType: 'application/json',
-      buffer: Buffer.from('{}')
+      buffer: Buffer.from(JSON.stringify({
+        meta: {
+          backup_type: 'mikhagbf_user_backup',
+          schema_version: 9,
+          user_id: 'roadmap-preview-user',
+          generated_at: '2026-08-14T00:00:00.000Z',
+          source: 'cloudflare-d1',
+          table_order: backupTableNames
+        },
+        tables: Object.fromEntries(backupTableNames.map((name) => [name, []]))
+      }))
     });
     await expect(page.getByRole('heading', { name: /Danger Zone/i })).toBeVisible();
     const restoreButton = page.getByRole('button', { name: /Execute Destructive Restore/i });
