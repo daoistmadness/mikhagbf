@@ -41,24 +41,38 @@ export default async function globalSetup(_config: FullConfig) {
 		}));
 		if (existing.every((count) => count > 100)) {
 			console.log(`[e2e bootstrap] reused registry fixture (${existing.join('/')} rows).`);
-			return;
+		} else {
+			for (const fixture of registryFixtures) {
+				const response = await context.post(fixture.importPath, {
+					headers: authHeaders,
+					data: { rows: Array.from({ length: 121 }, (_, index) => ({ title: fixture.payload(index) })) }
+				});
+				if (!response.ok()) throw new Error(`E2E registry fixture import failed for ${fixture.importPath} with HTTP ${response.status()}.`);
+			}
+
+			const seeded = await Promise.all(registryFixtures.map(async (fixture) => {
+				const response = await context.get(fixture.api, { headers: authHeaders });
+				if (!response.ok()) throw new Error(`E2E registry post-seed probe failed for ${fixture.api} with HTTP ${response.status()}.`);
+				return (await response.json() as { data?: unknown[] }).data?.length ?? 0;
+			}));
+			if (!seeded.every((count) => count > 100)) throw new Error(`E2E registry fixture is incomplete: ${seeded.join('/')} rows.`);
+			console.log(`[e2e bootstrap] seeded registry fixture (${seeded.join('/')} rows).`);
 		}
 
-		for (const fixture of registryFixtures) {
-			const response = await context.post(fixture.importPath, {
-				headers: authHeaders,
-				data: { rows: Array.from({ length: 121 }, (_, index) => ({ title: fixture.payload(index) })) }
-			});
-			if (!response.ok()) throw new Error(`E2E registry fixture import failed for ${fixture.importPath} with HTTP ${response.status()}.`);
+		const demoLogin = await context.post('/api/login-test', { data: { username: 'demo-user', password: 'spike123' } });
+		if (!demoLogin.ok()) throw new Error(`E2E demo fixture login failed with HTTP ${demoLogin.status()}.`);
+		const demoSession = (await context.storageState()).cookies.find((cookie) => cookie.name === 'spike_session')?.value;
+		if (!demoSession) throw new Error('E2E demo fixture login did not issue a session cookie.');
+		const demoHeaders = { Cookie: `auth_session=${demoSession}` };
+		const charactersResponse = await context.get('/api/characters?full=true', { headers: demoHeaders });
+		if (!charactersResponse.ok()) throw new Error(`E2E demo ownership probe failed with HTTP ${charactersResponse.status()}.`);
+		const characters = (await charactersResponse.json() as { data?: Array<{ id: number }> }).data ?? [];
+		if (characters.length < 2) throw new Error('E2E demo ownership fixture requires at least two characters.');
+		for (const character of characters.slice(0, 2)) {
+			const response = await context.put('/api/characters', { headers: demoHeaders, data: { id: character.id, is_owned: true } });
+			if (!response.ok()) throw new Error(`E2E demo ownership fixture failed for character ${character.id} with HTTP ${response.status()}.`);
 		}
-
-		const seeded = await Promise.all(registryFixtures.map(async (fixture) => {
-			const response = await context.get(fixture.api, { headers: authHeaders });
-			if (!response.ok()) throw new Error(`E2E registry post-seed probe failed for ${fixture.api} with HTTP ${response.status()}.`);
-			return (await response.json() as { data?: unknown[] }).data?.length ?? 0;
-		}));
-		if (!seeded.every((count) => count > 100)) throw new Error(`E2E registry fixture is incomplete: ${seeded.join('/')} rows.`);
-		console.log(`[e2e bootstrap] seeded registry fixture (${seeded.join('/')} rows).`);
+		console.log(`[e2e bootstrap] demo ownership fixture ready (${characters.slice(0, 2).map((character) => character.id).join('/')}).`);
 	} finally {
 		await context.dispose();
 	}
