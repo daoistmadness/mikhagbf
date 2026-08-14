@@ -577,7 +577,7 @@ test.describe('UI/UX testing roadmap', () => {
 
   test('Shell theme and mobile navigation use declared, reachable states', async ({ page }) => {
     await loginAsDemoUser(page);
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);

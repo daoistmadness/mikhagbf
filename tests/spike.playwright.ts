@@ -36,7 +36,7 @@ test.describe('Phase B0 Architectural Proof Suite', () => {
     expect(response?.status()).toBe(200);
 
     const title = await page.title();
-    expect(title).toContain('GBF Roster & Grid Manager');
+    expect(title).toContain('Granblue Fantasy Planning Workspace');
 
     await expect(page.getByRole('heading', { name: /private roster planner for Granblue Fantasy tacticians/i })).toBeVisible();
   });
