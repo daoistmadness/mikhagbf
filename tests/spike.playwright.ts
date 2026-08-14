@@ -44,6 +44,7 @@ test.describe('Phase B0 Architectural Proof Suite', () => {
   test('Public landing route preserves source visitor experience', async ({ page }) => {
     const response = await page.goto('/landing', { waitUntil: 'domcontentloaded' });
     expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: /private roster planner for Granblue Fantasy tacticians/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Create Free Account/i })).toBeVisible();
   });

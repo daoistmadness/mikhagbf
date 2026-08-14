@@ -55,9 +55,7 @@ harness.test('serves health, routes, migrations, and the unauthenticated admin b
   expect(new Set(health.migrations.names).size).toBe(health.migrations.names.length);
 
   const root = yield* Effect.promise(() => fetchWithReadiness(output.websiteUrl));
-  expect(root.status).toBeGreaterThanOrEqual(300);
-  expect(root.status).toBeLessThan(400);
-  expect(root.headers.get('location')).toContain('/landing');
+  expect(root.status).toBe(200);
 
   const login = yield* Effect.promise(() => fetchWithReadiness(`${output.websiteUrl}/login`));
   expect(login.status).toBe(200);

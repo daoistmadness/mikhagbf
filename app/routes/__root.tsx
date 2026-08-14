@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { createRootRoute, HeadContent, Link, Outlet, Scripts, redirect, useLocation, useMatches } from '@tanstack/react-router';
+import { createRootRoute, HeadContent, Link, Outlet, Scripts, redirect, useLocation } from '@tanstack/react-router';
 import type { ErrorComponentProps } from '@tanstack/react-router';
 import { BookOpen, Boxes, CheckCircle2, ChevronRight, CircleGauge, ClipboardCheck, Download, Grid2X2, Library, LogOut, Menu, RefreshCw, Shield, ShieldCheck, Sparkles, Swords, UserCircle2, Users, Zap } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -52,7 +52,7 @@ function RouteError({ error, reset }: ErrorComponentProps) {
       </Alert>
       <div className="flex flex-wrap gap-3">
         <Link to={authRequired ? '/login' : '/'} className={buttonVariants({ variant: 'default' })}>
-          {authRequired ? 'Sign in' : 'Back to dashboard'}
+          {authRequired ? 'Sign in' : 'Back to homepage'}
         </Link>
         <Button variant="outline" onClick={() => reset()}>Try again</Button>
       </div>
@@ -70,7 +70,7 @@ function RouteNotFound() {
           <AlertDescription>The page you requested does not exist.</AlertDescription>
         </div>
       </Alert>
-      <Link to="/" className={cn(buttonVariants({ variant: 'default' }), 'w-fit')}>Back to dashboard</Link>
+      <Link to="/" className={cn(buttonVariants({ variant: 'default' }), 'w-fit')}>Back to homepage</Link>
     </div>
   );
 }
@@ -79,7 +79,7 @@ const navGroups = [
   {
     label: 'Start',
     links: [
-      { href: '/', label: 'Dashboard', icon: CircleGauge },
+      { href: '/dashboard', label: 'Dashboard', icon: CircleGauge },
       { href: '/setups', label: 'Setup Guides', icon: BookOpen },
       { href: '/sync-tool', label: 'Sync registry', icon: RefreshCw }
     ]
@@ -160,7 +160,6 @@ function RootLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const location = useLocation();
-  const matches = useMatches();
 
   useEffect(() => { document.documentElement.dataset.hydrated = 'true'; }, []);
 
@@ -184,16 +183,14 @@ function RootLayout() {
   const handleLogout = async () => {
     setLoggingOut(true);
     try { await fetch('/api/auth/logout', { method: 'POST' }); }
-    finally { window.location.href = '/landing'; }
+    finally { window.location.href = '/'; }
   };
 
-  const dashboardMatch = matches.find((match) => match.routeId === '/');
-  const isLoggedOutDashboard = location.pathname === '/' && (dashboardMatch?.loaderData as { authState?: string } | undefined)?.authState === 'unauthenticated';
-  const isAuthShell = isLoggedOutDashboard || location.pathname === '/login' || location.pathname === '/welcome' || location.pathname === '/landing' || location.pathname.startsWith('/share/') || location.pathname.startsWith('/gbf/') || location.pathname === '/gbf';
+  const isAuthShell = isPublicPagePath(location.pathname) || isAuthenticationEntryPath(location.pathname);
 
   const content = isAuthShell ? (
     <div className="min-h-screen bg-background text-foreground">
-      <main className={location.pathname === '/landing' || isLoggedOutDashboard ? '' : 'mx-auto max-w-3xl px-4 py-8 sm:px-6'}><Outlet /></main>
+      <main><Outlet /></main>
     </div>
   ) : (
     <div className="min-h-screen bg-background text-foreground">
@@ -211,7 +208,7 @@ function RootLayout() {
                 <div className="overflow-y-auto px-3 py-5"><Navigation pathname={location.pathname} onNavigate={() => setMobileNavOpen(false)} /></div>
               </SheetContent>
             </Sheet>
-            <Link to="/" className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-1" aria-label="Mikhagbf dashboard">
+            <Link to="/" className="flex min-w-0 items-center gap-3 rounded-lg px-1 py-1" aria-label="Mikhagbf home">
               <BrandMark />
               <span className="min-w-0"><span className="block truncate text-base font-semibold tracking-tight sm:text-lg">Mikhagbf</span><span className="hidden font-mono text-[0.65rem] uppercase tracking-[0.12em] text-muted-foreground sm:block">GBF roster workspace</span></span>
             </Link>

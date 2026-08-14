@@ -144,7 +144,7 @@ test.describe('UI/UX testing roadmap', () => {
 
   test('Phase 1 — unauthenticated users cannot open private roster data', async ({ page }) => {
     await page.goto('/roster/characters', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/landing\?next=%2Froster%2Fcharacters$/);
+    await expect(page).toHaveURL(/\/\?next=%2Froster%2Fcharacters$/);
     await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
   });
@@ -153,12 +153,12 @@ test.describe('UI/UX testing roadmap', () => {
     // 1. Anonymous access tests
     await page.context().clearCookies();
     await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/landing\?next=%2Fsetups%2Fmanage$/);
+    await expect(page).toHaveURL(/\/\?next=%2Fsetups%2Fmanage$/);
     await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/landing\?next=%2Fsetups%2Fmanage$/);
+    await expect(page).toHaveURL(/\/\?next=%2Fsetups%2Fmanage$/);
     await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
 

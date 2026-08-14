@@ -19,7 +19,7 @@ async function browserPost(page: import('@playwright/test').Page, path: string, 
 }
 
 async function createDisposableAccount(page: import('@playwright/test').Page) {
-  if (!/^https?:\/\//.test(page.url())) await page.goto('/landing', { waitUntil: 'domcontentloaded' });
+  if (!/^https?:\/\//.test(page.url())) await page.goto('/', { waitUntil: 'domcontentloaded' });
   const registration = await browserPost(page, '/api/auth/register');
   expect(registration.status).toBe(201);
   const registrationBody = registration.body as { token: string };
@@ -38,7 +38,7 @@ test.describe('public to private authentication boundary', () => {
     });
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/landing$/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
     expect(privateRequests).toEqual([]);
@@ -62,20 +62,22 @@ test.describe('public to private authentication boundary', () => {
     await expect(page).not.toHaveURL(/token=/i);
     await page.getByRole('checkbox', { name: /saved my Recovery Token/i }).check();
     await page.getByRole('button', { name: 'Enter workspace' }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { name: /your account, in view/i })).toBeVisible();
     await page.goto('/login');
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/dashboard$/);
     await page.goto('/landing');
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
-    await page.goto('/');
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/dashboard$/);
 
     await page.getByRole('button', { name: 'Log out' }).click();
-    await expect(page).toHaveURL(/\/landing$/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
 
     await page.goto('/grids', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/landing\?next=%2Fgrids$/);
+    await expect(page).toHaveURL(/\/\?next=%2Fgrids$/);
     await Promise.all([
       page.waitForURL(/\/login\?next=%2Fgrids$/),
       page.getByRole('link', { name: 'Log in' }).first().click()
@@ -92,7 +94,7 @@ test.describe('public to private authentication boundary', () => {
   test('anonymous private pages and APIs are rejected before private content loads', async ({ page }) => {
     for (const path of ['/roster/characters', '/roster/weapons', '/roster/summons', '/grids', '/teams', '/recurring-tasks', '/profile', '/backup', '/export']) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await expect(page).toHaveURL(new RegExp(`\\/landing\\?next=%2F${path.slice(1).replaceAll('/', '%2F')}$`));
+      await expect(page).toHaveURL(new RegExp(`\\/\\?next=%2F${path.slice(1).replaceAll('/', '%2F')}$`));
       await expect(page.locator('#primary-navigation')).toHaveCount(0);
     }
 
@@ -112,7 +114,7 @@ test.describe('public to private authentication boundary', () => {
       await page.getByLabel('Recovery Token (20 digits)').fill(token);
       await page.getByLabel('PIN (4-8 digits)').fill(PIN);
       await page.getByRole('button', { name: 'Log in' }).click();
-      await expect(page).toHaveURL(/\/$/);
+      await expect(page).toHaveURL(/\/dashboard$/);
       expect((await browserPost(page, '/api/auth/logout')).status).toBe(200);
     }
   });
@@ -200,7 +202,7 @@ test.describe('public to private authentication boundary', () => {
     expect(iconBox?.width ?? 0).toBeLessThan(100);
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgb(255, 255, 255)');
     await page.getByRole('button', { name: 'Log out' }).click();
-    await expect(page).toHaveURL(/\/landing$/);
+    await expect(page).toHaveURL(/\/$/);
 
     await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
     // A browser may restore historical pixels from bfcache. It must not regain
@@ -218,7 +220,7 @@ test.describe('public to private authentication boundary', () => {
 
     await context.addCookies([{ name: 'auth_session', value: 'not-a-real-session', url: 'http://127.0.0.1:4173' }]);
     await page.goto('/teams', { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/landing\?next=%2Fteams$/);
+    await expect(page).toHaveURL(/\/\?next=%2Fteams$/);
     expect((await page.request.get(absoluteE2EUrl('/api/teams', page))).status()).toBe(401);
   });
 });

@@ -4,6 +4,7 @@
  * for anonymous visitors.
  */
 const PUBLIC_EXACT_PATHS = new Set([
+  '/',
   '/landing',
   '/login',
   '/welcome',
@@ -44,7 +45,7 @@ export function safeReturnPath(value: unknown): string {
 
 export function authEntryHref(next: unknown) {
   const safe = safeReturnPath(next);
-  return safe === '/' ? '/landing' : `/landing?next=${encodeURIComponent(safe)}`;
+  return safe === '/' ? '/' : `/?next=${encodeURIComponent(safe)}`;
 }
 
 export function loginHref(next: unknown) {
@@ -58,7 +59,8 @@ export function welcomeHref(next: unknown) {
 }
 
 export function postAuthPath(next: unknown) {
-  return safeReturnPath(next);
+  const safe = safeReturnPath(next);
+  return safe === '/' ? '/dashboard' : safe;
 }
 
 export function currentPath(pathname: string, search = '') {

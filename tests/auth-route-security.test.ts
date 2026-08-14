@@ -46,12 +46,12 @@ describe('authentication route security helpers', () => {
     expect(isPublicPagePath('/gbf/grid-planning')).toBe(true);
     expect(isPublicPagePath('/setups/manage')).toBe(false);
     expect(isPublicPagePath('/roster/characters')).toBe(false);
-    expect(isPublicPagePath('/')).toBe(false);
+    expect(isPublicPagePath('/')).toBe(true);
   });
 
   test('builds a safe public entry path and recognizes auth entry pages', () => {
-    expect(authEntryHref('/roster/characters')).toBe('/landing?next=%2Froster%2Fcharacters');
-    expect(authEntryHref('https://evil.example')).toBe('/landing');
+    expect(authEntryHref('/roster/characters')).toBe('/?next=%2Froster%2Fcharacters');
+    expect(authEntryHref('https://evil.example')).toBe('/');
     expect(isAuthenticationEntryPath('/login')).toBe(true);
     expect(isAuthenticationEntryPath('/welcome')).toBe(true);
     expect(isAuthenticationEntryPath('/landing')).toBe(false);

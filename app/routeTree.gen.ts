@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as BackupRouteImport } from './routes/backup'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LoginRouteImport } from './routes/login'
@@ -103,6 +104,11 @@ const AccountRoute = AccountRouteImport.update({
 const BackupRoute = BackupRouteImport.update({
   id: '/backup',
   path: '/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExportRoute = ExportRouteImport.update({
@@ -503,6 +509,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/backup': typeof BackupRoute
+  '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
@@ -585,6 +592,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/backup': typeof BackupRoute
+  '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
@@ -668,6 +676,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/backup': typeof BackupRoute
+  '/dashboard': typeof DashboardRoute
   '/export': typeof ExportRoute
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
@@ -752,6 +761,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/backup'
+    | '/dashboard'
     | '/export'
     | '/landing'
     | '/login'
@@ -834,6 +844,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/backup'
+    | '/dashboard'
     | '/export'
     | '/landing'
     | '/login'
@@ -916,6 +927,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/backup'
+    | '/dashboard'
     | '/export'
     | '/landing'
     | '/login'
@@ -999,6 +1011,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   BackupRoute: typeof BackupRoute
+  DashboardRoute: typeof DashboardRoute
   ExportRoute: typeof ExportRoute
   LandingRoute: typeof LandingRoute
   LoginRoute: typeof LoginRoute
@@ -1085,6 +1098,13 @@ declare module '@tanstack/react-router' {
       path: '/backup'
       fullPath: '/backup'
       preLoaderRoute: typeof BackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/export': {
@@ -1771,6 +1791,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   BackupRoute: BackupRoute,
+  DashboardRoute: DashboardRoute,
   ExportRoute: ExportRoute,
   LandingRoute: LandingRoute,
   LoginRoute: LoginRoute,

@@ -25,7 +25,7 @@ test.describe('admin registry authorization acceptance', () => {
     expect((await page.request.get(absoluteE2EUrl('/api/wiki?title=Alexiel', page))).status()).toBe(401);
     const syncPage = await page.request.get(absoluteE2EUrl('/sync-tool', page), { maxRedirects: 0 });
     expect([301, 302, 303, 307, 308]).toContain(syncPage.status());
-    expect(syncPage.headers().location).toMatch(/\/landing\?next=%2Fsync-tool/);
+    expect(syncPage.headers().location).toMatch(/\/\?next=%2Fsync-tool/);
   });
 
   test('authenticated non-admin users see denial and cannot mutate shared registries', async ({ page }) => {

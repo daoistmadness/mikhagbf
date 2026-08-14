@@ -77,7 +77,7 @@ test.describe('public Setup Guide route contract', () => {
       await page.context().clearCookies();
       const anonymousManagePage = await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
       expect(anonymousManagePage?.status()).toBe(200);
-      await expect(page).toHaveURL(/\/landing\?next=%2Fsetups%2Fmanage$/);
+      await expect(page).toHaveURL(/\/\?next=%2Fsetups%2Fmanage$/);
       await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
 
       await loginAsFixture(page, 'demo-user', 'spike123');
