@@ -43,6 +43,13 @@ type SetupGuide = {
 };
 type SetupGuideFormValues = { slug: string; title: string; summary: string; element: string; contentType: string; difficulty: string; teamType: string; tags: string; sectionTitle: string; sectionBody: string; published: boolean };
 interface ManageLoaderData { isAdmin: boolean; guides: SetupGuide[]; error?: string }
+type SetupApiResponse = { error?: string | { message?: string }; message?: string; data?: SetupGuide };
+
+function setupApiError(data: SetupApiResponse, fallback: string) {
+  if (typeof data.error === 'string') return data.error;
+  if (data.error?.message) return data.error.message;
+  return data.message || fallback;
+}
 
 const DEFAULT_GUIDE_FORM: SetupGuideFormValues = { slug: '', title: '', summary: '', element: 'Fire', contentType: 'Unite and Fight', difficulty: 'NM200', teamType: 'FA', tags: 'Fire, Full Auto', sectionTitle: 'Overview', sectionBody: '', published: false };
 const setupTableFeatures = tableFeatures({
@@ -81,6 +88,7 @@ function ManageSetupGuidesPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [busyGuideId, setBusyGuideId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -105,8 +113,8 @@ function ManageSetupGuidesPage() {
       };
       try {
         const res = await fetch('/api/setups', { method: editingGuide ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        const data = await res.json().catch(() => ({})) as { error?: { message?: string }; message?: string; data?: SetupGuide };
-        if (!res.ok) throw new Error(data.error?.message || data.message || 'Failed to save setup guide');
+        const data = await res.json().catch(() => ({})) as SetupApiResponse;
+        if (!res.ok) throw new Error(setupApiError(data, 'Failed to save setup guide.'));
         const savedGuide = data.data;
         if (savedGuide) setGuides((current) => editingGuide ? current.map((guide) => guide.id === savedGuide.id ? savedGuide : guide) : [...current, savedGuide]);
         setSuccessMsg(editingGuide ? 'Guide updated successfully.' : 'Guide created successfully.');
@@ -139,9 +147,9 @@ function ManageSetupGuidesPage() {
     setupColumnHelper.display({
       id: 'actions',
       header: 'Actions',
-      cell: ({ row }) => <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => openEdit(row.original)} className="btn btn-xs btn-outline"><Edit3 aria-hidden="true" className="size-3.5" /> Edit</button><button type="button" onClick={() => void togglePublish(row.original)} className="btn btn-xs btn-ghost">{row.original.published ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Eye aria-hidden="true" className="size-3.5" />} {row.original.published ? 'Unpublish' : 'Publish'}</button><button type="button" onClick={() => void handleDelete(row.original.id)} className="btn btn-xs btn-error btn-outline"><Trash2 aria-hidden="true" className="size-3.5" /> Delete</button></div>
+      cell: ({ row }) => <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => openEdit(row.original)} disabled={busyGuideId !== null} className="btn btn-xs btn-outline"><Edit3 aria-hidden="true" className="size-3.5" /> Edit</button><button type="button" onClick={() => void togglePublish(row.original)} disabled={busyGuideId !== null} aria-busy={busyGuideId === row.original.id} className="btn btn-xs btn-ghost">{row.original.published ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Eye aria-hidden="true" className="size-3.5" />} {busyGuideId === row.original.id ? 'Updating…' : row.original.published ? 'Unpublish' : 'Publish'}</button><button type="button" onClick={() => void handleDelete(row.original)} disabled={busyGuideId !== null} aria-busy={busyGuideId === row.original.id} className="btn btn-xs btn-error btn-outline"><Trash2 aria-hidden="true" className="size-3.5" /> {busyGuideId === row.original.id ? 'Working…' : 'Delete'}</button></div>
     })
-  ]), [editingGuide]);
+  ]), [busyGuideId, editingGuide]);
 
   const table = useTable({
     features: setupTableFeatures,
@@ -168,28 +176,40 @@ function ManageSetupGuidesPage() {
     setIsCreating(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Are you sure you want to delete this setup guide?')) return;
+  const handleDelete = async (guide: SetupGuide) => {
+    if (!confirm(`Delete "${guide.title}"? This cannot be undone.`)) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    setBusyGuideId(guide.id);
     try {
-      const res = await fetch(`/api/setups?id=${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete guide');
-      setGuides((current) => current.filter((guide) => guide.id !== id));
+      const res = await fetch(`/api/setups?id=${guide.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({})) as SetupApiResponse;
+      if (!res.ok) throw new Error(setupApiError(data, 'Failed to delete guide.'));
+      setGuides((current) => current.filter((item) => item.id !== guide.id));
       setSuccessMsg('Guide deleted.');
       router.invalidate();
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Failed to delete guide');
+    } finally {
+      setBusyGuideId(null);
     }
   };
 
   const togglePublish = async (guide: SetupGuide) => {
+    setErrorMsg('');
+    setSuccessMsg('');
+    setBusyGuideId(guide.id);
     try {
       const res = await fetch('/api/setups', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...guide, published: !guide.published }) });
-      if (!res.ok) throw new Error('Failed to toggle publish state');
+      const data = await res.json().catch(() => ({})) as SetupApiResponse;
+      if (!res.ok) throw new Error(setupApiError(data, 'Failed to toggle publish state.'));
       setGuides((current) => current.map((item) => item.id === guide.id ? { ...item, published: !guide.published } : item));
       setSuccessMsg(`Guide "${guide.title}" ${!guide.published ? 'published' : 'unpublished'}.`);
       router.invalidate();
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Failed to toggle publish state');
+    } finally {
+      setBusyGuideId(null);
     }
   };
 
@@ -197,7 +217,7 @@ function ManageSetupGuidesPage() {
     return (
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 text-center">
         <h1 className="text-2xl font-bold">Access Denied</h1>
-        <div className="alert alert-error">
+        <div className="alert alert-error" role="alert">
           <span>{loaderError || 'Access denied: administrator privileges are required.'}</span>
         </div>
         <Link to="/setups" className="btn btn-primary">Return to Setup Guides</Link>
