@@ -6,9 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { postAuthPath, welcomeHref } from '../lib/route-security';
+import { buildSeoHead } from '../lib/seo';
 
 export const Route = createFileRoute('/login')({
-  head: () => ({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] }),
+  head: () => buildSeoHead({
+    title: 'Log in | Mikhagbf Private Workspace',
+    description: 'Access your private Mikhagbf roster, grid, team, and progression workspace with your Recovery Token and PIN.',
+    pathname: '/login',
+    indexable: false
+  }),
   component: LoginPage
 });
 

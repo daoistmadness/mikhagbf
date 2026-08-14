@@ -2,16 +2,14 @@ import React from 'react';
 import { ArrowRight, BookOpen, ClipboardList, FileText, Layers3, LockKeyhole } from 'lucide-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { gbfPages } from '../../lib/content/gbf-pages';
-import { buildCanonicalUrl } from '../../lib/site';
+import { buildSeoHead } from '../../lib/seo';
 
 export const Route = createFileRoute('/gbf/')({
   loader: () => Object.values(gbfPages),
-  head: () => ({
-    meta: [
-      { title: 'GBF Planning Library | Mikhagbf' },
-      { name: 'description', content: 'Explore Granblue Fantasy planning guides for roster tracking, grid building, team setup, and structured exports.' }
-    ],
-    links: [{ rel: 'canonical', href: buildCanonicalUrl('/gbf') }]
+  head: () => buildSeoHead({
+    title: 'Granblue Fantasy Planning Library | Mikhagbf',
+    description: 'Explore practical Granblue Fantasy planning resources for roster ownership, weapon grids, teams, progression, recurring checklists, and reusable templates.',
+    pathname: '/gbf'
   }),
   component: GbfHubPage
 });

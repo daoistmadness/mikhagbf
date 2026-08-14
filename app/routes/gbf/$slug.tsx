@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowLeft, BookOpen, CircleHelp, LockKeyhole } from 'lucide-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { getGbfPage } from '../../lib/content/gbf-pages';
-import { buildCanonicalUrl } from '../../lib/site';
+import { buildSeoHead } from '../../lib/seo';
 
 export const Route = createFileRoute('/gbf/$slug')({
   loader: ({ params }) => {
@@ -10,10 +10,12 @@ export const Route = createFileRoute('/gbf/$slug')({
     if (!page) throw new Error('GBF guide not found.');
     return page;
   },
-  head: ({ loaderData, params }) => ({ meta: [
-    { title: loaderData ? `${loaderData.title} | Mikhagbf` : 'GBF Guide | Mikhagbf' },
-    { name: 'description', content: loaderData?.intro ?? 'Granblue Fantasy planning guide.' }
-  ], links: [{ rel: 'canonical', href: buildCanonicalUrl(`/gbf/${params.slug}`) }] }),
+  head: ({ loaderData, params }) => buildSeoHead({
+    title: loaderData ? `${loaderData.title} | Mikhagbf` : 'GBF Guide | Mikhagbf',
+    description: loaderData?.intro ?? 'Granblue Fantasy planning guide.',
+    pathname: `/gbf/${params.slug}`,
+    type: 'article'
+  }),
   component: GbfDetailPage
 });
 

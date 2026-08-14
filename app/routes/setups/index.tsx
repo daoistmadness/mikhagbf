@@ -2,16 +2,14 @@ import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, BookOpen, LibraryBig } from 'lucide-react';
 import { loadPublicSetupGuides } from '../../lib/setup-guide.functions';
-import { buildCanonicalUrl } from '../../lib/site';
+import { buildSeoHead } from '../../lib/seo';
 
 export const Route = createFileRoute('/setups/')({
   loader: () => loadPublicSetupGuides(),
-  head: () => ({
-    meta: [
-      { title: 'GBF Setup Guides | Mikhagbf' },
-      { name: 'description', content: 'Read curated admin-authored Granblue Fantasy setup guides with team notes, grid notes, substitutions, and public structured setup data.' }
-    ],
-    links: [{ rel: 'canonical', href: buildCanonicalUrl('/setups') }]
+  head: () => buildSeoHead({
+    title: 'Granblue Fantasy Setup Guides | Mikhagbf',
+    description: 'Read curated public Granblue Fantasy Setup Guides with team notes, grid assumptions, substitutions, failure points, and structured setup details.',
+    pathname: '/setups'
   }),
   component: SetupsPage
 });

@@ -7,9 +7,15 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { loginHref, postAuthPath } from '../lib/route-security';
+import { buildSeoHead } from '../lib/seo';
 
 export const Route = createFileRoute('/welcome')({
-  head: () => ({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] }),
+  head: () => buildSeoHead({
+    title: 'Create a Private Workspace | Mikhagbf',
+    description: 'Create a private Mikhagbf planning workspace without an email address or game-account connection.',
+    pathname: '/welcome',
+    indexable: false
+  }),
   component: WelcomePage
 });
 

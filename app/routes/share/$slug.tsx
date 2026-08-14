@@ -3,6 +3,7 @@ import { Check, Copy, Grid2X2, ShieldCheck, Sparkles, Users } from 'lucide-react
 import { createFileRoute } from '@tanstack/react-router';
 import { buildShareDescription, buildShareTitle } from '../../lib/share-seo';
 import { apiFetch, type ServerLoaderContext } from '../../lib/api-fetch';
+import { buildSeoHead } from '../../lib/seo';
 
 type ExportPayload = any;
 
@@ -17,14 +18,15 @@ export const Route = createFileRoute('/share/$slug')({
     const payload = loaderData as ExportPayload | undefined;
     const profile = payload?.profile ?? {};
     const stats = payload?.summary?.payload_stats ?? {};
-    return { meta: [
-      { title: buildShareTitle({ rank: profile.rank ?? null, defaultMcClass: profile.default_mc_class ?? null }) },
-      { name: 'description', content: buildShareDescription(
+    return buildSeoHead({
+      title: buildShareTitle({ rank: profile.rank ?? null, defaultMcClass: profile.default_mc_class ?? null }),
+      description: buildShareDescription(
         { rank: profile.rank ?? null, defaultMcClass: profile.default_mc_class ?? null },
         { ownedCharacters: stats.owned_characters ?? 0, weaponsTracked: stats.weapons_exported ?? 0, summonsTracked: stats.summons_exported ?? 0 }
-      ) },
-      { name: 'robots', content: 'noindex, nofollow' }
-    ], links: [{ rel: 'canonical', href: `https://gbfroster.mikuy.my.id/share/${encodeURIComponent(params.slug)}` }] };
+      ),
+      pathname: `/share/${encodeURIComponent(params.slug)}`,
+      indexable: false
+    });
   },
   component: SharedProfilePage
 });
