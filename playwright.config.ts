@@ -23,6 +23,7 @@ export default defineConfig({
 		['list'],
 		['html', { open: 'never' }]
 	],
+	globalSetup: './tests/e2e-global-setup.ts',
   use: {
     baseURL: E2E_BASE_URL,
 		trace: 'retain-on-failure',

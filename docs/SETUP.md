@@ -75,6 +75,13 @@ bun run test
 bun run test:e2e
 ```
 
+The documented `E2E_STAGE=e2e bun run test:e2e` command starts an isolated
+Alchemy/D1 stage, waits for its health endpoint after local migrations are
+reconciled, and then Playwright global setup creates the deterministic registry
+fixture before browser tests begin. A first run from an empty `.alchemy/` state
+therefore has no manual migration or seed prerequisite; the fixture is
+idempotent when the disposable stage is reused.
+
 ### TanStack repository tooling
 
 The project keeps TanStack tooling local and reproducible:
