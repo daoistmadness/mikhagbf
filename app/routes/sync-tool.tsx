@@ -19,6 +19,7 @@ import { loadSyncToolPageData } from '../lib/ssr-loader.functions';
 
 type SyncState = 'idle' | 'fetching' | 'preview' | 'syncing' | 'complete' | 'error';
 type RegistryResponse = { data: ExistingImageRow[]; total: number; limit: number; offset: number };
+type ImportProgress = { processed: number; total: number };
 
 export const Route = createFileRoute('/sync-tool')({
   loader: () => loadSyncToolPageData(),
@@ -49,6 +50,7 @@ function SyncToolPage() {
   const [manualJson, setManualJson] = useState('');
   const [progress, setProgress] = useState<CargoProgress | null>(null);
   const [imageProgress, setImageProgress] = useState<WikiImageProgress | null>(null);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [stats, setStats] = useState({ newEntries: 0, updatedRows: 0, unchanged: 0 });
@@ -71,6 +73,7 @@ function SyncToolPage() {
 
     setRows(resolved.rows);
     setStats({ newEntries, updatedRows, unchanged });
+    setImageProgress(resolved.progress);
     setSyncState('preview');
     setMessage('');
   };
@@ -80,6 +83,7 @@ function SyncToolPage() {
     setRows([]);
     setProgress(null);
     setImageProgress(null);
+    setImportProgress(null);
     setMessage('Fetching data from GBF Wiki Cargo…');
     setError('');
     try {
@@ -97,6 +101,7 @@ function SyncToolPage() {
     setMessage('Parsing manual JSON payload…');
     setError('');
     setImageProgress(null);
+    setImportProgress(null);
     try {
       const parsed = JSON.parse(manualJson) as unknown;
       const rawRows = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' && 'rows' in parsed ? (parsed as { rows?: unknown }).rows : null;
@@ -118,8 +123,9 @@ function SyncToolPage() {
     setSyncState('syncing');
     setError('');
     const batches = chunkWikiImportRows(rows);
+    let processed = 0;
+    setImportProgress({ processed: 0, total: rows.length });
     try {
-      let processed = 0;
       for (const [index, batch] of batches.entries()) {
         setMessage(`Committing batch ${index + 1}/${batches.length} (${batch.length} rows) to the database...`);
         const response = await fetch(`/api/sync/import/${type}`, {
@@ -134,14 +140,15 @@ function SyncToolPage() {
           throw new Error(`${body.error ?? body.details ?? `Import failed with HTTP ${response.status}.`}${issues} (batch ${index + 1}/${batches.length})`);
         }
         processed += body.processed ?? batch.length;
+        setImportProgress({ processed, total: rows.length });
       }
       setSyncState('complete');
       setMessage(`Sync successfully completed! Processed ${processed} ${type} in ${batches.length} database batches. Existing ownership, notes, and copy state were preserved.`);
     } catch (caught) {
       setSyncState('preview');
-      setError(caught instanceof Error ? caught.message : 'Registry import failed.');
-    } finally {
-      setImageProgress(null);
+      setImportProgress({ processed, total: rows.length });
+      const detail = caught instanceof Error ? caught.message : 'Registry import failed.';
+      setError(`${detail} ${processed} of ${rows.length} staged rows were accepted; the remaining staged rows were not applied.`);
     }
   };
 
@@ -176,8 +183,8 @@ function SyncToolPage() {
         {[['01', 'Current database'], ['02', 'Fetch & validate'], ['03', 'Preview diff'], ['04', 'Confirm & apply']].map(([number, label], index) => <li key={label} className={`rounded-lg border px-3 py-2 ${index < (syncState === 'idle' ? 1 : syncState === 'preview' || syncState === 'syncing' || syncState === 'complete' ? 3 : 2) ? 'border-primary/35 bg-primary/8' : 'border-border bg-card/50'}`}><span className="font-mono text-[0.65rem] text-primary">{number}</span><span className="ml-2 text-xs font-medium">{label}</span></li>)}
       </ol>
 
-      {error && <div className="alert alert-error text-sm shadow-sm">{error}</div>}
-      {message && syncState !== 'syncing' && syncState !== 'complete' && <div className="alert alert-info text-sm shadow-sm">{message}</div>}
+      {error && <div className="alert alert-error text-sm shadow-sm" role="alert" aria-live="assertive">{error}</div>}
+      {message && syncState !== 'syncing' && syncState !== 'complete' && <div className="alert alert-info text-sm shadow-sm" role="status" aria-live="polite">{message}</div>}
 
       {/* Input / Method Section */}
       <div className="app-surface p-5">
@@ -185,7 +192,8 @@ function SyncToolPage() {
           <div className="flex items-center justify-between border-b border-base-300 pb-3">
             <div><p className="app-eyebrow">Stage 01</p><h2 className="mt-1 text-lg font-semibold">Select data source</h2></div>
             <div className="tabs tabs-boxed bg-base-300 text-xs">
-              <button
+                <button
+                type="button"
                 className={`tab ${activeTab === 'cargo' ? 'tab-active' : ''}`}
                 onClick={() => { setActiveTab('cargo'); setSyncState('idle'); setError(''); setMessage(''); }}
                 disabled={busy}
@@ -193,6 +201,7 @@ function SyncToolPage() {
                 Wiki API (Cargo)
               </button>
               <button
+                type="button"
                 className={`tab ${activeTab === 'json' ? 'tab-active' : ''}`}
                 onClick={() => { setActiveTab('json'); setSyncState('idle'); setError(''); setMessage(''); }}
                 disabled={busy}
@@ -248,13 +257,13 @@ function SyncToolPage() {
           )}
 
           {progress && syncState === 'fetching' && (
-             <div className="text-xs font-mono text-base-content/70 mt-2">
+             <div className="text-xs font-mono text-base-content/70 mt-2" role="status" aria-live="polite">
                Fetched {progress.rows} {type} rows (offset {progress.offset})
              </div>
           )}
           {imageProgress && syncState === 'fetching' && (
-             <div className="text-xs font-mono text-base-content/70 mt-2">
-               Image metadata: {imageProgress.synced} synced, {imageProgress.reused} reused, {imageProgress.preserved} preserved, {imageProgress.failed} failed.
+             <div className="text-xs font-mono text-base-content/70 mt-2" role="status" aria-live="polite">
+               Image metadata: {imageProgress.synced} synced, {imageProgress.reused} reused, {imageProgress.preserved} preserved, {imageProgress.missing} missing, {imageProgress.failed} failed.
              </div>
           )}
         </div>
@@ -270,7 +279,7 @@ function SyncToolPage() {
             </div>
 
             {/* Metrics Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
               <div className="app-surface p-4">
                 <div className="stat-title text-xs font-semibold text-success">New Entries</div>
                 <div className="stat-value text-2xl text-success">+{stats.newEntries}</div>
@@ -291,7 +300,14 @@ function SyncToolPage() {
                 <div className="stat-value text-2xl text-info">100%</div>
                 <div className="stat-desc text-xs">0 user fields overwritten</div>
               </div>
+              <div className="app-surface p-4">
+                <div className="stat-title text-xs font-semibold text-warning">Image Attention</div>
+                <div className="stat-value text-2xl text-warning">{(imageProgress?.missing ?? 0) + (imageProgress?.failed ?? 0)}</div>
+                <div className="stat-desc text-xs">Missing or failed lookups</div>
+              </div>
             </div>
+
+            {imageProgress && (imageProgress.missing > 0 || imageProgress.failed > 0 || imageProgress.preserved > 0) && <Alert variant={imageProgress.failed > 0 ? 'destructive' : 'default'} role="status"><AlertCircle className="size-4" /><div><AlertTitle>Image diagnostics</AlertTitle><AlertDescription>{imageProgress.synced} synced, {imageProgress.reused} reused, {imageProgress.preserved} existing images preserved, {imageProgress.missing} rows had no image candidate, and {imageProgress.failed} lookups failed. Registry metadata can still be reviewed before import.</AlertDescription></div></Alert>}
 
             {/* Execution / Progress Log */}
             {syncState === 'syncing' && (
@@ -299,7 +315,8 @@ function SyncToolPage() {
                 <div className="flex justify-between text-xs font-medium">
                   <span>Executing Sync...</span>
                 </div>
-                <progress className="progress progress-primary w-full"></progress>
+                <progress className="progress progress-primary w-full" value={importProgress?.processed ?? 0} max={Math.max(importProgress?.total ?? rows.length, 1)} aria-label={`Imported ${importProgress?.processed ?? 0} of ${importProgress?.total ?? rows.length} staged rows`}></progress>
+                <p className="text-right text-xs text-base-content/70">Imported {importProgress?.processed ?? 0} of {importProgress?.total ?? rows.length} staged rows</p>
                 <div className="font-mono text-xs bg-base-100 p-3 rounded border border-base-300 max-h-32 overflow-y-auto space-y-1 text-base-content/80">
                   <p className="text-info animate-pulse">[RUN] {message || 'Committing batch to the database...'}</p>
                 </div>
@@ -312,14 +329,14 @@ function SyncToolPage() {
                 <button type="button" onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-ghost btn-sm">
                   Discard
                 </button>
-                <button type="button" onClick={() => void importRows()} className="btn btn-success btn-sm text-white">
+                <button type="button" onClick={() => void importRows()} className="btn btn-success btn-sm text-white" disabled={busy}>
                   <Play aria-hidden="true" className="size-4" /> Confirm & Commit Sync ({rows.length} Changes)
                 </button>
               </div>
             )}
 
             {syncState === 'complete' && (
-              <div className="alert alert-success text-sm shadow-sm">
+              <div className="alert alert-success text-sm shadow-sm" role="status" aria-live="polite">
                 <CheckCircle2 aria-hidden="true" className="size-5" /><span>{message}</span>
                 <button type="button" onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-xs btn-outline ml-auto">
                   Done

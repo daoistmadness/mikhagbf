@@ -1,0 +1,74 @@
+import { expect, test, type Page } from './fixtures';
+
+async function loginAsAdmin(page: Page) {
+  await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
+  await page.locator('input[type="text"]').fill('e2e-admin');
+  await page.locator('input[type="password"]').fill('e2e-admin-pass');
+  await page.getByRole('button', { name: 'Login' }).click();
+  await expect(page).toHaveURL(/\/protected-test$/);
+  const sessionId = (await page.context().cookies()).find((cookie) => cookie.name === 'spike_session')?.value;
+  expect(sessionId).toBeTruthy();
+  await page.context().addCookies([{ name: 'auth_session', value: sessionId!, url: new URL(page.url()).origin }]);
+}
+
+async function mockWikiPreview(page: Page, importResponse: { status: number; body: Record<string, unknown> }) {
+  await page.route('**/api/characters?*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [{ name: 'Existing Character', imageFile: 'existing.png', imageUrl: 'https://gbf.wiki/images/existing.png', imageSyncedAt: Date.now() }],
+        total: 1,
+        limit: 100,
+        offset: 0
+      })
+    });
+  });
+
+  const wikiImageResponse = JSON.stringify({ query: { pages: { '-1': { title: 'File:Phase 5 Wiki Fixture.png', missing: '' } } } });
+  await page.route('https://gbf.wiki/api.php**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: wikiImageResponse });
+  });
+  await page.route('**/api/wiki?*', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: wikiImageResponse });
+  });
+  await page.route('**/api/sync/import/characters', async (route) => {
+    await route.fulfill({ status: importResponse.status, contentType: 'application/json', body: JSON.stringify(importResponse.body) });
+  });
+}
+
+async function stageManualPreview(page: Page) {
+  await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Manual JSON Fallback' }).click();
+  await page.getByLabel('Paste Raw Cargo JSON Response').fill(JSON.stringify([
+    { title: { name: 'Phase 5 Wiki Fixture', image: 'Phase 5 Wiki Fixture.png' }, element: 'Fire', rarity: 'SSR', series: 'Standard' }
+  ]));
+  await page.getByRole('button', { name: 'Parse & Stage JSON' }).click();
+  await expect(page.getByText('1 Records Staged')).toBeVisible();
+  await expect(page.getByText('Image diagnostics', { exact: true })).toBeVisible();
+  await expect(page.getByText(/1 existing images preserved/)).toBeVisible();
+}
+
+test.describe('Wiki sync operational feedback', () => {
+  test('failed imports remain errors and report accepted versus unapplied staged rows', async ({ page }) => {
+    await loginAsAdmin(page);
+    await mockWikiPreview(page, { status: 503, body: { error: 'temporary import failure' } });
+    await stageManualPreview(page);
+
+    await page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ }).click();
+    const error = page.getByRole('alert');
+    await expect(error).toContainText('temporary import failure');
+    await expect(error).toContainText('0 of 1 staged rows were accepted');
+    await expect(page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ })).toBeVisible();
+  });
+
+  test('successful imports show an explicit completion summary and processed count', async ({ page }) => {
+    await loginAsAdmin(page);
+    await mockWikiPreview(page, { status: 200, body: { success: true, processed: 1 } });
+    await stageManualPreview(page);
+
+    await page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ }).click();
+    const success = page.getByRole('status').filter({ hasText: 'Sync successfully completed' });
+    await expect(success).toContainText('Processed 1 characters in 1 database batches');
+  });
+});
