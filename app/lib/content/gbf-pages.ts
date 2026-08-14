@@ -345,3 +345,8 @@ export const gbfPages: Record<string, GbfPage> = {
 export function getGbfPage(slug: string) {
   return gbfPages[slug] ?? null;
 }
+
+export function resolveGbfPages(slugs: readonly string[]) {
+  const pages = [...new Set(slugs)].map((slug) => getGbfPage(slug));
+  return pages.filter((page): page is GbfPage => page !== null);
+}

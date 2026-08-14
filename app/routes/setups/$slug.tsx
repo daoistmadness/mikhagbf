@@ -1,6 +1,9 @@
 import React from 'react';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { ArrowLeft, BookOpen, CheckCircle2, Info } from 'lucide-react';
+import { RelatedContent } from '../../lib/components/related-content';
+import { getPublicRelatedGbfSlugs } from '../../lib/content/setup-guides';
+import { resolveGbfPages } from '../../lib/content/gbf-pages';
 import { loadPublicSetupGuide } from '../../lib/setup-guide.functions';
 import { buildSeoHead } from '../../lib/seo';
 
@@ -21,6 +24,7 @@ export const Route = createFileRoute('/setups/$slug')({
 
 function SetupDetailPage() {
   const guide: any = Route.useLoaderData();
+  const relatedPlanningGuides = resolveGbfPages(getPublicRelatedGbfSlugs(guide));
   return (
     <article className="mx-auto max-w-7xl space-y-6">
       <nav className="breadcrumbs text-sm" aria-label="Breadcrumbs">
@@ -79,6 +83,8 @@ function SetupDetailPage() {
             </dl>
         </aside>
       </div>
+
+      <RelatedContent planningGuides={relatedPlanningGuides} />
 
       <Link to="/setups" className="btn btn-outline"><ArrowLeft aria-hidden="true" className="size-4" /> Back to Setup Guides</Link>
     </article>

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { gbfPages, getGbfPage } from '../app/lib/content/gbf-pages';
+import { gbfPages, getGbfPage, resolveGbfPages } from '../app/lib/content/gbf-pages';
+import { getPublicRelatedGbfSlugs, getPublishedSetupGuide } from '../app/lib/content/setup-guides';
 
 describe('public Planning Library content', () => {
   test('contains the approved nine guide resources with distinct substantive intros', () => {
@@ -27,5 +28,13 @@ describe('public Planning Library content', () => {
       expect(page?.template?.markdown).toContain('Failure conditions');
       expect(page?.template?.markdown).not.toContain('real user');
     }
+  });
+
+  test('resolves only explicit public relationships and ignores broken targets', () => {
+    const setup = getPublishedSetupGuide('water-nm200-full-auto-2026');
+    expect(setup).not.toBeNull();
+    expect(getPublicRelatedGbfSlugs(setup!)).toEqual(['unite-and-fight-planner', 'weapon-grid-planner', 'team-planner']);
+    expect(resolveGbfPages(['team-planner', 'missing-guide', 'team-planner']).map((page) => page.slug)).toEqual(['team-planner', 'missing-guide'].filter((slug) => slug !== 'missing-guide'));
+    expect(resolveGbfPages(['missing-guide'])).toEqual([]);
   });
 });

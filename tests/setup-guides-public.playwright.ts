@@ -65,6 +65,11 @@ test.describe('public Setup Guide route contract', () => {
       await expect(page.getByRole('heading', { name: publishedTitle })).toBeVisible();
       await expect(page.getByRole('heading', { name: draftTitle })).toHaveCount(0);
 
+      const planningGuide = await page.goto('/gbf/unite-and-fight-planner', { waitUntil: 'domcontentloaded' });
+      expect(planningGuide?.status()).toBe(200);
+      await expect(page.getByRole('link', { name: new RegExp(publishedTitle) })).toBeVisible();
+      await expect(page.getByText(draftTitle, { exact: true })).toHaveCount(0);
+
       const anonymousDraft = await page.goto(`/setups/${draftSlug}`, { waitUntil: 'domcontentloaded' });
       expect(anonymousDraft?.status()).toBe(404);
       await expect(page.getByText('Page not found', { exact: true })).toBeVisible();

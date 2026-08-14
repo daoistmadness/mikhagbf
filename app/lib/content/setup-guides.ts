@@ -1,7 +1,7 @@
-export type SetupGuide = { slug: string; title: string; summary: string; element: string; contentType: string; difficulty: string; teamType: string; tags: string[]; published: boolean; publishedAt: string; updatedAt: string; sections: { title: string; body: string }[]; setup?: { mcClass?: string; mcSkills?: string[]; characters?: { slot: string; name: string; role?: string; notes?: string }[]; weapons?: { slot: string; name: string; notes?: string }[]; summons?: { slot: string; name: string; notes?: string }[]; notes?: string[] } };
+export type SetupGuide = { slug: string; title: string; summary: string; element: string; contentType: string; difficulty: string; teamType: string; tags: string[]; published: boolean; publishedAt: string; updatedAt: string; relatedGbfSlugs?: string[]; sections: { title: string; body: string }[]; setup?: { mcClass?: string; mcSkills?: string[]; characters?: { slot: string; name: string; role?: string; notes?: string }[]; weapons?: { slot: string; name: string; notes?: string }[]; summons?: { slot: string; name: string; notes?: string }[]; notes?: string[] } };
 export const setupGuides: Record<string, SetupGuide> = {
   'water-nm200-full-auto-2026': {
-    slug: 'water-nm200-full-auto-2026', title: 'Water NM200 Full Auto Setup', summary: 'Stable Full Auto notes for a Water Unite and Fight NM200 setup with defensive buffers, clear grid assumptions, and substitution guidance.', element: 'Water', contentType: 'Unite and Fight', difficulty: 'NM200', teamType: 'FA', tags: ['Water', 'Full Auto', 'Unite and Fight'], published: true, publishedAt: '2026-06-15', updatedAt: '2026-06-15',
+    slug: 'water-nm200-full-auto-2026', title: 'Water NM200 Full Auto Setup', summary: 'Stable Full Auto notes for a Water Unite and Fight NM200 setup with defensive buffers, clear grid assumptions, and substitution guidance.', element: 'Water', contentType: 'Unite and Fight', difficulty: 'NM200', teamType: 'FA', tags: ['Water', 'Full Auto', 'Unite and Fight'], published: true, publishedAt: '2026-06-15', updatedAt: '2026-06-15', relatedGbfSlugs: ['unite-and-fight-planner', 'weapon-grid-planner', 'team-planner'],
     sections: [
       { title: 'Context', body: 'This guide captures a conservative Water Full Auto planning shape for long Unite and Fight NM200 attempts. It is a checklist for your own testing, not a promise that the exact party clears every boss pattern.' },
       { title: 'Setup', body: 'Keep the party stable through long turns: a defensive MC class, one sustain slot, one debuff or dispel slot, and one damage slot. The grid assumes enough HP to survive late fight pressure and enough multiattack or charge support to avoid stalled turns.' },
@@ -17,3 +17,8 @@ export const setupGuides: Record<string, SetupGuide> = {
 };
 export function listPublishedSetupGuides() { return Object.values(setupGuides).filter((guide) => guide.published).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.title.localeCompare(b.title)); }
 export function getPublishedSetupGuide(slug: string) { const guide = setupGuides[slug]; return guide?.published ? guide : null; }
+
+export function getPublicRelatedGbfSlugs(guide: { slug: string; relatedGbfSlugs?: string[] }) {
+  if (guide.relatedGbfSlugs?.length) return [...new Set(guide.relatedGbfSlugs)];
+  return [...new Set(setupGuides[guide.slug]?.relatedGbfSlugs ?? [])];
+}

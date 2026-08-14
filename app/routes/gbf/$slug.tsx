@@ -1,19 +1,25 @@
 import React from 'react';
 import { ArrowLeft, BookOpen, CircleHelp, LockKeyhole } from 'lucide-react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { CopyTemplateButton } from '../../lib/components/copy-template-button';
-import { getGbfPage } from '../../lib/content/gbf-pages';
+import { RelatedContent } from '../../lib/components/related-content';
+import { getGbfPage, resolveGbfPages } from '../../lib/content/gbf-pages';
+import { getPublicRelatedGbfSlugs } from '../../lib/content/setup-guides';
 import { buildSeoHead } from '../../lib/seo';
+import { loadPublicSetupGuides } from '../../lib/setup-guide.functions';
 
 export const Route = createFileRoute('/gbf/$slug')({
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
     const page = getGbfPage(params.slug);
-    if (!page) throw new Error('GBF guide not found.');
-    return page;
+    if (!page) throw notFound();
+
+    const publicSetupGuides = await loadPublicSetupGuides();
+    const relatedSetups = publicSetupGuides.filter((guide) => getPublicRelatedGbfSlugs(guide).includes(page.slug));
+    return { page, relatedSetups };
   },
   head: ({ loaderData, params }) => buildSeoHead({
-    title: loaderData ? `${loaderData.title} | Mikhagbf` : 'GBF Guide | Mikhagbf',
-    description: loaderData?.intro ?? 'Granblue Fantasy planning guide.',
+    title: loaderData ? `${loaderData.page.title} | Mikhagbf` : 'GBF Guide | Mikhagbf',
+    description: loaderData?.page.intro ?? 'Granblue Fantasy planning guide.',
     pathname: `/gbf/${params.slug}`,
     type: 'article'
   }),
@@ -21,11 +27,11 @@ export const Route = createFileRoute('/gbf/$slug')({
 });
 
 function GbfDetailPage() {
-  const page = Route.useLoaderData();
+  const { page, relatedSetups } = Route.useLoaderData();
 
   return (
     <main className="app-page space-y-6 px-4 py-8 sm:px-6 lg:py-10">
-      <nav className="breadcrumbs text-sm" aria-label="Breadcrumbs"><ul><li><Link to="/gbf">Planning Library</Link></li><li aria-current="page">{page.h1}</li></ul></nav>
+      <nav className="breadcrumbs text-sm" aria-label="Breadcrumbs"><ul><li><Link to="/">Home</Link></li><li><Link to="/gbf">Planning Library</Link></li><li aria-current="page">{page.h1}</li></ul></nav>
 
       <header className="app-surface-elevated grid gap-5 p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-start">
         <span className="grid size-11 place-items-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><BookOpen aria-hidden="true" className="size-5" /></span>
@@ -69,6 +75,8 @@ function GbfDetailPage() {
           <div className="mt-5 border-t border-border pt-4"><p className="app-eyebrow">Next step</p><p className="mt-2 text-sm leading-6 text-muted-foreground">Use the private workspace to record your own account state when this reference is relevant.</p><Link to="/welcome" className="btn btn-primary btn-sm mt-4"><LockKeyhole aria-hidden="true" className="size-4" /> Open workspace</Link></div>
         </aside>
       </div>
+
+      <RelatedContent setupGuides={relatedSetups} />
 
       <Link to="/gbf" className="btn btn-outline"><ArrowLeft aria-hidden="true" className="size-4" /> Back to library</Link>
     </main>
