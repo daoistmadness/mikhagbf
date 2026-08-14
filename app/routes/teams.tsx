@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { CheckCircle2, Link2, Plus, ShieldCheck, Users } from 'lucide-react';
 import { z } from 'zod';
-import { Link2, Plus, ShieldCheck, Users } from 'lucide-react';
 import { PageHeader } from '../lib/components/page-header';
 import { loadTeamsPageData } from '../lib/ssr-loader.functions';
 
@@ -38,12 +38,34 @@ export const Route = createFileRoute('/teams')({
 });
 
 function empty(element: Element, gridId: number | null): TeamDraft {
-  return { id: undefined, name: `${element} FA`, element, type: 'FA', mc_class: '', mc_skills: ['', '', '', ''], mc_notes: '', mainhand_note: '', grid_id: gridId, notes: '', characters: Array.from({ length: 5 }, (_, slotIndex) => ({ slotIndex, characterId: null, isEssential: false, slotRole: 'Standard' })) };
+  return {
+    id: undefined,
+    name: `${element} FA`,
+    element,
+    type: 'FA',
+    mc_class: '',
+    mc_skills: ['', '', '', ''],
+    mc_notes: '',
+    mainhand_note: '',
+    grid_id: gridId,
+    notes: '',
+    characters: Array.from({ length: 5 }, (_, slotIndex) => ({ slotIndex, characterId: null, isEssential: false, slotRole: 'Standard' }))
+  };
 }
 
 function toDraft(team: Team): TeamDraft {
   const form = empty(team.element as Element, team.gridId);
-  Object.assign(form, { id: team.id, name: team.name, type: team.type, mc_class: team.mcClass, mc_skills: [...(team.mcSkills || []), '', '', '', ''].slice(0, 4), mc_notes: team.mcNotes, mainhand_note: team.mainhandNote, grid_id: team.gridId, notes: team.notes });
+  Object.assign(form, {
+    id: team.id,
+    name: team.name,
+    type: team.type,
+    mc_class: team.mcClass,
+    mc_skills: [...(team.mcSkills || []), '', '', '', ''].slice(0, 4),
+    mc_notes: team.mcNotes,
+    mainhand_note: team.mainhandNote,
+    grid_id: team.gridId,
+    notes: team.notes
+  });
   for (const slot of team.characters) form.characters[slot.slotIndex] = { slotIndex: slot.slotIndex, characterId: slot.character.id, isEssential: slot.isEssential, slotRole: slot.slotRole };
   return form;
 }
@@ -56,6 +78,7 @@ function TeamsPage() {
   const [teams, setTeams] = useState(initial.teams.data);
   const [editing, setEditing] = useState<TeamDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const mutationInFlight = useRef(false);
@@ -86,6 +109,7 @@ function TeamsPage() {
     mutationInFlight.current = true;
     setPending(true);
     setError(null);
+    setStatus(null);
     return true;
   };
 
@@ -95,6 +119,8 @@ function TeamsPage() {
   };
 
   const open = (team?: Team) => {
+    setError(null);
+    setStatus(null);
     if (team) {
       setExpanded(team.id);
       setEditing(toDraft(team));
@@ -107,17 +133,22 @@ function TeamsPage() {
 
   const save = async () => {
     const draft = editing;
-    if (!draft || !beginMutation()) return;
-    if (!draft.grid_id) {
-      setError('A team must link to a matching grid.');
-      finishMutation();
+    if (!draft) return;
+    if (!draft.name.trim()) {
+      setError('Team name is required.');
       return;
     }
+    if (!draft.grid_id) {
+      setError('A team must link to a matching grid.');
+      return;
+    }
+    if (!beginMutation()) return;
     try {
       const response = await fetch('/api/teams', { method: draft.id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) });
       const saved = await readData<Team>(response, 'Team could not be saved.');
       setTeams((rows) => draft.id ? rows.map((row) => row.id === draft.id ? saved : row) : [...rows, saved]);
       setEditing(null);
+      setStatus('Team saved.');
     } catch {
       setError('Team could not be saved. Your current teams remain available; please retry.');
     } finally {
@@ -135,6 +166,7 @@ function TeamsPage() {
       if (search.team_id === team.id) await navigate({ search: (previous) => ({ ...previous, team_id: undefined }) });
       if (expanded === team.id) setExpanded(null);
       if (editing?.id === team.id) setEditing(null);
+      setStatus('Team deleted.');
     } catch {
       setError('Team could not be deleted. Your current teams remain available; please retry.');
     } finally {
@@ -143,12 +175,72 @@ function TeamsPage() {
   };
 
   const chooseElement = (value: Element) => {
+    setError(null);
+    setStatus(null);
     void navigate({ search: (previous) => ({ ...previous, element: value, team_id: undefined }) });
     setEditing(null);
   };
+
+  const updateCharacter = (index: number, update: Partial<TeamDraft['characters'][number]>) => setEditing((current) => current ? { ...current, characters: current.characters.map((slot, slotIndex) => slotIndex === index ? { ...slot, ...update } : slot) } : current);
   const visible = teams.filter((team) => team.element === element);
   const linked = visible.filter((team) => team.grid).length;
-  return <div className="space-y-6"><PageHeader eyebrow="Planning / Teams" title="Teams" description="Compose five-slot parties around element-matched grids and explicit tactical roles." actions={<button className="btn btn-primary" disabled={pending} onClick={() => open()}><Plus className="size-4" />New team</button>} />{error && <div className="alert alert-error" role="alert">{error}</div>}<section className="grid grid-cols-3 gap-2" aria-label="Team summary"><div className="rounded-xl border border-border bg-card p-3"><Users className="mb-2 size-4 text-primary" aria-hidden="true" /><p className="text-[0.65rem] uppercase text-muted-foreground">{element} teams</p><p className="text-lg font-semibold">{visible.length}</p></div><div className="rounded-xl border border-border bg-card p-3"><Link2 className="mb-2 size-4 text-primary" aria-hidden="true" /><p className="text-[0.65rem] uppercase text-muted-foreground">Linked grids</p><p className="text-lg font-semibold">{linked}</p></div><div className="rounded-xl border border-border bg-card p-3"><ShieldCheck className="mb-2 size-4 text-primary" aria-hidden="true" /><p className="text-[0.65rem] uppercase text-muted-foreground">Complete</p><p className="text-lg font-semibold">{visible.filter((team) => team.characters.length === 5).length}</p></div></section><div className="app-surface flex flex-wrap gap-2 p-3" aria-label="Team element filter">{elements.map((value) => <button key={value} type="button" className={`btn btn-sm ${value === element ? 'btn-primary' : 'btn-ghost'}`} onClick={() => chooseElement(value)}>{value}</button>)}</div>
-    {editing && <section className="card bg-base-100 border border-base-200 shadow-sm" aria-busy={pending}><div className="card-body"><h2 className="card-title">{editing.id ? 'Edit' : 'New'} team</h2><div className="grid gap-3 sm:grid-cols-4"><label className="form-control"><span className="label-text">Name</span><input disabled={pending} className="input input-bordered input-sm" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label><label className="form-control"><span className="label-text">Element</span><select disabled={pending} className="select select-bordered select-sm" value={editing.element} onChange={(e) => { const value = e.target.value as Element; setEditing({ ...editing, element: value, grid_id: grids.find((grid) => grid.element === value)?.id ?? null }); }}>{elements.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-control"><span className="label-text">Type</span><select disabled={pending} className="select select-bordered select-sm" value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value })}>{types.map((value) => <option key={value}>{value}</option>)}</select></label><label className="form-control"><span className="label-text">Linked grid</span><select disabled={pending} className="select select-bordered select-sm" value={editing.grid_id ?? ''} onChange={(e) => setEditing({ ...editing, grid_id: Number(e.target.value) || null })}><option value="">Select matching grid</option>{grids.filter((grid) => grid.element === editing.element).map((grid) => <option key={grid.id} value={grid.id}>{grid.name}</option>)}</select></label></div><div className="grid gap-3 sm:grid-cols-5"><label className="form-control"><span className="label-text">MC class</span><input disabled={pending} className="input input-bordered input-sm" value={editing.mc_class} onChange={(e) => setEditing({ ...editing, mc_class: e.target.value })} /></label>{editing.mc_skills.map((skill, index) => <label key={index} className="form-control"><span className="label-text">Skill {index + 1}</span><input disabled={pending} className="input input-bordered input-sm" value={skill} onChange={(e) => { const skills = [...editing.mc_skills]; skills[index] = e.target.value; setEditing({ ...editing, mc_skills: skills }); }} /></label>)}</div><div className="grid gap-3 sm:grid-cols-2"><label className="form-control"><span className="label-text">MC notes</span><input disabled={pending} className="input input-bordered input-sm" value={editing.mc_notes} onChange={(e) => setEditing({ ...editing, mc_notes: e.target.value })} /></label><label className="form-control"><span className="label-text">Mainhand note</span><input disabled={pending} className="input input-bordered input-sm" value={editing.mainhand_note} onChange={(e) => setEditing({ ...editing, mainhand_note: e.target.value })} /></label></div><div className="grid gap-3 sm:grid-cols-5">{editing.characters.map((slot, index) => <div key={index} className="rounded border border-base-200 p-3"><label className="form-control"><span className="label-text font-bold">{index < 3 ? `Front ${index + 1}` : `Back ${index - 2}`}</span><select disabled={pending} className="select select-bordered select-sm" aria-label={`Character slot ${index + 1}`} value={slot.characterId ?? ''} onChange={(e) => { const next = editing.characters.map((item) => ({ ...item })); next[index].characterId = Number(e.target.value) || null; setEditing({ ...editing, characters: next }); }}><option value="">Empty</option>{chars.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}</select><label className="label cursor-pointer gap-2"><input disabled={pending} type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={slot.isEssential} onChange={(e) => { const next = editing.characters.map((item) => ({ ...item })); next[index].isEssential = e.target.checked; setEditing({ ...editing, characters: next }); }} /><span className="label-text text-xs">Essential</span></label><select disabled={pending} className="select select-bordered select-xs" aria-label={`Role for character slot ${index + 1}`} value={slot.slotRole} onChange={(e) => { const next = editing.characters.map((item) => ({ ...item })); next[index].slotRole = e.target.value; setEditing({ ...editing, characters: next }); }}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label></div>)}</div><label className="form-control"><span className="label-text">Notes</span><textarea disabled={pending} className="textarea textarea-bordered" value={editing.notes} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} /></label><div className="flex justify-end gap-2"><button className="btn btn-outline" disabled={pending} onClick={() => setEditing(null)}>Cancel</button><button className="btn btn-primary" disabled={pending} onClick={() => void save()}>Save team</button></div></div></section>}
-    {visible.length === 0 && !editing && <div className="app-surface grid gap-4 p-6 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="app-eyebrow">First team</p><p className="mt-2 text-lg font-semibold">No {element} teams yet.</p><p className="mt-1 text-sm leading-6 text-base-content/65">Create a team after linking a matching grid and choosing the five tactical character slots.</p></div><button className="btn btn-primary" disabled={pending} onClick={() => open()}>Create {element} team</button></div>}<section className="overflow-hidden rounded-xl border border-border bg-card" aria-label={`${element} teams`}><div className="divide-y divide-border">{visible.map((team) => <article key={team.id}><button className="w-full p-4 text-left hover:bg-muted/40" aria-expanded={expanded === team.id} onClick={() => setExpanded(expanded === team.id ? null : team.id)}><div className="flex flex-wrap justify-between gap-2"><div><h2 className="font-semibold">{team.name}</h2><p className="text-xs text-base-content/70">{team.mcClass || 'No MC class'} · {team.grid?.name || 'No grid'} · {team.type}</p></div><span className={`badge ${team.grid ? 'badge-success' : 'badge-error'}`}>{team.grid ? 'Linked grid' : 'Missing grid'}</span></div>{expanded === team.id && <div className="mt-4 grid gap-2 sm:grid-cols-5">{[0, 1, 2, 3, 4].map((index) => { const slot = team.characters.find((item) => item.slotIndex === index); return <div key={index} className="rounded-lg border border-border bg-muted/40 p-3 text-xs"><b>{index < 3 ? `Front ${index + 1}` : `Back ${index - 2}`}</b><p className="mt-1 truncate">{slot?.character.name || 'Empty'}</p>{slot && <p className="text-muted-foreground">{slot.isEssential ? 'Essential · ' : ''}{slot.slotRole}</p>}</div>; })}</div>}</button>{expanded === team.id && <div className="flex flex-wrap justify-end gap-2 border-t border-border p-3"><Link className="btn btn-outline btn-sm" to="/grids/$element" params={{ element: team.element }} search={{ grid_id: team.gridId }}>Edit grid</Link><button className="btn btn-outline btn-sm" disabled={pending} onClick={() => open(team)}>Edit team</button><button className="btn btn-error btn-outline btn-sm" disabled={pending} onClick={() => void remove(team)}>Delete</button></div>}</article>)}</div></section></div>;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader eyebrow="Planning / Teams" title="Teams" description="Compose five-slot parties around element-matched grids and explicit tactical roles." actions={<button type="button" className="btn btn-primary" disabled={pending} onClick={() => open()}><Plus className="size-4" />New team</button>} />
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
+      {status && <div className="alert alert-success" role="status" aria-live="polite"><CheckCircle2 aria-hidden="true" className="size-4" />{status}</div>}
+
+      <section className="grid grid-cols-3 gap-2" aria-label="Team summary">
+        <div className="rounded-xl border border-border bg-card p-3"><Users className="mb-2 size-4 text-primary" aria-hidden="true" /><p className="text-[0.65rem] uppercase text-muted-foreground">{element} teams</p><p className="text-lg font-semibold">{visible.length}</p></div>
+        <div className="rounded-xl border border-border bg-card p-3"><Link2 className="mb-2 size-4 text-primary" aria-hidden="true" /><p className="text-[0.65rem] uppercase text-muted-foreground">Linked grids</p><p className="text-lg font-semibold">{linked}</p></div>
+        <div className="rounded-xl border border-border bg-card p-3"><ShieldCheck className="mb-2 size-4 text-primary" aria-hidden="true" /><p className="text-[0.65rem] uppercase text-muted-foreground">Complete</p><p className="text-lg font-semibold">{visible.filter((team) => team.characters.length === 5).length}</p></div>
+      </section>
+
+      <div className="app-surface flex flex-wrap gap-2 p-3" aria-label="Team element filter">
+        {elements.map((value) => <button key={value} type="button" className={`btn btn-sm ${value === element ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={value === element} onClick={() => chooseElement(value)}>{value}</button>)}
+      </div>
+
+      {editing && (
+        <section className="card border border-base-200 bg-base-100 shadow-sm" aria-busy={pending} aria-labelledby="team-editor-heading">
+          <form className="card-body" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+            <h2 id="team-editor-heading" className="card-title">{editing.id ? 'Edit' : 'New'} team</h2>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <label className="form-control" htmlFor="team-name"><span className="label-text">Name</span><input id="team-name" required disabled={pending} className="input input-bordered input-sm" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} /></label>
+              <label className="form-control" htmlFor="team-element"><span className="label-text">Element</span><select id="team-element" disabled={pending} className="select select-bordered select-sm" value={editing.element} onChange={(event) => { const value = event.target.value as Element; setEditing({ ...editing, element: value, grid_id: grids.find((grid) => grid.element === value)?.id ?? null }); }}>{elements.map((value) => <option key={value}>{value}</option>)}</select></label>
+              <label className="form-control" htmlFor="team-type"><span className="label-text">Type</span><select id="team-type" disabled={pending} className="select select-bordered select-sm" value={editing.type} onChange={(event) => setEditing({ ...editing, type: event.target.value })}>{types.map((value) => <option key={value}>{value}</option>)}</select></label>
+              <label className="form-control" htmlFor="team-grid"><span className="label-text">Linked grid</span><select id="team-grid" required disabled={pending} className="select select-bordered select-sm" value={editing.grid_id ?? ''} onChange={(event) => setEditing({ ...editing, grid_id: Number(event.target.value) || null })}><option value="">Select matching grid</option>{grids.filter((grid) => grid.element === editing.element).map((grid) => <option key={grid.id} value={grid.id}>{grid.name}</option>)}</select></label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-5">
+              <label className="form-control" htmlFor="team-mc-class"><span className="label-text">MC class</span><input id="team-mc-class" disabled={pending} className="input input-bordered input-sm" value={editing.mc_class} onChange={(event) => setEditing({ ...editing, mc_class: event.target.value })} /></label>
+              {editing.mc_skills.map((skill, index) => <label key={index} className="form-control" htmlFor={`team-skill-${index}`}><span className="label-text">Skill {index + 1}</span><input id={`team-skill-${index}`} disabled={pending} className="input input-bordered input-sm" value={skill} onChange={(event) => { const skills = [...editing.mc_skills]; skills[index] = event.target.value; setEditing({ ...editing, mc_skills: skills }); }} /></label>)}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="form-control" htmlFor="team-mc-notes"><span className="label-text">MC notes</span><input id="team-mc-notes" disabled={pending} className="input input-bordered input-sm" value={editing.mc_notes} onChange={(event) => setEditing({ ...editing, mc_notes: event.target.value })} /></label>
+              <label className="form-control" htmlFor="team-mainhand-note"><span className="label-text">Mainhand note</span><input id="team-mainhand-note" disabled={pending} className="input input-bordered input-sm" value={editing.mainhand_note} onChange={(event) => setEditing({ ...editing, mainhand_note: event.target.value })} /></label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-5" aria-label="Team character slots">
+              {editing.characters.map((slot, index) => {
+                const slotLabel = index < 3 ? `Front ${index + 1}` : `Back ${index - 2}`;
+                return <div key={index} className="rounded border border-base-200 p-3"><h3 className="font-bold">{slotLabel}</h3><label className="form-control mt-2" htmlFor={`team-character-${index}`}><span className="label-text text-xs">Character</span><select id={`team-character-${index}`} disabled={pending} className="select select-bordered select-sm" aria-label={`Character slot ${index + 1}`} value={slot.characterId ?? ''} onChange={(event) => updateCharacter(index, { characterId: Number(event.target.value) || null })}><option value="">Empty</option>{chars.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label><label className="label cursor-pointer gap-2" htmlFor={`team-essential-${index}`}><input id={`team-essential-${index}`} disabled={pending} type="checkbox" className="checkbox checkbox-primary checkbox-sm" checked={slot.isEssential} onChange={(event) => updateCharacter(index, { isEssential: event.target.checked })} /><span className="label-text text-xs">Essential</span></label><label className="form-control" htmlFor={`team-role-${index}`}><span className="label-text text-xs">Role</span><select id={`team-role-${index}`} disabled={pending} className="select select-bordered select-xs" aria-label={`${slotLabel} role`} value={slot.slotRole} onChange={(event) => updateCharacter(index, { slotRole: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label></div>;
+              })}
+            </div>
+            <label className="form-control" htmlFor="team-notes"><span className="label-text">Notes</span><textarea id="team-notes" disabled={pending} className="textarea textarea-bordered" value={editing.notes} onChange={(event) => setEditing({ ...editing, notes: event.target.value })} /></label>
+            <div className="flex justify-end gap-2"><button type="button" className="btn btn-outline" disabled={pending} onClick={() => setEditing(null)}>Cancel</button><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? 'Saving…' : 'Save team'}</button></div>
+          </form>
+        </section>
+      )}
+
+      {visible.length === 0 && !editing && <div className="app-surface grid gap-4 p-6 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="app-eyebrow">First team</p><p className="mt-2 text-lg font-semibold">No {element} teams yet.</p><p className="mt-1 text-sm leading-6 text-base-content/65">Create a team after linking a matching grid and choosing the five tactical character slots.</p></div><button type="button" className="btn btn-primary" disabled={pending} onClick={() => open()}>Create {element} team</button></div>}
+
+      <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label={`${element} teams`}>
+        <div className="divide-y divide-border">
+          {visible.map((team) => {
+            const detailsId = `team-details-${team.id}`;
+            return <article key={team.id}><button type="button" className="w-full p-4 text-left hover:bg-muted/40" aria-expanded={expanded === team.id} aria-controls={detailsId} onClick={() => setExpanded(expanded === team.id ? null : team.id)}><div className="flex flex-wrap justify-between gap-2"><div><h2 className="font-semibold">{team.name}</h2><p className="text-xs text-base-content/70">{team.mcClass || 'No MC class'} · {team.grid?.name || 'No grid'} · {team.type}</p></div><span className={`badge ${team.grid ? 'badge-success' : 'badge-error'}`}>{team.grid ? 'Linked grid' : 'Missing grid'}</span></div></button>{expanded === team.id && <div id={detailsId} className="border-t border-border"><div className="grid gap-2 p-4 sm:grid-cols-5">{[0, 1, 2, 3, 4].map((index) => { const slot = team.characters.find((item) => item.slotIndex === index); return <div key={index} className="rounded-lg border border-border bg-muted/40 p-3 text-xs"><b>{index < 3 ? `Front ${index + 1}` : `Back ${index - 2}`}</b><p className="mt-1 truncate">{slot?.character.name || 'Empty'}</p>{slot && <p className="text-muted-foreground">{slot.isEssential ? 'Essential · ' : ''}{slot.slotRole}</p>}</div>; })}</div><div className="flex flex-wrap justify-end gap-2 border-t border-border p-3"><Link className="btn btn-outline btn-sm" to="/grids/$element" params={{ element: team.element }} search={{ grid_id: team.gridId }}>Edit grid</Link><button type="button" className="btn btn-outline btn-sm" disabled={pending} onClick={() => open(team)}>Edit team</button><button type="button" className="btn btn-error btn-outline btn-sm" disabled={pending} onClick={() => void remove(team)}>Delete</button></div></div>}</article>;
+          })}
+        </div>
+      </section>
+    </div>
+  );
 }
