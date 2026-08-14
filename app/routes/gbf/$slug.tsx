@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, BookOpen, CircleHelp, LockKeyhole } from 'lucide-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { CopyTemplateButton } from '../../lib/components/copy-template-button';
 import { getGbfPage } from '../../lib/content/gbf-pages';
 import { buildSeoHead } from '../../lib/seo';
 
@@ -38,6 +39,28 @@ function GbfDetailPage() {
               <div className="flex items-start gap-3"><span className="font-mono text-sm text-primary">0{index + 1}</span><div><h2 className="text-xl font-semibold">{section.title}</h2><p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted-foreground">{section.content}</p></div></div>
             </section>
           ))}
+
+          {page.template && (
+            <section className="app-surface p-5 sm:p-6" aria-labelledby="copyable-template-heading">
+              <div className="flex items-start gap-3">
+                <span className="font-mono text-sm text-primary">T</span>
+                <div className="min-w-0 flex-1">
+                  <h2 id="copyable-template-heading" className="text-xl font-semibold">Copyable Markdown template</h2>
+                  <p className="mt-3 text-sm leading-7 text-muted-foreground">Copy this public blank structure into a private document, then replace placeholders with your own account context. The page never fills it from a user roster.</p>
+                  <div className="mt-5"><CopyTemplateButton value={page.template.markdown} /></div>
+                  <pre className="mt-5 max-h-[34rem] overflow-auto rounded-xl border border-border bg-muted/35 p-4 text-xs leading-6 text-foreground"><code>{page.template.markdown}</code></pre>
+                  <div className="mt-6 grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
+                    {page.template.fields.map((field) => (
+                      <div key={field.name} className="rounded-lg border border-border bg-background/40 p-3">
+                        <h3 className="text-sm font-semibold">{field.name}</h3>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{field.explanation}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className="app-surface h-fit p-5 lg:sticky lg:top-6">
