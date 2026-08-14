@@ -27,10 +27,9 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { CharacterOwnershipEditor, type CharacterOwnershipEditorValues } from '../../lib/components/character-ownership-editor';
 import { DataTable } from '../../lib/components/data-table';
 import { ElementBadge } from '../../lib/components/element-badge';
 import { EntityAvatar } from '../../lib/components/entity-avatar';
@@ -96,10 +95,24 @@ function CharactersPage() {
   const save = useCallback(async (id: number, patch: Record<string, unknown>) => {
     setError(null);
     const response = await fetch('/api/characters', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...patch }) });
-    if (!response.ok) { setError('Character update failed.'); return; }
-    const body = await response.json() as { data: Character };
-    setCharacters((rows) => rows.map((row) => row.id === id ? body.data : row));
+    const body = await response.json().catch(() => ({})) as { data?: Character; error?: { message?: string } };
+    if (!response.ok || !body.data) throw new Error(body.error?.message ?? 'Character update failed.');
+    const data = body.data;
+    setCharacters((rows) => rows.map((row) => row.id === id ? data : row));
+    return data;
   }, []);
+
+  const saveOwnership = useCallback(async (id: number, values: CharacterOwnershipEditorValues) => save(id, {
+    is_owned: values.isOwned,
+    notes: values.notes,
+    level: values.level,
+    awakening_type: values.awakeningType,
+    awakening_level: values.awakeningLevel,
+    emp_notes: values.empNotes,
+    ring_earring_notes: values.ringEarringNotes,
+    role_tags: values.roleTags,
+    is_favorite: values.isFavorite
+  }), [save]);
 
   const columns = useMemo(() => characterColumnHelper.columns([
     characterColumnHelper.accessor('name', {
@@ -127,7 +140,7 @@ function CharactersPage() {
     characterColumnHelper.accessor('isOwned', {
       header: 'Owned',
       filterFn: (row, columnId, filterValue) => filterValue !== true || row.getValue<boolean>(columnId),
-      cell: ({ row }) => <Checkbox aria-label={`Mark ${row.original.name} as owned`} checked={row.original.isOwned} onCheckedChange={(checked) => void save(row.original.id, { is_owned: checked === true })} />
+      cell: ({ row }) => <Checkbox aria-label={`Mark ${row.original.name} as owned`} checked={row.original.isOwned} onCheckedChange={(checked) => void save(row.original.id, { is_owned: checked === true }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Character update failed.'))} />
     }),
     characterColumnHelper.accessor('notes', {
       header: 'Notes',
@@ -193,7 +206,7 @@ function CharactersPage() {
         <div className="divide-y divide-border md:hidden">
           {filteredCharacters.map((character) => {
             const imgUrl = character.imageUrl ?? (character.imageFile ? buildWikiImageRedirectUrl(character.imageFile) : null);
-            return <article key={character.id} className="p-4"><div className="flex items-start gap-3"><EntityAvatar name={character.name} src={imgUrl} /><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 className="truncate font-semibold">{character.name}</h2><p className="truncate text-xs text-muted-foreground">{character.version || 'Standard variant'}</p></div><Button variant="ghost" size="icon-sm" aria-label={`Edit ${character.name}`} onClick={() => setEditing(character)}><Pencil /></Button></div><div className="mt-3 flex flex-wrap items-center gap-2"><ElementBadge element={character.element} /><span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">Lv. {character.level || 80}</span>{character.roleTags && <span className="text-xs text-primary">{character.roleTags}</span>}</div><div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3"><span className="truncate text-xs text-muted-foreground">{character.notes || 'No private notes'}</span><label className="flex shrink-0 items-center gap-2 text-xs font-medium"><Checkbox aria-label={`Mark ${character.name} as owned`} checked={character.isOwned} onCheckedChange={(checked) => void save(character.id, { is_owned: checked === true })} />Owned</label></div></div></div></article>;
+            return <article key={character.id} className="p-4"><div className="flex items-start gap-3"><EntityAvatar name={character.name} src={imgUrl} /><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 className="truncate font-semibold">{character.name}</h2><p className="truncate text-xs text-muted-foreground">{character.version || 'Standard variant'}</p></div><Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit ${character.name}`} onClick={() => setEditing(character)}><Pencil /></Button></div><div className="mt-3 flex flex-wrap items-center gap-2"><ElementBadge element={character.element} /><span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">Lv. {character.level || 80}</span>{character.roleTags && <span className="text-xs text-primary">{character.roleTags}</span>}</div><div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3"><span className="truncate text-xs text-muted-foreground">{character.notes || 'No private notes'}</span><label className="flex shrink-0 items-center gap-2 text-xs font-medium"><Checkbox aria-label={`Mark ${character.name} as owned`} checked={character.isOwned} onCheckedChange={(checked) => void save(character.id, { is_owned: checked === true }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Character update failed.'))} />Owned</label></div></div></div></article>;
           })}
         </div>
         <div className="hidden md:block">
@@ -206,9 +219,8 @@ function CharactersPage() {
 
       <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Edit {editing?.name}</DialogTitle><DialogDescription>Update the private progression notes for this registry variant.</DialogDescription></DialogHeader>
-          {editing && <div className="space-y-4"><label className="form-control"><Label htmlFor="character-notes">Notes</Label><Textarea id="character-notes" value={editing.notes ?? ''} onChange={(event) => setEditing({ ...editing, notes: event.target.value })} /></label><label className="form-control"><Label htmlFor="character-level">Level</Label><Input id="character-level" type="number" min="0" value={editing.level} onChange={(event) => setEditing({ ...editing, level: Number(event.target.value) })} /></label></div>}
-          <DialogFooter><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button><Button onClick={() => { if (!editing) return; void save(editing.id, { notes: editing.notes, level: editing.level, awakening_type: editing.awakeningType, awakening_level: editing.awakeningLevel, emp_notes: editing.empNotes, ring_earring_notes: editing.ringEarringNotes, role_tags: editing.roleTags, is_favorite: editing.isFavorite }); setEditing(null); }}>Save changes</Button></DialogFooter>
+          <DialogHeader><DialogTitle>Edit {editing?.name}</DialogTitle><DialogDescription>Update this account's private ownership and progression state for the registry variant.</DialogDescription></DialogHeader>
+          {editing && <CharacterOwnershipEditor character={editing} onSave={(values) => saveOwnership(editing.id, values)} onCancel={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
     </div>
