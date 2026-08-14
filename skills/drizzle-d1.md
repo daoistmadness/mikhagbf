@@ -15,9 +15,9 @@ description: >
 ## Patterns
 
 ### User-Scoped Queries
-Rule: For authenticated data, scope queries with `locals.user.id`.
+Rule: For authenticated data, scope queries with the authenticated `user.id`.
 ```ts
-const userId = locals.user.id;
+const userId = user.id;
 await db.select().from(grids).where(eq(grids.userId, userId));
 ```
 
@@ -34,18 +34,18 @@ await db.insert(characterOwnership).values({
 
 - NEVER apply generated migration output without inspecting it first because Drizzle on D1 frequently generates full table rebuilds (CREATE -> INSERT -> DROP) instead of additive ALTER TABLE. Replace with explicit ALTER TABLE ADD COLUMN if needed.
 - NEVER read `drizzle/` as the production migration source because this repo treats `migrations/` as authoritative.
-- NEVER source `userId` from the request body because authenticated scoping in this repo uses `locals.user.id`.
+- NEVER source `userId` from the request body because authenticated scoping in this repo uses the session `user.id`.
 
 ## Constraints
 
 - [ ] Edit schema in `schema.ts`; inspect both `migrations/` and `drizzle/` before applying migration changes
-- [ ] Keep authenticated queries scoped by `locals.user.id`
+- [ ] Keep authenticated queries scoped by `user.id`
 - [ ] Preserve shared registries as global tables unless the current schema already scopes them per user
 
 ## Examples (optional)
 
 ```ts
-const userId = locals.user.id;
+const userId = user.id;
 const rows = await db
   .select()
   .from(weaponCopies)

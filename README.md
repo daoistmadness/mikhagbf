@@ -45,26 +45,26 @@ For a new roster account, the recommended path is:
 - **Runtime/Package Manager**: [Bun](https://bun.sh/)
 - **Database**: [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite)
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
-- **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with [DaisyUI 5.x](https://daisyui.com/)
+- **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with Base UI primitives and semantic CSS tokens (see `DESIGN.md`)
 - **Build Tooling**: [Vite](https://vite.dev/) 8.0.16
-- **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification
+- **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification, Bun for unit/integration tests
 - **Deployment**: Cloudflare Workers through [Alchemy](https://alchemy.run/)
 
 ## Current Verified Baseline
 
-- **UI**: Core roster, grid, team, task, setup, export, backup, and source-faithful landing surfaces are ported to DaisyUI 5 components.
-- **Theme Support**: The toggle selects the project themes `skyfall` and `dark`, with semantic tokens and a restrained GBF-inspired palette.
-- Characters, weapons, and summons are imported through `/sync-tool` from GBF Wiki registry data.
-- Default export filters unowned weapons and summons
-- `?include_unowned=true` includes the full weapon/summon registry
-- Registry imports use SQL-level upsert
+- **UI**: Modern-minimal tactical workbench built with Base UI primitives, semantic tokens, and server-side data loaders across all active routes.
+- **Theme**: Dark-only active runtime theme (`data-theme="dark"`).
+- **Registry & Sync**: Characters, weapons, and summons synced via browser-side Wiki sync tool with MediaWiki caching and database-backed admin authorization.
+- **Grids & Teams**: Interactive 10-slot weapon grid builder with Highlander validation (basic + extra slots, excluding mainhand) and team loadout composition.
+- **Setup Guides**: Database-backed public guide library (`/setups`) and admin management (`/setups/manage`).
+- **Export & Backup**: Large-account batched AI exports (schema `2.2.0`) and schema-versioned database backup/restore (schema `9`).
 
-### Current verification note (2026-08-09)
+### Verified Release Baseline (2026-08-14)
 
-The current committed TanStack root reports 47 passing unit/integration tests
-across 11 files with 211 `expect()` calls. The final Playwright run reports 24
-passing tests and 1 intentional skip; a known intermittent parallel
-local-hydration/D1 race is tracked in `ERRORS.md` and `MIGRATION_LOG.md`.
+Production release `a858047632022954c3738af626edd529625d2a78` is fully deployed and verified:
+- Unit & integration tests: 28 test files in `tests/`.
+- Playwright E2E browser tests: 16 test suites run serially against the automated fixture bootstrap harness (`tests/e2e-global-setup.ts`).
+- Production endpoints: `https://gbfroster.mikuy.my.id` and `https://gbf-account-manager-production.mikhailryu.workers.dev`.
 
 ## Optional Admin CLI Fallback (`sync:wiki`)
 
@@ -98,7 +98,7 @@ bun run check
 # Production build
 bun run build
 
-# Build and analyze bundle size (outputs to .svelte-kit/output/client/stats.html)
+# Build and analyze bundle size
 bun run build:analyze
 
 # Start the deterministic local stack
@@ -160,4 +160,4 @@ The `/backup` page provides a full database backup and restore workflow for powe
 This backup format is separate from `/api/export/roster`, which is optimized for AI roster analysis and should not be used for database restore.
 
 ---
-*Last updated: 2026-06-22*
+*Last updated: 2026-08-14*

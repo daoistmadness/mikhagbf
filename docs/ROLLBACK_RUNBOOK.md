@@ -1,6 +1,15 @@
-# Zero-Downtime Rollback Runbook: TanStack Start → SvelteKit
+# [HISTORICAL CUTOVER ARTIFACT] Zero-Downtime Rollback Runbook: TanStack Start → SvelteKit
 
-This document outlines the emergency rollback procedure to revert the application from the Cloudflare Workers / TanStack Start architecture back to the reference SvelteKit / Cloudflare Pages deployment.
+> [!WARNING]
+> **HISTORICAL CUTOVER ARTIFACT ONLY**
+>
+> This runbook describes the former SvelteKit / Cloudflare Pages initial cutover rollback path from August 2026 and **must not be used as the active production rollback procedure**.
+>
+> - Active production is TanStack Start running on Cloudflare Worker `gbf-account-manager-production`.
+> - Production D1 is at migration `0012_tidy_timeslip.sql` which dropped the legacy `routine_tasks` table required by the archived SvelteKit app.
+> - Switching DNS back to the archived Pages deployment is not an approved rollback path and would fail due to schema incompatibility.
+>
+> For the **active production rollback procedure** (redeploying a known-good commit via Alchemy with explicit owner approval), refer to [`docs/RELEASE_CHECKLIST.md`](./RELEASE_CHECKLIST.md#10-rollback-runbook).
 
 ---
 

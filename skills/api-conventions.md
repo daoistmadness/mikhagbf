@@ -1,16 +1,16 @@
 ---
 name: api-conventions
 description: >
-  Read for route handler work in `src/routes/api/` or public JSON handlers.
+  Read for route handler work in `app/routes/api/` or public JSON handlers.
   Use it when adding endpoints, changing API error shapes, parsing JSON
   bodies, documenting response codes, or applying existing rate-limit
   patterns.
 ---
 
 ## Stack / Context
-- SvelteKit request handlers
-- `apiOk` / `apiError` from `src/lib/server/api-response.ts`
-- `parseJsonBody` from `src/lib/server/http/json.ts`
+- TanStack Start request handlers
+- `apiOk` / `apiError` from `app/lib/api-response.ts`
+- `parseJsonBody` from `app/lib/http/json.ts`
 
 ## Patterns
 

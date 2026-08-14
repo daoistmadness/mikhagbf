@@ -91,6 +91,16 @@ The TanStack inventory surfaces expose `GET|POST|PUT|DELETE /api/weapons` and `G
 
 Fields: `rank` (integer or null, min 1), `default_mc_class` (string or null, max 64), `master_level` (integer 0–30 or null), `hard_mode_unlocked` (boolean), `notes` (string or null, max 500). `updated_at` is server-managed (Unix ms) and is never accepted from the client.
 
+### Setup Guides
+
+- `GET /api/setups` — List setup guides. Requires authentication. Anonymous requests receive `401 UNAUTHORIZED`. Authenticated regular users receive published guides only; authenticated administrators (`users.role = 'admin'`) receive all published and draft guides.
+- `GET /api/setups/:slug` — Get a setup guide by slug. Returns `404 NOT_FOUND` if the slug does not exist or if unpublished and requested by a non-admin.
+- `POST /api/setups` — Create a new setup guide. Requires admin authorization (`users.role = 'admin'`).
+- `PUT /api/setups/:slug` — Update an existing setup guide. Requires admin authorization.
+- `DELETE /api/setups/:slug` — Delete a setup guide. Requires admin authorization.
+
+Public web pages (`/setups` and `/setups/$slug`) load published guides directly via server functions (`app/lib/ssr-loader.functions.ts`) rather than calling these authenticated API endpoints.
+
 ### Public Export Settings
 
 - `GET /api/settings/public-export/status` — Returns `{ enabled, slug, url }`.

@@ -37,7 +37,7 @@
 
 ## Response Headers
 
-Public responses use a conservative Cloudflare Pages header baseline:
+Public and application responses use a standard Cloudflare Worker security header baseline:
 
 - `Content-Security-Policy`: `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: https:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'`
 - `Strict-Transport-Security`: `max-age=31536000; includeSubDomains; preload`
@@ -48,7 +48,13 @@ Public responses use a conservative Cloudflare Pages header baseline:
 - `Cross-Origin-Resource-Policy`: `same-origin`
 - `Permissions-Policy`: `camera=(), microphone=(), geolocation=()`
 
-The CSP keeps `'unsafe-inline'` for SvelteKit compatibility until the app is explicitly audited for a stricter nonce or hash-based policy.
+## Dependency Audit & Security Release Gates
+
+The repository maintains an automated dependency audit policy:
+
+- **Release Gate**: All production releases require `0` High and `0` Critical security advisories (`aube audit --audit-level high` or `bun audit`).
+- **Moderate / Low Policy**: Moderate and Low advisories are audited and scheduled for deliberate dependency maintenance batches rather than opportunistic hotfixes during feature deployments.
+- **Audit Verification**: Run `bun audit` or `aube audit` during pre-release verification. Dated release snapshots are recorded in `MIGRATION_LOG.md`.
 
 ## Authentication Hashing
 

@@ -150,6 +150,21 @@ The Track 2 farming planner is preserved in the archived source where applicable
 
 Recipe entries must be exact enough to verify against source pages. Unsupported upgrade spans return explicit unsupported-step messages instead of fabricated material totals. The initial catalog covers verified Dark Opus 5★, Dark Opus Stage 5 transcendence, Sette di Spade 4★, and Omega Rebirth 4★ material steps.
 
+### 3.6.5 Large-Account D1 Query Batching
+
+Cloudflare D1 (SQLite) enforces a maximum parameter limit on prepared statements. When accounts contain hundreds of owned weapons, summons, or character progression records, performing `WHERE id IN (...)` queries with unbounded parameter lists causes statement preparation failures.
+
+To ensure safety at scale:
+- `app/lib/services/readiness-service.ts` and `app/routes/api/export/roster.ts` batch queries in fixed chunks (`BATCH_SIZE = 100`).
+- Results are aggregated into unified lookup maps before assembling readiness assessments and export payloads.
+- Validated with large-account stress tests in `tests/d1-batching.test.ts`.
+
+### 3.6.6 Highlander Slot Evaluation Boundaries
+
+Highlander duplicate weapon evaluation is opt-in and calculated in real-time by `app/lib/services/highlander.ts`:
+- **Evaluated slots**: Basic weapon slots (slots 1–9) and Extra weapon slots (slots 10–12).
+- **Excluded slot**: Mainhand weapon slot (slot 0). A grid containing duplicate weapons between the Mainhand and a basic/extra slot remains valid under Granblue Fantasy game mechanics.
+
 ### 3.7 Consolidated Task Tracking
 
 To reduce architectural complexity, the legacy `routine` system has been retired in favor of the **Recurring Tasks** system. This system is period-aware (Daily/Weekly/Monthly) and optimized for both UI tracking and AI agent consumption.
@@ -162,13 +177,13 @@ The backup area includes explicit-confirmation admin flows for clearing current-
 
 Database backup export/import is also per-user. Backup payloads use `backup_type: "mikhagbf_user_backup"`, include `meta.user_id`, exclude shared registry tables, and reject imports whose backup user metadata does not match the authenticated user.
 
-### 3.8 DaisyUI Modernization & Design System
+### 3.8 Design System & Modernized UI Architecture
 
-In v0.2.0, the application underwent a complete visual modernization. All hardcoded Slate/Blue Tailwind classes were replaced with DaisyUI theme-aware tokens.
+The interface uses a modern-minimal tactical command deck design system built with shadcn / Base UI primitives, Tailwind CSS 4.x, and semantic CSS variables (see `DESIGN.md`):
 
-- **Semantic Tokens**: The UI uses `base-100` (backgrounds), `base-content` (text), and `primary`/`error`/`success` (actions). The active runtime is dark-only while the retained light/Skyfall definitions remain inactive for future redesign; cool blue carries normal actions while gold is reserved for emphasis and GBF flavor.
-- **Component Consistency**: Tables, Buttons, Badges, and Form inputs follow DaisyUI semantic patterns across all pages (Characters, Summons, Weapons, Teams, Grids).
-- **Protected Logic**: Styling changes were strictly decoupled from inventory mutation logic (Awakening, Copy management) and infinite-scroll sentinels.
+- **Semantic Tokens**: The UI uses semantic tokens (`background`, `foreground`, `card`, `muted`, `border`, `input`, `primary`, `destructive`). The active runtime theme is dark-only (`data-theme="dark"`).
+- **Surface Modernization**: Weapons, Summons, Grids, Teams, Recurring Tasks, Wiki Sync, Backup/Restore, Export/Readiness, and Auth pages use server-rendered data loaders and responsive Base UI components.
+- **Protected Logic**: Styling changes are strictly decoupled from inventory mutation logic and API service boundaries.
 
 ### 3.9 Security and Rate Limiting
 
@@ -193,9 +208,12 @@ If a remote D1 database drifts from the repo schema, treat it as an operational 
 
 The `/gbf` route hosts a public, unauthenticated SEO-optimized planning resource library. Pages include `/gbf/roster-planner`, `/gbf/weapon-grid-planner`, `/gbf/team-planner`, `/gbf/ai-roster-analysis-export`, `/gbf/daily-weekly-checklist`, `/gbf/unite-and-fight-planner`, `/gbf/account-progression-tracker`, `/gbf/grid-notes-template`, and `/gbf/team-notes-template`. These pages are static or near-static and do not require authentication. A sitemap route supports search engine discoverability.
 
-### 3.11.1 Admin-authored Setup Guides
+### 3.11.1 Admin-Authored Setup Guides & SSR Data Boundary
 
-The `/setups` route hosts public, admin-authored GBF setup guides outside the `/gbf` pSEO hub. Active guide content and services live under `app/lib/` and are loaded through TanStack routes. Only guides with `published: true` are listed, routed, or included in the sitemap. Setup guide content and optional structured setup payloads are manually authored public notes; they do not call `/api/export/roster`, read private user data, or modify `/share/[slug]`.
+The `/setups` route hosts public, admin-authored GBF setup guides backed by the D1 `setup_guides` table (migration `0008`):
+- **Public Reading**: `/setups` and `/setups/$slug` use dedicated server functions in `app/lib/ssr-loader.functions.ts` (`publishedOnly: true`) that render directly on the server without client credentials.
+- **Admin Management**: `/setups/manage` is protected by database-backed `users.role = 'admin'` authorization and uses `loadSetupManagePageDataForAuthenticatedUser` server functions directly invoking the service layer.
+- **Public Safety**: Setup guide content is manually authored public notes; it never exposes private user roster data, private tokens, or session IDs.
 
 ### 3.12 Prompt Builder Module
 
@@ -279,4 +297,4 @@ As of the latest sync and onboarding milestone (v0.3.0):
 - User/copy data is preserved during re-sync
 
 ---
-*Last Updated: 2026-06-14*
+*Last Updated: 2026-08-14*

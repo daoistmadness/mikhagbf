@@ -5,16 +5,17 @@ Repository conventions observed in the current codebase.
 ## Naming
 
 - Treat character names as canonical and variant-aware.
-- Use the existing route and table naming conventions from `src/routes`, `schema.ts`, and `migrations/`.
+- Use the existing route and table naming conventions from `app/routes/`, `schema.ts`, and `migrations/`.
 - Keep public export payloads stable and explicit.
 - Prefer descriptive names for service functions and page state.
 
 ## Imports and Module Boundaries
 
-- Use `$lib/*` aliases for app imports.
-- Keep API route handlers thin and move reusable logic into `src/lib/server/services/` or nearby helpers.
-- Keep server-only code under `src/lib/server/`.
-- Keep component reuse in `src/lib/components/`.
+- Active application source lives under `app/`. The archived `.legacy-sveltekit-src/` and `.legacy-sveltekit-tests/` directories are historical reference material only; do not target them for new development.
+- Keep API route handlers thin and move reusable server behavior into `app/lib/services/` or shared helpers.
+- Use server functions in `app/lib/ssr-loader.functions.ts` or direct service calls for server-rendered page data loaders instead of self-fetching application REST routes during SSR.
+- Keep shared UI component reuse in `app/lib/components/`.
+- Access runtime bindings via `app/env.ts` or `app/lib/runtime.ts` rather than importing `cloudflare:workers` at the top level of route/service modules.
 
 ## Formatting and File Style
 
@@ -25,8 +26,8 @@ Repository conventions observed in the current codebase.
 
 ## Error Handling
 
-- Use `apiOk` and `apiError` for new API endpoints.
-- Return documented `ErrorCode` values.
+- Use `apiOk` and `apiError` from `app/lib/api-response.ts` for API route handlers.
+- Return documented `ErrorCode` values from `docs/API.md`.
 - Keep validation failures explicit and descriptive.
 - Use `console.error` only for unexpected server failures.
 
@@ -38,26 +39,28 @@ Repository conventions observed in the current codebase.
 
 ## UI Conventions
 
-- Prefer SSR and server `load` for initial page data.
-- Avoid `onMount` fetches for required content.
-- Use DaisyUI semantic tokens and Tailwind layout utilities.
-- Avoid hardcoded color utilities and unnecessary `dark:` classes.
+- Use React 19 with TanStack Start SSR loaders and route components.
+- Prefer server-rendered loader data over client-side `useEffect` fetches for required initial content.
+- Use shadcn/Base UI primitives, Tailwind CSS 4, and custom semantic tokens defined in `app/styles/app.css` (see `DESIGN.md`).
+- Avoid hardcoded color utilities and arbitrary theme overrides. The active runtime theme is dark-only (`data-theme="dark"`).
 - Keep form controls labeled and keyboard accessible.
-- Add meaningful `<title>` and, where appropriate, `<meta name="description">` via `<svelte:head>`.
+- Add meaningful title and description metadata using TanStack Router's `head` route option.
+- Use standard React event handlers (`onChange`, `onSubmit`, `onClick`).
 
 ## Testing Style
 
-- Use Bun tests in `tests/*.test.ts` for unit and integration coverage.
-- Use Playwright smoke tests in `tests/smoke.playwright.ts` for navigation and UI flows.
-- Use `tests/helpers/test-db.ts` for isolated SQLite test setup.
+- Use Bun tests in `tests/*.test.ts` for domain and integration coverage.
+- Use Playwright browser tests in `tests/*.playwright.ts` for E2E and UI verification.
+- Use `tests/helpers/test-db.ts` for isolated in-memory SQLite / Drizzle test fixtures.
 - Keep live HTTP tests gated behind `BASE_URL` or a running dev server.
+- The E2E suite runs serially with automatic fixture bootstrap via `tests/e2e-global-setup.ts`.
 
 ## Database and Data Model
 
-- Keep timestamps as Unix millisecond integers.
-- Preserve the separation between registry rows and user-owned copy rows.
-- Treat copy state as authoritative.
-- Keep Highlander evaluation opt-in and mainhand-excluded.
+- Keep timestamps as Unix millisecond integers (`Date.now()`).
+- Preserve the separation between registry tables (characters, weapons, summons) and user-owned copy/ownership tables.
+- All user-owned data queries must be scoped by the authenticated user ID resolved from the request session.
+- Highlander duplicate evaluation applies to `basic` and `extra` weapon slots, strictly excluding `mainhand`.
 
 ## Review Standard
 

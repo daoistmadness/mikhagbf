@@ -39,105 +39,71 @@ credential-safe acceptance step explicitly permits a reversible user action.
   - Confirm it references the production sitemap.
   - Confirm `/share/` remains allowed or discoverable according to `docs/SEO.md`, while user-specific share URLs remain absent from the sitemap.
 
-## 2. Authentication Checks
+## 2. Public Setup Guides Checks
 
-- [ ] **Login**: Navigate to `https://gbfroster.mikuy.my.id/login`.
-  - Enter the smoke-test account token and PIN without recording the values.
-  - Confirm login succeeds and redirects to the authenticated app.
+- [ ] **Setup library index**: Open `https://gbfroster.mikuy.my.id/setups`.
+  - Confirm HTTP `200` and rendered guide catalog.
+- [ ] **Published setup guide detail**: Open a published slug (e.g. `/setups/water-nm200-full-auto-2026`).
+  - Confirm HTTP `200` and rendered setup sections without requiring an authenticated session.
+- [ ] **Non-existent / draft slug**: Request an invalid slug (e.g. `/setups/non-existent-guide-slug`).
+  - Confirm HTTP `404` not-found page renders cleanly.
+
+## 3. Authentication & Session Verification
+
+- [ ] **Invalid PIN rejection**:
+  - Attempt login with token and deliberate bad PIN.
+  - Confirm HTTP `401 UNAUTHORIZED` is returned with clear error message.
+- [ ] **Valid PIN retry**:
+  - Re-enter valid PIN and submit.
+  - Confirm HTTP `200 OK` is returned and `auth_session` cookie is issued (`HttpOnly`, `Secure`, `SameSite=Strict`).
+- [ ] **Session persistence**:
+  - Request `GET /api/auth/session` with the session cookie; confirm `200 OK` with authenticated user context.
 - [ ] **Private route protection**: In a logged-out or incognito session, open `https://gbfroster.mikuy.my.id/roster/weapons`.
-  - Confirm the private route redirects to login or otherwise remains protected.
+  - Confirm the private route redirects to `/landing` with safe `next` parameter.
 - [ ] **Logout**: Log out from the authenticated session.
-  - Confirm the app returns to the public login or landing flow.
-  - Log back in before continuing the authenticated smoke checks.
+  - Confirm the app clears the session cookie and returns to the public landing flow.
 
-### Route security matrix
+## 4. Authenticated SSR Hard-Refresh Matrix
 
-| Route family | Anonymous | Authenticated non-admin | Admin |
-| --- | --- | --- | --- |
-| `/landing`, `/login`, `/welcome` | Allow | Auth entry redirects to workspace; landing remains public | Same as authenticated |
-| `/`, roster/build/task/profile/backup/export | Redirect to `/landing` with safe `next` | Allow | Allow |
-| `/api/health`, public GBF/setup pages, public shares | Allow (share remains rate-limited) | Allow | Allow |
-| Private API routes | `401` with `apiError` shape | Allow when user-scoped | Allow |
-| Admin UI/API (`/sync-tool`, `/api/wiki`, sync import, guide mutations) | Public auth flow or `401` | `403` | Allow |
+For each route below, verify via direct hard refresh (with active session cookie):
+1. HTTP status is `200 OK`.
+2. Page title and metadata are fully rendered in the initial HTML.
+3. No client redirect loop or SSR exception occurs.
 
-For a route change, verify the document redirect occurs before private loader
-requests, not merely after a private component has rendered. After logout, a
-browser Back navigation may restore historical pixels from bfcache; make one
-private API request and confirm it still returns `401`.
+- [ ] `/grids` — Weapon Grid workbench.
+- [ ] `/roster/weapons` — Weapons roster table.
+- [ ] `/roster/summons` — Summons roster table.
+- [ ] `/teams` — Team compositions.
+- [ ] `/readiness` — Element readiness breakdown.
+- [ ] `/recurring-tasks` — Daily/weekly task tracker.
+- [ ] `/sync-tool` — Sync tool workspace (`403` for non-admin, `200` for admin).
+- [ ] `/setups/manage` — Setup guides manager (`403` for non-admin, `200` for admin).
 
-## 3. Authenticated Roster QoL Checks
+## 5. Modernized Surface Acceptance
 
-Use a smoke-test account and reversible test records. After each edit, wait for the save state to complete, refresh the page, and confirm the value persists.
+- [ ] **Weapon Grids**:
+  - Verify 10-weapon grid builder renders sparse slots correctly (preserving explicit slot positions).
+  - Verify Mainhand is distinct from regular/extra weapon slots.
+  - Verify Highlander duplicate checks evaluate basic + extra slots, strictly excluding mainhand.
+- [ ] **Teams**:
+  - Create/edit a team linking character frontline/backline slots, assigned weapon grid, and summons.
+  - Confirm grid assignment displays linked grid name.
+- [ ] **Recurring Tasks**:
+  - Toggle task completion; confirm instant UI update and server state persistence.
+- [ ] **Weapons & Summons Roster**:
+  - Update uncapped stars, awakening levels, and plus marks; confirm persistence after hard refresh.
+- [ ] **Export & Readiness**:
+  - Generate AI-ready compact export; confirm schema `2.2.0` and large-account batching operates without error.
+- [ ] **Backup & Restore**:
+  - Export backup JSON; confirm `mikhagbf_user_backup` schema `9`.
+  - Review restore safety panel; confirm destructive phrase requirement.
+- [ ] **Wiki Sync Boundary**:
+  - Confirm non-admin user is rejected with `403 FORBIDDEN` on `/api/sync/import/weapons`.
 
-- [ ] **Weapon copies**: Open `https://gbfroster.mikuy.my.id/roster/weapons`.
-  - Edit weapon skill level.
-  - Edit plus marks.
-  - Edit AX skills.
-  - Toggle favorite.
-  - Refresh and confirm the edited values persist.
-- [ ] **Summon copies**: Open `https://gbfroster.mikuy.my.id/roster/summons`.
-  - Edit plus marks.
-  - Toggle sub-aura relevance.
-  - Toggle favorite.
-  - Refresh and confirm the edited values persist.
-- [ ] **Character ownership**: Open `https://gbfroster.mikuy.my.id/roster/characters`.
-  - Edit level.
-  - Edit awakening type and awakening level.
-  - Edit EMP notes.
-  - Edit ring/earring notes.
-  - Edit role tags.
-  - Toggle favorite.
-  - Refresh and confirm the edited values persist.
+## 6. Worker Log & Migration Postflight
 
-## 4. Export Checks
-
-- [ ] **Export page loads**: Open `https://gbfroster.mikuy.my.id/export`.
-  - Confirm the page loads while authenticated.
-  - Confirm schema `2.2.0` guidance is visible.
-  - Confirm the page explains QoL fields as user-authored context for external AI analysis.
-- [ ] **Roster export schema**: Generate a full roster export from the Export page, or request the export endpoint in the authenticated browser session.
-  - Confirm the response is valid JSON.
-  - Confirm `meta.schema_version` is `2.2.0`.
-  - Confirm character exports include QoL fields: `level`, `awakening_type`, `awakening_level`, `emp_notes`, `ring_earring_notes`, `role_tags`, and `is_favorite`.
-  - Confirm weapon copy exports include QoL fields: `plus_marks`, `ax_skills`, `skill_level`, and `is_favorite`.
-  - Confirm summon copy exports include QoL fields: `plus_marks`, `sub_aura_relevance`, and `is_favorite`.
-
-## 5. Backup Checks
-
-- [ ] **Backup page loads**: Open `https://gbfroster.mikuy.my.id/backup`.
-  - Confirm the page loads while authenticated.
-  - Confirm the current backup schema card reports schema `9`.
-  - Confirm copy explains schema `8` and `7` imports are compatibility-supported.
-  - Confirm copy explains schema `9` backups include Phase 3B-2 QoL fields.
-- [ ] **Backup export schema**: Export a backup from `/backup`.
-  - Confirm the downloaded JSON has `meta.backup_type` equal to `mikhagbf_user_backup`.
-  - Confirm `meta.schema_version` is `9`.
-  - Confirm schema `9` backup tables include Phase 3B-2 QoL columns:
-    - `weapon_copies`: `plus_marks`, `ax_skills`, `skill_level`, `is_favorite`
-    - `summon_copies`: `plus_marks`, `sub_aura_relevance`, `is_favorite`
-    - `character_ownership`: `level`, `awakening_type`, `awakening_level`, `emp_notes`, `ring_earring_notes`, `role_tags`, `is_favorite`
-- [ ] **Backup preview compatibility**: Use sanitized local fixture files or known safe test backups, not committed production backups.
-  - Upload a schema `9` backup and confirm the client preview accepts it.
-  - Upload a schema `8` backup and confirm the client preview accepts it.
-  - Upload a schema `7` backup and confirm the client preview accepts it.
-  - Confirm unsupported schema versions or unrelated backup types are rejected by preview validation.
-- [ ] **Destructive restore safety copy**: Review the restore panel.
-  - Confirm destructive overwrite language is visible.
-  - Confirm the page says server validation checks backup type, schema version, table set, row columns, scalar JSON values, user scope, exact confirmation phrase, and destructive opt-in.
-  - Confirm restore remains disabled until a selected backup passes preview, the exact confirmation phrase is entered, and the destructive checkbox is checked.
-  - Do not run a destructive production restore during routine smoke testing unless a release runbook explicitly requires it and a fresh production backup exists.
-
-## 6. Optional Authenticated Regression Checks
-
-Run these when the release touches progression, sharing, or broader dashboard behavior.
-
-- [ ] **Profile/progression page**: Open `/profile`.
-  - Confirm Eternals, Evokers, Sandbox Zones, and Proud Quests render.
-  - Toggle a reversible smoke-test value and confirm it persists after refresh.
-- [ ] **Public sharing**: Enable public sharing for the smoke-test account only if needed.
-  - Confirm the copied URL uses `https://gbfroster.mikuy.my.id/share/<slug>`.
-  - Open it in an incognito window and confirm it renders without credentials.
-  - Do not add the user-specific share URL to the sitemap.
+- [ ] **Live log tail**: Tail production logs (`wrangler tail`) during smoke run; verify 0 uncaught exceptions and 0 unhandled promise rejections.
+- [ ] **Migration postflight**: Run `wrangler d1 migrations list gbf-account-db --remote` to confirm 0 pending migrations and journal consistency through `0012_tidy_timeslip.sql`.
 
 ## 7. Reporting Template
 
@@ -147,16 +113,14 @@ Use this format in release notes or handoff summaries. Do not include credential
 Production smoke date:
 Deployment/commit:
 /api/health:
-sitemap.xml:
-robots.txt:
-authenticated login:
-private route protection:
-weapon QoL edits:
-summon QoL edits:
-character QoL edits:
-export schema 2.2.0:
-backup schema 9:
-backup preview 9/8/7:
-destructive restore safety copy:
-notes/failures:
+sitemap.xml / robots.txt:
+Public setups / detail / 404:
+Authenticated login + bad PIN retry:
+Authenticated SSR hard-refresh matrix (8 routes):
+Weapon grid (sparse slots, Highlander):
+Teams & recurring tasks:
+Export schema 2.2.0 / Backup schema 9:
+Worker logs & errors (wrangler tail):
+Migration postflight:
+Notes / status:
 ```

@@ -32,9 +32,7 @@ missing or unpublished detail slug renders the route's not-found state. Service
 or database failures remain route errors and are not converted into an empty
 list.
 
-`/setups/manage` remains an authenticated/admin surface and retains its legacy
-SSR API loopback. It is tracked separately as P2 architectural debt; this
-public-route fix does not change its authorization or mutation behavior.
+`/setups/manage` is an authenticated/admin surface powered by a dedicated server function (`loadSetupManagePageDataForAuthenticatedUser` in `app/lib/ssr-loader.functions.ts`) that verifies admin session authorization and queries the service layer directly without SSR HTTP loopbacks.
 
 The setup guide library is not:
 
@@ -52,16 +50,15 @@ Setup guide content is stored in the database (`setup_guides` table) and seeded 
 app/lib/content/setup-guides.ts
 ```
 
-> **Architecture Decision Note**: The original design used a read-only TypeScript registry file. In Pre-Cutover Fix Round 2, this decision was revisited to support in-app guide creation, editing, publishing, and deletion without requiring code commits or redeploys. Database-backed CRUD via `/setups/manage` and `/api/setups` is now the standard storage model.
+> **Architecture Decision Note**: Database-backed CRUD via `/setups/manage` and `/api/setups` is the standard storage model. Default static guides are seeded from `app/lib/content/setup-guides.ts` during initialization.
 
 ## How to Add or Edit Guides
 
 1. **Admin UI Manager (Recommended)**: Log in with an account whose database role is `admin` and navigate to `/setups/manage`. Use the interactive CRUD form to create, edit, unpublish, or delete guides.
 2. **API Endpoint**: Perform authenticated `POST`, `PUT`, or `DELETE` requests to `/api/setups`.
 3. **Database Seed**: Add new static default entries to `app/lib/content/setup-guides.ts` for fresh environment initialization.
-
-7. Keep the guide as `published: false` until it is ready for public indexing.
-8. Run the verification commands before merge.
+4. Keep the guide as `published: false` until it is ready for public indexing.
+5. Run verification checks (`bun run check`, `bun run test`) before merge.
 
 Use plain text strings for guide bodies. The current renderer binds text safely
 and supports readable line breaks; it does not render raw HTML.
@@ -118,18 +115,9 @@ The visibility rules below describe the enforced public content contract.
 Keep draft or work-in-progress guides unpublished until they are safe to expose
 publicly.
 
-## Scaling Model
+## Database Storage & Scaling
 
-Use the simplest content model until the guide library has enough volume to
-justify more structure.
-
-- 1-20 guides: keep the typed registry in `src/lib/content/setup-guides.ts`.
-- 20-50 guides: split guides into per-guide modules and keep an index file.
-- 50-100+ guides: consider a D1-backed `setup_guides` table with pagination,
-  filtering, and draft management.
-
-Do not move to D1 until there is an approved spec because schema changes
-require migration, backup, API, and documentation updates.
+Setup guides are stored in the D1 `setup_guides` table (migration `0008`) with pagination and filtering supported via the service layer in `app/lib/services/setup-guides.ts`. Default starter content is seeded from `app/lib/content/setup-guides.ts`.
 
 ## Privacy Rules
 

@@ -351,3 +351,33 @@ authenticated `GET /api/setups` Contract B remains unchanged, and
 Regression coverage: Added lower-level published-only/no-self-fetch assertions
 and anonymous direct SSR/reload, draft privacy, missing-slug, regular-user, and
 admin management Playwright coverage.
+
+## Setup Manage SSR Loader Modernization — 2026-08-14
+
+Resolved the P2 authenticated SSR loopback debt on `/setups/manage` by adding `loadSetupManagePageDataForAuthenticatedUser` to `app/lib/ssr-loader.functions.ts`. The loader resolves the authenticated session directly through server functions and invokes `setupGuideService.listGuides()` without HTTP loopback fetches, completing the SSR loader modernization across all application routes.
+
+## Large-Account D1 Query Batching — 2026-08-14
+
+Implemented query batch chunking (`BATCH_SIZE = 100`) in `app/lib/services/readiness-service.ts` and `app/routes/api/export/roster.ts`. This protects large accounts from SQLite / Cloudflare D1 query variable limit exhaustion when fetching weapons, summons, and character ownership records. Validated via `tests/d1-batching.test.ts`.
+
+## Automated Pristine E2E Bootstrap — 2026-08-14
+
+Implemented `tests/e2e-global-setup.ts` in the Playwright test harness. The harness automatically boots the local Alchemy E2E stage, forces local schema migrations, and seeds deterministic mock registry data (121 characters, weapons, and summons) along with demo user ownership. Expanded Playwright test suite to 16 test files (72 passed, 1 intentional skip).
+
+## Production Release `a858047` — 2026-08-14
+
+Executed full production release of reviewed commit `a858047632022954c3738af626edd529625d2a78`:
+
+- **Alchemy Plan & Apply**: Previewed production plan and obtained explicit owner approval. Applied deployment via `bun alchemy deploy --stage production --env-file .env --yes`.
+  - `ProductionDatabase`: `NOOP` (unchanged, 0 creates, 0 replaces, 0 deletes).
+  - `TanStackStart`: `UPDATED`.
+- **Health & Routing Verification**:
+  - `https://gbfroster.mikuy.my.id/api/health` and `https://gbf-account-manager-production.mikhailryu.workers.dev/api/health` returned HTTP `200` with `status: "healthy"`, `runtime_config_valid: true`, `d1_binding_exists: true`, `db_query_succeeds: true`, export schema `2.2.0`, and backup schema `9`.
+  - Root `GET /` returned `307` redirect to `/landing` (200 OK) on both custom domain and `workers.dev`.
+- **Public Setup Acceptance**: `/setups` returned HTTP 200 with published guide catalog; `/setups/water-nm200-full-auto-2026` rendered without credentials; non-existent slug returned clean 404.
+- **Authentication & Session Test**: Bad PIN returned `401 UNAUTHORIZED`; valid PIN retry succeeded with HTTP 200 and issued `auth_session` cookie; session persistence verified on `/api/auth/session`.
+- **Authenticated SSR Hard-Refresh Matrix**: Verified all 8 routes (`/grids`, `/roster/weapons`, `/roster/summons`, `/teams`, `/readiness`, `/recurring-tasks`, `/sync-tool`, `/setups/manage`) returned HTTP `200 OK` on direct hard refresh with complete title and metadata rendering.
+- **Operational Smoke Tests**: Tested weapon grids (sparse slots, Highlander validation excluding mainhand), teams, recurring tasks, export, backup, and confirmed non-admin rejection on `/api/sync/import/weapons` (`403 FORBIDDEN`).
+- **Worker Logs**: Tailed production logs via `wrangler tail` — verified 0 errors, 0 exceptions, 100% 200 OK responses.
+- **Migration Postflight**: Verified remote production D1 `gbf-account-db` (`4208d1ff-4b33-43b3-a8e5-900b43ee37cf`) has 0 pending migrations and journal consistency through `0012_tidy_timeslip.sql`.
+- **Security Advisory Snapshot**: Verified `aube audit` reported 0 high, 0 critical, 11 moderate, and 3 low advisories (moderate/low advisories intentionally deferred to maintenance).

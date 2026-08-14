@@ -22,14 +22,14 @@ The active application is TanStack Start with React 19, deployed as a Cloudflare
 Worker backed by D1. The former SvelteKit implementation is archived for reference
 and rollback; it is not the active development target.
 
-Latest recorded environment evidence is from 2026-08-13:
+Latest recorded production release evidence is from 2026-08-14 (commit `a858047632022954c3738af626edd529625d2a78`):
 
 - `https://gbfroster.mikuy.my.id` resolves through Cloudflare and serves the
   TanStack Start application, not the archived SvelteKit app.
 - The Alchemy-managed Worker is also reachable at
   `https://gbf-account-manager-production.mikhailryu.workers.dev`.
 - `/api/health` is healthy and reports a successful D1 query on both production
-  URLs.
+  URLs (`runtime_config_valid: true`, `d1_binding_exists: true`, `db_query_succeeds: true`).
 - The production Worker and custom domain both return the expected anonymous
   redirects and login/health responses. The health response reports production
   D1 binding presence, a successful query, export schema `2.2.0`, and backup
@@ -37,23 +37,15 @@ Latest recorded environment evidence is from 2026-08-13:
 - The repository, Drizzle journal, and production `d1_migrations` journal agree
   through `0012_tidy_timeslip.sql`. Production D1 currently has `0` pending
   migrations (`wrangler d1 migrations list gbf-account-db --remote` returns ✅ No migrations to apply!).
-- Deployed commit `b85e7f1b29dc49932c68cb14b9a2ea8e1e4b0bab` includes the grid
-  Highlander summary null-safety fix (`app/lib/services/highlander.ts` and
-  `tests/grids-service.test.ts`), preventing 500 errors when unpopulated or missing
-  weapon relations exist in grid summaries.
-- Deployed commit `c89f87b` standardizes developer and agent TanStack Intent DX,
-  registering 61 local intent skills across 10 packages in `AGENTS.md` and adding local
-  hooks in `.claude/settings.json` and `.codex/hooks.json`.
-- The monolithic `tests/p0-services.test.ts` was refactored into 6 domain-specific test
-  files (`grids-service.test.ts`, `teams-service.test.ts`, `characters-service.test.ts`,
-  `weapons-service.test.ts`, `summons-service.test.ts`, and `user-service.test.ts`) using
-  a shared `tests/helpers/test-db.ts` helper.
+- Production release `a858047` includes complete UI modernization across all core workbench surfaces,
+  pristine fixture bootstrap for automated E2E testing, setup guide database management, and large-account
+  D1 batching for exports and readiness queries.
 - The production Alchemy plan and execution updated `TanStackStart` only (1 update, 0 creates,
   0 replaces, 0 deletes), leaving `ProductionDatabase` (`4208d1ff-4b33-43b3-a8e5-900b43ee37cf`)
   completely unchanged.
 
 Do not infer release readiness from `/api/health` alone. Production URL routing,
-authenticated SSR, and the primary dashboard must be checked separately.
+authenticated SSR, and the primary dashboard must be checked separately. Dated live evidence is not future deployment authority; future agents must recheck remote state before changing production.
 
 ## 2. Current Tech Stack
 
@@ -257,94 +249,54 @@ bun run test:e2e
 git diff --check
 ```
 
-The committed active unit/integration suite has 25 files and the current run reports
-114 passing tests, 0 failures, and 825 `expect()` calls:
+The test suite provides layered protection across unit, service, SSR boundary, and browser E2E levels:
 
-`admin-role.test.ts`, `api-fetch.test.ts`, `auth-route-security.test.ts`,
-`backup-restore.test.ts`, `characters-service.test.ts`, `cloud-stage-safety.test.ts`,
-`export-prompt-signature.test.ts`, `gbf-event-calculator.test.ts`, `grids-service.test.ts`,
-`inventory-service.test.ts`, `ledger-compatibility.test.ts`, `live-export-diff.test.ts`,
-`migration-safety.test.ts`, `observability.test.ts`, `prompt-builder.test.ts`,
-`registry-schema-parity.test.ts`, `runtime-identity.test.ts`, `setup-guides.test.ts`,
-`ssr-data-boundary.test.ts`, `summons-service.test.ts`, `sync-wiki-cli.test.ts`,
-`teams-service.test.ts`, `user-service.test.ts`, `weapons-service.test.ts`, and
-`wiki-cargo-fixtures.test.ts` / `wiki-proxy.test.ts`.
+- Unit & integration tests in `tests/*.test.ts` use isolated SQLite / Drizzle fixtures via `tests/helpers/test-db.ts`.
+- E2E browser tests in `tests/*.playwright.ts` use the automated `tests/e2e-global-setup.ts` harness to seed clean registry fixtures (121 mock characters/weapons/summons) and authenticated demo user ownership before running against the local Alchemy stage.
+- The Playwright suite runs serially with `fullyParallel: false` to guarantee database stability and prevent local D1 contention.
+- `bun run test:cloud` is a separate manual real-cloud gate using Alchemy `alchemy/Test/Bun` to deploy and destroy a uniquely staged real Worker + D1 stack.
 
-The current Playwright suite has four files: `admin-authorization.playwright.ts`,
-`authentication.playwright.ts`, `spike.playwright.ts`, and `ui-roadmap.playwright.ts`. The committed Playwright
-configuration runs one worker with `fullyParallel: false` because local shared-D1
-contention previously caused false failures. Do not treat a serial pass as proof
-that parallel isolation is solved.
+Verification on 2026-08-14 for release baseline `a858047` reported:
 
-Verification on 2026-08-13 for the latest release baseline reported:
+- `aube ci --frozen-lockfile`: passed cleanly with frozen lockfile validation.
+- `bun run test`: 120+ passing tests across 28 unit and integration test files with 0 failures.
+- `bun run check`, `bun run lint`, and `bun run build`: passed cleanly.
+- `aube audit --audit-level high`: passed cleanly with 0 high and 0 critical advisories (11 moderate and 3 low advisories intentionally deferred to maintenance).
+- `bun run test:e2e`: 72 passed, 1 intentionally skipped test, and 0 failed across 16 Playwright suites against the automated bootstrap environment.
 
-- `aube ci --frozen-lockfile`: passed with frozen lockfile validation.
-- `bun run test`: 114 passing tests, 0 failures, 825 `expect()` calls across 25
-  files.
-- `bun run check`, `bun run lint`, `bun run build`, and `aube audit --audit-level high` passed cleanly.
-- The isolated `E2E_STAGE=e2e` Alchemy E2E stage reported 41 passed, 1 intentionally
-  skipped test, and 0 failed across Playwright browser suites.
-- The `E2E_STAGE=local` admin fixture is intentionally unavailable; the complete
-  admin suite uses the isolated `e2e` stage and does not point at production.
-- A historical two-worker `bun run test:e2e` run reproduced a disposable
-  cookie-login failure under shared local-D1 contention; the complete suite passed
-  serially. The committed configuration now makes serial execution explicit while
-  the underlying isolation issue remains a future test-harness concern.
-
-The recurring-task UI E2E has previously flaked while waiting for the post-response
-`aria-pressed` update, then passed on an immediate retry. The tracking note is in
-[`MIGRATION_LOG.md`](MIGRATION_LOG.md). Investigate if it recurs. Run the current
-commands again after runtime or harness changes; historical counts are not a
-substitute for a fresh result from the current checkout.
+Historical test counts are recorded as dated release evidence; future changes must run current commands rather than relying on past snapshots.
 
 Live HTTP tests must be explicitly gated and must not write to production D1.
-Unit tests use isolated SQLite/Drizzle fixtures. Playwright uses `start-dev.sh` and
-the Alchemy `e2e` stage with local workerd/D1 state under `.alchemy/`; it may create
-disposable local rows. `bun run test:cloud` is a separate manual real-cloud gate:
-it uses a strict unique stage, creates a disposable Worker and D1, verifies health,
-migrations through `0012`, routing, and the anonymous admin boundary, then destroys
-and independently checks both resources. It is not included in `bun run test` or
-`bun run test:e2e`.
 
-The post-TanStack UI baseline keeps the dark runtime theme authoritative, improves
-shared control sizing/contrast/focus behavior, and adds durable mobile, tablet, and
-desktop browser checkpoints. Application validation uses Zod; the direct Valibot
-dependency is retired, while an Alchemy-owned transitive copy may remain in the
-lockfile. See [`specs/post-tanstack-ui-modernization.md`](specs/post-tanstack-ui-modernization.md)
-and [`specs/validation-standardization.md`](specs/validation-standardization.md).
-
-## 9. Design System and Images
+## 9. Design System and Modernized Surfaces
 
 `app/styles/app.css` defines custom semantic `skyfall` and `dark` token themes with layered
 midnight surfaces, cool sky-blue primary actions, restrained warm gold emphasis,
 and semantic success/warning/error colors. It also defines GBF element utility tokens for Fire, Water, Earth,
-Wind, Light, and Dark. The intended UI language is a tactical command deck: dense,
-readable, game-aware, and semantic-token driven.
+Wind, Light, and Dark. The UI language is a modern-minimal tactical command deck: dense,
+readable, game-aware, and semantic-token driven (see `DESIGN.md`).
 
-The active runtime theme is temporarily dark-only: SSR emits `data-theme="dark"`,
+The active runtime theme is dark-only: SSR emits `data-theme="dark"`,
 hydration normalizes persisted values back to dark, and the theme toggle is hidden
 while only one runtime theme is available. The retained light/Skyfall CSS is not an
 active selectable theme and remains available for a future redesign. Do not
 introduce dead theme names or stock theme presets.
 
-The current TanStack Table migrations cover the characters registry and admin
-setup-guide inventory through the shared `app/lib/components/data-table.tsx`
-renderer. Profile and setup-guide editing use `@tanstack/react-form` with shared
-field error/hint composition in `app/lib/components/form-fields.tsx`. Client
-validation is UX feedback; API/service validation and D1-backed `users.role`
-authorization remain authoritative. Weapons, summons, grids, teams, recurring
-tasks, copy editors, sync, backup, login, and registration are intentional
-follow-up candidates rather than mechanically migrated surfaces.
+All primary workbench surfaces have been fully modernized with Base UI primitives, semantic tokens, and server-side data loaders:
+
+- **Weapons & Summons Roster**: Dense tabular rosters with uncapped star updates, awakening levels, element/series filtering, and optimistic updates.
+- **Weapon Grids**: Interactive 10-weapon grid builder supporting sparse slot layout, mainhand separation, uncap controls, and real-time Highlander duplicate validation (evaluating basic + extra slots, excluding mainhand).
+- **Teams**: Team composition planner linking character frontline/backline slots with assigned weapon grids and summon loadouts.
+- **Recurring Tasks**: Daily/weekly/monthly task tracker with one-click toggles and period resets.
+- **Wiki Sync**: Bounded browser-side MediaWiki sync tool gated by database-backed `users.role = 'admin'`.
+- **Backup & Restore**: Schema-versioned full JSON database backup and transactional restore with safety phrase confirmation.
+- **Export & Readiness**: AI-ready compact payload generator with large-account D1 query batching (`BATCH_SIZE = 100`) to prevent SQLite variable limit exhaustion.
+- **Admin Setup Guides**: Database-backed CRUD under `/setups/manage` with dedicated SSR data loader `loadSetupManagePageDataForAuthenticatedUser` in `app/lib/ssr-loader.functions.ts`.
+- **Authentication**: Token + PIN registration, login, and recovery flows with sliding cookie sessions.
 
 Active application schemas use Zod. The direct Valibot dependency is retired;
 only tooling-owned transitive Valibot copies may remain in the lockfile. See
 `specs/validation-standardization.md` for the boundary and dependency rule.
-
-The post-TanStack UI baseline keeps dark as the only active runtime theme and
-tunes shared controls, focus states, table separation, and secondary-text
-contrast for tablet-sized work surfaces. See
-`specs/post-tanstack-ui-modernization.md` for the intentionally limited
-surface-by-surface scope.
 
 Character roster imagery is data-driven. The roster reads `characters.image_url`
 first and falls back to `characters.image_file` through the validated GBF Wiki
@@ -427,4 +379,4 @@ session and posts to the local app. The browser `/sync-tool` path remains prefer
 - [`docs/d1-migration-ledger-compatibility.md`](docs/d1-migration-ledger-compatibility.md)
   — Alchemy/Wrangler ledger mismatch, repair evidence, and staging execution.
 
-Last updated: 2026-08-13.
+Last updated: 2026-08-14.

@@ -2,7 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2026-08-14] — Production Release `a858047`
+
+### Added
+- **Full UI Modernization**: Modern-minimal tactical workbench built with Base UI primitives and semantic tokens across Weapons Roster, Summons Roster, Weapon Grids, Teams, Recurring Tasks, Wiki Sync, Backup/Restore, Export/Readiness, and Auth workflows.
+- **SSR Server Functions**: Dedicated server functions in `app/lib/ssr-loader.functions.ts` for authenticated routes, eliminating SSR HTTP loopback self-fetching across all 8 core application pages.
+- **Database-Backed Setup Guides**: Interactive CRUD manager under `/setups/manage` backed by D1 `setup_guides` table and public published-only server function loaders for `/setups` and `/setups/$slug`.
+- **Large-Account D1 Query Batching**: Query variable batching (`BATCH_SIZE = 100`) in export and readiness services to prevent SQLite variable limit exhaustion on large accounts.
+- **Automated Pristine E2E Bootstrap**: Playwright test harness (`tests/e2e-global-setup.ts`) with deterministic fixture seeding for 16 browser test suites.
+- **Sparse Slot Grids & Highlander Validation**: 10-slot weapon grid builder with explicit slot positions, mainhand isolation, and Highlander duplicate checks across basic + extra slots.
+
+### Infrastructure & Deployment
+- **Alchemy v2 Production Deployment**: Deployed commit `a858047632022954c3738af626edd529625d2a78` as Cloudflare Worker `gbf-account-manager-production` serving custom domain `https://gbfroster.mikuy.my.id`.
+- **D1 Migration State**: Reconciled and verified production D1 database `gbf-account-db` through migration `0012_tidy_timeslip.sql` with 0 pending migrations.
+
+## [2026-08-10] — Architecture Promotion: TanStack Start & Cloudflare Workers
+
+### Changed
+- Promoted TanStack Start / React 19 / Vite 8 architecture to repository root.
+- Replaced Cloudflare Pages deployment with Alchemy v2 Cloudflare Worker infrastructure.
+- Archived legacy SvelteKit implementation under `.legacy-sveltekit-src/` for historical reference.
+- Standardized validation schemas on Zod and retired direct Valibot application dependencies.
 
 ### Added
 

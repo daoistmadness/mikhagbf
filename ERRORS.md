@@ -12,7 +12,7 @@ Recurring errors and the first things to check when they happen.
 
 - Symptom: `D1 binding "DB" is not configured.`
 - Likely cause: Cloudflare binding is missing in the running environment or the local stack is not started correctly.
-- Fix: check `wrangler.toml`, confirm the local dev stack is running, and verify the dev database state.
+- Fix: check `alchemy.run.ts` and `.env`, confirm the local dev stack is running with `./start-dev.sh up`, and verify the dev database state.
 
 ## Linked Grid Deletion Block
 
@@ -45,5 +45,5 @@ Recurring errors and the first things to check when they happen.
 ## Parallel Playwright Local-State Race
 
 - Symptom: a parallel browser run can miss a hydrated UI interaction or hit a D1 contention failure while the same suite passes serially.
-- Likely cause: shared local Wrangler/D1 state and concurrent Worker startup/request timing.
+- Likely cause: shared local Alchemy/D1 state and concurrent Worker startup/request timing.
 - Fix: report the default run honestly, then run `bunx playwright test --workers=1`; CI intentionally uses the serial mode until per-worker D1 isolation is implemented.

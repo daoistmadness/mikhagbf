@@ -53,7 +53,7 @@ bun run db:migrate:prod
 
 ## Notes
 
-- `bun run build:analyze` generates a `stats.html` bundle report in `.svelte-kit/output/client/`.
+- `bun run build:analyze` generates a visual bundle report for client assets.
 - `bun run lint` is an alias for `bun run check`.
 - `bun run start` delegates to `bash start-dev.sh`.
 - `./start-dev.sh up` is the preferred binding-aware local workflow; it delegates to `bun alchemy dev --stage local --env-file .env` on port 3000.

@@ -280,7 +280,7 @@ No dedicated formatting script is defined in `package.json`; match the surroundi
 ## TanStack Integration Guidance
 
 - Use `@tanstack/react-table` v9 through `useTable`, `tableFeatures`, and typed `createColumnHelper().columns()` definitions. Table is headless: keep semantic markup, DaisyUI/Base UI styling, mobile overflow handling, and accessible sort controls in the application renderer.
-- The current Table migrations cover the characters registry and admin setup-guide inventory. Weapons, summons, grids, teams, recurring tasks, copy editors, sync, backup, login, and registration remain intentional follow-up candidates; do not mechanically convert simple tables.
+- Table and form usage covers characters registry, admin setup-guide inventory, weapons and summons rosters, weapon grids, teams, recurring tasks, sync-tool, backup, and authentication workflows. Preserve semantic markup, Base UI styling, mobile overflow handling, and accessible controls in application renderers.
 - Use `@tanstack/react-form` through `useForm`, `form.Field`, and `form.Subscribe` for non-trivial editable state. Client validators improve feedback only; existing API/service validation and server-side `users.role` authorization remain authoritative.
 - Profile and setup-guide editor forms use the shared field error/hint components. Preserve label association, `aria-describedby`, server error handling, existing API contracts, and authenticated user scoping.
 - `bun run tanstack -- --help` and `bun run tanstack:search-docs` are for repository-aware CLI discovery. Do not run `tanstack create` or add-ons against this existing project without a disposable-copy review; no starter/demo output belongs here.

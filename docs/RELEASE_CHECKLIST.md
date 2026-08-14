@@ -219,10 +219,15 @@ Production infrastructure is managed by Alchemy. Run and review the plan first:
 bun alchemy plan --stage production --env-file .env
 ```
 
+Plan Verification Rules:
+- `ProductionDatabase` must report `NOOP` / unchanged (0 creates, 0 replaces, 0 deletes) unless an approved migration/infrastructure change explicitly dictates otherwise.
+- `TanStackStart` should report `UPDATED` (or unchanged if only verifying state).
+- Any unexpected create, replace, or delete of resources is a blocking failure.
+
 Only after explicit human authorization may the approved deployment command run:
 
 ```bash
-bun alchemy deploy --stage production --env-file .env
+bun alchemy deploy --stage production --env-file .env --yes
 ```
 
 Never substitute a Wrangler Pages deploy, never change DNS in this runbook, and
@@ -230,26 +235,27 @@ never apply a plan containing unexplained creates, replacements, or deletes.
 
 Checklist:
 
-- [ ] Confirm `main` contains the intended release commit.
+- [ ] Confirm `main` contains the exact reviewed release commit.
 - [ ] Push only after required local checks and, for schema releases, the production D1 gate succeeds.
-- [ ] Wait for Alchemy/Cloudflare Worker deployment success.
-- [ ] Record the deployment identifier, Worker URL, and commit if available.
+- [ ] Review the production Alchemy plan and obtain explicit human deployment approval.
+- [ ] Execute `bun alchemy deploy` and verify output (`ProductionDatabase: NOOP`, `TanStackStart: UPDATED`).
+- [ ] Record the deployment identifier, Worker URL, and commit.
 - [ ] Stop if deployment fails.
 
-## 6. Production Health Checks
+## 6. Production Health & Domain Routing Checks
 
-Run after deployment succeeds.
+Run after deployment succeeds against both the custom domain and Worker URLs:
 
-```text
-https://gbfroster.mikuy.my.id/api/health
-```
+- `https://gbfroster.mikuy.my.id/api/health`
+- `https://gbf-account-manager-production.mikhailryu.workers.dev/api/health`
 
 Checklist:
 
-- [ ] Confirm HTTP `200`.
-- [ ] Confirm response status is `healthy`.
-- [ ] Confirm exposed schema/export/backup versions if the endpoint includes them.
-- [ ] Stop if health is unhealthy or unavailable.
+- [ ] Confirm HTTP `200` on both endpoints.
+- [ ] Confirm response JSON: `status: "healthy"`, `runtime_config_valid: true`, `d1_binding_exists: true`, `db_query_succeeds: true`.
+- [ ] Confirm exposed versions: export schema `2.2.0`, backup schema `9`.
+- [ ] Verify root redirects: anonymous `GET /` returns `307` -> `/landing` (200 OK) on both custom domain and `workers.dev`.
+- [ ] Stop if health is unhealthy, binding is missing, or redirects fail.
 
 ## 7. Anonymous Public Checks
 
