@@ -87,7 +87,7 @@ function LoginPage() {
             <Alert id="login-error" variant="destructive" className="mb-6"><KeyRound className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>
           )}
 
-          <form className="space-y-6" onSubmit={handleSubmit}>
+          <form className="space-y-6" onSubmit={handleSubmit} aria-busy={loading}>
             <div>
               <Label htmlFor="token">Recovery Token (20 digits)</Label>
               <div className="mt-1">
@@ -101,7 +101,7 @@ function LoginPage() {
                   minLength={20}
                   maxLength={20}
                   autoComplete="off"
-                  aria-describedby="token-help login-error"
+                  aria-describedby={`token-help${error ? ' login-error' : ''}`}
                   aria-invalid={Boolean(error && !/^\d{20}$/.test(token))}
                   value={token}
                   onChange={(e) => setToken(e.target.value.replace(/\D/g, '').slice(0, 20))}
@@ -124,7 +124,7 @@ function LoginPage() {
                   minLength={4}
                   maxLength={8}
                   autoComplete="current-password"
-                  aria-describedby="pin-help login-error"
+                  aria-describedby={`pin-help${error ? ' login-error' : ''}`}
                   aria-invalid={Boolean(error && !/^\d{4,8}$/.test(pin))}
                   value={pin}
                   onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
@@ -138,6 +138,7 @@ function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading || !hydrated}
+                aria-busy={loading}
                 className="w-full"
               >
                 {loading ? 'Signing in…' : 'Log in'}

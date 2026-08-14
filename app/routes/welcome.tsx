@@ -16,8 +16,10 @@ function WelcomePage() {
   const location = useLocation();
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
+  const [registrationToken, setRegistrationToken] = useState<string | null>(null);
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -43,27 +45,36 @@ function WelcomePage() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
-      });
-      const data = await res.json() as { token?: string; error?: string };
-      if (!res.ok || !data.token) {
-        setError(data.error || 'Registration failed');
-      } else {
-        const pinResponse = await fetch('/api/auth/set-pin', {
+      let token = registrationToken;
+
+      if (!token) {
+        const res = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pin })
+          body: JSON.stringify({})
         });
-        const pinData = await pinResponse.json() as { error?: string };
-        if (!pinResponse.ok) {
-          setError(pinData.error || 'Failed to set PIN');
-        } else {
-          setGeneratedToken(data.token);
+        const data = await res.json().catch(() => null) as { token?: unknown; error?: unknown } | null;
+        const responseError = typeof data?.error === 'string' ? data.error : 'Registration failed. Please try again.';
+        if (!res.ok || typeof data?.token !== 'string' || !/^\d{20}$/.test(data.token)) {
+          setError(responseError);
+          return;
         }
+        token = data.token;
+        setRegistrationToken(token);
       }
+
+      const pinResponse = await fetch('/api/auth/set-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const pinData = await pinResponse.json().catch(() => null) as { error?: unknown } | null;
+      if (!pinResponse.ok) {
+        setError(typeof pinData?.error === 'string' ? pinData.error : 'Failed to set PIN. Please try again.');
+        return;
+      }
+
+      setGeneratedToken(token);
     } catch {
       setError('Network error. Please try again.');
     } finally {
@@ -73,11 +84,13 @@ function WelcomePage() {
 
   const copyToken = async () => {
     if (!generatedToken) return;
+    setCopyError(null);
     try {
       await navigator.clipboard.writeText(generatedToken);
       setCopied(true);
     } catch {
       setCopied(false);
+      setCopyError('Clipboard access is unavailable. Copy the token manually before continuing.');
     }
   };
 
@@ -110,12 +123,13 @@ function WelcomePage() {
                 {generatedToken}
               </div>
               <Button type="button" variant="outline" className="w-full" onClick={copyToken}>{copied ? <Check /> : <Copy />}{copied ? 'Copied Recovery Token' : 'Copy Recovery Token'}</Button>
+              {copyError && <p role="alert" className="text-sm text-destructive">{copyError}</p>}
               <p className="text-sm leading-6 text-muted-foreground">You will need this token together with your PIN on every device.</p>
               <label className="flex items-start gap-3 text-left text-sm"><Checkbox className="mt-0.5" checked={acknowledged} onCheckedChange={(checked) => setAcknowledged(checked === true)} /><span>I saved my Recovery Token somewhere safe.</span></label>
               <Button type="button" className="w-full" disabled={!acknowledged} onClick={() => { window.location.href = postAuthPath(new URLSearchParams(location.searchStr).get('next')); }}>Enter workspace</Button>
             </div>
           ) : (
-            <form className="space-y-6" onSubmit={handleRegister}>
+            <form className="space-y-6" onSubmit={handleRegister} aria-busy={loading}>
               {error && (
                 <Alert variant="destructive" role="alert" aria-live="polite"><AlertTriangle className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>
               )}
@@ -132,12 +146,14 @@ function WelcomePage() {
                     minLength={4}
                     maxLength={8}
                     autoComplete="new-password"
+                    aria-describedby="pin-help"
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
                     className="w-full font-mono text-sm"
                     placeholder="••••"
                   />
                 </div>
+                <p id="pin-help" className="mt-1 text-xs text-muted-foreground">Use 4–8 digits you can keep private.</p>
               </div>
 
               <div>
@@ -152,20 +168,23 @@ function WelcomePage() {
                     minLength={4}
                     maxLength={8}
                     autoComplete="new-password"
+                    aria-describedby="confirm-pin-help"
                     value={confirmPin}
                     onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
                     className="w-full font-mono text-sm"
                     placeholder="••••"
                   />
                 </div>
+                <p id="confirm-pin-help" className="mt-1 text-xs text-muted-foreground">Re-enter the same PIN to confirm it.</p>
               </div>
 
               <Button
                 type="submit"
                 disabled={loading || !hydrated}
+                aria-busy={loading}
                 className="w-full"
               >
-                {loading ? 'Creating Account...' : 'Initialize Account'}
+                {loading ? (registrationToken ? 'Setting PIN…' : 'Creating Account…') : (registrationToken ? 'Retry PIN setup' : 'Initialize Account')}
               </Button>
             </form>
           )}
