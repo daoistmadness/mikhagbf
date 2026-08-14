@@ -148,11 +148,13 @@ test.describe('UI/UX testing roadmap', () => {
     // 1. Anonymous access tests
     await page.context().clearCookies();
     await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/(?:sign in to manage setup guides|access denied|administrator privileges are required)/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/landing\?next=%2Fsetups%2Fmanage$/);
+    await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/(?:sign in to manage setup guides|access denied|administrator privileges are required)/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/landing\?next=%2Fsetups%2Fmanage$/);
+    await expect(page.getByRole('heading', { name: /private roster planner/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
 
     // Public setup routes under anonymous
@@ -172,11 +174,11 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.getByRole('button', { name: /fetch|import|apply/i })).toHaveCount(0);
 
     await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/administrator privileges are required/i)).toBeVisible();
+    await expect(page.getByText('Administrator privileges are required.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByText(/administrator privileges are required/i)).toBeVisible();
+    await expect(page.getByText('Administrator privileges are required.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
   });
 
