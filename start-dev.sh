@@ -131,8 +131,14 @@ cmd_up() {
   log_info "Starting TanStack Start through Alchemy on http://localhost:${PORT}..."
   log_info "Alchemy owns Vite, workerd, HMR, and local D1 for stage ${ALCHEMY_STAGE}."
   log_info "Stop with Ctrl-C or ./start-dev.sh down."
+  local -a alchemy_args=(--stage "$ALCHEMY_STAGE" --env-file "$ALCHEMY_ENV_FILE")
+  if [[ "$ALCHEMY_STAGE" == "local" || "$ALCHEMY_STAGE" == "e2e" ]]; then
+    # Force local D1 reconciliation so a pristine stage applies migrations
+    # before the Worker becomes available to browser fixtures.
+    alchemy_args+=(--force)
+  fi
   local exit_code=0
-  bun --bun alchemy dev --stage "$ALCHEMY_STAGE" --env-file "$ALCHEMY_ENV_FILE" || exit_code=$?
+  bun --bun alchemy dev "${alchemy_args[@]}" || exit_code=$?
 
   if [ "$exit_code" -eq 130 ] || [ "$exit_code" -eq 0 ]; then
     echo ""

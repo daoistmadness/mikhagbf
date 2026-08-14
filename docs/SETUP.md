@@ -29,8 +29,10 @@ bun install
    `users.role`; no local administrator ID binding is required. The supported launcher
    passes this single file to Alchemy; it does not merge `.dev.vars`.
 2. Do not create, reset, or point local development at the production D1. The
-   `local` Alchemy stage creates the disposable `StageDatabase` emulator and
-   applies `migrationsDir` automatically.
+   `local` and `e2e` Alchemy stages create disposable `StageDatabase` emulators;
+   the supported launcher forces their local reconciliation so `migrationsDir`
+   is applied before the Worker starts accepting requests. Staging and
+   production are never part of this local bootstrap path.
 3. The local Alchemy state is kept under `.alchemy/`, which is ignored. Do not
    delete it as a first troubleshooting step; use `./start-dev.sh clean` for
    build caches or `./start-dev.sh down` to stop processes.

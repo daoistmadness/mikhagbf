@@ -155,8 +155,9 @@ bun alchemy dev --stage local --env-file .env
 
 The supported repository wrapper is `./start-dev.sh up`; it delegates directly
 to Alchemy and starts the Website resource on `http://localhost:3000`. Alchemy
-owns Vite, workerd, HMR, and the local `StageDatabase` emulator. It applies the
-resource's `migrationsDir` during reconciliation; the wrapper does not start a
+owns Vite, workerd, HMR, and the local `StageDatabase` emulator. For the `local`
+and `e2e` stages, the wrapper forces Alchemy reconciliation so the resource's
+`migrationsDir` is applied before the Worker is ready; it does not start a
 second Wrangler or Vite process and does not delete local Alchemy/D1 state.
 `PUBLIC_SITE_URL` must be present as a non-empty value in the
 single `.env` file passed by the supported launcher. `bun run dev` remains a
