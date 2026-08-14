@@ -30,9 +30,12 @@ export default async function globalSetup(_config: FullConfig) {
 	try {
 		const login = await context.post('/api/login-test', { data: { username: 'e2e-admin', password: 'e2e-admin-pass' } });
 		if (!login.ok()) throw new Error(`E2E admin fixture login failed with HTTP ${login.status()}.`);
+		const session = (await context.storageState()).cookies.find((cookie) => cookie.name === 'spike_session')?.value;
+		if (!session) throw new Error('E2E admin fixture login did not issue a session cookie.');
+		const authHeaders = { Cookie: `auth_session=${session}` };
 
 		const existing = await Promise.all(registryFixtures.map(async (fixture) => {
-			const response = await context.get(fixture.api);
+			const response = await context.get(fixture.api, { headers: authHeaders });
 			if (!response.ok()) throw new Error(`E2E registry readiness probe failed for ${fixture.api} with HTTP ${response.status()}.`);
 			return (await response.json() as { data?: unknown[] }).data?.length ?? 0;
 		}));
@@ -43,13 +46,14 @@ export default async function globalSetup(_config: FullConfig) {
 
 		for (const fixture of registryFixtures) {
 			const response = await context.post(fixture.importPath, {
+				headers: authHeaders,
 				data: { rows: Array.from({ length: 121 }, (_, index) => ({ title: fixture.payload(index) })) }
 			});
 			if (!response.ok()) throw new Error(`E2E registry fixture import failed for ${fixture.importPath} with HTTP ${response.status()}.`);
 		}
 
 		const seeded = await Promise.all(registryFixtures.map(async (fixture) => {
-			const response = await context.get(fixture.api);
+			const response = await context.get(fixture.api, { headers: authHeaders });
 			if (!response.ok()) throw new Error(`E2E registry post-seed probe failed for ${fixture.api} with HTTP ${response.status()}.`);
 			return (await response.json() as { data?: unknown[] }).data?.length ?? 0;
 		}));
