@@ -74,7 +74,7 @@ function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
 }
 
 function ManageSetupGuidesPage() {
-  const { isAdmin, guides: initialGuides } = Route.useLoaderData();
+  const { isAdmin, guides: initialGuides, error: loaderError } = Route.useLoaderData();
   const router = useRouter();
   const [guides, setGuides] = useState<SetupGuide[]>(initialGuides);
   const [editingGuide, setEditingGuide] = useState<SetupGuide | null>(null);
@@ -194,7 +194,15 @@ function ManageSetupGuidesPage() {
   };
 
   if (!isAdmin) {
-    return <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 text-center"><div className="alert alert-error"><span>Access denied: administrator privileges are required.</span></div><Link to="/setups" className="btn btn-primary">Return to Setup Guides</Link></div>;
+    return (
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-12 text-center">
+        <h1 className="text-2xl font-bold">Access Denied</h1>
+        <div className="alert alert-error">
+          <span>{loaderError || 'Access denied: administrator privileges are required.'}</span>
+        </div>
+        <Link to="/setups" className="btn btn-primary">Return to Setup Guides</Link>
+      </div>
+    );
   }
 
   return (

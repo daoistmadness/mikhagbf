@@ -74,8 +74,10 @@ test.describe('public Setup Guide route contract', () => {
       expect(anonymousMissing?.status()).toBe(404);
       await expect(page.getByText('Page not found', { exact: true })).toBeVisible();
 
-      const anonymousManage = await page.request.get('/setups/manage', { maxRedirects: 0 });
-      expect([301, 302, 303, 307, 308]).toContain(anonymousManage.status());
+      await page.context().clearCookies();
+      const anonymousManagePage = await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
+      expect(anonymousManagePage?.status()).toBe(200);
+      await expect(page.getByText(/(?:sign in to manage setup guides|access denied|administrator privileges are required)/i)).toBeVisible();
 
       await loginAsFixture(page, 'demo-user', 'spike123');
       await page.goto('/setups', { waitUntil: 'domcontentloaded' });
@@ -86,7 +88,7 @@ test.describe('public Setup Guide route contract', () => {
       await expect(page.getByText('Page not found', { exact: true })).toBeVisible();
 
       await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
-      await expect(page.getByText('Access denied: administrator privileges are required.', { exact: true })).toBeVisible();
+      await expect(page.getByText(/(?:access denied|administrator privileges are required)/i)).toBeVisible();
 
       await loginAsFixture(page, 'e2e-admin', 'e2e-admin-pass');
       await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });

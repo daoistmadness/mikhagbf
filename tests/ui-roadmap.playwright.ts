@@ -144,16 +144,40 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.locator('#primary-navigation')).toHaveCount(0);
   });
 
-  test('Phase 2 — sync tool and setup management remain administrator-gated', async ({ page }) => {
+  test('Phase 2 — sync tool and setup management remain administrator-gated across goto and reload', async ({ page }) => {
+    // 1. Anonymous access tests
+    await page.context().clearCookies();
+    await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/(?:sign in to manage setup guides|access denied|administrator privileges are required)/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/(?:sign in to manage setup guides|access denied|administrator privileges are required)/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
+
+    // Public setup routes under anonymous
+    await page.goto('/setups', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: /setup guides/i })).toBeVisible();
+    await page.goto('/setups/water-nm200-full-auto-2026', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: /water nm200 full auto/i })).toBeVisible();
+
+    // Draft / missing public detail slugs -> 404
+    const draftRes = await page.goto('/setups/draft-guide-does-not-exist-publicly');
+    expect(draftRes?.status()).toBe(404);
+
+    // 2. Regular user access tests
     await loginAsDemoUser(page);
     await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
-
     await expect(page.getByText(/administrator privileges are required for registry synchronization/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /fetch|import|apply/i })).toHaveCount(0);
 
     await page.goto('/setups/manage', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(/administrator privileges are required/i)).toBeVisible();
-    await expect(page.getByRole('button', { name: /create setup guide/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/administrator privileges are required/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /create new guide/i })).toHaveCount(0);
   });
 
   test('Phase 3 — roster pages provide search, element filters, and accessible controls', async ({ page }) => {

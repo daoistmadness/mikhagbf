@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 export type { Page } from '@playwright/test';
 
 export async function waitForHydration(page: Page) {
-  const terminalRouteError = page.getByRole('heading', { name: /page unavailable|sign in required|page not found/i });
+  const terminalRouteError = page.getByRole('heading', { name: /page unavailable|sign in required|page not found|access denied/i });
   const marker = page.locator('html[data-hydrated]');
   if (await marker.count() === 0) return;
 
