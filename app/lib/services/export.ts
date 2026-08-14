@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDb } from '../auth';
-import { isD1 } from '../db-utils';
+import { isD1, queryInBatches } from '../db-utils';
 import {
   accountProfile,
   characterOwnership,
@@ -560,11 +560,11 @@ export async function buildRosterExport(db: AppDb, userId: string, options: Rost
 
   const gridRows = await db.select().from(grids).where(eq(grids.userId, userId)).orderBy(asc(grids.element), asc(grids.name));
   const gridIds = gridRows.map((grid) => grid.id);
-  const [allGridWeaponRows, allGridSummonRows, teamRows] = await Promise.all([
-    gridIds.length > 0 ? db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponCopyId: gridWeapons.weaponCopyId, keySkill2: gridWeapons.keySkill2, keySkill3: gridWeapons.keySkill3, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(inArray(gridWeapons.gridId, gridIds)).orderBy(gridWeapons.gridId, gridWeapons.slotType, gridWeapons.slotIndex) : Promise.resolve([]),
-    gridIds.length > 0 ? db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summonCopyId: gridSummons.summonCopyId, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).where(inArray(gridSummons.gridId, gridIds)).orderBy(gridSummons.gridId, gridSummons.slotType, gridSummons.slotIndex) : Promise.resolve([]),
-    db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential, slotRole: teamCharacters.slotRole }).from(teams).leftJoin(grids, and(eq(teams.gridId, grids.id), eq(grids.userId, userId))).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).where(eq(teams.userId, userId)).orderBy(teams.element, teams.name, teamCharacters.slotIndex)
+  const [allGridWeaponRows, allGridSummonRows] = await Promise.all([
+    queryInBatches(gridIds, (batchIds) => db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, slotIndex: gridWeapons.slotIndex, stars: gridWeapons.stars, transcendenceLevel: gridWeapons.transcendenceLevel, augmentation: gridWeapons.augmentation, weaponCopyId: gridWeapons.weaponCopyId, keySkill2: gridWeapons.keySkill2, keySkill3: gridWeapons.keySkill3, weaponId: gridWeapons.weaponId, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(inArray(gridWeapons.gridId, batchIds)).orderBy(gridWeapons.gridId, gridWeapons.slotType, gridWeapons.slotIndex)),
+    queryInBatches(gridIds, (batchIds) => db.select({ gridId: gridSummons.gridId, slotType: gridSummons.slotType, slotIndex: gridSummons.slotIndex, stars: gridSummons.stars, transcendenceLevel: gridSummons.transcendenceLevel, summonCopyId: gridSummons.summonCopyId, summon: summons }).from(gridSummons).innerJoin(summons, eq(gridSummons.summonId, summons.id)).where(inArray(gridSummons.gridId, batchIds)).orderBy(gridSummons.gridId, gridSummons.slotType, gridSummons.slotIndex))
   ]);
+  const teamRows = await db.select({ team: teams, grid: grids, character: characters, slotIndex: teamCharacters.slotIndex, isEssential: teamCharacters.isEssential, slotRole: teamCharacters.slotRole }).from(teams).leftJoin(grids, and(eq(teams.gridId, grids.id), eq(grids.userId, userId))).leftJoin(teamCharacters, eq(teams.id, teamCharacters.teamId)).leftJoin(characters, eq(teamCharacters.characterId, characters.id)).where(eq(teams.userId, userId)).orderBy(teams.element, teams.name, teamCharacters.slotIndex);
   const gridWeaponsByGridId = groupByGridId(allGridWeaponRows); const gridSummonsByGridId = groupByGridId(allGridSummonRows);
   const serializedGrids = gridRows.map((grid) => serializeGrid(grid, gridWeaponsByGridId.get(grid.id) ?? [], gridSummonsByGridId.get(grid.id) ?? [], { format, weaponIds: weaponsLookup, summonIds: summonsLookup }));
   const gridsByElement: Record<CombatElement, any[]> = { Fire: [], Water: [], Earth: [], Wind: [], Light: [], Dark: [] };

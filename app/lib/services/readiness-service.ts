@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { AppDb } from '../auth';
+import { queryInBatches } from '../db-utils';
 import {
   characterOwnership,
   characters,
@@ -80,9 +81,9 @@ export async function buildReadinessReport(db: AppDb, userId: string) {
   const gridIds = gridRows.map((grid) => grid.id);
   const teamIds = teamRows.map((team) => team.id);
   const [gridWeaponRows, gridSummonRows, teamCharacterRows] = await Promise.all([
-    gridIds.length > 0 ? db.select().from(gridWeapons).where(inArray(gridWeapons.gridId, gridIds)) : Promise.resolve([]),
-    gridIds.length > 0 ? db.select().from(gridSummons).where(inArray(gridSummons.gridId, gridIds)) : Promise.resolve([]),
-    teamIds.length > 0 ? db.select().from(teamCharacters).where(inArray(teamCharacters.teamId, teamIds)) : Promise.resolve([])
+    queryInBatches(gridIds, (batchGridIds) => db.select().from(gridWeapons).where(inArray(gridWeapons.gridId, batchGridIds))),
+    queryInBatches(gridIds, (batchGridIds) => db.select().from(gridSummons).where(inArray(gridSummons.gridId, batchGridIds))),
+    queryInBatches(teamIds, (batchTeamIds) => db.select().from(teamCharacters).where(inArray(teamCharacters.teamId, batchTeamIds)))
   ]);
   const recurringTasks = await getRecurringTasks(db, { userId, frequency: 'all', includeDisabled: false });
 
