@@ -2,14 +2,20 @@ import React from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowRight, BookOpen, LibraryBig } from 'lucide-react';
 import { loadPublicSetupGuides } from '../../lib/setup-guide.functions';
-import { buildSeoHead } from '../../lib/seo';
+import { buildCollectionPageJsonLd, buildSeoHead } from '../../lib/seo';
 
 export const Route = createFileRoute('/setups/')({
   loader: () => loadPublicSetupGuides(),
-  head: () => buildSeoHead({
+  head: ({ loaderData }) => buildSeoHead({
     title: 'Granblue Fantasy Setup Guides | Mikhagbf',
     description: 'Read curated public Granblue Fantasy Setup Guides with team notes, grid assumptions, substitutions, failure points, and structured setup details.',
-    pathname: '/setups'
+    pathname: '/setups',
+    structuredData: buildCollectionPageJsonLd({
+      pathname: '/setups',
+      name: 'Granblue Fantasy Setup Guides',
+      description: 'Curated public setup notes for teams, grids, substitutions, and failure points.',
+      items: (loaderData ?? []).filter((guide) => guide.published === true).map((guide) => ({ pathname: `/setups/${guide.slug}`, name: guide.title }))
+    })
   }),
   component: SetupsPage
 });

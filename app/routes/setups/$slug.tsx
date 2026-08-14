@@ -5,7 +5,7 @@ import { RelatedContent } from '../../lib/components/related-content';
 import { getPublicRelatedGbfSlugs } from '../../lib/content/setup-guides';
 import { resolveGbfPages } from '../../lib/content/gbf-pages';
 import { loadPublicSetupGuide } from '../../lib/setup-guide.functions';
-import { buildSeoHead } from '../../lib/seo';
+import { buildBreadcrumbJsonLd, buildSeoHead } from '../../lib/seo';
 
 export const Route = createFileRoute('/setups/$slug')({
   loader: async ({ params }) => {
@@ -17,7 +17,12 @@ export const Route = createFileRoute('/setups/$slug')({
     title: `${loaderData?.title ?? 'Setup Guide'} | Mikhagbf`,
     description: loaderData?.summary ?? 'Granblue Fantasy setup guide.',
     pathname: `/setups/${params.slug}`,
-    type: 'article'
+    type: 'article',
+    structuredData: loaderData ? buildBreadcrumbJsonLd([
+      { pathname: '/', name: 'Home' },
+      { pathname: '/setups', name: 'Setup Guides' },
+      { pathname: `/setups/${params.slug}`, name: loaderData.title }
+    ]) : undefined
   }),
   component: SetupDetailPage
 });

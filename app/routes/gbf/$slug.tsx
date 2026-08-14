@@ -5,7 +5,7 @@ import { CopyTemplateButton } from '../../lib/components/copy-template-button';
 import { RelatedContent } from '../../lib/components/related-content';
 import { getGbfPage, resolveGbfPages } from '../../lib/content/gbf-pages';
 import { getPublicRelatedGbfSlugs } from '../../lib/content/setup-guides';
-import { buildSeoHead } from '../../lib/seo';
+import { buildBreadcrumbJsonLd, buildSeoHead } from '../../lib/seo';
 import { loadPublicSetupGuides } from '../../lib/setup-guide.functions';
 
 export const Route = createFileRoute('/gbf/$slug')({
@@ -21,7 +21,12 @@ export const Route = createFileRoute('/gbf/$slug')({
     title: loaderData ? `${loaderData.page.title} | Mikhagbf` : 'GBF Guide | Mikhagbf',
     description: loaderData?.page.intro ?? 'Granblue Fantasy planning guide.',
     pathname: `/gbf/${params.slug}`,
-    type: 'article'
+    type: 'article',
+    structuredData: loaderData ? buildBreadcrumbJsonLd([
+      { pathname: '/', name: 'Home' },
+      { pathname: '/gbf', name: 'Planning Library' },
+      { pathname: `/gbf/${params.slug}`, name: loaderData.page.h1 }
+    ]) : undefined
   }),
   component: GbfDetailPage
 });

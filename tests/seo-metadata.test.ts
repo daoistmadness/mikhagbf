@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { buildSeoHead } from '../app/lib/seo';
+import { buildBreadcrumbJsonLd, buildCollectionPageJsonLd, buildSeoHead, buildWebSiteJsonLd, serializeJsonLd } from '../app/lib/seo';
 
 describe('shared SEO metadata', () => {
   test('builds canonical, social, and indexable metadata for a public guide', () => {
@@ -31,5 +31,43 @@ describe('shared SEO metadata', () => {
     expect(meta).toContainEqual({ name: 'robots', content: 'noindex, nofollow' });
     expect(meta).toContainEqual({ property: 'og:url', content: 'https://gbfroster.mikuy.my.id/login' });
     expect(meta).toContainEqual({ property: 'og:image', content: 'https://gbfroster.mikuy.my.id/og-image.png' });
+  });
+
+  test('builds public-only collection and breadcrumb JSON-LD with canonical URLs', () => {
+    const collection = buildCollectionPageJsonLd({
+      pathname: '/gbf',
+      name: 'Planning Library',
+      description: 'Public guides.',
+      items: [{ pathname: '/gbf/roster-planner', name: 'Roster Planner' }]
+    });
+    const breadcrumb = buildBreadcrumbJsonLd([
+      { pathname: '/', name: 'Home' },
+      { pathname: '/gbf', name: 'Planning Library' },
+      { pathname: '/gbf/roster-planner', name: 'Roster Planner' }
+    ]);
+
+    expect(collection['@type']).toBe('CollectionPage');
+    expect(collection.mainEntity.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Roster Planner', item: 'https://gbfroster.mikuy.my.id/gbf/roster-planner' }
+    ]);
+    expect(breadcrumb.itemListElement.at(-1)?.item).toBe('https://gbfroster.mikuy.my.id/gbf/roster-planner');
+    expect(JSON.stringify({ collection, breadcrumb })).not.toContain('workers.dev');
+  });
+
+  test('serializes JSON-LD safely and the homepage uses WebSite schema', () => {
+    const serialized = serializeJsonLd({ value: '</script><script>alert(1)</script>' });
+    expect(serialized).not.toContain('</script>');
+    expect(serialized).toContain('\\u003c/script\\u003e');
+
+    const head = buildSeoHead({
+      title: 'Mikhagbf',
+      description: 'Public homepage.',
+      pathname: '/',
+      structuredData: buildWebSiteJsonLd({ name: 'Mikhagbf Roster Manager', description: 'Public homepage.' })
+    });
+    const script = (head.scripts as unknown as Array<{ type: string; children: string }>)[0];
+    expect(script.type).toBe('application/ld+json');
+    expect(JSON.parse(script.children)['@type']).toBe('WebSite');
+    expect(JSON.parse(script.children).url).toBe('https://gbfroster.mikuy.my.id/');
   });
 });
