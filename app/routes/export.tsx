@@ -17,9 +17,13 @@ function ExportPage() {
   const [userQuestion, setUserQuestion] = useState('');
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: 'status' | 'error'; message: string } | null>(null);
 
   const handleGenerate = async () => {
     setLoading(true);
+    setGeneratedPrompt(null);
+    setFeedback(null);
     try {
       const query = new URLSearchParams({
         scope,
@@ -28,8 +32,8 @@ function ExportPage() {
       });
       const res = await fetch(`/api/export/roster?${query.toString()}`);
       if (!res.ok) {
-        setGeneratedPrompt('Failed to fetch roster export data.');
-        return;
+        const body = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(body.error || `Roster export failed (HTTP ${res.status}).`);
       }
       const json = await res.text();
       let prefix = '';
@@ -39,17 +43,25 @@ function ExportPage() {
         prefix = '[LIMITATION WARNING] This payload contains characters only. Weapons, summons, and grid setups are omitted.\n\n';
       }
       const q = userQuestion || getQuestionPlaceholder(intent, element);
-      setGeneratedPrompt(`${prefix}=== USER QUESTION ===\n${q}\n\n=== ACCOUNT DATA (EXPORT V2.2.0) ===\n${json}`);
-    } catch {
-      setGeneratedPrompt('Error generating prompt export.');
+      setGeneratedPrompt(`${prefix}=== TARGET MODEL ===\n${model}\n\n=== USER QUESTION ===\n${q}\n\n=== ACCOUNT DATA (EXPORT V2.2.0) ===\n${json}`);
+      setFeedback({ kind: 'status', message: 'Prompt generated from the private export schema 2.2.0 payload.' });
+    } catch (error) {
+      setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Error generating prompt export.' });
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCopy = () => {
-    if (generatedPrompt) {
-      navigator.clipboard.writeText(generatedPrompt);
+  const handleCopy = async () => {
+    if (!generatedPrompt) return;
+    setCopying(true);
+    try {
+      await navigator.clipboard.writeText(generatedPrompt);
+      setFeedback({ kind: 'status', message: 'Prompt copied to the clipboard.' });
+    } catch {
+      setFeedback({ kind: 'error', message: 'Could not copy the prompt. Select the output text and copy it manually.' });
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -62,11 +74,14 @@ function ExportPage() {
     a.download = `gbf-export-${scope}-${Date.now()}.txt`;
     a.click();
     URL.revokeObjectURL(url);
+    setFeedback({ kind: 'status', message: 'Prompt download started.' });
   };
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow="Output" title="Export & AI prompt builder" description="Generate structured schema 2.2.0 JSON or copy optimized prompts for AI tactical analysis." actions={<span className="badge badge-outline">Private export</span>} />
+      <PageHeader eyebrow="Output" title="Export & AI prompt builder" description="Generate structured schema 2.2.0 JSON or copy optimized prompts for AI tactical analysis." actions={<span className="badge badge-outline">Private export · Schema 2.2.0</span>} />
+
+      {feedback && <div className={`alert text-sm ${feedback.kind === 'error' ? 'alert-error' : 'alert-info'}`} role={feedback.kind === 'error' ? 'alert' : 'status'} aria-live={feedback.kind === 'error' ? 'assertive' : 'polite'}>{feedback.message}</div>}
 
       <div className="grid gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <section className="app-surface p-5">
@@ -150,7 +165,7 @@ function ExportPage() {
             />
           </div>
 
-          <button type="button" onClick={handleGenerate} disabled={loading} className="btn btn-primary w-full">
+          <button type="button" onClick={handleGenerate} disabled={loading} aria-busy={loading} className="btn btn-primary w-full">
             <Bot aria-hidden="true" className="size-4" />
             {loading ? 'Building Prompt...' : 'Generate AI Prompt'}
           </button>
@@ -159,13 +174,13 @@ function ExportPage() {
 
         <section className="app-surface overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-            <div><p className="app-eyebrow">Private output</p><h2 className="mt-1 text-lg font-semibold">Generated prompt</h2></div>
+            <div><p className="app-eyebrow">Private output · JSON schema 2.2.0</p><h2 className="mt-1 text-lg font-semibold">Generated prompt</h2></div>
             {generatedPrompt && (
               <div className="flex gap-2">
-                <button onClick={handleCopy} className="btn btn-sm btn-outline">
-                  <ClipboardCopy aria-hidden="true" className="size-4" /> Copy Prompt
+                <button type="button" onClick={() => void handleCopy()} disabled={copying} className="btn btn-sm btn-outline">
+                  <ClipboardCopy aria-hidden="true" className="size-4" /> {copying ? 'Copying...' : 'Copy Prompt'}
                 </button>
-                <button onClick={handleDownload} className="btn btn-sm btn-secondary">
+                <button type="button" onClick={handleDownload} className="btn btn-sm btn-secondary">
                   <Download aria-hidden="true" className="size-4" /> Download
                 </button>
               </div>
@@ -177,12 +192,14 @@ function ExportPage() {
               readOnly
               value={generatedPrompt}
               aria-label="Generated prompt output"
+              aria-describedby="export-schema-note"
               className="textarea export-output h-[34rem] w-full resize-none rounded-none border-0 bg-muted/35 p-5 font-mono focus:outline-none"
             />
           ) : (
-            <div className="grid min-h-[34rem] place-items-center p-8 text-center text-base-content/50"><div><FileJson2 aria-hidden="true" className="mx-auto size-9" /><p className="mt-3 font-medium text-base-content/70">No prompt generated yet.</p><p className="mt-1 max-w-sm text-sm">Choose a scope and detail level, then generate a private export.</p></div>
+            <div className="grid min-h-[34rem] place-items-center p-8 text-center text-base-content/50"><div><FileJson2 aria-hidden="true" className="mx-auto size-9" /><p className="mt-3 font-medium text-base-content/70">No prompt generated yet.</p><p className="mt-1 max-w-sm text-sm">Choose a scope and detail level, then generate a private schema 2.2.0 export.</p></div>
             </div>
           )}
+          <p id="export-schema-note" className="border-t border-border px-5 py-3 text-xs text-base-content/55">Schema 2.2.0 remains the authoritative roster export contract. Private account data is fetched only when you generate the prompt.</p>
         </section>
       </div>
     </div>
