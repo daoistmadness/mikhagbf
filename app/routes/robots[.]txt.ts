@@ -1,4 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { resolveSiteOrigin } from '../lib/site';
 import { getRuntimeEnv } from '../lib/runtime';
-export const Route = createFileRoute('/robots.txt')({ server: { handlers: { GET: async () => { const origin = resolveSiteOrigin(getRuntimeEnv().PUBLIC_SITE_URL); const body = ['User-agent: *', 'Disallow: /', 'Allow: /landing', 'Allow: /login', 'Allow: /welcome', 'Allow: /gbf/', 'Allow: /gbf', 'Allow: /setups/', 'Allow: /setups', 'Allow: /share/', 'Allow: /og-image.png', 'Disallow: /account', 'Disallow: /advisor', 'Disallow: /api/', 'Disallow: /backup', 'Disallow: /export', 'Disallow: /grids', 'Disallow: /logout', 'Disallow: /profile', 'Disallow: /readiness', 'Disallow: /recurring-tasks', 'Disallow: /roster', 'Disallow: /routine', 'Disallow: /setup', 'Disallow: /sync-tool', 'Disallow: /teams', `Sitemap: ${origin}/sitemap.xml`].join('\n'); return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8' } }); } } } });
+import { buildRobotsTxt } from '../lib/robots';
+
+export const Route = createFileRoute('/robots.txt')({
+  server: {
+    handlers: {
+      GET: async () => new Response(buildRobotsTxt(getRuntimeEnv().PUBLIC_SITE_URL), {
+        headers: { 'content-type': 'text/plain; charset=utf-8' }
+      })
+    }
+  }
+});

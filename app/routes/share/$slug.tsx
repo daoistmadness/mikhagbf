@@ -13,7 +13,7 @@ export const Route = createFileRoute('/share/$slug')({
     if (!response.ok) throw new Error('Failed to load shared profile.');
     return response.json();
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData, params }) => {
     const payload = loaderData as ExportPayload | undefined;
     const profile = payload?.profile ?? {};
     const stats = payload?.summary?.payload_stats ?? {};
@@ -22,8 +22,9 @@ export const Route = createFileRoute('/share/$slug')({
       { name: 'description', content: buildShareDescription(
         { rank: profile.rank ?? null, defaultMcClass: profile.default_mc_class ?? null },
         { ownedCharacters: stats.owned_characters ?? 0, weaponsTracked: stats.weapons_exported ?? 0, summonsTracked: stats.summons_exported ?? 0 }
-      ) }
-    ] };
+      ) },
+      { name: 'robots', content: 'noindex, nofollow' }
+    ], links: [{ rel: 'canonical', href: `https://gbfroster.mikuy.my.id/share/${encodeURIComponent(params.slug)}` }] };
   },
   component: SharedProfilePage
 });

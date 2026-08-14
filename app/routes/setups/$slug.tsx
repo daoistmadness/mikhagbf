@@ -2,6 +2,7 @@ import React from 'react';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { ArrowLeft, BookOpen, CheckCircle2, Info } from 'lucide-react';
 import { loadPublicSetupGuide } from '../../lib/setup-guide.functions';
+import { buildCanonicalUrl } from '../../lib/site';
 
 export const Route = createFileRoute('/setups/$slug')({
   loader: async ({ params }) => {
@@ -9,11 +10,12 @@ export const Route = createFileRoute('/setups/$slug')({
     if (!guide) throw notFound();
     return guide;
   },
-  head: ({ loaderData }) => ({
+  head: ({ loaderData, params }) => ({
     meta: [
       { title: `${loaderData?.title ?? 'Setup Guide'} | GBF Setup Guide` },
       { name: 'description', content: loaderData?.summary ?? 'Granblue Fantasy setup guide.' }
-    ]
+    ],
+    links: [{ rel: 'canonical', href: buildCanonicalUrl(`/setups/${params.slug}`) }]
   }),
   component: SetupDetailPage
 });

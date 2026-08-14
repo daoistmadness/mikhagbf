@@ -1,4 +1,4 @@
-export type GbfPage = { slug: string; title: string; hubCategory: 'core' | 'workflow' | 'template'; hubBadge: string; hubTitle: string; hubDescription: string; h1: string; intro: string; sections: { title: string; content: string }[]; faq: { question: string; answer: string }[] };
+export type GbfPage = { slug: string; title: string; hubCategory: 'core' | 'workflow' | 'template'; hubBadge: string; hubTitle: string; hubDescription: string; h1: string; intro: string; sections: { title: string; content: string }[]; faq: { question: string; answer: string }[]; indexable?: boolean };
 const rows: Array<[string, string, GbfPage['hubCategory'], string, string, string]> = [
   ['roster-planner', 'Private GBF Roster Planner & Progression Tracker', 'core', 'Roster Setup', 'Private Roster Planner & Tracker', 'Track owned characters, uncap levels, and variants in a private workspace.'],
   ['weapon-grid-planner', 'GBF Weapon Grid Planner | Highlander Check & Key Optimizer', 'core', 'Grid Setup', 'Weapon Grid Planner & Highlander Logic', 'Plan mainhand, basic, and extra slots with explicit key skills and duplicate checks.'],

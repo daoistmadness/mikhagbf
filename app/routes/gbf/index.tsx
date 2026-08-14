@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, BookOpen, ClipboardList, FileText, Layers3, LockKeyhole } from 'lucide-react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { gbfPages } from '../../lib/content/gbf-pages';
+import { buildCanonicalUrl } from '../../lib/site';
 
 export const Route = createFileRoute('/gbf/')({
   loader: () => Object.values(gbfPages),
@@ -9,7 +10,8 @@ export const Route = createFileRoute('/gbf/')({
     meta: [
       { title: 'GBF Planning Library | Mikhagbf' },
       { name: 'description', content: 'Explore Granblue Fantasy planning guides for roster tracking, grid building, team setup, and structured exports.' }
-    ]
+    ],
+    links: [{ rel: 'canonical', href: buildCanonicalUrl('/gbf') }]
   }),
   component: GbfHubPage
 });

@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { postAuthPath, welcomeHref } from '../lib/route-security';
 
 export const Route = createFileRoute('/login')({
+  head: () => ({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] }),
   component: LoginPage
 });
 
