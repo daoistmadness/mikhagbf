@@ -47,6 +47,9 @@ jobs:
       - name: Production build
         run: bun run build
 
+      - name: Install Playwright browser
+        run: bunx playwright install --with-deps chromium
+
       - name: Browser verification (serial local D1)
         run: bunx playwright test --workers=1
 
