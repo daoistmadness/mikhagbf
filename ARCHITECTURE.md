@@ -47,16 +47,17 @@ This document outlines the architectural design, technical stack, and key engine
 - **Verification**: Bun for unit/fixture integration, Playwright for local browser E2E, and opt-in `alchemy/Test/Bun` for disposable real-cloud lifecycle checks.
 - **Local persistence**: Alchemy local/e2e stages persist under `.alchemy/`; `wrangler-state/` is retained only for direct Wrangler compatibility workflows.
 
-### 2.1 Testing layers
+### 2.1 Testing and Deployment layers
 
 1. Bun unit/domain tests.
 2. Bun SQLite/Drizzle fixture integration.
 3. Playwright browser E2E through `alchemy dev --stage e2e`, local workerd, and local D1.
-4. Explicit `bun run test:cloud` real-cloud integration using a unique ephemeral Worker and D1 managed by `alchemy/Test/Bun`.
-5. Read-only anonymous production smoke checks.
-6. Manual, approval-gated authenticated production acceptance.
+4. Ephemeral PR preview environments (`pr-<number>`) deployed with isolated `StageDatabase` and Cloudflare Worker.
+5. Explicit `bun run test:cloud` real-cloud integration using a unique ephemeral Worker and D1 managed by `alchemy/Test/Bun`.
+6. Read-only anonymous production smoke checks.
+7. Manual, approval-gated authenticated production acceptance via GitHub Environment `production`.
 
-The cloud suite supplements rather than replaces Bun or Playwright. Its job is to prove the real Cloudflare resource graph, bindings, D1 migrations, HTTP runtime, and safe destroy lifecycle. Production D1 is structurally excluded by stage classification and resource-name assertions.
+The cloud suite and PR preview environments supplement rather than replace Bun or Playwright. Their job is to prove the real Cloudflare resource graph, bindings, D1 migrations, HTTP runtime, and safe destroy lifecycle. Production D1 is structurally excluded by stage classification and resource-name assertions. See [`docs/CI_CD.md`](docs/CI_CD.md).
 
 ## 3. Key Architectural Decisions
 

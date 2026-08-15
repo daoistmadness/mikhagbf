@@ -188,27 +188,23 @@ its absence from production is expected.
 
 ## 7. Infrastructure and Deployment — Alchemy v2
 
-`alchemy.run.ts` defines three stages: `local`, `staging`, and `production`.
+`alchemy.run.ts` defines stages: `local`, `staging`, `production`, and ephemeral PR previews `pr-<number>` (e.g. `pr-12`, `pr-143`).
 
 - `ProductionDatabase` is the production logical resource and uses explicit
   `adopt(true)` for the existing D1 above.
-- `StageDatabase` is used for local/staging and maps to stage-specific databases.
+- `StageDatabase` is used for local/staging/pr previews and maps to stage-specific databases (`gbf-account-db-${stage}`).
 - `TanStackStart` is a module-level `Cloudflare.Website.Vite` resource with
   `assets.runWorkerFirst: true`, `DB`, and
   `PUBLIC_SITE_URL` bindings. Static `/assets/*` requests must be delegated to
   `env.ASSETS.fetch(request)` in `app/server.ts` before falling through to the
   TanStack handler.
-- `Alchemy.Stack` yields the Website and selected database and returns the Worker
-  URL and database metadata.
-- `app/env.ts` is required because TanStack route modules can be evaluated by the
-  dev server outside a Worker request. Do not import `cloudflare:workers` directly
-  at the top level of route/service modules; use the proxy/runtime helper.
-
-Production D1 uses **direct binding reuse**, not a copy. The production Worker
-binds to the same existing database. Any write made through any environment that
-points at this binding—including a production-stage `workers.dev` URL before DNS
-routing—is a real production write. There is no safe sandbox at the production
-stage.
+- Ephemeral PR previews (`pr-<number>`) are fully isolated from production: they use disposable `StageDatabase` databases and separate Workers (`gbf-account-manager-pr-<num>`), with automated PR comment reporting via `GitHub.Comment` and cleanup on PR close.
+- Production D1 uses **direct binding reuse**, not a copy. The production Worker
+  binds to the same existing database. Any write made through any environment that
+  points at this binding—including a production-stage `workers.dev` URL before DNS
+  routing—is a real production write. There is no safe sandbox at the production
+  stage.
+- Automated CI/CD runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml). Production deployment on push to `main` requires `production-plan` review and manual approval in the GitHub `production` environment. CI credentials are provisioned via [`stacks/github.ts`](stacks/github.ts). See [`docs/CI_CD.md`](docs/CI_CD.md).
 
 Typical commands:
 
@@ -373,6 +369,7 @@ session and posts to the local app. The browser `/sync-tool` path remains prefer
 - [`docs/API.md`](docs/API.md) — endpoint shapes and error codes.
 - [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) — release and production
   gates.
+- [`docs/CI_CD.md`](docs/CI_CD.md) — GitHub Actions CI/CD workflow, PR previews, and credentials.
 - [`docs/SMOKE_TESTS.md`](docs/SMOKE_TESTS.md) — post-deploy smoke expectations.
 - [`docs/registry-schema-reconciliation.md`](docs/registry-schema-reconciliation.md)
   — canonical registry drift, `0009`, and environment snapshots.

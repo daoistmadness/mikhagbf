@@ -6,6 +6,7 @@ export type RuntimeStage = DeploymentStage | EphemeralCloudTestStage;
 const EPHEMERAL_STAGE_PATTERNS = [
   /^alchemy-test-[a-z0-9][a-z0-9-]{7,31}$/,
   /^ci-[a-z0-9][a-z0-9-]{7,39}$/,
+  /^pr-[1-9][0-9]*$/,
   /^pr-[1-9][0-9]*-[a-z0-9][a-z0-9-]{7,31}$/
 ] as const;
 

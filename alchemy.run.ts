@@ -1,6 +1,7 @@
 import * as Alchemy from 'alchemy';
 import * as Axiom from 'alchemy/Axiom';
 import * as Cloudflare from 'alchemy/Cloudflare';
+import * as GitHub from 'alchemy/GitHub';
 import { adopt } from 'alchemy/AdoptPolicy';
 import { Stage } from 'alchemy/Stage';
 import * as Config from 'effect/Config';
@@ -11,12 +12,31 @@ import * as Redacted from 'effect/Redacted';
 
 import { Ingest, Logs, Traces } from './src/observability';
 import { isEphemeralCloudTestStage, STAGE_PUBLIC_SITE_URLS } from './app/lib/runtime-identity';
+import {
+  assertEphemeralCloudTestSafety,
+  assertSafePreviewStage,
+  cloudResourceNames,
+  databaseLogicalResource,
+  isPrStage,
+  parsePrNumber,
+  PRODUCTION_DATABASE_ID,
+  PRODUCTION_DATABASE_NAME,
+  PRODUCTION_SITE_URL,
+  PRODUCTION_WORKER_NAME,
+  STAGING_SITE_URL
+} from './app/lib/stage-safety';
 
-export const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
-export const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
-export const PRODUCTION_WORKER_NAME = 'gbf-account-manager-production';
-const PRODUCTION_SITE_URL = STAGE_PUBLIC_SITE_URLS.production;
-const STAGING_SITE_URL = STAGE_PUBLIC_SITE_URLS.staging;
+export {
+  assertEphemeralCloudTestSafety,
+  assertSafePreviewStage,
+  cloudResourceNames,
+  databaseLogicalResource,
+  isPrStage,
+  parsePrNumber,
+  PRODUCTION_DATABASE_ID,
+  PRODUCTION_DATABASE_NAME,
+  PRODUCTION_WORKER_NAME
+};
 
 const ProductionDatabase = Cloudflare.D1.Database(
   'ProductionDatabase',
@@ -31,6 +51,9 @@ const StageDatabase = Cloudflare.D1.Database(
   'StageDatabase',
   Effect.gen(function* () {
     const stage = yield* Stage;
+    if (isPrStage(stage)) {
+      assertSafePreviewStage(stage);
+    }
     return {
       name: `gbf-account-db-${stage}`,
       migrationsDir: 'migrations'
@@ -40,36 +63,19 @@ const StageDatabase = Cloudflare.D1.Database(
 
 const Database = Effect.gen(function* () {
   const stage = yield* Stage;
+  if (isPrStage(stage)) {
+    assertSafePreviewStage(stage);
+  }
   return stage === 'production' ? yield* ProductionDatabase : yield* StageDatabase;
 });
-
-export function cloudResourceNames(stage: string) {
-  return {
-    worker: `gbf-account-manager-${stage}`,
-    database: `gbf-account-db-${stage}`
-  };
-}
-
-export function databaseLogicalResource(stage: string) {
-  return stage === 'production' ? 'ProductionDatabase' : 'StageDatabase';
-}
-
-export function assertEphemeralCloudTestSafety(stage: string) {
-  if (!isEphemeralCloudTestStage(stage)) throw new Error(`Unsafe cloud-test stage: ${stage || '<empty>'}`);
-  const names = cloudResourceNames(stage);
-  if (names.worker === PRODUCTION_WORKER_NAME || names.database === PRODUCTION_DATABASE_NAME) {
-    throw new Error('Cloud-test resource identity collides with production.');
-  }
-  if (databaseLogicalResource(stage) === 'ProductionDatabase') {
-    throw new Error('Cloud-test stage selected the production logical database.');
-  }
-  return names;
-}
 
 export const Website = Cloudflare.Website.Vite(
   'TanStackStart',
   Effect.gen(function* () {
     const stage = yield* Stage;
+    if (isPrStage(stage)) {
+      assertSafePreviewStage(stage);
+    }
     return {
       name: cloudResourceNames(stage).worker,
       compatibility: {
@@ -100,13 +106,43 @@ export type WebsiteEnv = Cloudflare.InferEnv<typeof Website>;
 export default Alchemy.Stack(
   'GbfAccountManager',
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Axiom.providers()),
+    providers: Layer.mergeAll(
+      Cloudflare.providers(),
+      Axiom.providers(),
+      GitHub.providers()
+    ),
     state: Cloudflare.state()
   },
   Effect.gen(function* () {
     const stage = yield* Stage;
     const website = yield* Website;
     const database = yield* Database;
+
+    const prNumber = parsePrNumber(stage) ?? (process.env.PR_NUMBER ? parseInt(process.env.PR_NUMBER, 10) : undefined);
+    const hasGitHubAuth = Boolean(process.env.GITHUB_TOKEN || process.env.GITHUB_ACCESS_TOKEN);
+
+    if (prNumber && hasGitHubAuth) {
+      const [defaultOwner, defaultRepo] = (process.env.GITHUB_REPOSITORY ?? 'mikhailryu/mikhagbf').split('/');
+      const owner = process.env.GITHUB_REPOSITORY_OWNER ?? defaultOwner ?? 'mikhailryu';
+      const repository = process.env.GITHUB_REPOSITORY_NAME ?? defaultRepo ?? 'mikhagbf';
+      const commitSha = process.env.GITHUB_SHA ? process.env.GITHUB_SHA.slice(0, 7) : 'preview';
+
+      yield* GitHub.Comment('preview-comment', {
+        owner,
+        repository,
+        issueNumber: prNumber,
+        allowDelete: true,
+        body: Output.interpolate`## 🚀 Preview Deployed
+
+| Parameter | Value |
+|---|---|
+| **Stage** | \`${stage}\` |
+| **Preview URL** | ${website.url} |
+| **Commit** | \`${commitSha}\` |
+
+*This isolated preview environment runs with a disposable D1 database and Worker. This comment updates automatically on subsequent pushes.*`
+      });
+    }
 
     const observability =
       stage !== 'staging'
