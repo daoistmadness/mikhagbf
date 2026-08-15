@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { z } from 'zod';
 import { ArrowLeft, CheckCircle2, Save, ShieldCheck, Sparkles, Swords } from 'lucide-react';
@@ -55,6 +55,8 @@ function GridBuilderPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const mutationInFlight = useRef(false);
+  const weaponsById = useMemo(() => new Map(data.weapons.data.map((w) => [w.id, w])), [data.weapons.data]);
+  const summonsById = useMemo(() => new Map(data.summons.data.map((s) => [s.id, s])), [data.summons.data]);
   const detailKey = `${element}:${detail?.grid.id ?? 'none'}`;
   const lastDetailKey = useRef(detailKey);
   const [name, setName] = useState(detail?.grid.name ?? `${element} Grid`);
@@ -117,7 +119,7 @@ function GridBuilderPage() {
     }
     if (mutationInFlight.current) return false;
     const [itemId, copyId] = value ? value.split('-').map(Number) : [null, null];
-    const item = kind === 'weapon' ? data.weapons.data.find((x) => x.id === itemId) : data.summons.data.find((x) => x.id === itemId);
+    const item = kind === 'weapon' ? weaponsById.get(itemId as number) : summonsById.get(itemId as number);
     const copy = item?.copies.find((x) => x.id === copyId);
     if (value && (!item || !copy)) {
       setError('Slot reference is no longer available.');
@@ -184,7 +186,10 @@ function GridBuilderPage() {
   const summons = detail.summons;
   const highlanderRows = [...weapons.basic, ...weapons.extra];
   const duplicates = highlanderRows.map((slot) => slot.weapon?.name).filter(Boolean).filter((name, index, names) => names.indexOf(name) !== index);
-  const eligible = highlanderRows.every((slot) => data.weapons.data.find((weapon) => weapon.id === slot.weapon?.id)?.isHighlanderEligible !== false);
+  const eligible = highlanderRows.every((slot) => {
+    if (!slot.weapon?.id) return true;
+    return weaponsById.get(slot.weapon.id)?.isHighlanderEligible !== false;
+  });
   const hlReady = highlanderRows.length > 0 && duplicates.length === 0 && eligible;
   const weaponCount = [...weapons.mainhand, ...weapons.basic, ...weapons.extra].filter((slot) => slot.weapon).length;
   const summonCount = [...summons.main, ...summons.friend, ...summons.sub, ...summons.sub_aura].filter((slot) => slot.summon).length;
