@@ -1,18 +1,17 @@
-import type { D1Database } from '@cloudflare/workers-types';
+// [app/lib/runtime.ts]
+// [Runtime environment binding access and client IP helper derived from Alchemy WebsiteEnv]
+// [Tech Stack: TanStack Start / Cloudflare Workers / Alchemy v2]
+
+import type { WebsiteEnv } from '../../alchemy.run';
 import { env as cloudflareEnv } from '../env';
-import type { RuntimeStage } from './runtime-identity';
 
-export type RuntimeEnv = {
-  DB?: D1Database;
-  DEPLOYMENT_STAGE?: RuntimeStage;
-  PUBLIC_SITE_URL?: string;
-};
+export type RuntimeEnv = WebsiteEnv;
 
-export function getRuntimeEnv() {
-  return cloudflareEnv as RuntimeEnv;
+export function getRuntimeEnv(): RuntimeEnv {
+  return cloudflareEnv;
 }
 
-export function getClientIp(request: Request) {
+export function getClientIp(request: Request): string {
   return request.headers.get('CF-Connecting-IP')
     ?? request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
     ?? 'unknown';

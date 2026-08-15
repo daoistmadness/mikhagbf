@@ -116,7 +116,7 @@ On each deployment, Alchemy's `GitHub.Comment` resource (`preview-comment`) crea
 
 When a PR is closed or merged:
 1. The `preview-cleanup` job is triggered.
-2. `scripts/assert-safe-stage.ts` verifies that the target stage strictly matches `^pr-[1-9][0-9]*$` and rejects any protected stage (`production`, `prod`, `staging`, `local`, `e2e`).
+2. `scripts/assert-safe-stage.ts` verifies that the target stage strictly matches `^pr-[0-9]+$` for the `preview-destroy` operation and rejects protected stages (`production`, `prod`, `staging`, `local`, `e2e`).
 3. `bun alchemy destroy --stage pr-<num> --yes` destroys the Worker and D1 database cleanly.
 
 ---

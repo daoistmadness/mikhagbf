@@ -23,19 +23,29 @@ import {
   PRODUCTION_DATABASE_NAME,
   PRODUCTION_SITE_URL,
   PRODUCTION_WORKER_NAME,
-  STAGING_SITE_URL
+  STAGING_SITE_URL,
+  assertOperationSafety,
+  classifyStage,
+  evaluateStageOperation,
+  type StageKind,
+  type StageOperation
 } from './app/lib/stage-safety';
 
 export {
   assertEphemeralCloudTestSafety,
+  assertOperationSafety,
   assertSafePreviewStage,
+  classifyStage,
   cloudResourceNames,
   databaseLogicalResource,
+  evaluateStageOperation,
   isPrStage,
   parsePrNumber,
   PRODUCTION_DATABASE_ID,
   PRODUCTION_DATABASE_NAME,
-  PRODUCTION_WORKER_NAME
+  PRODUCTION_WORKER_NAME,
+  type StageKind,
+  type StageOperation
 };
 
 const ProductionDatabase = Cloudflare.D1.Database(

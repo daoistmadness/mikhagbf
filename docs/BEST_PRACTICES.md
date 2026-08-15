@@ -67,7 +67,7 @@ before invoking Alchemy. Do not rely on a naming convention or on a caller passi
 the right flag. The repository guard is:
 
 ```bash
-bun scripts/assert-safe-stage.ts "$ALCHEMY_STAGE"
+bun scripts/assert-safe-stage.ts preview-destroy "$ALCHEMY_STAGE"
 ```
 
 The guard fails closed when no stage is supplied and refuses both production names.

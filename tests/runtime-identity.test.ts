@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { classifyRuntimeStage, isEphemeralCloudTestStage, isRuntimeIdentityValid, resolveDeploymentStage, STAGE_PUBLIC_SITE_URLS } from '../app/lib/runtime-identity';
+import type { RuntimeEnv } from '../app/lib/runtime';
+import type { WebsiteEnv } from '../alchemy.run';
 
 describe('runtime deployment identity', () => {
   test('resolves every supported stage without using NODE_ENV', () => {
@@ -10,7 +12,7 @@ describe('runtime deployment identity', () => {
   });
 
   test('accepts only explicit unique ephemeral cloud-test stages', () => {
-    const valid = ['alchemy-test-abc12345', 'ci-run123456', 'pr-42-run123456'];
+    const valid = ['alchemy-test-abc12345', 'ci-run123456', 'pr-42-run123456', 'pr-12', 'pr-143'];
     for (const stage of valid) expect(isEphemeralCloudTestStage(stage)).toBe(true);
 
     const invalid = ['', 'test', 'shared', 'prod', 'production', 'staging', 'local', 'e2e', 'alchemy-test-short', 'alchemy-test-path/escape', 'alchemy-test-UPPERCASE1'];
@@ -30,5 +32,12 @@ describe('runtime deployment identity', () => {
     expect(isRuntimeIdentityValid('staging', 'http://localhost:3000')).toBe(false);
     expect(isRuntimeIdentityValid('production', 'http://localhost:3000')).toBe(false);
     expect(resolveDeploymentStage(undefined, 'https://gbf-account-manager-staging.mikhailryu.workers.dev')).toBe('staging');
+  });
+
+  test('statically unifies RuntimeEnv with Alchemy WebsiteEnv bindings', () => {
+    type AssertEqual<T, U> = [T] extends [U] ? ([U] extends [T] ? true : false) : false;
+    type IsUnified = AssertEqual<RuntimeEnv, WebsiteEnv>;
+    const unified: IsUnified = true;
+    expect(unified).toBe(true);
   });
 });
