@@ -213,15 +213,7 @@ For direct commits already on `main`:
 git push origin main
 ```
 
-### Automated CI/CD Pipeline & GitHub Environment Gate
-
-When pushing to `main`, GitHub Actions runs the [`ci.yml`](file:///home/mikhailryu/projects/mikhagbf/.github/workflows/ci.yml) workflow:
-1. `validate` job runs checks, linting, tests, build, and local E2E.
-2. `production-plan` runs `bun alchemy plan --stage production`.
-3. `production-deploy` is protected by the GitHub `production` environment, requiring explicit maintainer review and approval before execution.
-
-For manual CLI runs:
-Run and review the plan first:
+Production infrastructure is managed by Alchemy. Run and review the plan first:
 
 ```bash
 bun alchemy plan --stage production --env-file .env
@@ -240,14 +232,13 @@ bun alchemy deploy --stage production --env-file .env --yes
 
 Never substitute a Wrangler Pages deploy, never change DNS in this runbook, and
 never apply a plan containing unexplained creates, replacements, or deletes.
-See [`docs/CI_CD.md`](file:///home/mikhailryu/projects/mikhagbf/docs/CI_CD.md) for full CI/CD lifecycle details.
 
 Checklist:
 
 - [ ] Confirm `main` contains the exact reviewed release commit.
 - [ ] Push only after required local checks and, for schema releases, the production D1 gate succeeds.
-- [ ] Review the production Alchemy plan (via GitHub Actions `production-plan` or CLI) and approve the GitHub `production` deployment environment.
-- [ ] Confirm `bun alchemy deploy` output (`ProductionDatabase: NOOP`, `TanStackStart: UPDATED`).
+- [ ] Review the production Alchemy plan and obtain explicit human deployment approval.
+- [ ] Execute `bun alchemy deploy` and verify output (`ProductionDatabase: NOOP`, `TanStackStart: UPDATED`).
 - [ ] Record the deployment identifier, Worker URL, and commit.
 - [ ] Stop if deployment fails.
 

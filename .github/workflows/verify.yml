@@ -1,0 +1,52 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run check
+
+      - name: Unit and integration tests
+        run: bun run test
+
+      - name: Production build
+        run: bun run build
+
+      - name: Browser verification (serial local D1)
+        env:
+          CLOUDFLARE_API_KEY: dummy
+          CLOUDFLARE_EMAIL: dummy
+          AXIOM_TOKEN: dummy
+          CLOUDFLARE_API_TOKEN: dummy
+          CLOUDFLARE_ACCOUNT_ID: 12345678901234567890123456789012
+          E2E_STAGE: local-runtime
+          CI: 1
+        run: bun run test:e2e:server
+
+      - name: Whitespace check
+        run: git diff --check

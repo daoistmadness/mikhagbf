@@ -48,7 +48,7 @@ check_project() {
     return 1
   fi
 
-  if ! bun run ci:assert-safe-stage -- local-runtime "$ALCHEMY_STAGE"; then
+  if ! bun run ci:assert-safe-stage -- "$ALCHEMY_STAGE"; then
     log_error "Refusing to start an unexpected stage."
     return 1
   fi
