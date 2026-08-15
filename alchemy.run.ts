@@ -121,7 +121,9 @@ export default Alchemy.Stack(
       Axiom.providers(),
       GitHub.providers()
     ),
-    state: Cloudflare.state()
+    state: (process.env.ALCHEMY_STAGE === 'local' || process.env.ALCHEMY_STAGE === 'e2e' || !process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'local-placeholder')
+      ? Alchemy.localState()
+      : Cloudflare.state()
   },
   Effect.gen(function* () {
     const stage = yield* Stage;
