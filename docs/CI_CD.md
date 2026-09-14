@@ -20,7 +20,7 @@ The CI/CD pipeline is built on **GitHub Actions** and **Alchemy v2**, configured
 
 ## 2. GitHub Actions Workflow Architecture
 
-The workflow definition lives at [`.github/workflows/ci.yml`](file:///home/mikhailryu/projects/mikhagbf/.github/workflows/ci.yml).
+The workflow definition lives at [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 ### Workflow Triggers
 
@@ -158,7 +158,7 @@ Repository administrators must configure the protected `production` environment:
 
 ## 6. Credentials as Code (`stacks/github.ts`)
 
-CI credentials are defined in [`stacks/github.ts`](file:///home/mikhailryu/projects/mikhagbf/stacks/github.ts) using Alchemy's credentials-as-code pattern.
+CI credentials are defined in [`stacks/github.ts`](../stacks/github.ts) using Alchemy's credentials-as-code pattern.
 
 ### Cloudflare Permissions Requested
 

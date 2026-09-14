@@ -215,7 +215,7 @@ git push origin main
 
 ### Automated CI/CD Pipeline & GitHub Environment Gate
 
-When pushing to `main`, GitHub Actions runs the [`ci.yml`](file:///home/mikhailryu/projects/mikhagbf/.github/workflows/ci.yml) workflow:
+When pushing to `main`, GitHub Actions runs the [`ci.yml`](../.github/workflows/ci.yml) workflow:
 1. `validate` job runs checks, linting, tests, build, and local E2E.
 2. `production-plan` runs `bun alchemy plan --stage production`.
 3. `production-deploy` is protected by the GitHub `production` environment, requiring explicit maintainer review and approval before execution.
@@ -240,7 +240,7 @@ bun alchemy deploy --stage production --env-file .env --yes
 
 Never substitute a Wrangler Pages deploy, never change DNS in this runbook, and
 never apply a plan containing unexplained creates, replacements, or deletes.
-See [`docs/CI_CD.md`](file:///home/mikhailryu/projects/mikhagbf/docs/CI_CD.md) for full CI/CD lifecycle details.
+See [`docs/CI_CD.md`](CI_CD.md) for full CI/CD lifecycle details.
 
 Checklist:
 
