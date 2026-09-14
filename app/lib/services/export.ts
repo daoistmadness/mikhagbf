@@ -76,7 +76,7 @@ function byteLength(value: unknown) {
   return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
-function hasGridContent(grid: any) {
+export function hasGridContent(grid: any) {
   return (
     grid.weapons.mainhand.length > 0 ||
     grid.weapons.basic.length > 0 ||
