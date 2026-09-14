@@ -4,7 +4,8 @@ import { routeTree } from './routeTree.gen';
 export function getRouter() {
   return createRouter({
     routeTree,
-    scrollRestoration: true
+    scrollRestoration: true,
+    defaultPreloadStaleTime: 30_000
   });
 }
 

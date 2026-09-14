@@ -59,7 +59,7 @@ function GbfHubPage() {
               </header>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {categoryPages.map((page) => (
-                  <Link key={page.slug} to="/gbf/$slug" params={{ slug: page.slug }} className="app-surface group flex h-full flex-col p-5 transition-colors hover:border-primary/60">
+                  <Link key={page.slug} to="/gbf/$slug" params={{ slug: page.slug }} preload="intent" className="app-surface group flex h-full flex-col p-5 transition-colors hover:border-primary/60">
                     <div className="flex items-start justify-between gap-3"><span className="badge badge-outline badge-sm">{page.hubBadge}</span><ArrowRight aria-hidden="true" className="size-4 text-primary opacity-60 transition-transform group-hover:translate-x-1" /></div>
                     <h3 className="mt-5 text-base font-semibold leading-6">{page.hubTitle}</h3>
                     <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{page.hubDescription}</p>

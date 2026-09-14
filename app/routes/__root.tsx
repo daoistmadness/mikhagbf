@@ -79,37 +79,37 @@ const navGroups = [
   {
     label: 'Start',
     links: [
-      { href: '/dashboard', label: 'Dashboard', icon: CircleGauge },
-      { href: '/setups', label: 'Setup Guides', icon: BookOpen },
-      { href: '/sync-tool', label: 'Sync registry', icon: RefreshCw }
+      { href: '/dashboard', label: 'Dashboard', icon: CircleGauge, preload: 'intent' as const },
+      { href: '/setups', label: 'Setup Guides', icon: BookOpen, preload: 'intent' as const },
+      { href: '/sync-tool', label: 'Sync registry', icon: RefreshCw, preload: false as const }
     ]
   },
   {
     label: 'Roster',
     links: [
-      { href: '/roster/characters', label: 'Characters', icon: Users },
-      { href: '/roster/weapons', label: 'Weapons', icon: Swords },
-      { href: '/roster/summons', label: 'Summons', icon: Sparkles }
+      { href: '/roster/characters', label: 'Characters', icon: Users, preload: 'intent' as const },
+      { href: '/roster/weapons', label: 'Weapons', icon: Swords, preload: 'intent' as const },
+      { href: '/roster/summons', label: 'Summons', icon: Sparkles, preload: 'intent' as const }
     ]
   },
   {
     label: 'Build',
     links: [
-      { href: '/grids', label: 'Grids', icon: Grid2X2 },
-      { href: '/teams', label: 'Teams', icon: Boxes },
-      { href: '/readiness', label: 'Readiness', icon: CheckCircle2 }
+      { href: '/grids', label: 'Grids', icon: Grid2X2, preload: 'intent' as const },
+      { href: '/teams', label: 'Teams', icon: Boxes, preload: 'intent' as const },
+      { href: '/readiness', label: 'Readiness', icon: CheckCircle2, preload: 'intent' as const }
     ]
   },
   {
     label: 'Routine',
-    links: [{ href: '/recurring-tasks', label: 'Tasks', icon: ClipboardCheck }]
+    links: [{ href: '/recurring-tasks', label: 'Tasks', icon: ClipboardCheck, preload: 'intent' as const }]
   },
   {
     label: 'Output & Safety',
     links: [
-      { href: '/export', label: 'Export', icon: Download },
-      { href: '/backup', label: 'Backup', icon: Shield },
-      { href: '/profile', label: 'Profile', icon: UserCircle2 }
+      { href: '/export', label: 'Export', icon: Download, preload: 'intent' as const },
+      { href: '/backup', label: 'Backup', icon: Shield, preload: false as const },
+      { href: '/profile', label: 'Profile', icon: UserCircle2, preload: 'intent' as const }
     ]
   }
 ] as const;
@@ -138,6 +138,7 @@ function Navigation({ pathname, onNavigate, id }: { pathname: string; onNavigate
                 <Link
                   key={link.href}
                   to={link.href}
+                  preload={link.preload}
                   className="app-nav-link flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium"
                   data-active={active}
                   aria-current={active ? 'page' : undefined}

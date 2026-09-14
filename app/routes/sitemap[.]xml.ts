@@ -57,7 +57,7 @@ export const Route = createFileRoute('/sitemap.xml')({
     handlers: {
       GET: async () => new Response(buildSitemapXml(await loadIndexableEntries()), {
         headers: {
-          'cache-control': 'public, max-age=300',
+          'cache-control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
           'content-type': 'application/xml; charset=utf-8'
         }
       })

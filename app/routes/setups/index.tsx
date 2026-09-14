@@ -40,7 +40,7 @@ function SetupsPage() {
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Published setup guides">
         {guides.map((guide) => (
-          <Link key={guide.slug} to="/setups/$slug" params={{ slug: guide.slug }} className="app-surface group flex h-full flex-col p-5 transition-colors hover:border-primary/60">
+          <Link key={guide.slug} to="/setups/$slug" params={{ slug: guide.slug }} preload="intent" className="app-surface group flex h-full flex-col p-5 transition-colors hover:border-primary/60">
             <article className="flex h-full flex-col">
               <div className="flex items-start justify-between gap-3"><span className="badge badge-primary badge-outline">{guide.element}</span><BookOpen aria-hidden="true" className="size-5 text-base-content/40 transition-colors group-hover:text-primary" /></div>
               <div className="mt-4 flex flex-wrap gap-2 text-xs text-base-content/55"><span>{guide.contentType}</span><span aria-hidden="true">/</span><span>{guide.difficulty}</span><span aria-hidden="true">/</span><span>{guide.teamType}</span></div>
