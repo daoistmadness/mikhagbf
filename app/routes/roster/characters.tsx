@@ -37,7 +37,7 @@ import { PageHeader } from '../../lib/components/page-header';
 import { ROSTER_PAGE_SIZE, RosterPagination } from '../../lib/components/roster-pagination';
 import { apiFetch, resolveLoaderRequest, type ServerLoaderContext } from '../../lib/api-fetch';
 import { buildWikiImageRedirectUrl } from '../../lib/wiki-sync';
-import { loadCharactersData } from '../../lib/server-loader-data';
+import { loadCharactersPageData } from '../../lib/ssr-loader.functions';
 
 type Character = { id:number; name:string; element:string; version:string; imageFile:string | null; imageUrl:string | null; isOwned:boolean; notes:string; level:number; awakeningType:string; awakeningLevel:number; empNotes:string; ringEarringNotes:string; roleTags:string; isFavorite:boolean };
 type CharacterResponse = { data: Character[]; total: number; limit: number; offset: number };
@@ -55,21 +55,7 @@ const includesCharacterText = (row: any, columnId: string, filterValue: unknown)
 const matchesCharacterValue = (row: any, columnId: string, filterValue: unknown) => !filterValue || row.getValue(columnId) === filterValue;
 
 export const Route = createFileRoute('/roster/characters')({
-  loader: async ({ serverContext }: { serverContext?: ServerLoaderContext }): Promise<CharacterResponse> => {
-    if (resolveLoaderRequest(serverContext)) {
-      try {
-        const data = await loadCharactersData();
-        if (!data) throw new Error('Sign in to view characters.');
-        return data as CharacterResponse;
-      } catch (error) {
-        console.error('[characters] SSR data load failed', error);
-        throw new Error('Failed to load characters.');
-      }
-    }
-    const response = await apiFetch('/api/characters?full=true', undefined, serverContext);
-    if (!response.ok) throw new Error(response.status === 401 ? 'Sign in to view characters.' : 'Failed to load characters.');
-    return await response.json() as CharacterResponse;
-  },
+  loader: () => loadCharactersPageData() as Promise<CharacterResponse>,
   head: () => ({ meta: [{ title: 'Characters | Mikhagbf' }, { name: 'description', content: 'Manage owned Granblue Fantasy characters and progression.' }] }),
   component: CharactersPage
 });

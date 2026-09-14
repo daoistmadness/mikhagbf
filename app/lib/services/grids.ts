@@ -83,14 +83,14 @@ function groupByGridId<T extends { gridId: number }>(rows: T[]) {
 }
 
 async function fetchGridSummaryRows(db: AppDb, userId: string, gridIds: number[]) {
-  const weaponRows: Array<{ gridId: number; slotType: string; weapon: typeof weapons.$inferSelect }> = [];
+  const weaponRows: Array<{ gridId: number; slotType: string; weapon: { name: string; isHighlanderEligible: boolean } }> = [];
   const summonRows: Array<{ gridId: number; id: number }> = [];
   const linkedTeams: Array<{ gridId: number; id: number }> = [];
 
   for (let start = 0; start < gridIds.length; start += GRID_ID_BATCH_SIZE) {
     const idBatch = gridIds.slice(start, start + GRID_ID_BATCH_SIZE);
     const [batchWeapons, batchSummons, batchTeams] = await Promise.all([
-      db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, weapon: weapons })
+      db.select({ gridId: gridWeapons.gridId, slotType: gridWeapons.slotType, weapon: { name: weapons.name, isHighlanderEligible: weapons.isHighlanderEligible } })
         .from(gridWeapons)
         .innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id))
         .where(inArray(gridWeapons.gridId, idBatch)),
@@ -111,7 +111,7 @@ async function fetchGridSummaryRows(db: AppDb, userId: string, gridIds: number[]
 
 function gridSummary(
   grid: typeof grids.$inferSelect,
-  weaponRows: Array<{ slotType: string; weapon: typeof weapons.$inferSelect }>,
+  weaponRows: Array<{ slotType: string; weapon: { name: string; isHighlanderEligible: boolean } }>,
   summonRows: Array<{ id: number }>,
   linkedTeams: Array<{ id: number }>
 ) {
@@ -134,7 +134,7 @@ function gridSummary(
 
 async function summarizeGrid(db: AppDb, userId: string, grid: typeof grids.$inferSelect) {
   const [weaponRows, summonRows, linkedTeams] = await Promise.all([
-    db.select({ slotType: gridWeapons.slotType, weapon: weapons }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, grid.id)),
+    db.select({ slotType: gridWeapons.slotType, weapon: { name: weapons.name, isHighlanderEligible: weapons.isHighlanderEligible } }).from(gridWeapons).innerJoin(weapons, eq(gridWeapons.weaponId, weapons.id)).where(eq(gridWeapons.gridId, grid.id)),
     db.select({ id: gridSummons.id }).from(gridSummons).where(eq(gridSummons.gridId, grid.id)),
     db.select({ id: teams.id }).from(teams).where(and(eq(teams.userId, userId), eq(teams.gridId, grid.id)))
   ]);

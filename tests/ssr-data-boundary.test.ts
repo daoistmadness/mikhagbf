@@ -7,6 +7,8 @@ import { resolveLoaderRequest } from '../app/lib/api-fetch';
 import { loadGridBuilderDataForAuthenticatedUser, loadGridBuilderInventoryForAuthenticatedUser } from '../app/lib/grid.functions';
 import { loadPublicSetupGuideForDb, loadPublicSetupGuidesForDb } from '../app/lib/setup-guide.functions';
 import {
+  loadCharactersPageDataForAuthenticatedUser,
+  loadDashboardPageDataForAuthenticatedUser,
   loadReadinessPageDataForAuthenticatedUser,
   loadRecurringTasksPageDataForAuthenticatedUser,
   loadSummonsPageDataForAuthenticatedUser,
@@ -86,7 +88,7 @@ describe('authenticated SSR data boundaries', () => {
     }
   });
 
-  test('all six migrated loader services execute without HTTP self-fetches', async () => {
+  test('all migrated loader services execute without HTTP self-fetches', async () => {
     const db = createTestDb();
     const userId = 'ssr-p2-loader-user';
     await seedUser(db, userId);
@@ -94,7 +96,9 @@ describe('authenticated SSR data boundaries', () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (() => { throw new Error('unexpected P2 SSR HTTP self-fetch'); }) as unknown as typeof fetch;
     try {
-      const [weapons, summons, teams, readiness, recurringTasks, syncTool] = await Promise.all([
+      const [characters, dashboard, weapons, summons, teams, readiness, recurringTasks, syncTool] = await Promise.all([
+        loadCharactersPageDataForAuthenticatedUser(auth),
+        loadDashboardPageDataForAuthenticatedUser(auth),
         loadWeaponsPageDataForAuthenticatedUser(auth),
         loadSummonsPageDataForAuthenticatedUser(auth),
         loadTeamsPageDataForAuthenticatedUser(auth),
@@ -102,6 +106,8 @@ describe('authenticated SSR data boundaries', () => {
         loadRecurringTasksPageDataForAuthenticatedUser(auth),
         loadSyncToolPageDataForAuthenticatedUser(auth)
       ]);
+      expect(characters.data).toEqual([]);
+      expect(dashboard.charactersTotal).toBe(0);
       expect(weapons.data).toEqual([]);
       expect(summons.data).toEqual([]);
       expect(teams.teams.data).toEqual([]);
@@ -118,6 +124,8 @@ describe('authenticated SSR data boundaries', () => {
 
   test('migrated route loaders call server functions instead of authenticated API self-fetches', () => {
     const routes = [
+      ['app/routes/dashboard.tsx', 'loadDashboardPageData', '/api/readiness'],
+      ['app/routes/roster/characters.tsx', 'loadCharactersPageData', '/api/characters'],
       ['app/routes/roster/weapons.tsx', 'loadWeaponsPageData', '/api/weapons'],
       ['app/routes/roster/summons.tsx', 'loadSummonsPageData', '/api/summons'],
       ['app/routes/teams.tsx', 'loadTeamsPageData', '/api/teams'],

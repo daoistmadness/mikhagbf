@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import type { ResolvedAuthSession } from './auth-session';
 import { isAdministrator } from './admin-auth';
 import { listAllCharactersForRoster } from './services/characters';
+import { getDashboardData } from './services/dashboard';
 import { listGrids } from './services/grids';
 import { listAllSummonsForRoster, listAllWeaponsForRoster } from './services/inventory';
 import { buildReadinessReport } from './services/readiness-service';
@@ -23,6 +24,36 @@ export async function requireAuthenticatedLoaderSession(): Promise<ResolvedAuthS
   const auth = await resolveAuthenticatedSession(request);
   if (!auth) throw new Error('Authentication required.');
   return auth;
+}
+
+export async function loadCharactersPageDataForAuthenticatedUser(auth: LoaderAuthContext) {
+  const result = await listAllCharactersForRoster(auth.db, auth.user.id);
+  return {
+    total: result.total,
+    limit: result.limit,
+    offset: result.offset,
+    data: result.data.map(({ id, name, element, version, imageFile, imageUrl, isOwned, notes, level, awakeningType, awakeningLevel, empNotes, ringEarringNotes, roleTags, isFavorite }) => ({
+      id,
+      name,
+      element,
+      version,
+      imageFile,
+      imageUrl,
+      isOwned,
+      notes,
+      level,
+      awakeningType,
+      awakeningLevel,
+      empNotes,
+      ringEarringNotes,
+      roleTags,
+      isFavorite
+    }))
+  };
+}
+
+export function loadDashboardPageDataForAuthenticatedUser(auth: LoaderAuthContext) {
+  return getDashboardData(auth.db, auth.user.id);
 }
 
 export function loadWeaponsPageDataForAuthenticatedUser(auth: LoaderAuthContext) {
@@ -73,6 +104,14 @@ export async function loadSetupManagePageDataForAuthenticatedUser(auth: LoaderAu
   const guides = await listSetupGuides(auth.db, { publishedOnly: false });
   return { isAdmin: true, guides };
 }
+
+export const loadCharactersPageData = createServerFn({ method: 'GET' }).handler(async () => {
+  return loadCharactersPageDataForAuthenticatedUser(await requireAuthenticatedLoaderSession());
+});
+
+export const loadDashboardPageData = createServerFn({ method: 'GET' }).handler(async () => {
+  return loadDashboardPageDataForAuthenticatedUser(await requireAuthenticatedLoaderSession());
+});
 
 export const loadWeaponsPageData = createServerFn({ method: 'GET' }).handler(async () => {
   return loadWeaponsPageDataForAuthenticatedUser(await requireAuthenticatedLoaderSession());
