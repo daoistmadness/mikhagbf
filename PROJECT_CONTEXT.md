@@ -50,7 +50,7 @@ authenticated SSR, and the primary dashboard must be checked separately. Dated l
 ## 2. Current Tech Stack
 
 - **Framework:** TanStack Start, TanStack Router, React 19, TypeScript.
-- **Runtime/tooling:** Bun 1.3.14; Node.js 20.19+ or 22.12+ for the Vite/Wrangler
+- **Runtime/tooling:** Bun 1.4.2; Node.js 24.19.0 via mise for the Vite/Wrangler
   toolchain.
 - **Cloud:** Cloudflare Workers and D1, managed by Alchemy v2.
 - **Database:** SQLite/D1 through Drizzle ORM; `schema.ts` is the schema reference.

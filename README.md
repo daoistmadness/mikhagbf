@@ -8,24 +8,22 @@ A high-performance TanStack Start application for managing Granblue Fantasy rost
 
 ## Quick Start
 
-The fastest way to get started is using the unified development script:
+The fastest way to get started is using the project-local mise tasks:
 
 ```bash
 # First time only: create ignored local configuration and set both required keys.
 cp .env.example .env
 
+# Install exact runtimes and dependencies
+mise install
+bun install --frozen-lockfile
+
 # Start the full Alchemy-owned dev stack (TanStack Start + workerd + local D1)
-./start-dev.sh up
-
-# Check service status
-./start-dev.sh status
-
-# Stop all services
-./start-dev.sh down
-
-# Restart and clear build caches (reset and rebuild are aliases)
-./start-dev.sh reset
+mise run dev
 ```
+
+Stop the foreground session with `Ctrl-C`. The underlying `start-dev.sh`
+commands remain troubleshooting implementation details.
 
 ## First-Time App Setup
 
@@ -71,7 +69,7 @@ Production release `a858047632022954c3738af626edd529625d2a78` is fully deployed 
 The supported path is the browser sync tool. If the wiki challenges the browser path, the CLI is an optional local fallback and still requires an authorized admin token; it is not a background or production scraper:
 
 ```bash
-cd /home/mikhailryu/projects/mikhagbf
+cd ~/code/repos/mikhagbf
 
 # Run scraper for characters (default URL: http://localhost:3000)
 bun run sync:wiki -- --type=characters --token=<ADMIN_TOKEN>
@@ -86,37 +84,31 @@ This script queries the GBF Wiki Cargo API from your local connection, formats t
 ## Local Development
 
 
-Ensure you have [Bun](https://bun.sh/) 1.3.14 and Node.js 20.19+ or 22.12+ (required for Vite 8.0.16/Wrangler tooling) installed in your WSL environment.
+Use the project-local mise toolchain on `oprserver`: Bun 1.4.2, Node 24.19.0,
+and Aube 2.2.12. Connect from Windows through SSH/Tailscale; WSL is not part
+of the current workflow.
 
 ```bash
-# Install dependencies
-bun install
+# Install exact project runtimes and dependencies
+mise install
+bun install --frozen-lockfile
 
 # Verify type safety and UI consistency
-bun run check
+mise run check
 
 # Production build
-bun run build
+mise run build
 
 # Build and analyze bundle size
 bun run build:analyze
 
-# Start the deterministic local stack
-./start-dev.sh up
-
-# Restart and clear build caches (reset and rebuild are aliases)
-./start-dev.sh reset
-
-# Inspect current status
-./start-dev.sh status
-
-# Stop the local stack
-./start-dev.sh down
+# Start the deterministic local stack in the foreground
+mise run dev
 ```
 
 ### Optional Named Host and Agent Browser
 
-The standard local URL remains `http://localhost:3000`; Portless and agent-browser are optional and are not project dependencies. Their current reviewed releases require a separately selected Node.js 24 toolchain. See [docs/SETUP.md](./docs/SETUP.md#7-optional-portless-and-agent-browser) for pinned installation, WSL permissions, cleanup, and browser-download details.
+The standard local URL remains `http://localhost:3000`; Portless and agent-browser are optional and are not project dependencies. Their current reviewed releases use the project-selected Node.js 24 toolchain. See [docs/SETUP.md](./docs/SETUP.md#7-optional-portless-and-agent-browser) for pinned installation, cleanup, and browser-download details.
 
 With the local stack already running, register its fixed port without changing `start-dev.sh`:
 
@@ -125,7 +117,8 @@ portless alias gbf-account-manager 3000
 # https://gbf-account-manager.localhost
 ```
 
-Contributors who do not install these tools continue to use `./start-dev.sh` and `http://localhost:3000` exactly as before.
+Contributors who do not install these tools continue to use `mise run dev` and
+`http://localhost:3000` exactly as before.
 
 ## Documentation
 

@@ -5,8 +5,10 @@
 # Local Setup Guide
 
 ## 1. Prerequisites
-- **WSL2 (Debian/Ubuntu)**: Recommended for optimal compatibility.
-- **Bun**: Fast runtime and package manager. [Install Bun](https://bun.sh/).
+- **oprserver**: Connect from Windows through SSH/Tailscale. WSL is retired from
+  the active development workflow.
+- **mise 2026.9.6**: Project-local runtime and tool authority.
+- **Bun 1.4.2**, **Node 24.19.0**, and **Aube 2.2.12**: resolved by mise.
 - **Alchemy**: Infrastructure and local Worker development CLI.
 - **Wrangler**: Cloudflare tooling used by the project dependencies and optional
   direct local database commands.
@@ -18,9 +20,13 @@
 git clone https://github.com/daoistmadness/mikhagbf.git
 cd mikhagbf
 
-# Install dependencies
-bun install
+# Install exact runtimes and dependencies
+mise install
+bun install --frozen-lockfile
 ```
+
+Aube 2.2.12 is the project tool baseline. Dependency authority remains Bun
+and `bun.lock`; do not run broad Aube lock normalization as routine bootstrap.
 
 ## 3. Alchemy and D1 Configuration
 
@@ -34,26 +40,22 @@ bun install
    is applied before the Worker starts accepting requests. Staging and
    production are never part of this local bootstrap path.
 3. The local Alchemy state is kept under `.alchemy/`, which is ignored. Do not
-   delete it as a first troubleshooting step; use `./start-dev.sh clean` for
-   build caches or `./start-dev.sh down` to stop processes.
+   delete it as a first troubleshooting step. Normal operation uses `mise run
+   dev`; `Ctrl-C` stops the foreground session.
 
 ## 4. Development Workflow
 
-The project uses a unified launcher script for WSL-to-Windows connectivity and service management.
+The project uses a unified local launcher on `oprserver`. The operator-facing
+entrypoint is `mise run dev`; the launcher owns the local Alchemy/D1 process
+lifecycle.
 
 ```bash
-# Start everything (Full-Stack)
-./start-dev.sh up
-
-# Restart and clear build caches (reset and rebuild are aliases)
-./start-dev.sh reset
-
-# Check status
-./start-dev.sh status
-
-# Stop services
-./start-dev.sh down
+# Start everything (full-stack, foreground)
+mise run dev
 ```
+
+Stop the foreground development session with `Ctrl-C`. Use the underlying
+`start-dev.sh` commands only for project-specific troubleshooting.
 
 ### Vite 8 / Rolldown React plugin
 
@@ -66,14 +68,16 @@ package or replace Alchemy's Vite-owned development path.
 
 ## 5. Verification
 
-Before pushing changes, ensure the project builds correctly:
+Before pushing changes, run the project quality contract:
 
 ```bash
-bun run check
-bun run build
-bun run test
-bun run test:e2e
+mise run check
+mise run test
+mise run build
 ```
+
+Browser E2E remains a specialized workflow and is not part of the generic
+quality gate: `E2E_STAGE=e2e bun run test:e2e`.
 
 The documented `E2E_STAGE=e2e bun run test:e2e` command starts an isolated
 Alchemy/D1 stage, waits for its health endpoint after local migrations are
@@ -120,27 +124,30 @@ After the local stack is running, create or log in to an app account:
 
 ## 7. Optional Portless and agent-browser
 
-Portless and agent-browser are optional workstation tools. They are not listed in `package.json`, do not change `bun.lock`, and are not required for install, build, test, local development, or deployment. The direct fallback remains:
+Portless and agent-browser are optional workstation tools. They are not listed in `package.json`, do not change `bun.lock`, and are not required for install, build, test, local development, or deployment. The direct operator path remains:
 
 ```bash
-./start-dev.sh up
+mise run dev
 # Open http://localhost:3000
-./start-dev.sh down
+# Press Ctrl-C to stop
 ```
 
 ### Separate Node.js 24 Toolchain
 
-The reviewed Portless `0.14.0` and agent-browser `0.29.1` packages require Node.js 24. Select a user-owned Node 24 installation separately from the repository baseline. This machine uses NVM; verify the active executables before installing anything globally:
+The reviewed Portless `0.14.0` and agent-browser `0.29.1` packages use the
+project-selected Node.js 24 toolchain. Verify the mise-resolved executables
+before installing anything globally:
 
 ```bash
-nvm use 24
+mise current
 node --version
 npm --version
 command -v node
 command -v npm
 ```
 
-Do not use `sudo npm install -g`. Global packages are scoped to the active Node installation, so install and uninstall them under the same Node 24 version-manager context. The global npm CLI does not need to be updated.
+Do not use `sudo npm install -g`. Any optional global packages are scoped to the
+active user toolchain; the global npm CLI does not need to be updated.
 
 ### Pinned Optional Installation
 
@@ -156,10 +163,10 @@ agent-browser's package postinstall downloads a platform-specific native executa
 
 ### Named Host
 
-Keep `start-dev.sh` in control of the Alchemy dev process and port 3000. In a second terminal:
+Keep `mise run dev` in control of the Alchemy dev process and port 3000. In a second terminal:
 
 ```bash
-./start-dev.sh up
+mise run dev
 portless alias gbf-account-manager 3000
 portless list
 ```

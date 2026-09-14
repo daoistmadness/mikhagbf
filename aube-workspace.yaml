@@ -16,13 +16,9 @@ minimumReleaseAgeExclude:
 # Narrow security overrides for transitive packages. These keep the existing
 # Bun lockfile format while forcing patched versions in the affected ranges.
 overrides:
-  "@hono/node-server": 1.19.10
-  hono: 4.12.25
-  lodash: 4.18.0
-  postcss: 8.5.18
-  nanoid: 3.3.18
-  sharp: 0.35.3
-  "shadcn>undici": 7.29.0
-  "@dotenvx/dotenvx>undici": 7.29.0
-  "alchemy>undici": 7.29.0
-  "miniflare>undici": 7.29.0
+  "@hono/node-server": 1.19.15
+  hono: 4.12.34
+  lodash: 4.18.1
+  postcss: 8.5.23
+  sharp: 0.35.4
+  js-yaml: 4.3.2
