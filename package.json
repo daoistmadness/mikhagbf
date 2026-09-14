@@ -61,7 +61,9 @@
 		"eval:behavioral:phase6f:generate": "bun scripts/ai-evals-phase6f.ts generate",
 		"eval:behavioral:phase6f:auto": "bun scripts/ai-evals-phase6f.ts auto",
 		"eval:behavioral:phase6f:check": "bun scripts/ai-evals-phase6f.ts check",
-		"eval:behavioral:phase6f:report": "bun scripts/ai-evals-phase6f.ts report"
+		"eval:behavioral:phase6f:report": "bun scripts/ai-evals-phase6f.ts report",
+		"ai:prompt:compare": "bun scripts/ai-prompt-candidates.ts compare",
+		"ai:prompt:integration-check": "bun scripts/ai-prompt-candidates.ts check"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.7.0",
