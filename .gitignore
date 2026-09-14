@@ -11,6 +11,25 @@ wrangler-state/
 playwright-report/
 test-results/
 test-failure.png
+
+# AI evaluation outputs; durable evaluator source and sanitized fixtures remain tracked.
+/tests/ai-evals/baselines/
+/tests/ai-evals/candidates/
+/tests/ai-evals/generated/
+/tests/ai-evals/reports/
+/tests/ai-evals/behavioral/freeze.json
+/tests/ai-evals/behavioral/report.md
+/tests/ai-evals/behavioral/result.json
+/tests/ai-evals/behavioral/answers/*
+!/tests/ai-evals/behavioral/answers/README.md
+/tests/ai-evals/behavioral/mappings/*
+!/tests/ai-evals/behavioral/mappings/README.md
+/tests/ai-evals/behavioral/packets/
+/tests/ai-evals/behavioral/prompts/
+/tests/ai-evals/behavioral/report/
+/tests/ai-evals/behavioral/reviews/*
+!/tests/ai-evals/behavioral/reviews/README.md
+/tests/ai-evals/behavioral/templates/reviews/
 .sisyphus/
 .alchemy/
 scratch/
