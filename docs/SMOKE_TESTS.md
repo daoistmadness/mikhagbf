@@ -103,7 +103,7 @@ For each route below, verify via direct hard refresh (with active session cookie
 ## 6. Worker Log & Migration Postflight
 
 - [ ] **Live log tail**: Tail production logs (`wrangler tail`) during smoke run; verify 0 uncaught exceptions and 0 unhandled promise rejections.
-- [ ] **Migration postflight**: Run `wrangler d1 migrations list gbf-account-db --remote` to confirm 0 pending migrations and journal consistency through `0012_tidy_timeslip.sql`.
+- [ ] **Migration ledger verification**: Run `bun run db:migrate:prod -- --target-id <configured-production-d1-id>` to confirm the guarded read-only preflight finds all 13 historical identities applied and no pending migration. Do not use `wrangler d1 migrations list` for preflight; the installed Wrangler initializes a missing migration ledger before listing it.
 
 ## 7. Reporting Template
 

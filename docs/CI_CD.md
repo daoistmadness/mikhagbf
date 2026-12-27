@@ -101,7 +101,7 @@ Examples: `pr-12`, `pr-143`.
 
 Each PR preview environment provisions:
 - **Worker**: `gbf-account-manager-pr-<num>`
-- **Database**: `gbf-account-db-pr-<num>` (managed via `StageDatabase`, auto-applying `migrations/`)
+- **Database**: `gbf-account-db-pr-<num>` (managed via `StageDatabase`, auto-applying the flat historical-identity projection in `d1-migrations/`; canonical Drizzle SQL remains in `migrations/`)
 - **Public URL**: `https://gbf-account-manager-pr-<num>.mikhailryu.workers.dev`
 
 ### Automatic PR Comments
