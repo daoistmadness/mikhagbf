@@ -1,7 +1,8 @@
 import { expect } from 'bun:test';
-import * as Axiom from 'alchemy/Axiom';
-import * as Cloudflare from 'alchemy/Cloudflare';
-import * as Test from 'alchemy/Test/Bun';
+import * as Alchemy from 'alchemy';
+import * as Axiom from '@alchemy.run/axiom';
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import * as Test from '@alchemy.run/test/Bun';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import Stack from '../../alchemy.run';
@@ -20,7 +21,7 @@ const harness = Test.make({
   adopt: false,
   dev: false,
   providers: Layer.mergeAll(Cloudflare.providers(), Axiom.providers()),
-  state: Cloudflare.state()
+  state: Alchemy.localState()
 });
 
 const deployed = harness.beforeAll(harness.deploy(Stack), { timeout: 600_000 });
@@ -51,7 +52,7 @@ harness.test('serves health, routes, migrations, and the unauthenticated admin b
   expect(health.versions.backup_schema_version).toBe(9);
   expect(health.migrations.names).toEqual(expectedMigrations);
   expect(health.migrations.count).toBe(expectedMigrations.length);
-  expect(health.migrations.latest).toBe('0012_tidy_timeslip.sql');
+  expect(health.migrations.latest).toBe(expectedMigrations.at(-1));
   expect(new Set(health.migrations.names).size).toBe(health.migrations.names.length);
 
   const root = yield* Effect.promise(() => fetchWithReadiness(output.websiteUrl));

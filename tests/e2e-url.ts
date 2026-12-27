@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 
-export const E2E_BASE_URL = process.env.BASE_URL ?? 'http://127.0.0.1:3000';
+const e2ePort = process.env.E2E_PORT ?? process.env.PORT ?? '3000';
+
+export const E2E_BASE_URL = process.env.BASE_URL ?? `http://127.0.0.1:${e2ePort}`;
 
 export function absoluteE2EUrl(path: string, page?: Page) {
   const pageUrl = page?.url();

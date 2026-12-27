@@ -12,6 +12,13 @@ playwright-report/
 test-results/
 test-failure.png
 
+# Ad-hoc roster exports and handover bundles contain user/roster or private
+# account data; keep them out of new commits. Existing tracked artifacts are
+# intentionally not removed by this rule.
+/export-*.json
+/mikuy-project-intelligence-*/
+/mikuy-mikhagbf-public-safe-intelligence.zip
+
 # AI evaluation outputs; durable evaluator source and sanitized fixtures remain tracked.
 /tests/ai-evals/baselines/
 /tests/ai-evals/candidates/

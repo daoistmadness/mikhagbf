@@ -5,7 +5,8 @@
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PORT=3000
+PORT="${PORT:-${ALCHEMY_DEV_PORT:-3000}}"
+export ALCHEMY_DEV_PORT="${ALCHEMY_DEV_PORT:-$PORT}"
 ALCHEMY_STAGE="${ALCHEMY_STAGE:-local}"
 ALCHEMY_ENV_FILE="${ALCHEMY_ENV_FILE:-.env}"
 EXPECTED_PACKAGE_NAME="gbf-account-manager"
@@ -138,7 +139,7 @@ cmd_up() {
     alchemy_args+=(--force)
   fi
   local exit_code=0
-  bun --bun alchemy dev "${alchemy_args[@]}" || exit_code=$?
+  node ./node_modules/alchemy/bin/cli.js dev "${alchemy_args[@]}" || exit_code=$?
 
   if [ "$exit_code" -eq 130 ] || [ "$exit_code" -eq 0 ]; then
     echo ""

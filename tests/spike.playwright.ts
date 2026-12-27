@@ -112,8 +112,13 @@ test.describe('Phase B0 Architectural Proof Suite', () => {
 
     await page.goto('/grids', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Grids' })).toBeVisible();
+    await page.getByLabel('Element').selectOption('Fire');
+    await page.getByLabel('Name').fill(`Spike Fire Grid ${Date.now()}`);
+    await Promise.all([
+      page.waitForURL(/\/grids\/Fire\?grid_id=\d+/),
+      page.getByRole('button', { name: 'Create grid' }).click()
+    ]);
 
-    await page.goto('/grids/Fire', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: /Fire Grid Builder/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Weapons' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Summons' })).toBeVisible();
