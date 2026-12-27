@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { AppDb } from '../auth';
+import { executeAtomicBatch } from '../db-batch';
 import {
   elements,
   gridSummonSlotTypes,
@@ -341,15 +342,6 @@ async function normalizeSummonReplacementSlots(db: AppDb, userId: string, slots?
   return normalized;
 }
 
-async function executeGridBatch(db: AppDb, statements: any[]) {
-  if (typeof (db as any).batch === 'function') {
-    await (db as any).batch(statements);
-    return;
-  }
-  // Bun SQLite service tests do not expose D1.batch(); production uses the D1 path above.
-  for (const statement of statements) await statement;
-}
-
 function weaponReplacementSlotFromRow(row: typeof gridWeapons.$inferSelect): GridWeaponReplacementSlot {
   return {
     slotType: row.slotType,
@@ -393,7 +385,7 @@ export async function replaceGridSlots(db: AppDb, userId: string, element: Comba
     if (summonSlots.length) statements.push(db.insert(gridSummons).values(summonSlots.map((slot) => ({ gridId: parent.id, ...slot }))));
   }
   statements.push(db.update(grids).set({ updatedAt: Date.now() }).where(and(eq(grids.id, parent.id), eq(grids.userId, userId))));
-  await executeGridBatch(db, statements);
+  await executeAtomicBatch(db, statements);
 
   const refreshed = await gridForUser(db, userId, parent.id, element);
   if (!refreshed) throw new GridServiceError(404, 'Grid not found.');
@@ -415,7 +407,7 @@ export async function upsertGridSlot(db: AppDb, userId: string, element: CombatE
 
   const grid = body.gridId ? await gridForUser(db, userId, body.gridId, element) : await latestGridForElement(db, userId, element);
   if (body.gridId && !grid) throw new GridServiceError(404, 'Grid not found.');
-  let parent = grid;
+  const parent = grid;
   if (!parent && (hasWeapon ? body.weaponId === null : body.summonId === null)) return { data: { cleared: true } };
   if (!parent) throw new GridServiceError(404, 'Grid not found. Create a grid before assigning slots.');
 

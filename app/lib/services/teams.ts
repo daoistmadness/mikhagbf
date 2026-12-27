@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDb } from '../auth';
+import { executeAtomicBatch } from '../db-batch';
 import { characters, elements, gridWeapons, grids, teamCharacterSlotRoles, teamCharacters, teamTypes, teams, weapons } from '../../db/schema';
 import { evaluateHighlanderGrid } from './highlander';
 
@@ -25,24 +26,17 @@ async function matchingGrid(db: AppDb, userId: string, gridId: number, element: 
 
 function normalizeRole(value: unknown): SlotRole { if (value === undefined || value === null || value === '') return 'Standard'; if (typeof value !== 'string' || !teamCharacterSlotRoles.includes(value as SlotRole)) throw new TeamServiceError(400, '"slotRole" must be Standard, Sacrifice, or Swap Target.'); return value as SlotRole; }
 
-async function normalizeCharacters(db: AppDb, teamId: number, slots?: TeamSlotInput[]) {
+async function normalizeCharacters(db: AppDb, slots?: TeamSlotInput[]) {
   if (!slots) return undefined;
   const normalized = slots.filter((slot) => slot.characterId !== null && slot.characterId !== undefined).map((slot) => {
     if (!Number.isInteger(slot.characterId) || Number(slot.characterId) <= 0) throw new TeamServiceError(400, 'Character ids must be positive integers.');
     if (!Number.isInteger(slot.slotIndex) || slot.slotIndex < 0 || slot.slotIndex > 4) throw new TeamServiceError(400, 'Team character slots must be between 0 and 4.');
-    return { teamId, characterId: Number(slot.characterId), slotIndex: slot.slotIndex, isEssential: Boolean(slot.isEssential), slotRole: normalizeRole(slot.slotRole) };
+    return { characterId: Number(slot.characterId), slotIndex: slot.slotIndex, isEssential: Boolean(slot.isEssential), slotRole: normalizeRole(slot.slotRole) as SlotRole };
   });
   const slotsSeen = new Set<number>(); const charactersSeen = new Set<number>();
   for (const slot of normalized) { if (slotsSeen.has(slot.slotIndex)) throw new TeamServiceError(400, 'Each slot can only contain one character.'); if (charactersSeen.has(slot.characterId)) throw new TeamServiceError(400, 'A character cannot be assigned twice to the same team.'); slotsSeen.add(slot.slotIndex); charactersSeen.add(slot.characterId); }
   if (normalized.length) { const existing = await db.select({ id: characters.id }).from(characters).where(inArray(characters.id, normalized.map((slot) => slot.characterId))); if (existing.length !== normalized.length) throw new TeamServiceError(404, 'One or more characters were not found.'); }
   return normalized;
-}
-
-async function replaceCharacters(db: AppDb, teamId: number, slots?: TeamSlotInput[]) {
-  const normalized = await normalizeCharacters(db, teamId, slots);
-  if (!normalized) return;
-  await db.delete(teamCharacters).where(eq(teamCharacters.teamId, teamId));
-  if (normalized.length) await db.insert(teamCharacters).values(normalized);
 }
 
 async function serializeTeams(db: AppDb, userId: string, element?: Element) {
@@ -81,7 +75,7 @@ export async function listTeams(db: AppDb, userId: string, element?: Element) { 
 
 function teamValues(userId: string, input: TeamInput) { return { userId, name: input.name.trim(), element: input.element, type: input.type, mcClass: input.mcClass?.trim() ?? '', mcSkills: (input.mcSkills ?? []).slice(0, 4).map((skill) => String(skill).trim()), mcNotes: input.mcNotes?.trim() ?? '', mainhandNote: input.mainhandNote?.trim() ?? '', gridId: input.gridId, notes: input.notes?.trim() ?? '', updatedAt: Date.now() }; }
 
-export async function createTeam(db: AppDb, userId: string, input: TeamInput) { if (!input.name.trim()) throw new TeamServiceError(400, '"name" is required.'); if (!isElement(input.element)) throw new TeamServiceError(400, '"element" must be a combat element.'); if (!isTeamType(input.type)) throw new TeamServiceError(400, '"type" must be FA, Manual, Burst, or OTK.'); await matchingGrid(db, userId, input.gridId, input.element); const [team] = await db.insert(teams).values(teamValues(userId, input)).returning(); await replaceCharacters(db, team.id, input.characters); return { data: (await serializeTeams(db, userId)).find((row) => row.id === team.id) }; }
+export async function createTeam(db: AppDb, userId: string, input: TeamInput) { if (!input.name.trim()) throw new TeamServiceError(400, '"name" is required.'); if (!isElement(input.element)) throw new TeamServiceError(400, '"element" must be a combat element.'); if (!isTeamType(input.type)) throw new TeamServiceError(400, '"type" must be FA, Manual, Burst, or OTK.'); await matchingGrid(db, userId, input.gridId, input.element); const name = input.name.trim(); const normalizedCharacters = await normalizeCharacters(db, input.characters); const statements: any[] = [db.insert(teams).values(teamValues(userId, input))]; if (normalizedCharacters?.length) { const teamId = sql<number>`(select id from teams where user_id = ${userId} and name = ${name})`; statements.push(db.insert(teamCharacters).values(normalizedCharacters.map((slot) => ({ teamId, ...slot })))); } await executeAtomicBatch(db, statements); const inserted = (await db.select({ id: teams.id }).from(teams).where(and(eq(teams.userId, userId), eq(teams.name, name))).limit(1))[0]; return { data: (await serializeTeams(db, userId)).find((row) => row.id === inserted?.id) }; }
 
 export async function updateTeam(db: AppDb, userId: string, input: TeamInput & { id: number }) {
   const existing = (await db.select().from(teams).where(and(eq(teams.id, input.id), eq(teams.userId, userId))).limit(1))[0];
@@ -110,16 +104,16 @@ export async function updateTeam(db: AppDb, userId: string, input: TeamInput & {
   if (input.notes !== undefined) updates.notes = input.notes.trim();
 
   // Character validation completes before this batch is constructed or executed.
-  const normalizedCharacters = await normalizeCharacters(db, input.id, input.characters);
+  const normalizedCharacters = await normalizeCharacters(db, input.characters);
   const statements: any[] = [
     db.update(teams).set(updates).where(and(eq(teams.id, input.id), eq(teams.userId, userId)))
   ];
   if (normalizedCharacters !== undefined) {
     statements.push(db.delete(teamCharacters).where(eq(teamCharacters.teamId, input.id)));
-    if (normalizedCharacters.length) statements.push(db.insert(teamCharacters).values(normalizedCharacters));
+    if (normalizedCharacters.length) statements.push(db.insert(teamCharacters).values(normalizedCharacters.map((slot) => ({ teamId: input.id, ...slot }))));
   }
 
-  await db.batch(statements as any);
+  await executeAtomicBatch(db, statements);
   return { data: (await serializeTeams(db, userId)).find((row) => row.id === input.id) };
 }
 

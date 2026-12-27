@@ -39,7 +39,7 @@ export async function getPublicExportStatus(db: AppDb, userId: string, origin: s
 }
 
 export async function enablePublicExport(db: AppDb, userId: string, origin: string, configuredOrigin = origin): Promise<PublicExportStatus> {
-	let user = await db.select({ publicSlug: users.publicSlug }).from(users).where(eq(users.id, userId)).get();
+	const user = await db.select({ publicSlug: users.publicSlug }).from(users).where(eq(users.id, userId)).get();
 	if (!user) throw new Error('User not found');
 
 	let { publicSlug } = user;

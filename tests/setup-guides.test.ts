@@ -34,7 +34,7 @@ function createTestDb() {
       updated_at INTEGER NOT NULL
     );
   `);
-  return drizzle(sqlite, { schema });
+  return drizzle({ client: sqlite });
 }
 
 describe('Setup Guide Service DB-Backed CRUD Engine', () => {
@@ -43,6 +43,19 @@ describe('Setup Guide Service DB-Backed CRUD Engine', () => {
     const guides = await listSetupGuides(db as any, { publishedOnly: false });
     expect(guides.length).toBeGreaterThanOrEqual(1);
     expect(guides[0].slug).toBe('water-nm200-full-auto-2026');
+  });
+
+  test('Seeds static guides idempotently across concurrent first reads', async () => {
+    const db = createTestDb();
+    const [first, second] = await Promise.all([
+      listSetupGuides(db as any, { publishedOnly: false }),
+      listSetupGuides(db as any, { publishedOnly: false })
+    ]);
+    const third = await listSetupGuides(db as any, { publishedOnly: false });
+    expect(first.length).toBeGreaterThanOrEqual(1);
+    expect(second.length).toBe(first.length);
+    expect(third.length).toBe(first.length);
+    expect(new Set(third.map((guide) => guide.slug)).size).toBe(third.length);
   });
 
   test('Creates new setup guide and enforces duplicate slug rejection', async () => {

@@ -1,5 +1,6 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { AppDb } from '../auth';
+import { executeAtomicBatch } from '../db-batch';
 import {
 	teamCharacters, teams, gridWeapons, gridSummons, grids,
 	recurringTaskStatuses, recurringTaskCustomizations,
@@ -826,20 +827,8 @@ export async function restoreDatabaseBackup(env: { DB: D1Database }, userId: str
 	};
 }
 
-async function executeBatch(db: AppDb, statements: any[]) {
-	if (typeof (db as any).batch === 'function') {
-		return await (db as any).batch(statements);
-	} else {
-		const results = [];
-		for (const stmt of statements) {
-			results.push(await stmt);
-		}
-		return results;
-	}
-}
-
-export async function resetUserData(db: AppDb, userId: string): Promise<void> {
-	await executeBatch(db, [
+function buildResetUserStatements(db: AppDb, userId: string, now = Date.now()): any[] {
+	return [
 		db.delete(teamCharacters).where(
 			inArray(
 				teamCharacters.teamId,
@@ -871,27 +860,37 @@ export async function resetUserData(db: AppDb, userId: string): Promise<void> {
 			masterLevel: null,
 			hardModeUnlocked: 0,
 			notes: null,
-			updatedAt: Date.now(),
+			updatedAt: now,
 		}).where(eq(accountProfile.userId, userId)),
-		db.update(uniteAndFight).set({ tier: null, updatedAt: Date.now() }).where(eq(uniteAndFight.userId, userId)),
+		db.update(uniteAndFight).set({ tier: null, updatedAt: now }).where(eq(uniteAndFight.userId, userId)),
 		db.update(eternals).set({
 			obtained: 0,
 			uncapStage: 0,
 			revenantWeapon: 0,
 			revenantWeaponFlb: 0,
 			transcendenceStage: 0,
-			updatedAt: Date.now(),
+			updatedAt: now,
 		}).where(eq(eternals.userId, userId)),
 		db.update(evokers).set({
 			obtained: 0,
 			uncapStage: 0,
 			sephiraDomain: 0,
 			nwfWeaponStage: 0,
-			updatedAt: Date.now(),
+			updatedAt: now,
 		}).where(eq(evokers.userId, userId)),
-		db.update(sandboxZones).set({ unlocked: 0, bossCleared: 0, hostMaterialsFarmed: 0, updatedAt: Date.now() }).where(eq(sandboxZones.userId, userId)),
-		db.update(proudQuests).set({ cleared: 0, updatedAt: Date.now() }).where(eq(proudQuests.userId, userId)),
-	]);
+		db.update(sandboxZones).set({ unlocked: 0, bossCleared: 0, hostMaterialsFarmed: 0, updatedAt: now }).where(eq(sandboxZones.userId, userId)),
+		db.update(proudQuests).set({ cleared: 0, updatedAt: now }).where(eq(proudQuests.userId, userId)),
+	];
+}
+
+export async function resetUserData(db: AppDb, userId: string): Promise<void> {
+	await executeAtomicBatch(db, buildResetUserStatements(db, userId));
+}
+
+async function getCharacterIdByName(db: AppDb, name: string): Promise<number> {
+	const row = await db.select({ id: characters.id }).from(characters).where(eq(characters.name, name)).get();
+	if (!row) throw new Error(`Character not found in registry: ${name}`);
+	return row.id;
 }
 
 async function getWeaponIdByName(db: AppDb, name: string): Promise<number> {
@@ -907,136 +906,124 @@ async function getSummonIdByName(db: AppDb, name: string): Promise<number> {
 }
 
 export async function createSimpleAccountForUser(db: AppDb, userId: string): Promise<void> {
-	await resetUserData(db, userId);
-
-	await db.update(accountProfile).set({
-		rank: 120,
-		defaultMcClass: 'Relic Buster',
-		hardModeUnlocked: 1,
-		updatedAt: Date.now(),
-	}).where(eq(accountProfile.userId, userId));
-
 	const STARTER_CHARACTER_NAMES = ['Yurius', 'Narmaya (Grand)'];
-	const characterIds = await Promise.all(
-		STARTER_CHARACTER_NAMES.map(async name => {
-			const row = await db.select({ id: characters.id }).from(characters).where(eq(characters.name, name)).get();
-			if (!row) throw new Error(`Character not found in registry: ${name}`);
-			return row.id;
-		})
-	);
+	// Resolve every registry dependency before starting the destructive reset. A
+	// missing starter row must fail without clearing the user's account.
+	const [characterIds, joyeuseId, tiaboltId, tiasummonId] = await Promise.all([
+		Promise.all(STARTER_CHARACTER_NAMES.map((name) => getCharacterIdByName(db, name))),
+		getWeaponIdByName(db, 'Joyeuse'),
+		getWeaponIdByName(db, 'Staff of Repudiation'),
+		getSummonIdByName(db, 'Tiamat Omega')
+	]);
+	const now = Date.now();
+	const gridName = 'Wind Omega Starter Grid';
+	const teamName = 'Wind Starter Team';
+	const gridId = sql<number>`(select id from grids where user_id = ${userId} and name = ${gridName} order by id desc limit 1)`;
+	const teamId = sql<number>`(select id from teams where user_id = ${userId} and name = ${teamName})`;
+	const joyeuseCopyId = sql<number>`(select id from weapon_copies where user_id = ${userId} and weapon_id = ${joyeuseId} and stars = 3)`;
+	const tiaboltCopyId = sql<number>`(select id from weapon_copies where user_id = ${userId} and weapon_id = ${tiaboltId} and stars = 3)`;
+	const tiasummonCopyId = sql<number>`(select id from summon_copies where user_id = ${userId} and summon_id = ${tiasummonId} and stars = 3)`;
 
-	await executeBatch(db,
-		characterIds.map(charId =>
-			db.insert(characterOwnership).values({
+	const statements = [
+		...buildResetUserStatements(db, userId, now),
+		db.update(accountProfile).set({
+			rank: 120,
+			defaultMcClass: 'Relic Buster',
+			hardModeUnlocked: 1,
+			updatedAt: now,
+		}).where(eq(accountProfile.userId, userId)),
+		db.insert(characterOwnership).values(characterIds.map((characterId) => ({
+			userId,
+			characterId,
+			isOwned: true,
+			updatedAt: now,
+		}))),
+		db.insert(weaponCopies).values([
+			{
 				userId,
-				characterId: charId,
-				isOwned: true,
-				updatedAt: Date.now(),
-			}).onConflictDoUpdate({
-				target: [characterOwnership.userId, characterOwnership.characterId],
-				set: { isOwned: true, updatedAt: Date.now() },
-			})
-		) as any
-	);
-
-	const joyeuseId = await getWeaponIdByName(db, 'Joyeuse');
-	const tiaboltId = await getWeaponIdByName(db, 'Staff of Repudiation'); // Using Staff of Repudiation to match known dummy data
-
-	const [joyeuseCopy, tiaboltCopy] = await executeBatch(db, [
-		db.insert(weaponCopies).values({
+				weaponId: joyeuseId,
+				stars: 3,
+				quantity: 1,
+				notes: 'Starter Joyeuse 3★',
+				updatedAt: now,
+			},
+			{
+				userId,
+				weaponId: tiaboltId,
+				stars: 3,
+				quantity: 1,
+				notes: 'Starter Staff of Repudiation 3★',
+				updatedAt: now,
+			},
+		]),
+		db.insert(summonCopies).values({
 			userId,
-			weaponId: joyeuseId,
+			summonId: tiasummonId,
 			stars: 3,
 			quantity: 1,
-			notes: 'Starter Joyeuse 3★',
-			updatedAt: Date.now(),
-		}).returning({ id: weaponCopies.id }),
-		db.insert(weaponCopies).values({
+			notes: 'Starter Tiamat Omega 3★',
+			updatedAt: now,
+		}),
+		db.insert(grids).values({
 			userId,
-			weaponId: tiaboltId,
-			stars: 3,
-			quantity: 1,
-			notes: 'Starter Staff of Repudiation 3★',
-			updatedAt: Date.now(),
-		}).returning({ id: weaponCopies.id }),
-	]);
-
-	const tiasummonId = await getSummonIdByName(db, 'Tiamat Omega');
-	const [tiasummonCopy] = await db.insert(summonCopies).values({
-		userId,
-		summonId: tiasummonId,
-		stars: 3,
-		quantity: 1,
-		notes: 'Starter Tiamat Omega 3★',
-		updatedAt: Date.now(),
-	}).returning({ id: summonCopies.id });
-
-	const [grid] = await db.insert(grids).values({
-		userId,
-		name: 'Wind Omega Starter Grid',
-		element: 'Wind',
-		category: 'FA',
-		highlanderEnabled: false,
-		updatedAt: Date.now(),
-	}).returning({ id: grids.id });
-
-	await executeBatch(db, [
-		db.insert(gridWeapons).values({
-			gridId: grid.id,
-			slotType: 'mainhand',
-			slotIndex: 0,
-			weaponId: joyeuseId,
-			weaponCopyId: joyeuseCopy[0].id,
-			stars: 3,
+			name: gridName,
+			element: 'Wind',
+			category: 'FA',
+			highlanderEnabled: false,
+			updatedAt: now,
 		}),
-		db.insert(gridWeapons).values({
-			gridId: grid.id,
-			slotType: 'basic',
-			slotIndex: 0,
-			weaponId: tiaboltId,
-			weaponCopyId: tiaboltCopy[0].id,
-			stars: 3,
+		db.insert(gridWeapons).values([
+			{
+				gridId,
+				slotType: 'mainhand',
+				slotIndex: 0,
+				weaponId: joyeuseId,
+				weaponCopyId: joyeuseCopyId,
+				stars: 3,
+			},
+			{
+				gridId,
+				slotType: 'basic',
+				slotIndex: 0,
+				weaponId: tiaboltId,
+				weaponCopyId: tiaboltCopyId,
+				stars: 3,
+			},
+		]),
+		db.insert(gridSummons).values([
+			{
+				gridId,
+				slotType: 'main',
+				slotIndex: 0,
+				summonId: tiasummonId,
+				summonCopyId: tiasummonCopyId,
+				stars: 3,
+			},
+			{
+				gridId,
+				slotType: 'friend',
+				slotIndex: 0,
+				summonId: tiasummonId,
+				summonCopyId: null,
+				stars: 3,
+			},
+		]),
+		db.insert(teams).values({
+			userId,
+			name: teamName,
+			element: 'Wind',
+			type: 'FA',
+			mcClass: 'Relic Buster',
+			gridId,
+			notes: 'Starter Wind FA Team',
+			updatedAt: now,
 		}),
-	]);
-
-	await executeBatch(db, [
-		db.insert(gridSummons).values({
-			gridId: grid.id,
-			slotType: 'main',
-			slotIndex: 0,
-			summonId: tiasummonId,
-			summonCopyId: tiasummonCopy.id,
-			stars: 3,
-		}),
-		db.insert(gridSummons).values({
-			gridId: grid.id,
-			slotType: 'friend',
-			slotIndex: 0,
-			summonId: tiasummonId,
-			summonCopyId: null,
-			stars: 3,
-		}),
-	]);
-
-	const [team] = await db.insert(teams).values({
-		userId,
-		name: 'Wind Starter Team',
-		element: 'Wind',
-		type: 'FA',
-		mcClass: 'Relic Buster',
-		gridId: grid.id,
-		notes: 'Starter Wind FA Team',
-		updatedAt: Date.now(),
-	}).returning({ id: teams.id });
-
-	await executeBatch(db,
-		characterIds.map((charId, index) =>
-			db.insert(teamCharacters).values({
-				teamId: team.id,
-				characterId: charId,
-				slotIndex: index,
-				slotRole: 'Standard',
-			})
-		) as any
-	);
+		db.insert(teamCharacters).values(characterIds.map((characterId, index) => ({
+			teamId,
+			characterId,
+			slotIndex: index,
+			slotRole: 'Standard' as const,
+		}))),
+	];
+	await executeAtomicBatch(db, statements);
 }

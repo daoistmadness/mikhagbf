@@ -1,19 +1,20 @@
 import { Database } from 'bun:sqlite';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 import * as schema from '../../app/db/schema';
+import { migrationEntries } from './migration-layout';
 
 export function createTestDb(logger?: { logQuery: (query: string, params: unknown[]) => void }) {
   const sqlite = new Database(':memory:');
   sqlite.run('PRAGMA foreign_keys = ON');
   const migrationsDir = join(import.meta.dir, '../../migrations');
-  for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
-    for (const statement of readFileSync(join(migrationsDir, file), 'utf8').split('--> statement-breakpoint')) {
+  for (const migration of migrationEntries(migrationsDir)) {
+    for (const statement of readFileSync(migration.sqlPath, 'utf8').split('--> statement-breakpoint')) {
       if (statement.trim()) sqlite.run(statement);
     }
   }
-  return drizzle(sqlite, { schema, logger });
+  return drizzle({ client: sqlite, logger });
 }
 
 export function createCountingTestDb() {

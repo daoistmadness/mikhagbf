@@ -21,7 +21,7 @@ export const Route = createFileRoute('/api/auth/login')({
         const { allowed } = await checkLoginRateLimit(db, ip);
         if (!allowed) return apiError(429, 'RATE_LIMITED', 'Too many failed login attempts. Try again in 15 minutes.');
 
-        let body: { token?: unknown; pin?: unknown } | null = null;
+        let body: { token?: unknown; pin?: unknown } | null;
         try {
           body = await request.json() as { token?: unknown; pin?: unknown };
         } catch {

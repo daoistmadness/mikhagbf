@@ -45,6 +45,8 @@ describe('Teams Service', () => {
     })).data;
     const otherTeam = (await createTeam(db as any, otherUserId, { name: 'Other team', element: 'Fire', type: 'FA', gridId: otherGrid.id })).data;
     const before = await listTeams(db as any, userId);
+    state.batchCount = 0;
+    state.batchSizes = [];
     const updateInput = (overrides: Record<string, unknown> = {}) => ({
       id: team.id,
       name: 'Updated team',
@@ -95,6 +97,8 @@ describe('Teams Service', () => {
       characters: [{ characterId: first.id, slotIndex: 0 }, { characterId: second.id, slotIndex: 1 }]
     })).data;
     const before = await listTeams(db as any, userId);
+    state.batchCount = 0;
+    state.batchSizes = [];
     state.failAfterWrites = true;
 
     await expect(updateTeam(db as any, userId, {

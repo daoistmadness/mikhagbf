@@ -8,6 +8,7 @@ import {
   uniteAndFight
 } from '../../db/schema';
 import type { AppDb } from '../auth';
+import { executeAtomicBatch } from '../db-batch';
 import { ETERNAL_NAMES, EVOKER_NAMES, PROUD_QUEST_NAMES, SANDBOX_ZONE_ROWS } from '../progression-constants';
 
 export async function seedNewUser(db: AppDb, userId: string) {
@@ -20,12 +21,7 @@ export async function seedNewUser(db: AppDb, userId: string) {
     db.insert(proudQuests).values(PROUD_QUEST_NAMES.map((name) => ({ userId, name }))).onConflictDoNothing()
   ];
 
-  if (typeof (db as any).batch === 'function') {
-    await (db as any).batch(statements as any);
-    return;
-  }
-
-  for (const statement of statements) await statement;
+  await executeAtomicBatch(db, statements);
 }
 
 export async function ensureProgressionSeeded(db: AppDb, userId: string) {
