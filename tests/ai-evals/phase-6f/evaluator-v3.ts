@@ -566,8 +566,7 @@ export function evaluateGateDecisionV3(
       ? 'MIXED'
       : 'STABLE';
 
-  let decision: GateDecisionV3 = 'NEEDS_REVISION';
-  if (
+  const decision: GateDecisionV3 = (
     preferenceGate === 'PASS' &&
     hardCorrectnessGate === 'PASS' &&
     currentProgressionGate === 'PASS' &&
@@ -575,13 +574,11 @@ export function evaluateGateDecisionV3(
     systematicModes.length === 0 &&
     caseAggregates.length === 10 &&
     caseAggregates.every((c) => c.runs.length >= 3)
-  ) {
-    decision = 'READY_FOR_PRODUCTION_INTEGRATION';
-  } else if (preferenceGate === 'INSUFFICIENT' || caseAggregates.length < 10) {
-    decision = 'INSUFFICIENT_BEHAVIORAL_EVIDENCE';
-  } else {
-    decision = 'NEEDS_REVISION';
-  }
+  )
+    ? 'READY_FOR_PRODUCTION_INTEGRATION'
+    : preferenceGate === 'INSUFFICIENT' || caseAggregates.length < 10
+      ? 'INSUFFICIENT_BEHAVIORAL_EVIDENCE'
+      : 'NEEDS_REVISION';
 
   return {
     preferenceGate,

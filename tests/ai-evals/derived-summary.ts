@@ -308,7 +308,8 @@ export function buildDerivedSummary(account: AccountExport, policy: SummaryPolic
 export function validateDerivedSummary(summary: AiDerivedSummaryV1, account: AccountExport, policy: SummaryPolicy): string[] {
   const expected = buildDerivedSummary(account, policy);
   const errors: string[] = [];
-  if (summary.version !== DERIVED_SUMMARY_VERSION) errors.push(`Expected summary version ${DERIVED_SUMMARY_VERSION}.`);
+  const receivedVersion = String(summary.version);
+  if (receivedVersion !== DERIVED_SUMMARY_VERSION) errors.push(`Expected summary version ${DERIVED_SUMMARY_VERSION}.`);
   if (summary.source !== 'deterministic') errors.push('Summary source must be deterministic.');
   for (const key of ['policy', 'included_areas', ...SUMMARY_AREAS] as const) {
     if (JSON.stringify(summary[key]) !== JSON.stringify(expected[key])) errors.push(`Summary field ${key} disagrees with raw account state or policy.`);

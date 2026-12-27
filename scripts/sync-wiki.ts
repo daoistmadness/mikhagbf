@@ -216,5 +216,5 @@ async function main() {
 }
 
 if (import.meta.main && !process.env.BUN_TEST) {
-  main();
+  await main();
 }

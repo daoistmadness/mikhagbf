@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import {
@@ -92,6 +92,13 @@ function ManageSetupGuidesPage() {
   const [search, setSearch] = useState('');
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [sorting, setSorting] = useState<SortingState>([]);
+  const refreshAfterMutation = useCallback(async () => {
+    try {
+      await router.invalidate({ sync: true });
+    } catch {
+      setErrorMsg('The change was saved, but setup data could not be refreshed. Reload the page to see the latest data.');
+    }
+  }, [router]);
 
   const form = useForm({
     defaultValues: DEFAULT_GUIDE_FORM,
@@ -120,12 +127,65 @@ function ManageSetupGuidesPage() {
         setSuccessMsg(editingGuide ? 'Guide updated successfully.' : 'Guide created successfully.');
         setIsCreating(false);
         setEditingGuide(null);
-        router.invalidate();
+        await refreshAfterMutation();
       } catch (error) {
         setErrorMsg(error instanceof Error ? error.message : 'Failed to save setup guide');
       }
     }
   });
+
+  const openCreate = useCallback(() => {
+    setEditingGuide(null);
+    form.reset(DEFAULT_GUIDE_FORM);
+    setErrorMsg('');
+    setSuccessMsg('');
+    setIsCreating(true);
+  }, [form]);
+
+  const openEdit = useCallback((guide: SetupGuide) => {
+    setEditingGuide(guide);
+    form.reset({ slug: guide.slug, title: guide.title, summary: guide.summary, element: guide.element, contentType: guide.contentType, difficulty: guide.difficulty, teamType: guide.teamType, tags: guide.tags?.join(', ') ?? '', sectionTitle: guide.sections?.[0]?.title ?? 'Overview', sectionBody: guide.sections?.[0]?.body ?? '', published: guide.published });
+    setErrorMsg('');
+    setSuccessMsg('');
+    setIsCreating(true);
+  }, [form]);
+
+  const handleDelete = useCallback(async (guide: SetupGuide) => {
+    if (!confirm(`Delete "${guide.title}"? This cannot be undone.`)) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    setBusyGuideId(guide.id);
+    try {
+      const res = await fetch(`/api/setups?id=${guide.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({})) as SetupApiResponse;
+      if (!res.ok) throw new Error(setupApiError(data, 'Failed to delete guide.'));
+      setGuides((current) => current.filter((item) => item.id !== guide.id));
+      setSuccessMsg('Guide deleted.');
+      await refreshAfterMutation();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Failed to delete guide');
+    } finally {
+      setBusyGuideId(null);
+    }
+  }, [refreshAfterMutation]);
+
+  const togglePublish = useCallback(async (guide: SetupGuide) => {
+    setErrorMsg('');
+    setSuccessMsg('');
+    setBusyGuideId(guide.id);
+    try {
+      const res = await fetch('/api/setups', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...guide, published: !guide.published }) });
+      const data = await res.json().catch(() => ({})) as SetupApiResponse;
+      if (!res.ok) throw new Error(setupApiError(data, 'Failed to toggle publish state.'));
+      setGuides((current) => current.map((item) => item.id === guide.id ? { ...item, published: !guide.published } : item));
+      setSuccessMsg(`Guide "${guide.title}" ${!guide.published ? 'published' : 'unpublished'}.`);
+      await refreshAfterMutation();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Failed to toggle publish state');
+    } finally {
+      setBusyGuideId(null);
+    }
+  }, [refreshAfterMutation]);
 
   const columns = useMemo(() => setupColumnHelper.columns([
     setupColumnHelper.accessor('published', {
@@ -149,7 +209,7 @@ function ManageSetupGuidesPage() {
       header: 'Actions',
       cell: ({ row }) => <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => openEdit(row.original)} disabled={busyGuideId !== null} className="btn btn-xs btn-outline"><Edit3 aria-hidden="true" className="size-3.5" /> Edit</button><button type="button" onClick={() => void togglePublish(row.original)} disabled={busyGuideId !== null} aria-busy={busyGuideId === row.original.id} className="btn btn-xs btn-ghost">{row.original.published ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Eye aria-hidden="true" className="size-3.5" />} {busyGuideId === row.original.id ? 'Updating…' : row.original.published ? 'Unpublish' : 'Publish'}</button><button type="button" onClick={() => void handleDelete(row.original)} disabled={busyGuideId !== null} aria-busy={busyGuideId === row.original.id} className="btn btn-xs btn-error btn-outline"><Trash2 aria-hidden="true" className="size-3.5" /> {busyGuideId === row.original.id ? 'Working…' : 'Delete'}</button></div>
     })
-  ]), [busyGuideId, editingGuide]);
+  ]), [busyGuideId, handleDelete, openEdit, togglePublish]);
 
   const table = useTable({
     features: setupTableFeatures,
@@ -159,59 +219,6 @@ function ManageSetupGuidesPage() {
     onColumnFiltersChange: setColumnFilters,
     onSortingChange: setSorting
   }, (state) => ({ columnFilters: state.columnFilters, sorting: state.sorting }));
-
-  const openCreate = () => {
-    setEditingGuide(null);
-    form.reset(DEFAULT_GUIDE_FORM);
-    setErrorMsg('');
-    setSuccessMsg('');
-    setIsCreating(true);
-  };
-
-  const openEdit = (guide: SetupGuide) => {
-    setEditingGuide(guide);
-    form.reset({ slug: guide.slug, title: guide.title, summary: guide.summary, element: guide.element, contentType: guide.contentType, difficulty: guide.difficulty, teamType: guide.teamType, tags: guide.tags?.join(', ') ?? '', sectionTitle: guide.sections?.[0]?.title ?? 'Overview', sectionBody: guide.sections?.[0]?.body ?? '', published: guide.published });
-    setErrorMsg('');
-    setSuccessMsg('');
-    setIsCreating(true);
-  };
-
-  const handleDelete = async (guide: SetupGuide) => {
-    if (!confirm(`Delete "${guide.title}"? This cannot be undone.`)) return;
-    setErrorMsg('');
-    setSuccessMsg('');
-    setBusyGuideId(guide.id);
-    try {
-      const res = await fetch(`/api/setups?id=${guide.id}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({})) as SetupApiResponse;
-      if (!res.ok) throw new Error(setupApiError(data, 'Failed to delete guide.'));
-      setGuides((current) => current.filter((item) => item.id !== guide.id));
-      setSuccessMsg('Guide deleted.');
-      router.invalidate();
-    } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : 'Failed to delete guide');
-    } finally {
-      setBusyGuideId(null);
-    }
-  };
-
-  const togglePublish = async (guide: SetupGuide) => {
-    setErrorMsg('');
-    setSuccessMsg('');
-    setBusyGuideId(guide.id);
-    try {
-      const res = await fetch('/api/setups', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...guide, published: !guide.published }) });
-      const data = await res.json().catch(() => ({})) as SetupApiResponse;
-      if (!res.ok) throw new Error(setupApiError(data, 'Failed to toggle publish state.'));
-      setGuides((current) => current.map((item) => item.id === guide.id ? { ...item, published: !guide.published } : item));
-      setSuccessMsg(`Guide "${guide.title}" ${!guide.published ? 'published' : 'unpublished'}.`);
-      router.invalidate();
-    } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : 'Failed to toggle publish state');
-    } finally {
-      setBusyGuideId(null);
-    }
-  };
 
   if (!isAdmin) {
     return (
