@@ -1,0 +1,12 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -63,7 +63,7 @@
+     "yaml": "^2.9.1"
+   },
+   "peerDependencies": {
+-    "effect": "~4.1.7"
++    "effect": "~4.2.0"
+   },
+   "distilled": {
+     "generatedAt": "2026-11-28",
