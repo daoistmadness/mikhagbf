@@ -150,14 +150,14 @@ database-backed `users.role` authorization boundary remain authoritative.
 The Alchemy-native command is:
 
 ```bash
-bun alchemy dev --stage local --env-file .env
+node ./node_modules/alchemy/bin/cli.js dev --stage local --env-file .env
 ```
 
 The supported repository wrapper is `./start-dev.sh up`; it delegates directly
 to Alchemy and starts the Website resource on `http://localhost:3000`. Alchemy
 owns Vite, workerd, HMR, and the local `StageDatabase` emulator. For the `local`
 and `e2e` stages, the wrapper forces Alchemy reconciliation so the resource's
-`migrationsDir` is applied before the Worker is ready; it does not start a
+`migrations` directory is applied before the Worker is ready; it does not start a
 second Wrangler or Vite process and does not delete local Alchemy/D1 state.
 `PUBLIC_SITE_URL` must be present as a non-empty value in the
 single `.env` file passed by the supported launcher. `bun run dev` remains a
@@ -170,11 +170,11 @@ Keep the existing six-layer model:
 1. Bun unit/domain tests.
 2. Bun SQLite/Drizzle integration fixtures.
 3. Playwright browser flows against the local Alchemy `e2e` Worker/D1 stage.
-4. Explicit `alchemy/Test/Bun` real-cloud integration.
+4. Explicit `@alchemy.run/test/Bun` real-cloud integration.
 5. Anonymous post-deploy smoke checks, never production test fixtures.
 6. Manual authenticated production acceptance with approved credentials.
 
-The opt-in fourth layer is `bun run test:cloud`. It uses `alchemy/Test/Bun` and one
+The opt-in fourth layer is `bun run test:cloud`. It uses `@alchemy.run/test/Bun` and one
 unique disposable stage for one deploy, multiple HTTP/resource assertions, and one
 destroy. It is intentionally absent from normal unit and Playwright scripts. Run it
 manually until cleanup reliability and least-privilege CI credentials have been

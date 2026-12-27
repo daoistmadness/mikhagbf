@@ -216,14 +216,16 @@ This file is for coding agents working in this repository. If you are consuming 
 
 ## Tech Stack
 
-- TypeScript
+- TypeScript 7.1.2; `bun run check` uses the pinned `tsc --noEmit` compiler
 - React 19, TanStack Start, and TanStack Router
-- Bun 1.4.2 for package management, scripts, and tests
+- Aube 2.2.12 for package management and `bun.lock` updates
+- Bun 1.5.0 for scripts, native lint, and tests
+- Prettier 3.10.3 for formatting
 - Cloudflare Workers, Cloudflare D1, Alchemy, and Wrangler
 - Drizzle ORM and Drizzle Kit
 - Tailwind CSS 4 and DaisyUI 5
 - Playwright for end-to-end checks
-- Vite 8.0.16 for builds and local UI development
+- Vite 8.4.6 for builds and local UI development
 - Node.js 24.19.0 via mise for the Vite/Wrangler toolchain
 
 ## Repository Structure
@@ -248,16 +250,22 @@ This file is for coding agents working in this repository. If you are consuming 
 
 Verified commands only:
 
-- Install dependencies: `bun install`
+- Install dependencies: `aube install --frozen-lockfile`
 - Start the full local stack: `./start-dev.sh up`
 - Stop the local stack: `./start-dev.sh down`
 - Check local stack status: `./start-dev.sh status`
 - Restart and clear build caches (preserves Alchemy/D1 state; `reset` and `rebuild` are aliases): `./start-dev.sh reset`
 - Start the Vite dev server: `bun run dev`
-- Start the Alchemy Worker dev flow: `bun alchemy dev --stage local --env-file .env`
+- Start the Alchemy Worker dev flow: `node ./node_modules/alchemy/bin/cli.js dev --stage local --env-file .env`
 - Build for production: `bun run build`
 - Typecheck the TanStack Start app: `bun run check`
-- Alias for check: `bun run lint`
+- Run native Bun lint: `bun run lint`
+- Enforce the pinned lint diagnostic baseline: `bun run lint:baseline`
+- Run optional type-aware lint: `bun run lint:type-aware`
+- Apply safe native lint fixes: `bun run lint:fix`
+- Format all supported files: `bun run format`
+- Check all supported files: `bun run format:check`
+- Check the CI-qualified formatting scope: `bun run format:check:scope`
 - Run unit and integration tests: `bun run test`
 - Run recurring-period tests: `bun run test:periods`
 - Run Playwright smoke tests: `bun run test:e2e`
@@ -270,12 +278,12 @@ Verified commands only:
 - Apply migrations to production D1: `bun run db:migrate:prod`
 - Release/deploy runbook: `docs/RELEASE_CHECKLIST.md`
 - Production infrastructure is managed by Alchemy v2; run a plan preview and obtain explicit confirmation before `bun alchemy deploy`.
-- Cloud integration tests use `alchemy/Test/Bun` with strict `alchemy-test-*`, `ci-*`, or `pr-*-*` stages. They use Alchemy for lifecycle; direct Wrangler is inspection/operations tooling only.
+- Cloud integration tests use `@alchemy.run/test/Bun` with strict `alchemy-test-*`, `ci-*`, or `pr-*-*` stages. They use Alchemy for lifecycle; direct Wrangler is inspection/operations tooling only.
 - Start via the script alias: `bun run start`
 - Preview with Wrangler local mode: `bun run preview`
 - Whitespace check before finishing: `git diff --check`
 
-No dedicated formatting script is defined in `package.json`; match the surrounding file style and avoid broad reformatting.
+The CI formatting gate currently checks only the explicit toolchain scope. Do not run the full `format` command against unrelated dirty work.
 
 ## TanStack Integration Guidance
 

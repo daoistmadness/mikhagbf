@@ -16,6 +16,8 @@ This packet compares two blinded prompt variants. Do not inspect `mappings/`, `f
 
 Use `model: "unknown"` when exact model identity is unavailable. Multiple runs are supported by changing `runId` and filenames, for example `run-02`.
 
+The default Bun unit suite uses tracked source constants and synthetic fixtures. It does not depend on ignored freeze, answer, review, or result files; run `bun run eval:behavioral:check` when the local manual evaluation packet is available.
+
 Human review is authoritative for tactical quality, strategy, usefulness, and prioritization. Structured annotations, when present, enable deterministic grounding checks; arbitrary prose remains UNVERIFIED rather than guessed.
 
 This small manual sample is not statistically significant. It is a pre-production regression screen for obvious grounding, task-schema, evidence-loss, genericness, and acquisition failures.

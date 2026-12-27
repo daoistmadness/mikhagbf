@@ -50,7 +50,7 @@ authenticated SSR, and the primary dashboard must be checked separately. Dated l
 ## 2. Current Tech Stack
 
 - **Framework:** TanStack Start, TanStack Router, React 19, TypeScript.
-- **Runtime/tooling:** Bun 1.4.2; Node.js 24.19.0 via mise for the Vite/Wrangler
+- **Runtime/tooling:** Bun 1.5.0; Node.js 24.19.0 via mise for the Vite/Wrangler
   toolchain.
 - **Cloud:** Cloudflare Workers and D1, managed by Alchemy v2.
 - **Database:** SQLite/D1 through Drizzle ORM; `schema.ts` is the schema reference.
@@ -250,12 +250,12 @@ The test suite provides layered protection across unit, service, SSR boundary, a
 - Unit & integration tests in `tests/*.test.ts` use isolated SQLite / Drizzle fixtures via `tests/helpers/test-db.ts`.
 - E2E browser tests in `tests/*.playwright.ts` use the automated `tests/e2e-global-setup.ts` harness to seed clean registry fixtures (121 mock characters/weapons/summons) and authenticated demo user ownership before running against the local Alchemy stage.
 - The Playwright suite runs serially with `fullyParallel: false` to guarantee database stability and prevent local D1 contention.
-- `bun run test:cloud` is a separate manual real-cloud gate using Alchemy `alchemy/Test/Bun` to deploy and destroy a uniquely staged real Worker + D1 stack.
+- `bun run test:cloud` is a separate manual real-cloud gate using Alchemy `@alchemy.run/test/Bun` to deploy and destroy a uniquely staged real Worker + D1 stack.
 
 Verification on 2026-08-14 for release baseline `a858047` reported:
 
 - `aube ci --frozen-lockfile`: passed cleanly with frozen lockfile validation.
-- `bun run test`: 120+ passing tests across 28 unit and integration test files with 0 failures.
+- `bun run test`: 120+ passing tests across the active unit and integration test files under `tests/*.test.ts` with 0 failures.
 - `bun run check`, `bun run lint`, and `bun run build`: passed cleanly.
 - `aube audit --audit-level high`: passed cleanly with 0 high and 0 critical advisories (11 moderate and 3 low advisories intentionally deferred to maintenance).
 - `bun run test:e2e`: 72 passed, 1 intentionally skipped test, and 0 failed across 16 Playwright suites against the automated bootstrap environment.
@@ -374,6 +374,8 @@ session and posts to the local app. The browser `/sync-tool` path remains prefer
 - [`docs/registry-schema-reconciliation.md`](docs/registry-schema-reconciliation.md)
   — canonical registry drift, `0009`, and environment snapshots.
 - [`docs/d1-migration-ledger-compatibility.md`](docs/d1-migration-ledger-compatibility.md)
-  — Alchemy/Wrangler ledger mismatch, repair evidence, and staging execution.
+  — Alchemy/Wrangler ledger mismatch, local/e2e directory-layout compatibility
+  guard (`scripts/d1-migration-ledger-compat.ts`), repair evidence, and staging
+  execution.
 
-Last updated: 2026-08-14.
+Last updated: 2026-12-27.

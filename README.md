@@ -16,7 +16,7 @@ cp .env.example .env
 
 # Install exact runtimes and dependencies
 mise install
-bun install --frozen-lockfile
+aube install --frozen-lockfile
 
 # Start the full Alchemy-owned dev stack (TanStack Start + workerd + local D1)
 mise run dev
@@ -40,11 +40,14 @@ For a new roster account, the recommended path is:
 ## Tech Stack
 
 - **Framework**: [TanStack Start](https://tanstack.com/start) with React 19
-- **Runtime/Package Manager**: [Bun](https://bun.sh/)
+- **Package Manager**: Aube 2.2.12 with `bun.lock`
+- **JavaScript Runtime**: [Bun](https://bun.sh/) 1.5.0
 - **Database**: [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite)
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
 - **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with Base UI primitives and semantic CSS tokens (see `DESIGN.md`)
-- **Build Tooling**: [Vite](https://vite.dev/) 8.0.16
+- **Type Checking**: TypeScript 7.1.2 with `tsc --noEmit`
+- **Linting and Formatting**: Bun native lint and Prettier 3.10.3
+- **Build Tooling**: [Vite](https://vite.dev/) 8.4.6
 - **Testing**: [Playwright](https://playwright.dev/) for E2E and UI verification, Bun for unit/integration tests
 - **Deployment**: Cloudflare Workers through [Alchemy](https://alchemy.run/)
 
@@ -63,6 +66,11 @@ Production release `a858047632022954c3738af626edd529625d2a78` is fully deployed 
 - Unit & integration tests: 28 test files in `tests/`.
 - Playwright E2E browser tests: 16 test suites run serially against the automated fixture bootstrap harness (`tests/e2e-global-setup.ts`).
 - Production endpoints: `https://gbfroster.mikuy.my.id` and `https://gbf-account-manager-production.mikhailryu.workers.dev`.
+
+### Local Verification Baseline (2026-12-27)
+
+- Unit & integration tests: 49 test files in `tests/` (`mise exec -- bun run test`).
+- Playwright E2E suite files: 22 files under `tests/*.playwright.ts`.
 
 ## Optional Admin CLI Fallback (`sync:wiki`)
 
@@ -84,14 +92,14 @@ This script queries the GBF Wiki Cargo API from your local connection, formats t
 ## Local Development
 
 
-Use the project-local mise toolchain on `oprserver`: Bun 1.4.2, Node 24.19.0,
+Use the project-local mise toolchain on `oprserver`: Bun 1.5.0, Node 24.19.0,
 and Aube 2.2.12. Connect from Windows through SSH/Tailscale; WSL is not part
 of the current workflow.
 
 ```bash
 # Install exact project runtimes and dependencies
 mise install
-bun install --frozen-lockfile
+aube install --frozen-lockfile
 
 # Verify type safety and UI consistency
 mise run check
@@ -99,8 +107,8 @@ mise run check
 # Production build
 mise run build
 
-# Build and analyze bundle size
-bun run build:analyze
+# Run unit and integration tests
+mise run test
 
 # Start the deterministic local stack in the foreground
 mise run dev
@@ -126,6 +134,7 @@ Contributors who do not install these tools continue to use `mise run dev` and
 - [Architecture Overview](./ARCHITECTURE.md)
 - [API Reference](./docs/API.md)
 - [Setup Guide](./docs/SETUP.md)
+- [TypeScript and Engineering Toolchain](./docs/typescript-toolchain.md)
 - [Admin-authored Setup Guides](./docs/SETUP_GUIDES.md)
 - [Contributing Standards](./docs/CONTRIBUTING.md)
 - [AI Agent Instructions](./AGENTS.md)

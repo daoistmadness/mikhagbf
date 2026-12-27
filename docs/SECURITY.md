@@ -16,7 +16,9 @@
 
 - Login: max 10 attempts per IP per 15-minute window (D1-backed).
 - Public share: max 10 requests per IP per minute (D1-backed).
-- Rate limit counters self-clean on each request (lazy expiry).
+- Public export mutations: max 20 authenticated enable/disable/regenerate operations per user per hour (D1-backed).
+- Counter increments use a single atomic SQL upsert (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING`), so concurrent requests cannot overwrite each other's attempts and expired windows reset atomically on access. The global expired-row cleanup runs through the exported maintenance helper `cleanupExpiredRateLimits` rather than the request hot path.
+- Each namespace retains at most one row per distinct key, but abandoned IP keys remain after expiry until cleanup. The cleanup query uses the counter key's primary-key index; the local query-plan regression test verifies three indexed searches and no full-table scan. Row growth depends on distinct IPs seen, not request volume, and production growth has not been measured.
 - Infrastructure-level rate limiting (Cloudflare WAF) recommended as an additional layer in production.
 
 ## Data Isolation
@@ -52,9 +54,16 @@ Public and application responses use a standard Cloudflare Worker security heade
 
 The repository maintains an automated dependency audit policy:
 
-- **Release Gate**: All production releases require `0` High and `0` Critical security advisories (`aube audit --audit-level high` or `bun audit`).
+- **Release Gate**: All production releases require `0` High and `0` Critical security advisories (`aube audit --audit-level high`).
 - **Moderate / Low Policy**: Moderate and Low advisories are audited and scheduled for deliberate dependency maintenance batches rather than opportunistic hotfixes during feature deployments.
-- **Audit Verification**: Run `bun audit` or `aube audit` during pre-release verification. Dated release snapshots are recorded in `MIGRATION_LOG.md`.
+- **Audit Verification**: Run `aube audit --audit-level high` during pre-release verification. Dated release snapshots are recorded in `MIGRATION_LOG.md`.
+
+## Dependency Vulnerability Resolutions
+
+- **GHSA-mrhx-c7xc-m3w5 (Zod)**: Zod 3.25.76 was affected by the constrained-array memory exhaustion advisory, and the app uses Zod validation on request payloads, including registry imports. Zod is pinned to 4.6.7, with the same resolution applied to CLI tooling whose current manifests still declare Zod 3. `aube audit --audit-level high` and `bun audit --audit-level high` report no known vulnerabilities. Typecheck, all Bun tests, Chromium E2E, production build, `tanstack libraries --json`, and `shadcn info` pass on this resolution. Recheck the override when those tools publish manifests accepting Zod 4.
+- **Vite and ws**: Global resolutions select Vite 8.4.6 and ws 8.23.4 to cover their security advisories across dependencies that otherwise pin older 8.x releases. Production build and local Worker E2E pass with these versions.
+- **Moderate dev-tool advisories**: The 2026-12-26 audit findings were resolved with narrowly scoped dependency resolutions. `@hono/node-server` is pinned to 2.1.13, which fixes the static-path advisory and subsequent 2.x advisories; it requires Node 20+ and peers with Hono 4. Drizzle Kit's ESM loader now resolves esbuild 0.25.12, already used by Drizzle Kit and above the advisory's patched minimum. TanStack Create's `rimraf` range accepts 6.1.6; that release resolves Glob 15.0.12 and Minimatch 11.0.23, outside the reported vulnerable ranges. Keep these resolutions only while the upstream ranges remain compatible and recheck them on the next toolchain update.
+- **Alchemy peer dependencies**: Alchemy `2.0.0-beta.88`'s Effect Node and Effect/Vitest adapters declare peers on Redis (`redis`) and Vitest. The project installs `redis` 5.10.0 and `vitest` 5.1.2 as development dependencies, with Effect packages aligned to 4.2.2. Bun Test remains the repository's test runner, no Redis service is configured, and neither peer package is bundled into the Worker. `@types/bcryptjs` was removed because `bcryptjs` 3.0.3 ships its own declarations.
 
 ## Authentication Hashing
 
@@ -71,6 +80,7 @@ Do not reduce cost factor below 8 without a full security review.
 ## Known Gaps (deferred to post-launch)
 
 - No Cloudflare Cron Trigger for bulk session cleanup (manual SQL required).
+- No CLI, admin route, or Cloudflare Cron Trigger invokes `cleanupExpiredRateLimits`. If an owner approves an operational entry point, a daily run would bound abandoned-row retention to about one day beyond the longest one-hour window; exact storage thresholds and alerts need a baseline row count and D1 usage metrics. Until then, abandoned keys can persist indefinitely.
 - No account deletion flow.
 - No admin token revocation tooling.
 - bcryptjs PBKDF2 migration path documented but not implemented.

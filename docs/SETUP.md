@@ -8,7 +8,8 @@
 - **oprserver**: Connect from Windows through SSH/Tailscale. WSL is retired from
   the active development workflow.
 - **mise 2026.9.6**: Project-local runtime and tool authority.
-- **Bun 1.4.2**, **Node 24.19.0**, and **Aube 2.2.12**: resolved by mise.
+- **Bun 1.5.0**, **Node 24.19.0**, and **Aube 2.2.12**: resolved by mise.
+- **TypeScript 7.1.2** and **Prettier 3.10.3**: exact development dependencies installed by Aube.
 - **Alchemy**: Infrastructure and local Worker development CLI.
 - **Wrangler**: Cloudflare tooling used by the project dependencies and optional
   direct local database commands.
@@ -22,11 +23,12 @@ cd mikhagbf
 
 # Install exact runtimes and dependencies
 mise install
-bun install --frozen-lockfile
+aube install --frozen-lockfile
 ```
 
-Aube 2.2.12 is the project tool baseline. Dependency authority remains Bun
-and `bun.lock`; do not run broad Aube lock normalization as routine bootstrap.
+Aube 2.2.12 and `bun.lock` are the dependency installation authority, as pinned
+by `packageManager` in `package.json`. Bun 1.5.0 remains the script and test
+runtime.
 
 ## 3. Alchemy and D1 Configuration
 
@@ -36,8 +38,8 @@ and `bun.lock`; do not run broad Aube lock normalization as routine bootstrap.
    passes this single file to Alchemy; it does not merge `.dev.vars`.
 2. Do not create, reset, or point local development at the production D1. The
    `local` and `e2e` Alchemy stages create disposable `StageDatabase` emulators;
-   the supported launcher forces their local reconciliation so `migrationsDir`
-   is applied before the Worker starts accepting requests. Staging and
+   the supported launcher forces their local reconciliation so migrations are
+   applied before the Worker starts accepting requests. Staging and
    production are never part of this local bootstrap path.
 3. The local Alchemy state is kept under `.alchemy/`, which is ignored. Do not
    delete it as a first troubleshooting step. Normal operation uses `mise run
@@ -68,13 +70,20 @@ package or replace Alchemy's Vite-owned development path.
 
 ## 5. Verification
 
-Before pushing changes, run the project quality contract:
+Before proposing a repository change, run the project quality contract:
 
 ```bash
+bun run lint:baseline
+bun run format:check:scope
 mise run check
 mise run test
 mise run build
 ```
+
+The canonical checker is TypeScript 7.1.2 `tsc --noEmit`. Bun 1.5.0
+`bun check --no-script` remains an optional comparison command. `bun run lint`
+is the native linter; `lint:baseline` is the read-only gate that checks for
+new diagnostics without requiring a repository-wide lint cleanup.
 
 Browser E2E remains a specialized workflow and is not part of the generic
 quality gate: `E2E_STAGE=e2e bun run test:e2e`.
@@ -105,6 +114,12 @@ starter/demo routes from an add-on. Intent uses the `@tanstack/*` package
 allowlist; load only the relevant local Table or Start skill before editing
 those areas. `@tanstack/react-form` currently has no packaged Intent skill, so
 use its installed API declarations and official documentation.
+
+Formatting uses Prettier 3.10.3. CI checks only the explicitly qualified
+toolchain files; use `bun run format:check` to inspect the full supported
+repository scope. `bun run format` writes files, so run it only with a reviewed
+file scope. See [TypeScript and Engineering Toolchain](./typescript-toolchain.md)
+for the lint baseline and formatter exclusions.
 
 The active application theme is dark-only for this implementation cycle. A
 stored light/Skyfall preference is normalized back to dark; the CSS definitions

@@ -15,6 +15,7 @@ https://gbfroster.mikuy.my.id
 - [ ] Do not change production until local verification passes.
 - [ ] For schema/D1 migration releases, do not deploy code until production D1 is backed up, migrated, and verified.
 - [ ] Stop immediately when a required local check, production backup, migration, verification, deploy, health check, or release-critical smoke check fails.
+- [ ] For local/e2e persisted D1 ledgers converted to directory migrations, dry-run and apply `scripts/d1-migration-ledger-compat.ts` only on stopped, disposable/local databases; never run it on production or remote D1.
 - [ ] Do not store production tokens, PINs, D1 backups, or secrets in the repo.
 
 ## 1. Classify The Release
@@ -55,7 +56,7 @@ Checklist:
 git diff --check
 ```
 
-Run `bun run check` too if documentation edits include syntax-sensitive examples, Svelte snippets, TypeScript snippets, or changed references that should be framework-validated.
+Run `bun run check` too if documentation edits include syntax-sensitive examples, TypeScript snippets, or changed references that should be framework-validated.
 
 ### UI/Runtime Code
 
@@ -192,6 +193,10 @@ Checklist:
 - [ ] Verify expected tables, columns, indexes, or constraints exist.
 - [ ] Verify affected existing row counts did not unexpectedly change.
 - [ ] Verify `d1_migrations` or migration journal state if needed.
+- [ ] Before a target with pending migration 0009 is changed, run the local
+  migration 0009 data-protection preflight where a local snapshot is available;
+  for Cloudflare D1, use a separately approved read-only remote preflight. Stop
+  if copy references are present or migration state is unknown.
 - [ ] Stop immediately if column/table/index verification or row-count verification fails.
 
 Only after backup, migration, and verification all succeed may the release continue to code merge/deploy.
