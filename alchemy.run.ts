@@ -1,7 +1,7 @@
 import * as Alchemy from 'alchemy';
-import * as Axiom from 'alchemy/Axiom';
-import * as Cloudflare from 'alchemy/Cloudflare';
-import * as GitHub from 'alchemy/GitHub';
+import * as Axiom from '@alchemy.run/axiom';
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import * as GitHub from '@alchemy.run/github';
 import { adopt } from 'alchemy/AdoptPolicy';
 import { Stage } from 'alchemy/Stage';
 import * as Config from 'effect/Config';
@@ -66,10 +66,22 @@ const StageDatabase = Cloudflare.D1.Database(
     }
     return {
       name: `gbf-account-db-${stage}`,
-      migrationsDir: 'migrations'
+      migrations: './migrations'
     };
   })
 );
+
+function resolveDevPort() {
+  const raw = process.env.ALCHEMY_DEV_PORT;
+  if (!raw) return 3000;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error(`Invalid ALCHEMY_DEV_PORT: ${raw}`);
+  }
+  return port;
+}
+
+const devPort = resolveDevPort();
 
 const Database = Effect.gen(function* () {
   const stage = yield* Stage;
@@ -92,9 +104,8 @@ export const Website = Cloudflare.Website.Vite(
         date: '2025-07-19',
         flags: ['nodejs_compat']
       },
-      dev: { port: 3000 },
+      dev: { port: devPort },
       workersDev: true,
-      assets: { runWorkerFirst: true },
       observability: { enabled: true, traces: { enabled: true } },
       env: {
         DB: yield* Database,
@@ -105,7 +116,7 @@ export const Website = Cloudflare.Website.Vite(
             ? STAGING_SITE_URL
             : isEphemeralCloudTestStage(stage)
               ? ''
-              : Config.string('PUBLIC_SITE_URL')
+              : Config.String('PUBLIC_SITE_URL')
       }
     };
   })
@@ -121,7 +132,7 @@ export default Alchemy.Stack(
       Axiom.providers(),
       GitHub.providers()
     ),
-    state: (process.env.ALCHEMY_STAGE === 'local' || process.env.ALCHEMY_STAGE === 'e2e' || !process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'local-placeholder')
+    state: (process.env.ALCHEMY_STAGE === 'local' || process.env.ALCHEMY_STAGE === 'e2e' || isEphemeralCloudTestStage(process.env.ALCHEMY_CLOUD_TEST_STAGE ?? '') || !process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'local-placeholder')
       ? Alchemy.localState()
       : Cloudflare.state()
   },

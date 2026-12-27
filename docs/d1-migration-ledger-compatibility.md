@@ -27,6 +27,61 @@ the `user`/`admin` constraint and default. The local reconciled `0012` retains t
 same journal identity while including that additive schema definition for fresh
 replay; no production migration was applied during this verification.
 
+## Local/e2e directory-layout compatibility (2026-12-27)
+
+The repository now stores Drizzle migrations as timestamped directories
+(`migrations/<timestamp>_<slug>/migration.sql`). Local and e2e Alchemy state
+created before that conversion still pins `migrationsTable: d1_migrations` and
+contains flat Wrangler-era names such as `0000_initial_schema.sql`. Alchemy
+`2.0.0-beta.88` matches migration names against local directory names, so a
+persisted local/e2e ledger fails with `MigrationHistoryConflictError` listing
+the flat filenames as unmatched.
+
+`scripts/d1-migration-ledger-compat.ts` provides an exact, dry-run-first
+compatibility guard for stopped SQLite databases:
+
+```bash
+# Inspect only (default; no writes)
+mise exec -- bun scripts/d1-migration-ledger-compat.ts \
+  --db .alchemy/local/d1/cloudflare-runtime-D1DatabaseObject/<id>.sqlite
+
+# Apply after stopping the local stack and reviewing the plan
+mise exec -- bun scripts/d1-migration-ledger-compat.ts \
+  --db .alchemy/local/d1/cloudflare-runtime-D1DatabaseObject/<id>.sqlite --apply
+```
+
+The guard rejects missing ledger columns, unmatched filenames, duplicate
+canonical targets, and pre-existing WAL/SHM sidecars before mutation. It
+normalizes both directory names and `<directory>/migration.sql` aliases to the
+canonical directory name. Dry-run mode asks SQLite to serialize one consistent
+snapshot, so it never copies a main database and WAL at different instants. It
+does not update ledger rows; SQLite may perform ordinary WAL housekeeping when
+the snapshot connection closes. Apply mode also acquires an exclusive SQLite
+transaction before planning or updating, which refuses a concurrent
+rollback-journal transaction even when there are no sidecars. Stop the local
+runtime before applying. It updates only the `name` column, preserves row ids
+and `applied_at` timestamps, and is idempotent (`status: noop` after success).
+The historical flat migration SQL was compared byte-for-byte with the new
+directory files; automated tests preserve those historical SHA-256 values.
+Disposable proof on a copied local D1 database: renaming the 13 flat ledger
+rows to their exact timestamped directory names allowed Alchemy beta.88
+`applyAlchemyFormat` to complete its in-place ledger rebuild successfully. The
+script is not a remote or production remediation tool; production/staging D1
+ledgers remain untouched by this repository change.
+
+## Existing migration data-retention limitation
+
+The historical `0009_registry_copy_constraints.sql` rebuilds copy tables. On a
+synthetic pre-0009 database with populated grid slots, SQLite's documented
+`ON DELETE SET NULL` behavior clears `grid_weapons.weapon_copy_id` and
+`grid_summons.summon_copy_id` while those copy rows are rebuilt. The current
+layout conversion preserves 0009 byte-for-byte and does not cause this effect.
+Do not describe an upgrade from a pre-0009 database as fully data-preserving
+for those references. A repair cannot safely infer a specific owned copy when
+multiple copies of the same registry item exist; any reconstruction needs an
+explicit, data-aware plan and approval before it is used against a persistent
+database.
+
 ## Exact root cause
 
 The staging ledger is an Alchemy-shaped three-column table:
