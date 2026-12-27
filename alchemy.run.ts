@@ -31,6 +31,13 @@ import {
   type StageOperation
 } from './app/lib/stage-safety';
 
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { verifyLegacyProjection } from './scripts/d1-migration-contract';
+
+const projectRoot = dirname(fileURLToPath(import.meta.url));
+verifyLegacyProjection(resolve(projectRoot, 'migrations'), resolve(projectRoot, 'd1-migrations'));
+
 export {
   assertEphemeralCloudTestSafety,
   assertOperationSafety,

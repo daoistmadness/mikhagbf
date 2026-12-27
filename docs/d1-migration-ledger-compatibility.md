@@ -334,11 +334,13 @@ The timestamped Drizzle directories remain the canonical SQL source. The
 explicit manifest in `scripts/d1-migration-contract.ts` maps each historical
 ledger identity to one Drizzle directory and the SHA-256 of its SQL. The
 checked-in `d1-migrations/` directory is a generated, byte-identical projection
-used by both Wrangler and Alchemy. The guarded Wrangler wrapper and regression
-tests verify its inventory and bytes against the canonical sources. Alchemy
-discovers the checked-in projection directly; CI runs the projection test before
-its preview deployment. This projection is needed because both runners discover
-migration files directly. It is not a second manually maintained migration
+used by both Wrangler and Alchemy. The guarded Wrangler wrapper, Alchemy stack
+load, and regression tests verify its inventory and bytes against the canonical
+sources. Alchemy discovers the checked-in projection directly only after the
+stack-load check succeeds, so local and preview planning/deployment fail closed
+on drift. CI runs the projection test before its preview deployment. This
+projection is needed because both runners discover migration files directly.
+It is not a second manually maintained migration
 history. A missing file, changed historical SQL, duplicate identity, empty
 inventory, or unexpected SQL file stops the guarded Wrangler command and tests.
 New migrations require an explicit next legacy identity and source hash in the

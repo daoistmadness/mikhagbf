@@ -63,6 +63,15 @@ describe('legacy D1 migration identity contract', () => {
     );
   });
 
+  test('Alchemy verifies the projection before declaring migration-capable resources', () => {
+    const stack = readFileSync(join(import.meta.dir, '../alchemy.run.ts'), 'utf8');
+    const guard = stack.indexOf('verifyLegacyProjection(');
+    const firstDatabase = stack.indexOf('const ProductionDatabase = Cloudflare.D1.Database(');
+
+    expect(guard).toBeGreaterThanOrEqual(0);
+    expect(firstDatabase).toBeGreaterThan(guard);
+  });
+
   test('maps and materializes all 13 historical identities without changing SQL bytes', () => {
     const dir = tempDir();
     const sourceCopy = join(dir, 'source');
