@@ -1,4 +1,4 @@
-import * as Axiom from 'alchemy/Axiom';
+import * as Axiom from '@alchemy.run/axiom';
 import { Stage } from 'alchemy/Stage';
 import * as Effect from 'effect/Effect';
 
