@@ -35,7 +35,7 @@ function copyMigrationSqlFiles(destination: string): void {
   }
 }
 
-function createLedger(count: number, addReferenceTables = false): Database {
+function createLedger(count: number, addReferenceTables = false, firstId = 1): Database {
   const db = new Database(':memory:');
   db.exec(`CREATE TABLE d1_migrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -46,8 +46,9 @@ function createLedger(count: number, addReferenceTables = false): Database {
     db.exec('CREATE TABLE grid_weapons (weapon_copy_id INTEGER)');
     db.exec('CREATE TABLE grid_summons (summon_copy_id INTEGER)');
   }
-  const insert = db.prepare('INSERT INTO d1_migrations (name) VALUES (?)');
-  for (const identity of MIGRATION_IDENTITIES.slice(0, count)) insert.run(identity.legacyFile);
+  const insert = db.prepare('INSERT INTO d1_migrations (id, name) VALUES (?, ?)');
+  for (const [index, identity] of MIGRATION_IDENTITIES.slice(0, count).entries())
+    insert.run(firstId + index, identity.legacyFile);
   return db;
 }
 
@@ -139,6 +140,21 @@ describe('legacy D1 migration identity contract', () => {
 
   test('production preflight accepts the exact 13-row Wrangler ledger and reports no replay', () => {
     const db = createLedger(13);
+    try {
+      expect(inspectSqliteMigrationLedger(db)).toMatchObject({
+        status: 'ready',
+        migration0009: 'applied',
+        appliedMigrations: 13,
+        pendingMigrations: [],
+        reasons: [],
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  test('production preflight accepts exact historical names with an AUTOINCREMENT offset', () => {
+    const db = createLedger(13, false, 14);
     try {
       expect(inspectSqliteMigrationLedger(db)).toMatchObject({
         status: 'ready',

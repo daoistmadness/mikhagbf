@@ -312,7 +312,8 @@ function parseLedgerRows(rows: readonly unknown[]): {
     parsed.some(
       (row) =>
         !row ||
-        !Number.isInteger(row.id) ||
+        !Number.isSafeInteger(row.id) ||
+        Number(row.id) < 1 ||
         typeof row.name !== 'string' ||
         row.name.length === 0 ||
         typeof row.applied_at !== 'string' ||
@@ -322,9 +323,11 @@ function parseLedgerRows(rows: readonly unknown[]): {
     return { rows: [], error: 'migration ledger contains malformed or null rows' };
   }
   const normalized = parsed as Array<Record<string, unknown>>;
-  for (const [index, row] of normalized.entries()) {
-    if (row.id !== index + 1)
-      return { rows: [], error: 'migration ledger ids are not a contiguous Wrangler sequence' };
+  let previousId = 0;
+  for (const row of normalized) {
+    if (Number(row.id) <= previousId)
+      return { rows: [], error: 'migration ledger ids are not strictly increasing' };
+    previousId = Number(row.id);
   }
   return {
     rows: normalized.map((row) => ({
