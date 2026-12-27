@@ -319,3 +319,60 @@ Worker/application deployment:           0
 - [Cloudflare D1 Time Travel and backups](https://developers.cloudflare.com/d1/reference/time-travel/)
 - [Alchemy D1 Database](https://alchemy.run/providers/cloudflare/d1/database/)
 - [Alchemy migration runner](https://alchemy.run/sql/drizzle/migrations/)
+
+## Migration identity contract — 2026-12-28
+
+The production D1 migration command is Wrangler 4.177.0. Its installed source
+records each migration using the file name relative to `migrations_dir`, and
+its default inventory is `<migrations_dir>/*.sql`. The repository's 13
+historical ledger names are the original flat names `0000_...sql` through
+`0012_...sql`; the timestamped Drizzle directories contain the same SQL bytes
+but are not the same Wrangler identities. Setting `migrations_pattern` to the
+nested Drizzle files would therefore present 13 new names and replay history.
+
+The timestamped Drizzle directories remain the canonical SQL source. The
+explicit manifest in `scripts/d1-migration-contract.ts` maps each historical
+ledger identity to one Drizzle directory and the SHA-256 of its SQL. The
+checked-in `d1-migrations/` directory is a generated, byte-identical projection
+used by both Wrangler and Alchemy. Every migration command and the regression
+tests verify its inventory and bytes against the canonical sources. This
+checked-in projection is needed because the CI and Alchemy CLI entry points
+discover migration files directly. It is not a second manually maintained
+migration history. A missing file, changed historical SQL, duplicate identity,
+empty inventory, or unexpected SQL file stops before a runner starts. New
+migrations require an explicit next legacy identity and source hash in the
+manifest, plus the matching projected file, before a runner can discover them.
+
+Production D1 migration ownership is Wrangler only: `ProductionDatabase` in
+`alchemy.run.ts` has no `migrations` setting, and `db:migrate:prod` uses the
+reviewed Wrangler wrapper. Alchemy beta.88 is configured with the same flat
+projection for preview/stage resources, so existing flat Wrangler ledger names
+remain recognizable there too. Production and preview/stage use separate D1
+databases. This track makes no remote Alchemy or D1 changes.
+
+The production wrapper requires an explicit target ID matching the sole
+configured Wrangler D1 binding. Before invoking any migration command, it uses
+only `wrangler d1 execute --remote` queries (`sqlite_master`, `PRAGMA`, and
+`SELECT`) to require an existing standard Wrangler ledger, a contiguous exact
+identity prefix, and all 13 historical migrations applied. When 0009 is not
+ledgered, it counts grid-to-copy references and blocks on affected or unknown
+counts; any pending historical identity remains blocked even with zero
+references. It never uses `wrangler d1 migrations list` for the preflight:
+Wrangler 4.177.0 calls its migration-table initializer before listing, so a
+missing table could be created during what appears to be inspection.
+
+The default `db:migrate:prod` invocation is preflight only. An apply requires
+exactly one reviewed future migration, `--apply`, a matching `--target-id`, and
+an interactive exact confirmation stating that the backup/recovery path was
+verified. The wrapper does not make a backup or establish recovery on the
+operator's behalf. Production migrations are not authorized by this code
+change. Do not invoke raw `wrangler d1 migrations apply` for this repository;
+it bypasses the repository preflight.
+
+The original flat migration files were recovered from the parent of commit
+`33bc2eb4d303fafdb80d1f912897a8e3ee7b2958`. All 13 SHA-256 values in the
+manifest matched both that historical Git tree and the timestamped files at
+the time of this change. Local Wrangler 4.177.0 qualification applies those
+legacy names from a fresh disposable database and then reports no pending
+migrations on repeat. It does not establish remote D1 behavior or resolve the
+separate historical migration 0009 reference-loss finding.

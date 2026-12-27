@@ -177,7 +177,25 @@ Checklist:
 
 ### Apply Migration
 
-Checklist:
+Run the repository's production preflight first. It is read-only and requires
+the D1 ID from the reviewed configuration:
+
+```bash
+bun run db:migrate:prod -- --target-id <configured-production-d1-id>
+```
+
+Do not proceed if the preflight reports an unknown target, inconsistent ledger,
+pending historical migration, unsafe or unknown migration 0009 state, or more
+than one pending migration. After a separately approved release and verified
+backup, a single future migration can be applied with an interactive
+confirmation:
+
+```bash
+bun run db:migrate:prod -- --target-id <configured-production-d1-id> --apply
+```
+
+Do not run raw `wrangler d1 migrations apply` for this repository because it
+bypasses the repository preflight. Checklist:
 
 - [ ] Apply only the intended migration file(s).
 - [ ] Do not apply unrelated pending migrations.

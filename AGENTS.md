@@ -275,7 +275,8 @@ Verified commands only:
 - Open the Playwright report: `bun run test:e2e:report`
 - Generate Drizzle migrations: `bun run db:generate`
 - Apply migrations locally: `bun run db:migrate:local`
-- Apply migrations to production D1: `bun run db:migrate:prod`
+- Read-only production D1 migration preflight: `bun run db:migrate:prod -- --target-id <configured-production-d1-id>`
+- Apply one reviewed future production migration only after backup/recovery verification: append `--apply` to the preflight command and complete its exact interactive confirmation
 - Release/deploy runbook: `docs/RELEASE_CHECKLIST.md`
 - Production infrastructure is managed by Alchemy v2; run a plan preview and obtain explicit confirmation before `bun alchemy deploy`.
 - Cloud integration tests use `@alchemy.run/test/Bun` with strict `alchemy-test-*`, `ci-*`, or `pr-*-*` stages. They use Alchemy for lifecycle; direct Wrangler is inspection/operations tooling only.

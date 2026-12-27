@@ -66,7 +66,7 @@ const StageDatabase = Cloudflare.D1.Database(
     }
     return {
       name: `gbf-account-db-${stage}`,
-      migrations: './migrations'
+      migrations: './d1-migrations'
     };
   })
 );
