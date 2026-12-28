@@ -31,8 +31,8 @@ export const CARGO_QUERY_PARAMS = {
 
 export const CARGO_IMAGE_FALLBACK_FIELDS = {
   characters: 'id,name,element,rarity,series',
-  weapons: 'id,name',
-  summons: 'id,name'
+  weapons: 'id,name,element,type,series',
+  summons: 'id,name,element,series'
 } as const;
 
 export type SyncType = 'characters' | 'weapons' | 'summons';

@@ -47,12 +47,12 @@ export const WIKI_CARGO_FALLBACK_CONFIG = {
   },
   weapons: {
     tables: 'weapons',
-    fields: 'id,name',
+    fields: 'id,name,element,type,series',
     where: "rarity='SSR'"
   },
   summons: {
     tables: 'summons',
-    fields: 'id,name',
+    fields: 'id,name,element,series',
     where: "rarity='SSR' OR rarity='SSR+'"
   }
 } as const;
