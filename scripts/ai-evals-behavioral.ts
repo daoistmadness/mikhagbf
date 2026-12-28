@@ -504,7 +504,7 @@ async function auto(options: { dryRun?: boolean; resume?: boolean; runId?: strin
           parsed = JSON.parse(reviewRaw);
         }
       } catch (err) {
-        throw new Error(`Failed to parse reviewer JSON for ${caseId}: ${err instanceof Error ? err.message : String(err)}\nRaw output: ${reviewRaw}`);
+        throw new Error(`Failed to parse reviewer JSON for ${caseId}: ${err instanceof Error ? err.message : String(err)}\nRaw output: ${reviewRaw}`, { cause: err });
       }
 
       const review: BehavioralReview = {
@@ -547,9 +547,9 @@ else if (command === 'auto') {
   const isCheckIsolation = args.includes('--check-isolation');
 
   if (isCheckIsolation) {
-    checkIsolation();
+    if (!(await checkIsolation())) process.exitCode = 1;
   } else {
-    auto({ dryRun: isDryRun, resume: isResume });
+    await auto({ dryRun: isDryRun, resume: isResume });
   }
 } else {
   throw new Error('Usage: bun scripts/ai-evals-behavioral.ts <generate|check|report|auto [--dry-run|--check-isolation|--resume]>');

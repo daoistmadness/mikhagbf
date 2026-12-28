@@ -25,7 +25,7 @@ export const Route = createFileRoute('/api/health')({
             await getDb(env.DB).run(sql`SELECT 1`);
             dbQuerySucceeds = true;
             if (isEphemeralCloudTestStage(environment)) {
-              const result = await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id ASC').all<{ name: string }>();
+              const result = await env.DB.prepare('SELECT name FROM "__alchemy_migrations" ORDER BY id ASC').all<{ name: string }>();
               const names = result.results.map((row) => row.name);
               migrations = { count: names.length, latest: names.at(-1) ?? null, names };
             }

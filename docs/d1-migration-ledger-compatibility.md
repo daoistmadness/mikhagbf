@@ -27,6 +27,61 @@ the `user`/`admin` constraint and default. The local reconciled `0012` retains t
 same journal identity while including that additive schema definition for fresh
 replay; no production migration was applied during this verification.
 
+## Local/e2e directory-layout compatibility (2026-12-27)
+
+The repository now stores Drizzle migrations as timestamped directories
+(`migrations/<timestamp>_<slug>/migration.sql`). Local and e2e Alchemy state
+created before that conversion still pins `migrationsTable: d1_migrations` and
+contains flat Wrangler-era names such as `0000_initial_schema.sql`. Alchemy
+`2.0.0-beta.88` matches migration names against local directory names, so a
+persisted local/e2e ledger fails with `MigrationHistoryConflictError` listing
+the flat filenames as unmatched.
+
+`scripts/d1-migration-ledger-compat.ts` provides an exact, dry-run-first
+compatibility guard for stopped SQLite databases:
+
+```bash
+# Inspect only (default; no writes)
+mise exec -- bun scripts/d1-migration-ledger-compat.ts \
+  --db .alchemy/local/d1/cloudflare-runtime-D1DatabaseObject/<id>.sqlite
+
+# Apply after stopping the local stack and reviewing the plan
+mise exec -- bun scripts/d1-migration-ledger-compat.ts \
+  --db .alchemy/local/d1/cloudflare-runtime-D1DatabaseObject/<id>.sqlite --apply
+```
+
+The guard rejects missing ledger columns, unmatched filenames, duplicate
+canonical targets, and pre-existing WAL/SHM sidecars before mutation. It
+normalizes both directory names and `<directory>/migration.sql` aliases to the
+canonical directory name. Dry-run mode asks SQLite to serialize one consistent
+snapshot, so it never copies a main database and WAL at different instants. It
+does not update ledger rows; SQLite may perform ordinary WAL housekeeping when
+the snapshot connection closes. Apply mode also acquires an exclusive SQLite
+transaction before planning or updating, which refuses a concurrent
+rollback-journal transaction even when there are no sidecars. Stop the local
+runtime before applying. It updates only the `name` column, preserves row ids
+and `applied_at` timestamps, and is idempotent (`status: noop` after success).
+The historical flat migration SQL was compared byte-for-byte with the new
+directory files; automated tests preserve those historical SHA-256 values.
+Disposable proof on a copied local D1 database: renaming the 13 flat ledger
+rows to their exact timestamped directory names allowed Alchemy beta.88
+`applyAlchemyFormat` to complete its in-place ledger rebuild successfully. The
+script is not a remote or production remediation tool; production/staging D1
+ledgers remain untouched by this repository change.
+
+## Existing migration data-retention limitation
+
+The historical `0009_registry_copy_constraints.sql` rebuilds copy tables. On a
+synthetic pre-0009 database with populated grid slots, SQLite's documented
+`ON DELETE SET NULL` behavior clears `grid_weapons.weapon_copy_id` and
+`grid_summons.summon_copy_id` while those copy rows are rebuilt. The current
+layout conversion preserves 0009 byte-for-byte and does not cause this effect.
+Do not describe an upgrade from a pre-0009 database as fully data-preserving
+for those references. A repair cannot safely infer a specific owned copy when
+multiple copies of the same registry item exist; any reconstruction needs an
+explicit, data-aware plan and approval before it is used against a persistent
+database.
+
 ## Exact root cause
 
 The staging ledger is an Alchemy-shaped three-column table:
@@ -264,3 +319,63 @@ Worker/application deployment:           0
 - [Cloudflare D1 Time Travel and backups](https://developers.cloudflare.com/d1/reference/time-travel/)
 - [Alchemy D1 Database](https://alchemy.run/providers/cloudflare/d1/database/)
 - [Alchemy migration runner](https://alchemy.run/sql/drizzle/migrations/)
+
+## Migration identity contract — 2026-12-28
+
+The production D1 migration command is Wrangler 4.177.0. Its installed source
+records each migration using the file name relative to `migrations_dir`, and
+its default inventory is `<migrations_dir>/*.sql`. The repository's 13
+historical ledger names are the original flat names `0000_...sql` through
+`0012_...sql`; the timestamped Drizzle directories contain the same SQL bytes
+but are not the same Wrangler identities. Setting `migrations_pattern` to the
+nested Drizzle files would therefore present 13 new names and replay history.
+
+The timestamped Drizzle directories remain the canonical SQL source. The
+explicit manifest in `scripts/d1-migration-contract.ts` maps each historical
+ledger identity to one Drizzle directory and the SHA-256 of its SQL. The
+checked-in `d1-migrations/` directory is a generated, byte-identical projection
+used by both Wrangler and Alchemy. The guarded Wrangler wrapper, Alchemy stack
+load, and regression tests verify its inventory and bytes against the canonical
+sources. Alchemy discovers the checked-in projection directly only after the
+stack-load check succeeds, so local and preview planning/deployment fail closed
+on drift. CI runs the projection test before its preview deployment. This
+projection is needed because both runners discover migration files directly.
+It is not a second manually maintained migration
+history. A missing file, changed historical SQL, duplicate identity, empty
+inventory, or unexpected SQL file stops the guarded Wrangler command and tests.
+New migrations require an explicit next legacy identity and source hash in the
+manifest, plus the matching projected file, before a runner can discover them.
+
+Production D1 migration ownership is Wrangler only: `ProductionDatabase` in
+`alchemy.run.ts` has no `migrations` setting, and `db:migrate:prod` uses the
+reviewed Wrangler wrapper. Alchemy beta.88 is configured with the same flat
+projection for preview/stage resources, so existing flat Wrangler ledger names
+remain recognizable there too. Production and preview/stage use separate D1
+databases. This track makes no remote Alchemy or D1 changes.
+
+The production wrapper requires an explicit target ID matching the sole
+configured Wrangler D1 binding. Before invoking any migration command, it uses
+only `wrangler d1 execute --remote` queries (`sqlite_master`, `PRAGMA`, and
+`SELECT`) to require an existing standard Wrangler ledger, a contiguous exact
+identity prefix, and all 13 historical migrations applied. When 0009 is not
+ledgered, it counts grid-to-copy references and blocks on affected or unknown
+counts; any pending historical identity remains blocked even with zero
+references. It never uses `wrangler d1 migrations list` for the preflight:
+Wrangler 4.177.0 calls its migration-table initializer before listing, so a
+missing table could be created during what appears to be inspection.
+
+The default `db:migrate:prod` invocation is preflight only. An apply requires
+exactly one reviewed future migration, `--apply`, a matching `--target-id`, and
+an interactive exact confirmation stating that the backup/recovery path was
+verified. The wrapper does not make a backup or establish recovery on the
+operator's behalf. Production migrations are not authorized by this code
+change. Do not invoke raw `wrangler d1 migrations apply` for this repository;
+it bypasses the repository preflight.
+
+The original flat migration files were recovered from the parent of commit
+`33bc2eb4d303fafdb80d1f912897a8e3ee7b2958`. All 13 SHA-256 values in the
+manifest matched both that historical Git tree and the timestamped files at
+the time of this change. Local Wrangler 4.177.0 qualification applies those
+legacy names from a fresh disposable database and then reports no pending
+migrations on repeat. It does not establish remote D1 behavior or resolve the
+separate historical migration 0009 reference-loss finding.

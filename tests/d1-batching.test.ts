@@ -27,7 +27,7 @@ function createD1CompatibleTestDb() {
 
   return {
     db,
-    startLimitChecks() {
+    startLimitChecks: () => {
       queries.length = 0;
       enforceLimit = true;
     },

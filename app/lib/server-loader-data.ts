@@ -1,10 +1,10 @@
 import { createIsomorphicFn } from '@tanstack/react-start';
-import { getStartContext } from '@tanstack/start-storage-context';
 import type { DashboardData } from './services/dashboard';
 import type { AccountProfile } from './services/profile';
 import type { PublicExportStatus } from './services/public-export';
 
 async function getServerAuth() {
+  const { getStartContext } = await import('@tanstack/start-storage-context');
   const request = getStartContext({ throwIfNotFound: false })?.request;
   if (!(request instanceof Request)) return null;
 

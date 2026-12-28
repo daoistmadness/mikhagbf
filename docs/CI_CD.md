@@ -13,7 +13,7 @@ The CI/CD pipeline is built on **GitHub Actions** and **Alchemy v2**, configured
 1. **Strict Production Database Isolation**: Production D1 (`gbf-account-db` / `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`) is adopted live state. Ephemeral PR environments **never** bind to, mutate, migrate, adopt, destroy, or access the production D1 database.
 2. **Ephemeral PR Preview Lifecycle**: Pull requests automatically provision isolated preview environments (`pr-<number>`) containing their own Cloudflare Worker and D1 database, migrating schema automatically on deploy and destroying all resources on PR close.
 3. **Multi-layer Validation Gate**: All pushes and pull requests run typechecking, linting, unit/integration tests, production build, Playwright browser tests, and whitespace checks prior to any deployment step.
-4. **Approval-Gated Production Deployments**: Deployments to `production` are triggered only by pushes to `main`, require an unbypassed `alchemy plan` step, and pause for explicit human approval via the protected GitHub `production` environment before applying.
+4. **Production Deployment Protection**: The production workflow references the GitHub `production` environment, but that reference gates deployment only when a supported protection rule is configured. On 2026-12-28, GitHub rejected the required-reviewer rule for this private repository and returned `Upgrade to GitHub Pro or make this repository public` for main-branch protection. Public visibility is prohibited; production remains release-blocked until a private-repository approval control is available and verified.
 5. **Credentials as Code**: CI tokens are provisioned with least-privilege policies via `stacks/github.ts` using an administrative profile, never hardcoded.
 
 ---
@@ -101,7 +101,7 @@ Examples: `pr-12`, `pr-143`.
 
 Each PR preview environment provisions:
 - **Worker**: `gbf-account-manager-pr-<num>`
-- **Database**: `gbf-account-db-pr-<num>` (managed via `StageDatabase`, auto-applying `migrations/`)
+- **Database**: `gbf-account-db-pr-<num>` (managed via `StageDatabase`, auto-applying the flat historical-identity projection in `d1-migrations/`; canonical Drizzle SQL remains in `migrations/`)
 - **Public URL**: `https://gbf-account-manager-pr-<num>.mikhailryu.workers.dev`
 
 ### Automatic PR Comments
@@ -143,16 +143,12 @@ A push to `main` triggers:
    - `ProductionDatabase`: `NOOP` / unchanged.
    - `TanStackStart`: `UPDATED` (or unchanged).
    - Zero unexpected creates, replaces, or deletes.
-3. `production-deploy`: Pauses for explicit human review in the GitHub `production` environment before executing `bun alchemy deploy --stage production --yes`.
+3. `production-deploy`: References the GitHub `production` environment before executing `bun alchemy deploy --stage production --yes`. This pauses for approval only when an effective reviewer rule is configured; the current private-repository plan rejected that rule, so do not merge while protection is unavailable.
 4. Post-deploy smoke verification runs immediately against `https://gbfroster.mikuy.my.id/api/health` and `https://gbf-account-manager-production.mikhailryu.workers.dev/api/health`.
 
 ### Required One-Time GitHub Configuration
 
-Repository administrators must configure the protected `production` environment:
-1. Go to **Settings** → **Environments** → **New environment**.
-2. Name the environment: `production`.
-3. Under **Deployment protection rules**, check **Required reviewers** and select authorized maintainers.
-4. Under **Deployment branches**, select **Selected branches** and add `main`.
+The `production` job's environment reference is not itself a protection rule. The GitHub API rejected required reviewers for this private repository's current plan; the attempted empty environment was removed. Keep release blocked until a supported private-repository control is available. The API explicitly requires GitHub Pro for private main-branch protection (or public visibility, which is not allowed here). Once enabled, protect `main` with pull requests, one approving review, dismissal of stale approvals, required `Validation & Local E2E Gate` and `Deploy PR Preview` checks, admin enforcement, and no force pushes or deletions. This gates the existing production-on-main workflow before merge. Do not treat an unprotected `production` environment as an approval gate.
 
 ---
 
@@ -183,7 +179,9 @@ To provision the CI token and export `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCO
 bun alchemy deploy -s github -c stacks/github.ts --profile admin
 ```
 
-*(Do not run normal application deployments with the admin profile; normal CI runs with the least-privilege token).*
+*(Do not run normal application deployments with the admin profile; normal CI runs with the least-privilege token.)*
+
+The provisioning profile must have the Cloudflare account permission **API Tokens → Write**. The stack uses Alchemy local state because Cloudflare returns the token value only once; that state contains credential material. Run bootstrap and rotation from the same trusted checkout, set a restrictive umask, and keep `.alchemy` private (`0700` directory permissions). Never commit or include `.alchemy/state` in release evidence.
 
 ### Credential Rotation Procedure
 

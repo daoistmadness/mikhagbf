@@ -17,7 +17,7 @@ export const Route = createFileRoute('/api/auth/set-pin')({
         const userId = getCookie(request, 'pending_auth_user');
         if (!userId) return apiError(401, 'UNAUTHORIZED', 'Registration session expired.');
 
-        let body: { pin?: unknown } | null = null;
+        let body: { pin?: unknown } | null;
         try {
           body = await request.json() as { pin?: unknown };
         } catch {

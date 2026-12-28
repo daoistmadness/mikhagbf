@@ -5,7 +5,7 @@ import { ETERNAL_NAMES, EVOKER_NAMES, PROUD_QUEST_NAMES, SANDBOX_ZONE_ROWS } fro
 import { buildRosterExport } from '../app/lib/services/export';
 import { listProgression, updateProgression } from '../app/lib/services/progression';
 import { disablePublicExport, enablePublicExport, getPublicExportStatus, resolvePublicExportUserId } from '../app/lib/services/public-export';
-import { checkLoginRateLimit, checkShareRateLimit } from '../app/lib/services/rate-limiter';
+import { checkLoginRateLimit, checkPublicExportMutationRateLimit, checkShareRateLimit } from '../app/lib/services/rate-limiter';
 import { buildReadinessReport } from '../app/lib/services/readiness-service';
 import { getDailyPeriodKey, getRecurringTasks, getWeeklyPeriodKey, upsertRecurringStatus } from '../app/lib/services/recurring-tasks';
 import { seedNewUser } from '../app/lib/services/registration';
@@ -38,6 +38,15 @@ describe('Account, Tasks, Sync & Integration Services', () => {
     expect((await checkLoginRateLimit(db as any, '203.0.113.10')).allowed).toBe(false);
     expect((await checkShareRateLimit(db as any, '203.0.113.10')).allowed).toBe(false);
     expect((await checkLoginRateLimit(db as any, '203.0.113.11')).allowed).toBe(true);
+  });
+
+  test('public export mutations are limited per user after twenty requests', async () => {
+    const db = createTestDb();
+    for (let attempt = 0; attempt < 20; attempt++) {
+      expect((await checkPublicExportMutationRateLimit(db as any, 'user-a')).allowed).toBe(true);
+    }
+    expect((await checkPublicExportMutationRateLimit(db as any, 'user-a')).allowed).toBe(false);
+    expect((await checkPublicExportMutationRateLimit(db as any, 'user-b')).allowed).toBe(true);
   });
 
   test('live roster export only includes the authenticated user copy state', async () => {
@@ -126,6 +135,41 @@ describe('Account, Tasks, Sync & Integration Services', () => {
     const rows = await db.select().from(schema.weapons);
     expect(rows.find((row) => row.name === 'Sync Weapon')).toMatchObject({ element: 'Water', series: 'Primal', imageUrl: 'new.png' });
     expect(rows.find((row) => row.name === 'Second Sync Weapon')?.type).toBe('Staff');
+  });
+
+  test('registry imports preserve the documented partial-failure envelope and support idempotent retry', async () => {
+    const db = createTestDb();
+    const user = 'p2-sync-partial-user';
+    await seedUser(db, user);
+    const [existing] = await db.insert(schema.weapons).values({ name: 'Partial Sync Weapon 0', element: 'Fire', type: 'Sword', series: 'Omega' }).returning();
+    await db.insert(schema.weaponCopies).values({ userId: user, weaponId: existing.id, stars: 4, quantity: 3 });
+
+    (db as any).$client.run(`CREATE TRIGGER fail_second_sync_chunk BEFORE INSERT ON weapons WHEN NEW.name = 'Partial Sync Trigger' BEGIN SELECT RAISE(ABORT, 'synthetic chunk failure'); END`);
+    const rows = Array.from({ length: 11 }, (_, index) => ({
+      title: {
+        name: index === 10 ? 'Partial Sync Trigger' : `Partial Sync Weapon ${index}`,
+        element: 'Water',
+        type: 'Sword',
+        series: 'Omega'
+      }
+    }));
+    const failed = await importRegistryRows(db as any, 'weapons', rows);
+    expect(failed).toMatchObject({
+      success: false,
+      type: 'weapons',
+      error: 'Weapon import failed',
+      failedChunk: 2,
+      chunkSize: 10,
+      sampleNames: ['Partial Sync Trigger']
+    });
+    expect((await db.select().from(schema.weapons)).length).toBe(10);
+    expect((await db.select().from(schema.weaponCopies).where(eq(schema.weaponCopies.userId, user))).map((row) => row.stars)).toEqual([4]);
+
+    (db as any).$client.run('DROP TRIGGER fail_second_sync_chunk');
+    const retried = await importRegistryRows(db as any, 'weapons', rows);
+    expect(retried).toMatchObject({ success: true, type: 'weapons', received: 11, processed: 11, failed: 0, chunks: 2 });
+    expect((await db.select().from(schema.weapons)).length).toBe(11);
+    expect((await db.select().from(schema.weaponCopies).where(eq(schema.weaponCopies.userId, user))).map((row) => row.stars)).toEqual([4]);
   });
 
   test('progression trackers seed, update, serialize, and isolate each account', async () => {

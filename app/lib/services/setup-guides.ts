@@ -63,7 +63,9 @@ export async function seedDefaultSetupGuides(db: AppDb) {
   }));
 
   if (values.length > 0) {
-    await db.insert(setupGuides).values(values);
+    // Concurrent first reads can both observe an empty table. Ignore the
+    // conflicting default slugs so seeding stays idempotent under a race.
+    await db.insert(setupGuides).values(values).onConflictDoNothing();
   }
 }
 

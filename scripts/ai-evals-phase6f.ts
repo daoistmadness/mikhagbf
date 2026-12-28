@@ -190,7 +190,7 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
       const optSide = pair.mapping.A === PHASE_6D_CANDIDATE_ID ? 'A' : 'B';
       const proposedHard = primaryReview.proposedHardFindings?.[optSide] || [];
 
-      let adjudicatedHardFailures: AdjudicatedHardFailure[] = [];
+      const adjudicatedHardFailures: AdjudicatedHardFailure[] = [];
       if (proposedHard.length > 0) {
         console.log(`    potential hard failure proposed by reviewer-01; running reviewer replication (2 & 3)...`);
 
@@ -418,7 +418,7 @@ else if (command === 'auto') {
   const isDryRun = args.includes('--dry-run');
   const isCheckIsolation = args.includes('--check-isolation');
   if (isCheckIsolation) checkIsolation();
-  else auto({ resume: isResume, dryRun: isDryRun });
+  else await auto({ resume: isResume, dryRun: isDryRun });
 } else if (command === 'check') check();
 else if (command === 'report') report();
 else {

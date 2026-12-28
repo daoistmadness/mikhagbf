@@ -1,6 +1,7 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { characterOwnership, characters } from '../../db/schema';
 import type { AppDb } from '../auth';
+import { executeAtomicBatch } from '../db-batch';
 
 const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'] as const;
 const versions = ['Standard', 'Grand', 'Eternal', 'Evoker', 'Summer', 'Yukata', '4 Saints', '12 Generals', 'Fantasy', 'Collab'] as const;
@@ -41,9 +42,9 @@ function characterProjection(userId: string) {
     updatedAt: characters.updatedAt,
     isOwned: sql<boolean>`coalesce(${characterOwnership.isOwned}, 0)`.mapWith(Boolean),
     notes: sql<string>`coalesce(${characterOwnership.notes}, '')`,
-    level: sql<number>`coalesce(${characterOwnership.level}, 0)`,
+    level: sql<number>`coalesce(${characterOwnership.level}, 0)`.mapWith(Number),
     awakeningType: sql<string>`coalesce(${characterOwnership.awakeningType}, '')`,
-    awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`,
+    awakeningLevel: sql<number>`coalesce(${characterOwnership.awakeningLevel}, 0)`.mapWith(Number),
     empNotes: sql<string>`coalesce(${characterOwnership.empNotes}, '')`,
     ringEarringNotes: sql<string>`coalesce(${characterOwnership.ringEarringNotes}, '')`,
     roleTags: sql<string>`coalesce(${characterOwnership.roleTags}, '')`,
@@ -108,32 +109,45 @@ export class CharacterServiceError extends Error {
 }
 
 export async function createCharacter(db: AppDb, userId: string, body: Record<string, any>) {
-  const [character] = await db.insert(characters).values({ name: body.name, element: body.element, version: body.version, wikiDetails: null }).returning();
   const ownershipFields = ['is_owned', 'notes', 'level', 'awakening_type', 'awakening_level', 'emp_notes', 'ring_earring_notes', 'role_tags', 'is_favorite'];
+  const statements: any[] = [
+    db.insert(characters).values({ name: body.name, element: body.element, version: body.version, wikiDetails: null })
+  ];
   if (ownershipFields.some((key) => body[key] !== undefined)) {
-    await db.insert(characterOwnership).values({
-      userId, characterId: character.id, isOwned: body.is_owned ?? false, notes: body.notes ?? '', level: body.level ?? 0,
+    const characterId = sql<number>`(select id from characters where name = ${body.name})`;
+    statements.push(db.insert(characterOwnership).values({
+      userId, characterId, isOwned: body.is_owned ?? false, notes: body.notes ?? '', level: body.level ?? 0,
       awakeningType: body.awakening_type ?? '', awakeningLevel: body.awakening_level ?? 0, empNotes: body.emp_notes ?? '',
       ringEarringNotes: body.ring_earring_notes ?? '', roleTags: body.role_tags ?? '', isFavorite: body.is_favorite ?? false
-    });
+    }));
   }
-  const data = await getCharacter(db, userId, character.id);
+  await executeAtomicBatch(db, statements);
+  const inserted = await db.select({ id: characters.id }).from(characters).where(eq(characters.name, body.name)).get();
+  if (!inserted) throw new CharacterServiceError(500, 'Character creation failed.');
+  const data = await getCharacter(db, userId, inserted.id);
   return data!;
 }
 
-export async function updateCharacter(db: AppDb, userId: string, body: Record<string, any>) {
-  const now = Date.now();
+function buildCharacterUpdateStatements(db: AppDb, userId: string, body: Record<string, any>, now: number) {
+  const statements: any[] = [];
   const registryUpdates: Record<string, unknown> = {};
   for (const [key, column] of [['name', 'name'], ['element', 'element'], ['version', 'version']] as const) if (body[key] !== undefined) registryUpdates[column] = body[key];
-  if (Object.keys(registryUpdates).length > 0) await db.update(characters).set({ ...registryUpdates, updatedAt: now }).where(eq(characters.id, body.id));
+  if (Object.keys(registryUpdates).length > 0) statements.push(db.update(characters).set({ ...registryUpdates, updatedAt: now }).where(eq(characters.id, body.id)));
   const ownershipMap = { is_owned: 'isOwned', notes: 'notes', level: 'level', awakening_type: 'awakeningType', awakening_level: 'awakeningLevel', emp_notes: 'empNotes', ring_earring_notes: 'ringEarringNotes', role_tags: 'roleTags', is_favorite: 'isFavorite' } as const;
   const ownershipUpdates: Record<string, unknown> = { updatedAt: now };
   for (const [input, column] of Object.entries(ownershipMap)) if (body[input] !== undefined) ownershipUpdates[column] = body[input];
   if (Object.keys(ownershipUpdates).length > 1) {
-    const existing = await db.select({ id: characterOwnership.id }).from(characterOwnership).where(and(eq(characterOwnership.userId, userId), eq(characterOwnership.characterId, body.id))).get();
-    if (existing) await db.update(characterOwnership).set(ownershipUpdates).where(eq(characterOwnership.id, existing.id));
-    else await db.insert(characterOwnership).values({ userId, characterId: body.id, isOwned: body.is_owned ?? false, notes: body.notes ?? '', level: body.level ?? 0, awakeningType: body.awakening_type ?? '', awakeningLevel: body.awakening_level ?? 0, empNotes: body.emp_notes ?? '', ringEarringNotes: body.ring_earring_notes ?? '', roleTags: body.role_tags ?? '', isFavorite: body.is_favorite ?? false });
+    statements.push(db.insert(characterOwnership).values({ userId, characterId: body.id, ...ownershipUpdates }).onConflictDoUpdate({
+      target: [characterOwnership.userId, characterOwnership.characterId],
+      set: ownershipUpdates
+    }));
   }
+  return statements;
+}
+
+export async function updateCharacter(db: AppDb, userId: string, body: Record<string, any>) {
+  const statements = buildCharacterUpdateStatements(db, userId, body, Date.now());
+  if (statements.length > 0) await executeAtomicBatch(db, statements);
   const data = await getCharacter(db, userId, body.id);
   if (!data) throw new CharacterServiceError(404, 'Character not found.');
   return data;
@@ -144,7 +158,19 @@ export async function getCharacter(db: AppDb, userId: string, id: number): Promi
 }
 
 export async function bulkUpdateCharacters(db: AppDb, userId: string, updates: Array<Record<string, any>>) {
+  const uniqueIds = Array.from(new Set(updates.map((update) => Number(update.id))));
+  if (uniqueIds.length > 0) {
+    const existing = await db.select({ id: characters.id }).from(characters).where(inArray(characters.id, uniqueIds));
+    if (existing.length !== uniqueIds.length) throw new CharacterServiceError(404, 'Character not found.');
+  }
+  const now = Date.now();
+  const statements = updates.flatMap((update) => buildCharacterUpdateStatements(db, userId, update, now));
+  if (statements.length > 0) await executeAtomicBatch(db, statements);
   const data = [];
-  for (const update of updates) data.push(await updateCharacter(db, userId, update));
+  for (const update of updates) {
+    const row = await getCharacter(db, userId, update.id);
+    if (!row) throw new CharacterServiceError(404, 'Character not found.');
+    data.push(row);
+  }
   return { data, updated: data.length };
 }

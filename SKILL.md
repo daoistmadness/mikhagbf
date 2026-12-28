@@ -8,12 +8,14 @@ description: >
 ---
 
 ## Stack / Context
-- SvelteKit + Svelte 5 on Cloudflare Pages
-- Cloudflare D1 + Drizzle ORM
-  - migrations/   ← production migration history (authoritative)
-  - drizzle/      ← generated Drizzle output
+- TanStack Start + React 19 on Cloudflare Workers (Alchemy v2)
+- Cloudflare D1 + Drizzle ORM 1.0.0-rc
+  - migrations/<timestamp>_<slug>/migration.sql ← production migration history (authoritative)
+  - migrations/<timestamp>_<slug>/snapshot.json ← Drizzle metadata snapshot
+  - app/routes/ ← TanStack Start routes and API handlers
+  - app/lib/services/ ← domain services and D1 access
 - Token + PIN auth via bcryptjs, auth_session, pending_auth_user
-- User ID: always locals.user.id — never from request body
+- User ID: always the authenticated session user id — never from request body
 
 ## Skill Loading Order
 Load only the sub-skill relevant to the current task:
@@ -41,7 +43,7 @@ Write a spec under specs/ and wait for confirmation before
 implementing any new feature.
 
 ## Constraints
-- [ ] locals.user.id for all user-scoped queries — never request body
+- [ ] Authenticated session user id for all user-scoped queries — never request body
 - [ ] Perform documentation impact check after every feature; update only the docs
       affected by the change (see Documentation Maintenance Rule in PROJECT_CONTEXT.md)
 - [ ] Never change test skip baseline without explicit instruction
@@ -61,6 +63,14 @@ and the minimum verification command set for that change type.
 
 ---
 
+## Engineering Toolchain
+
+- Install with `aube install --frozen-lockfile`; Aube owns `bun.lock`.
+- `bun run check` is the canonical TypeScript 7.1.2 check; keep `tsc --noEmit` authoritative.
+- `bun run lint:baseline` runs Bun 1.5.0 native lint and rejects new diagnostics against the checked-in baseline.
+- `bun run lint:type-aware` is an optional diagnostic pass; do not treat it as the CI gate until its existing findings are reviewed.
+- `bun run format:check:scope` verifies the explicitly qualified formatting scope. Do not run full-repository formatting as part of an unrelated change.
+
 ## Skill: Schema Change
 
 Use when adding, modifying, or removing columns or tables.
@@ -74,7 +84,7 @@ Use when adding, modifying, or removing columns or tables.
   ALTER TABLE table_name ADD COLUMN column_name TYPE [constraints];
   ```
 - [ ] Run `bun run db:migrate:local` to apply
-- [ ] Bump `BACKUP_SCHEMA_VERSION` in `src/lib/server/services/backup-service.ts` (e.g. `4 → 5`)
+- [ ] Bump `BACKUP_SCHEMA_VERSION` in `app/lib/services/backup.ts` (e.g. `4 → 5`)
 - [ ] Add new column(s) to the expected column list for the affected table(s) in backup validation logic
 - [ ] Update `tests/helpers/test-db.ts` — add the new column to at least one seed row with a non-default value for test coverage
 - [ ] Update `PROJECT_CONTEXT.md` Data Model Summary — affected table entry
@@ -104,7 +114,7 @@ Use when adding fields to `/api/export/roster` output or changing the export sha
 
 ### Checklist
 
-- [ ] Identify all export builders that touch the affected entity — check `buildRosterExport`, `buildTeamExport`, `buildElementPackageExport`, `buildElementTeamExport`, `buildElementCharactersExport` in `src/lib/server/services/export-service.ts`
+- [ ] Identify all export builders that touch the affected entity — check `buildRosterExport`, `buildTeamExport`, `buildElementPackageExport`, `buildElementTeamExport`, `buildElementCharactersExport` in `app/lib/services/export.ts`
 - [ ] Add new field to the Drizzle `select()` call in every relevant builder (camelCase Drizzle property name)
 - [ ] Add new field to the serializer function output (snake_case JSON key)
 - [ ] Use `?? null` for nullable fields — never leave them as `undefined` (undefined is silently dropped from JSON)
@@ -144,10 +154,10 @@ Use when creating new endpoints or modifying existing ones.
 
 ### Checklist
 
-- [ ] Import `apiError` and `apiOk` from `$lib/server/api-response`
+- [ ] Import `apiError` and `apiOk` from `app/lib/api-response`
 - [ ] Use only documented `ErrorCode` values — check `docs/API.md` for the registry
-- [ ] To add a new `ErrorCode`: update the `ErrorCode` type union in `src/lib/server/api-response.ts` AND add it to the table in `docs/API.md` in the same patch
-- [ ] Use `parseJsonBody` from `$lib/server/http/json.ts` for request body validation — do not hand-roll JSON parsing
+- [ ] To add a new `ErrorCode`: update the `ErrorCode` type union in `app/lib/api-response.ts` AND add it to the table in `docs/API.md` in the same patch
+- [ ] Validate request bodies with Zod schemas under `app/lib/validation/`; keep server-side validation authoritative
 - [ ] Never define a local `badRequest` helper — use `apiError(400, 'VALIDATION_ERROR', message)`
 - [ ] DB binding check goes first in every handler:
   ```typescript
@@ -171,7 +181,6 @@ Use when creating new endpoints or modifying existing ones.
 These endpoints have non-standard response shapes by design — do not change them:
 
 - `POST /api/sync/import/*` — returns `{ success, imported, errors[] }` batch shape
-- `POST /api/backup/import` — returns `{ success, error }` restore contract shape
 - `GET /api/sync/status`, `POST /api/sync/*`, `GET|PUT /api/routine` — 410 tombstones
 
 ### Known pitfalls
@@ -247,7 +256,7 @@ Current seeded entities:
 ### Known pitfalls
 
 - **Skipped tests**: If you see `test.skip`, read the comment before unskipping. Some skips are intentional gaps (retrofits deferred to future patches). The grid-linked 409 test was unskipped in `31d5756` — check git log if you see unexplained skips.
-- **In-memory DB isolation**: Unit tests use an isolated in-memory SQLite DB created per test file. They do not share state. Do not assume data seeded in one test is visible in another.
+- **In-memory DB isolation**: Unit tests use an isolated in-memory SQLite DB created per test (with optional D1-style batch helper). They do not share state. Do not assume data seeded in one test is visible in another.
 - **E2E requires dev server**: `bun run test:e2e` requires a running dev server. Unit tests (`bun run test`) do not.
 
 ### Verification
@@ -262,7 +271,7 @@ git diff --check
 
 ## Skill: UI / Mobile Change
 
-Use when editing Svelte pages or components, applying daisyUI classes, implementing
+Use when editing TanStack Start/React routes or components, applying Tailwind/Base UI classes, implementing
 responsive/mobile layouts, or making accessibility improvements.
 
 ### Checklist
@@ -275,7 +284,7 @@ responsive/mobile layouts, or making accessibility improvements.
 - [ ] Tables wrapped in overflow-safe containers on mobile
 - [ ] Tap targets comfortable (`min-h-11` for high-frequency controls)
 - [ ] Icon-only buttons have accessible names (`aria-label` or `title`)
-- [ ] Both `fantasy` and `night` themes remain readable
+- [ ] Retain the active dark-only theme while keeping retained light/Skyfall CSS inactive
 - [ ] Headings use correct hierarchy on the page
 - [ ] Update `docs/UI_ENGINEERING_GUIDELINES.md` if a new pattern is established
 
@@ -304,7 +313,7 @@ generate/copy/download prompt actions, or Export page client UX.
 - [ ] Compact / Fast names only / Characters only modes include limitation warnings
 - [ ] Large prompt size triggers a visible size warning
 - [ ] Generated prompts are not stored, persisted, or logged server-side
-- [ ] `src/lib/prompt-builder.ts` remains a pure TypeScript module (no Svelte imports)
+- [ ] `app/lib/prompt-builder.ts` remains a pure TypeScript module (no framework imports)
 - [ ] Update `tests/prompt-builder.test.ts` for behavior changes
 
 ### Test file map

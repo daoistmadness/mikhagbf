@@ -133,7 +133,7 @@ function displayMeaning(field: ReturnType<typeof buildFieldSemanticsAudit>['cont
   return [
     field.zeroMeaning ? `0=${field.zeroMeaning}` : null,
     field.falseMeaning ? `false=${field.falseMeaning}` : null,
-    field.emptyStringMeaning ? `\"\"=${field.emptyStringMeaning}` : null,
+    field.emptyStringMeaning ? `""=${field.emptyStringMeaning}` : null,
     field.emptyArrayMeaning ? `[]=${field.emptyArrayMeaning}` : null,
     field.emptyObjectMeaning ? `{ }=${field.emptyObjectMeaning}` : null
   ].filter(Boolean).join('; ') || 'n/a';
@@ -177,7 +177,7 @@ Inventory is discovered from all deterministic sanitized full-export fixtures. E
 
 ${audit.contract.sparseExportRule}
 
-Generic falsy compaction (for example, \`if (!value) delete field\`) is forbidden because it merges \`0\`, \`false\`, \`\"\"\`, \`null\`, and missing.
+Generic falsy compaction (for example, \`if (!value) delete field\`) is forbidden because it merges \`0\`, \`false\`, \`""\`, \`null\`, and missing.
 
 ## Semantic Matrix
 

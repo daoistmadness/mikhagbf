@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { eq } from 'drizzle-orm';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
+import { migrationEntries } from './helpers/migration-layout';
 import * as schema from '../app/db/schema';
 import { validateSession } from '../app/lib/auth';
 import { resolveSession } from '../app/lib/auth-session-core';
@@ -15,12 +16,12 @@ function createAuthDb() {
   const sqlite = new Database(':memory:');
   sqlite.run('PRAGMA foreign_keys = ON');
   const migrationsDir = join(import.meta.dir, '../migrations');
-  for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
-    for (const statement of readFileSync(join(migrationsDir, file), 'utf8').split('--> statement-breakpoint')) {
+  for (const migration of migrationEntries(migrationsDir)) {
+    for (const statement of readFileSync(migration.sqlPath, 'utf8').split('--> statement-breakpoint')) {
       if (statement.trim()) sqlite.run(statement);
     }
   }
-  return drizzle(sqlite, { schema });
+  return drizzle({ client: sqlite });
 }
 
 describe('authentication route security helpers', () => {

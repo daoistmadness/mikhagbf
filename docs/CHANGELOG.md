@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-27] — Engineering Hardening & Stabilization
+
+### Changed
+- **Atomic Rate Limiting**: Reworked D1 rate-limit checks into a single `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` upsert so concurrent requests cannot lose increments or overwrite expanded windows. Expired-window reset happens in the same statement; global cleanup moved to `cleanupExpiredRateLimits` off the request hot path.
+- **Atomic Batch Boundaries**: Added `executeAtomicBatch` (`app/lib/db-batch.ts`), which requires D1 `batch()` or a SQLite transaction-capable client and throws before mutation otherwise. Wired backup reset and starter-account flows, grid slot replacement, new-user seeding, and team updates through it, removing sequential fallback writes.
+- **Local D1 Ledger Compatibility**: Added dry-run-first `scripts/d1-migration-ledger-compat.ts` with transactional `--apply` to map legacy flat ledger names to timestamped migration directories on stopped local/e2e SQLite databases; documented in `docs/d1-migration-ledger-compatibility.md`.
+- **Observability**: `logStructuredEvent` now emits a `level` field and routes info/warn/error to matching console methods; health D1 failures log at error severity.
+- **Repository & CI Hygiene**: Removed the duplicate CI lint step, added ignore rules for ad-hoc roster exports and public-safe handover bundles (without deleting existing artifacts), mirrored package overrides in `aube-workspace.yaml`, and removed the unused `@types/bcryptjs` dependency.
+- **Documentation Drift**: Updated README, SKILL, SECURITY, and dependency-maintenance guidance for TanStack Start, current toolchain versions, test counts, and the migration directory layout.
+
+### Verification
+- Typecheck, 417 Bun tests across 49 files, production build, frozen Aube install, peer check, high-severity audit, and whitespace check pass. A disposable local D1 ledger copy upgrades successfully under Alchemy beta.88 after running the compatibility script. Playwright E2E and remote/staging/production operations were not run.
+
+## [2026-12-26] — Dependency Security and Compatibility Closure
+
+### Changed
+- **Framework and Tooling**: Updated TanStack Start, Router, Form, Table, React, React DOM, Vite, TanStack CLI, Shadcn CLI, and Playwright within the existing architecture. Bun 1.5.0 and the pinned Node/Aube toolchain remain in use.
+- **Effect Peer Alignment**: Aligned the root Effect runtime to 4.0.0-rc.109, matching the peer range selected by Alchemy's resolved SQL/platform packages. Two unused peer integrations (Redis and Vitest) remain absent and are documented.
+- **Zod Security**: Migrated request validation to Zod 4.6.7 and updated the record schema for its explicit key/value API. The Zod resolution is shared with CLI tooling to remove affected Zod 3 copies.
+- **Dependency Security**: Updated vulnerable transitive packages and pinned Vite 8.4.6 and ws 8.23.0 across the graph. Aube is now the documented frozen install and CI audit tool.
+- **Public Export Rate Limits**: Limited authenticated enable, disable, and regeneration mutations to 20 operations per user per hour.
+- **Verification**: Typecheck, 403 Bun tests, production build, and 105 of 106 Chromium E2E tests passed; one existing `fixme` remains skipped. The full Bun test run requires two existing ignored historical eval snapshots; without those local snapshots, one unrelated preservation test fails with `ENOENT`. High-severity audits are clear and the production-only Bun audit reports zero findings; the full Bun audit retains five moderate development-tool findings. Peer validation reports zero version mismatches and two unused missing peers.
+
 ## [2026-08-14] — Production Release `a858047`
 
 ### Added

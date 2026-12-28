@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { migrationEntries, migrationEntry, readMigrationSql } from './helpers/migration-layout';
 
 const migrationsDir = join(import.meta.dir, '../migrations');
-const metadataPath = join(migrationsDir, 'meta/0008_snapshot.json');
+const metadataPath = migrationEntry(migrationsDir, '0008_setup_guides.sql').snapshotPath;
 
 const registryTables = ['characters', 'weapons', 'summons'] as const;
 const ownershipTables = ['character_ownership', 'weapon_copies', 'summon_copies'] as const;
@@ -17,8 +18,8 @@ function replayMigrations() {
 function replayThrough(lastMigration: string) {
   const db = new Database(':memory:');
   db.run('PRAGMA foreign_keys = ON');
-  for (const file of readdirSync(migrationsDir).filter((entry) => entry.endsWith('.sql') && entry <= lastMigration).sort()) {
-    for (const statement of readFileSync(join(migrationsDir, file), 'utf8').split('--> statement-breakpoint')) {
+  for (const migration of migrationEntries(migrationsDir).filter((entry) => entry.file <= lastMigration)) {
+    for (const statement of readMigrationSql(migrationsDir, migration.file).split('--> statement-breakpoint')) {
       if (statement.trim()) db.run(statement);
     }
   }
@@ -26,7 +27,7 @@ function replayThrough(lastMigration: string) {
 }
 
 function applyMigration(db: Database, file: string) {
-  for (const statement of readFileSync(join(migrationsDir, file), 'utf8').split('--> statement-breakpoint')) {
+  for (const statement of readMigrationSql(migrationsDir, file).split('--> statement-breakpoint')) {
     if (statement.trim()) db.run(statement);
   }
 }
@@ -40,16 +41,29 @@ describe('canonical registry schema parity', () => {
   test('migration-built registry and ownership tables match the 0008 snapshot', () => {
     const db = replayMigrations();
     const snapshot = JSON.parse(readFileSync(metadataPath, 'utf8')) as {
-      tables: Record<string, {
-        columns: Record<string, { type: string; notNull: boolean; default?: unknown }>;
-        indexes: Record<string, { isUnique: boolean }>;
-        foreignKeys: Record<string, { tableTo: string; columnsFrom: string[]; columnsTo: string[]; onDelete: string }>;
-        checkConstraints: Record<string, unknown>;
+      ddl: Array<{
+        entityType: string;
+        table?: string;
+        name?: string;
+        type?: string;
+        notNull?: boolean;
+        default?: unknown;
+        isUnique?: boolean;
+        columns?: string[];
+        tableTo?: string;
+        columnsTo?: string[];
+        onDelete?: string;
       }>;
     };
 
     for (const table of allParityTables) {
-      const expected = snapshot.tables[table];
+      const expectedColumns = snapshot.ddl.filter((entry) => entry.entityType === 'columns' && entry.table === table);
+      const expectedIndexes = snapshot.ddl.filter((entry) => entry.entityType === 'indexes' && entry.table === table);
+      const expectedForeignKeys = snapshot.ddl.filter((entry) => entry.entityType === 'fks' && entry.table === table);
+      const expectedChecks = snapshot.ddl.filter((entry) => entry.entityType === 'checks' && entry.table === table);
+      const expectedPrimaryColumns = snapshot.ddl
+        .filter((entry) => entry.entityType === 'pks' && entry.table === table)
+        .flatMap((entry) => entry.columns ?? []);
       const actualColumns = db.query(`PRAGMA table_info("${table}")`).all() as Array<{
         name: string;
         type: string;
@@ -66,25 +80,25 @@ describe('canonical registry schema parity', () => {
       }>;
       const tableSql = (db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string }).sql;
 
-      expect(actualColumns.map((column) => column.name).sort()).toEqual(Object.keys(expected.columns).sort());
-      for (const [name, column] of Object.entries(expected.columns)) {
-        const actual = actualColumns.find((candidate) => candidate.name === name);
+      expect(actualColumns.map((column) => column.name).sort()).toEqual(expectedColumns.map((column) => column.name!).sort());
+      for (const column of expectedColumns) {
+        const actual = actualColumns.find((candidate) => candidate.name === column.name!);
         expect(actual).toBeDefined();
-        expect(actual?.type.toLowerCase()).toBe(column.type.toLowerCase());
-        expect(actual?.notnull === 1).toBe(column.notNull);
+        expect(actual?.type.toLowerCase()).toBe(column.type!.toLowerCase());
+        expect(actual?.notnull === 1).toBe(column.notNull || expectedPrimaryColumns.includes(column.name!));
         expect(normalizeDefault(actual?.dflt_value)).toBe(normalizeDefault(column.default));
       }
 
-      expect(actualIndexes.map((index) => index.name).sort()).toEqual(Object.keys(expected.indexes).sort());
-      for (const [name, index] of Object.entries(expected.indexes)) {
-        expect(actualIndexes.find((candidate) => candidate.name === name)?.unique === 1).toBe(index.isUnique);
+      expect(actualIndexes.map((index) => index.name).sort()).toEqual(expectedIndexes.map((index) => index.name!).sort());
+      for (const index of expectedIndexes) {
+        expect(actualIndexes.find((candidate) => candidate.name === index.name!)?.unique === 1).toBe(index.isUnique!);
       }
 
       expect(actualForeignKeys.map((foreignKey) => `${foreignKey.from}->${foreignKey.table}.${foreignKey.to}:${foreignKey.on_delete.toLowerCase()}`).sort()).toEqual(
-        Object.values(expected.foreignKeys).map((foreignKey) => `${foreignKey.columnsFrom[0]}->${foreignKey.tableTo}.${foreignKey.columnsTo[0]}:${foreignKey.onDelete.toLowerCase()}`).sort()
+        expectedForeignKeys.map((foreignKey) => `${foreignKey.columns?.[0]}->${foreignKey.tableTo}.${foreignKey.columnsTo?.[0]}:${foreignKey.onDelete?.toLowerCase()}`).sort()
       );
       if (!['weapon_copies', 'summon_copies'].includes(table)) {
-        for (const name of Object.keys(expected.checkConstraints)) expect(tableSql).toContain(name);
+        for (const check of expectedChecks) expect(tableSql).toContain(check.name!);
       }
     }
 
@@ -99,11 +113,14 @@ describe('canonical registry schema parity', () => {
   test('0008 leaves only the three known copy-table checks unmaterialized', () => {
     const db = replayMigrations();
     const snapshot = JSON.parse(readFileSync(metadataPath, 'utf8')) as {
-      tables: Record<string, { checkConstraints: Record<string, unknown> }>;
+      ddl: Array<{ entityType: string; table?: string; name?: string }>;
     };
     const missing = ['weapon_copies', 'summon_copies'].flatMap((table) => {
       const sql = (db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string }).sql;
-      return Object.keys(snapshot.tables[table].checkConstraints).filter((name) => !sql.includes(name));
+      return snapshot.ddl
+        .filter((entry) => entry.entityType === 'checks' && entry.table === table)
+        .map((entry) => entry.name!)
+        .filter((name) => !sql.includes(name));
     });
 
     expect(missing).toEqual([

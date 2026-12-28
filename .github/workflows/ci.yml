@@ -27,19 +27,30 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Set up Aube and Node.js; install dependencies
+        uses: jdx/aube-action@v1
+        with:
+          version: 2.2.12
+          node-version: 24.19.0
+          run-install: true
+          install-args: --frozen-lockfile
+
+      - name: Audit dependencies
+        run: aube audit --audit-level high
 
       - name: Prepare environment configuration
         run: cp .env.example .env
 
+      - name: Native Bun lint (no new diagnostics)
+        run: bun run lint:baseline
+
+      - name: Scoped formatting check
+        run: bun run format:check:scope
+
       - name: Typecheck
         run: bun run check
-
-      - name: Lint
-        run: bun run lint
 
       - name: Unit and integration tests
         run: bun run test
@@ -50,8 +61,8 @@ jobs:
       - name: Install Playwright browser
         run: bunx playwright install --with-deps chromium
 
-      - name: Browser verification (serial local D1)
-        run: bunx playwright test --workers=1
+      - name: Browser verification (isolated serial local D1)
+        run: bun run test:e2e:isolated -- --workers=1
 
       - name: Whitespace check
         run: git diff --check
@@ -82,10 +93,15 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Set up Aube and Node.js; install dependencies
+        uses: jdx/aube-action@v1
+        with:
+          version: 2.2.12
+          node-version: 24.19.0
+          run-install: true
+          install-args: --frozen-lockfile
 
       - name: Verify preview stage safety
         run: bun run ci:assert-safe-stage -- preview-deploy pr-${{ github.event.pull_request.number }}
@@ -118,10 +134,15 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Set up Aube and Node.js; install dependencies
+        uses: jdx/aube-action@v1
+        with:
+          version: 2.2.12
+          node-version: 24.19.0
+          run-install: true
+          install-args: --frozen-lockfile
 
       - name: Verify preview stage safety for destruction
         run: bun run ci:assert-safe-stage -- preview-destroy pr-${{ github.event.pull_request.number }}
@@ -151,10 +172,15 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Set up Aube and Node.js; install dependencies
+        uses: jdx/aube-action@v1
+        with:
+          version: 2.2.12
+          node-version: 24.19.0
+          run-install: true
+          install-args: --frozen-lockfile
 
       - name: Run Alchemy production plan
         run: bun alchemy plan --stage production
@@ -182,10 +208,15 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: 1.5.0
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Set up Aube and Node.js; install dependencies
+        uses: jdx/aube-action@v1
+        with:
+          version: 2.2.12
+          node-version: 24.19.0
+          run-install: true
+          install-args: --frozen-lockfile
 
       - name: Deploy to production
         run: bun alchemy deploy --stage production --yes

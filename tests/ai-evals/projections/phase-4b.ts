@@ -107,7 +107,8 @@ function cloneSparse(
 }
 
 export function applyFieldSemanticsOmissions<T>(value: T, contract: FieldSemanticsContract = buildFieldSemanticsV1OmissionContract()): SparseResult<T> {
-  if (contract.version !== FIELD_SEMANTICS_VERSION) throw new Error(`Phase 4B requires ${FIELD_SEMANTICS_VERSION}; received ${contract.version}.`);
+  const receivedVersion = String(contract.version);
+  if (receivedVersion !== FIELD_SEMANTICS_VERSION) throw new Error(`Phase 4B requires ${FIELD_SEMANTICS_VERSION}; received ${receivedVersion}.`);
   const allowlist = new Map(contract.fields.filter((field) => field.omissionSafe).map((field) => [field.path, field]));
   const omissions: OmissionRecord[] = [];
   const counts = { eligible: 0 };
@@ -135,7 +136,8 @@ function rehydrate(
 }
 
 export function rehydrateSparseAccordingToSemantics<T>(value: T, contract: FieldSemanticsContract = buildFieldSemanticsV1OmissionContract()): T {
-  if (contract.version !== FIELD_SEMANTICS_VERSION) throw new Error(`Phase 4B requires ${FIELD_SEMANTICS_VERSION}; received ${contract.version}.`);
+  const receivedVersion = String(contract.version);
+  if (receivedVersion !== FIELD_SEMANTICS_VERSION) throw new Error(`Phase 4B requires ${FIELD_SEMANTICS_VERSION}; received ${receivedVersion}.`);
   const byParent = new Map<string, Array<{ key: string; field: FieldSemantics }>>();
   for (const field of contract.fields.filter((entry) => entry.omissionSafe)) {
     const boundary = field.path.lastIndexOf('.');

@@ -6,6 +6,7 @@ import {
 } from '../../db/schema';
 import type { recurringTaskFrequencies, recurringTaskPriorities } from '../../db/schema';
 import type { AppDb } from '../auth';
+import { executeAtomicBatch } from '../db-batch';
 
 export type RecurringFrequency = (typeof recurringTaskFrequencies)[number];
 export type RecurringPriority = (typeof recurringTaskPriorities)[number];
@@ -69,8 +70,8 @@ export function getPeriodKey(frequency: RecurringFrequency, date = new Date()) {
 
 export async function seedRecurringTaskTemplates(db: AppDb) {
   const now = Date.now();
-  for (const [slug, title, description, frequency, category, priority, minRank, sortOrder] of defaults) {
-    await db.insert(recurringTaskTemplates).values({
+  const statements = defaults.map(([slug, title, description, frequency, category, priority, minRank, sortOrder]) =>
+    db.insert(recurringTaskTemplates).values({
       slug,
       title,
       description,
@@ -86,8 +87,9 @@ export async function seedRecurringTaskTemplates(db: AppDb) {
     }).onConflictDoUpdate({
       target: recurringTaskTemplates.slug,
       set: { title, description, frequency, category, priority, minRank, sourceUrl: SOURCE_URL, isDefault: true, sortOrder, updatedAt: now }
-    });
-  }
+    })
+  );
+  await executeAtomicBatch(db, statements);
 }
 
 export async function getRecurringTasks(db: AppDb, options?: {
@@ -165,17 +167,6 @@ export async function upsertRecurringStatus(db: AppDb, userId: string, templateI
   skipReason?: string | null;
 }) {
   const now = Date.now();
-  const existing = await db.select().from(recurringTaskStatuses).where(and(
-    eq(recurringTaskStatuses.userId, userId),
-    eq(recurringTaskStatuses.templateId, templateId),
-    eq(recurringTaskStatuses.periodKey, periodKey)
-  )).limit(1);
-
-  if (existing.length > 0) {
-    const [row] = await db.update(recurringTaskStatuses).set({ ...values, updatedAt: now }).where(eq(recurringTaskStatuses.id, existing[0].id)).returning();
-    return row;
-  }
-
   const [row] = await db.insert(recurringTaskStatuses).values({
     userId,
     templateId,
@@ -186,6 +177,9 @@ export async function upsertRecurringStatus(db: AppDb, userId: string, templateI
     skipReason: values.skipReason ?? null,
     createdAt: now,
     updatedAt: now
+  }).onConflictDoUpdate({
+    target: [recurringTaskStatuses.userId, recurringTaskStatuses.templateId, recurringTaskStatuses.periodKey],
+    set: { ...values, updatedAt: now }
   }).returning();
   return row;
 }

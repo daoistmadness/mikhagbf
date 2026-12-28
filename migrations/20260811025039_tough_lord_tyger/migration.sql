@@ -1,0 +1,1 @@
+CREATE INDEX `grids_user_id_element_name_idx` ON `grids` (`user_id`,`element`,`name`);

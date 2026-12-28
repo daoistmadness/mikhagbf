@@ -3,8 +3,8 @@
 // [Tech Stack: Alchemy v2 / Cloudflare / GitHub]
 
 import * as Alchemy from 'alchemy';
-import * as Cloudflare from 'alchemy/Cloudflare';
-import * as GitHub from 'alchemy/GitHub';
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import * as GitHub from '@alchemy.run/github';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 
@@ -14,7 +14,8 @@ export default Alchemy.Stack(
     providers: Layer.mergeAll(
       Cloudflare.providers(),
       GitHub.providers()
-    )
+    ),
+    state: Alchemy.localState()
   },
   Effect.gen(function* () {
     const { accountId } = yield* yield* Cloudflare.CloudflareEnvironment;
@@ -27,6 +28,7 @@ export default Alchemy.Stack(
     // - Workers Scripts Write: Deploying TanStack Start Cloudflare Worker
     // - Workers KV Storage Write: Alchemy Cloudflare.state() remote state store
     // - D1 Write: Creating and migrating ephemeral PR preview D1 databases
+    // - Secrets Store Write: Reading and binding Alchemy state-store secrets
     // - Account Settings Read: Resolving Cloudflare account environment context
     // - Workers Observability Write: Configuring Worker telemetry/observability
     const token = yield* Cloudflare.ApiToken.AccountApiToken('ci-deploy-token', {
@@ -39,6 +41,7 @@ export default Alchemy.Stack(
             'Workers Scripts Write',
             'Workers KV Storage Write',
             'D1 Write',
+            'Secrets Store Write',
             'Account Settings Read',
             'Workers Observability Write'
           ],

@@ -14,7 +14,7 @@ admin roles end to end, deploy production, or use production D1.
 1. Bun unit/domain tests — local, deterministic, no cloud.
 2. Bun SQLite/Drizzle integration — isolated writable fixtures.
 3. Playwright — `start-dev.sh` → `alchemy dev --stage e2e` → local workerd/D1.
-4. `alchemy/Test/Bun` — explicit real-cloud disposable Worker/D1 lifecycle.
+4. `@alchemy.run/test/Bun` — explicit real-cloud disposable Worker/D1 lifecycle.
 5. Production anonymous smoke — read-only.
 6. Authenticated production acceptance — manual and approval-gated.
 

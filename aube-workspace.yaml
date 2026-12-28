@@ -1,24 +1,50 @@
 # Aube's strict dependency security baseline.
 paranoid: true
 
-# This exact Alchemy beta.72 baseline is intentionally reviewed in
-# specs/alchemy-beta72-migration.md; keep the global maturity gate intact.
-minimumReleaseAgeExclude:
-  - alchemy
-  - '@alchemy.run/cloudflare-runtime'
-  - '@distilled.cloud/aws'
-  - '@distilled.cloud/axiom'
-  - '@distilled.cloud/cloudflare'
-  - '@distilled.cloud/core'
-  - '@distilled.cloud/neon'
-  - '@distilled.cloud/planetscale'
+# The beta.88 graph is old enough to pass Aube's maturity policy without
+# package-specific exclusions; keep it enforced for Alchemy and its providers.
 
-# Narrow security overrides for transitive packages. These keep the existing
-# Bun lockfile format while forcing patched versions in the affected ranges.
+# Security resolutions mirrored in package.json overrides. Vite and ws stay
+# within their majors; Zod 4 is required to clear GHSA-mrhx-c7xc-m3w5 because
+# the current CLI and Shadcn releases still declare Zod 3. Application types,
+# unit tests, Chromium E2E, and read-only CLI workflows validate Zod 4 usage.
+# Recheck/remove this cross-major resolution when upstream tools accept Zod 4.
+# Hono's Node adapter is on its patched 2.x release (Node 24 and Hono 4 are
+# supported). Drizzle's old ESM loader uses the already-present patched esbuild
+# 0.25 line. TanStack Create accepts rimraf 6.1.6, which resolves patched glob
+# 15 and minimatch 11. Alchemy beta.88 uses Effect 4.2.2 across its Effect
+# adapters; its redis/Vitest peers are installed. Beta.88 pins Distilled rc.23,
+# whose tested Effect 4.2.2 compatibility is missing from its published 4.1.7
+# peer range. Exact Aube patches correct that peer metadata only.
 overrides:
-  "@hono/node-server": 1.19.15
-  hono: 4.12.34
+  "@hono/node-server": 2.1.13
+  "@effect/platform-node-shared": 4.2.2
+  "@effect/sql-d1": 4.2.2
+  "@effect/sql-sqlite-do": 4.2.2
+  "@effect/vitest": 4.2.2
+  "@puppeteer/browsers": 3.2.0
+  diff: 8.0.4
+  esbuild: 0.25.12
+  hono: 4.13.26
   lodash: 4.18.1
   postcss: 8.5.23
-  sharp: 0.35.4
+  zod: 4.6.7
+  vite: 8.4.6
+  ws: 8.23.4
+  sharp: 0.35.5
+  fast-uri: 3.1.9
+  undici: 7.30.1
   js-yaml: 4.3.2
+  rimraf: 6.1.6
+  valibot: 1.4.2
+
+patchedDependencies:
+  '@distilled.cloud/cloudflare@1.0.0-rc.23': patches/@distilled.cloud+cloudflare@1.0.0-rc.23.patch
+  '@distilled.cloud/acme@1.0.0-rc.23': patches/@distilled.cloud+acme@1.0.0-rc.23.patch
+  '@distilled.cloud/aws@1.0.0-rc.23': patches/@distilled.cloud+aws@1.0.0-rc.23.patch
+  '@distilled.cloud/aws4signer@1.0.0-rc.23': patches/@distilled.cloud+aws4signer@1.0.0-rc.23.patch
+  '@distilled.cloud/axiom@1.0.0-rc.23': patches/@distilled.cloud+axiom@1.0.0-rc.23.patch
+  '@distilled.cloud/core@1.0.0-rc.23': patches/@distilled.cloud+core@1.0.0-rc.23.patch
+  '@distilled.cloud/github@1.0.0-rc.23': patches/@distilled.cloud+github@1.0.0-rc.23.patch
+  '@distilled.cloud/iceberg@1.0.0-rc.23': patches/@distilled.cloud+iceberg@1.0.0-rc.23.patch
+  '@distilled.cloud/s3@1.0.0-rc.23': patches/@distilled.cloud+s3@1.0.0-rc.23.patch

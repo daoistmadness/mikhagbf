@@ -15,7 +15,7 @@ export const copySchema = z.object({
 });
 
 export const syncImportSchema = z.object({
-  rows: z.array(z.record(z.unknown())).min(1).max(1000)
+  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(1000)
 });
 
 export const registryListQuerySchema = z.object({

@@ -26,6 +26,7 @@ Application logs should be one JSON object per event with safe fields such as:
 
 ```json
 {
+  "level": "info",
   "event": "request.completed",
   "route": "/api/health",
   "method": "GET",
@@ -37,8 +38,10 @@ Application logs should be one JSON object per event with safe fields such as:
 }
 ```
 
-Use `console.error` for unexpected failures and keep normal request diagnostics
-structured and low-volume. Request IDs may be generated per request or derived
+Use `console.info` for normal structured diagnostics, `console.warn` for degraded
+fallbacks, and `console.error` for unexpected failures. `logStructuredEvent` writes
+the `level` field and routes each severity to the matching console method; keep
+normal request diagnostics structured and low-volume. Request IDs may be generated per request or derived
 from a non-secret platform correlation header. User IDs must not be logged unless a
 specific operational investigation requires an opaque internal correlation value.
 
@@ -75,7 +78,7 @@ application request trace. Production incidents should record stage, release,
 route, request ID, status, and whether D1 was involved, without recording private
 roster data.
 
-Short-lived `alchemy/Test/Bun` stages intentionally do not provision Axiom/OTLP
+Short-lived `@alchemy.run/test/Bun` stages intentionally do not provision Axiom/OTLP
 resources. Their diagnostic surface is bounded test logging (stage, Worker name,
 D1 name, workers.dev URL), Alchemy plan/apply output, `/api/health`, and Cloudflare
 inspection during cleanup. Never log credentials or test-state authentication.

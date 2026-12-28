@@ -1,66 +1,38 @@
 ---
 name: dependency-maintenance
 description: >
-  Read for package.json and bun.lock updates, Bun-managed dependency changes, npm
-  registry inspection, audit triage, lockfile review, and Node/Bun/npm compatibility
-  decisions, including Cloudflare tooling and Wrangler updates.
+  Read for package, lockfile, dependency, audit, and runtime compatibility changes.
 ---
 
-## Stack / Context
-- Bun is authoritative for installs, scripts, and lockfile changes.
-- `bun.lock` is authoritative; `package-lock.json` is not used.
-- Read-only npm registry inspection is allowed.
-- Re-check current package versions and Node requirements before every update.
+## Stack
 
-## Patterns
+- Aube 2.2.12 owns installs and `bun.lock`; do not create another lockfile.
+- Bun 1.5.0 runs scripts and tests. Node.js 24.19.0 is the Vite/Wrangler runtime.
+- TypeScript 7.1.2 (`tsc --noEmit`) is canonical; Bun lint and Prettier are the
+  supported lint and formatting tools.
+- Read-only registry inspection is allowed. Recheck versions, release notes,
+  peers, and runtime requirements before each update.
 
-### Narrow Bun Updates
-Rule: Prefer targeted Bun commands over blanket updates.
-```bash
-bun outdated
-bun update <package>@<version>
-bun add -d <package>@<version>
-```
+## Workflow
 
-### Compatibility Review
-Rule: Check release notes, peers, engines, and repository usage before changing framework or tooling versions.
-```bash
-bun pm ls
-bun pm untrusted
-bun install --frozen-lockfile
-```
-
-### Audit Triage
-Rule: Record advisory IDs, affected paths, severity, exposure, reachability, remediation, and decision.
-```bash
-bun audit
-```
-
-## Pitfalls
-
-- NEVER run `npm install` or `npm update` for repository changes because that can create `package-lock.json` and bypass Bun authority.
-- NEVER force a dependency override merely to get an audit to report zero findings.
-- NEVER change the repository Node baseline implicitly just to satisfy an optional tool or candidate package.
-- NEVER assume a newer version is safe without checking current docs, release notes, and the repo's actual usage.
-- NEVER keep audit findings vague; record the package path, severity, exposure, and follow-up owner.
-
-## Constraints
-
-- [ ] Keep patch/minor updates separate from major migrations
-- [ ] Review direct dependency changes and transitive lockfile churn
-- [ ] Block Wrangler or related Cloudflare updates when Node requirements conflict with the documented repo baseline until separately reviewed
-- [ ] Preserve the Playwright skip baseline unless a separate behavior change is approved
-- [ ] Verify a frozen-lockfile install after any dependency change
-
-## Examples
+Prefer targeted changes. Separate patch updates from major migrations, review
+direct and transitive changes, and record advisory ID, dependency path, severity,
+exposure, remediation, and owner. Do not use overrides merely to silence audits,
+or change Node's baseline implicitly. Preserve the Playwright skip baseline.
 
 ```bash
-bun update svelte@5.56.3
-bun add -d @types/bun@1.3.14
-bun install --frozen-lockfile
+aube outdated
+aube update <package>@<version>
+aube add -D --save-exact <package>@<version>
+aube audit
+aube peers check
+aube install --frozen-lockfile
 ```
+
+Run the canonical typecheck, lint baseline, tests, and build after dependency
+changes. Keep Prettier verification scoped until wider formatting is reviewed.
 
 ---
 <!-- Token budget: keep this file under 400 tokens total -->
-<!-- Last updated: 2026-06-22 -->
+<!-- Last updated: 2026-12-27 -->
 <!-- Applies to: mikhagbf -->

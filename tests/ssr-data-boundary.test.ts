@@ -4,8 +4,8 @@ import { createGrid } from '../app/lib/services/grids';
 import { getDashboardData } from '../app/lib/services/dashboard';
 import { getAccountProfile } from '../app/lib/services/profile';
 import { resolveLoaderRequest } from '../app/lib/api-fetch';
-import { loadGridBuilderDataForAuthenticatedUser, loadGridBuilderInventoryForAuthenticatedUser } from '../app/lib/grid.functions';
-import { loadPublicSetupGuideForDb, loadPublicSetupGuidesForDb } from '../app/lib/setup-guide.functions';
+import { loadGridBuilderDataForAuthenticatedUser, loadGridBuilderInventoryForAuthenticatedUser } from '../app/lib/grid-loader-data.server';
+import { loadPublicSetupGuideForDb, loadPublicSetupGuidesForDb } from '../app/lib/setup-guide-data.server';
 import {
   loadCharactersPageDataForAuthenticatedUser,
   loadDashboardPageDataForAuthenticatedUser,
@@ -15,7 +15,7 @@ import {
   loadSyncToolPageDataForAuthenticatedUser,
   loadTeamsPageDataForAuthenticatedUser,
   loadWeaponsPageDataForAuthenticatedUser
-} from '../app/lib/ssr-loader.functions';
+} from '../app/lib/ssr-loader-data.server';
 import { createTestDb, seedUser } from './helpers/test-db';
 
 describe('authenticated SSR data boundaries', () => {
@@ -175,7 +175,7 @@ describe('authenticated SSR data boundaries', () => {
     expect(detailSource).not.toContain("apiFetch('/api/setups");
     expect(indexSource).not.toContain('catch');
     expect(detailSource).toContain('notFound');
-    expect(readFileSync('app/lib/setup-guide.functions.ts', 'utf8')).toContain('publishedOnly: true');
+    expect(readFileSync('app/lib/setup-guide-data.server.ts', 'utf8')).toContain('publishedOnly: true');
   });
 
   test('setup management server function enforces admin authorization and loads draft guides without HTTP self-fetch', async () => {
@@ -195,13 +195,13 @@ describe('authenticated SSR data boundaries', () => {
     globalThis.fetch = (() => { throw new Error('unexpected setup manage HTTP self-fetch'); }) as unknown as typeof fetch;
 
     try {
-      const anonResult = await (await import('../app/lib/ssr-loader.functions')).loadSetupManagePageDataForAuthenticatedUser(null);
+      const anonResult = await (await import('../app/lib/ssr-loader-data.server')).loadSetupManagePageDataForAuthenticatedUser(null);
       expect(anonResult).toEqual({ isAdmin: false, guides: [], error: 'Sign in to manage setup guides.' });
 
-      const userResult = await (await import('../app/lib/ssr-loader.functions')).loadSetupManagePageDataForAuthenticatedUser({ db: db as any, user: { id: userId, role: 'user' } as any });
+      const userResult = await (await import('../app/lib/ssr-loader-data.server')).loadSetupManagePageDataForAuthenticatedUser({ db: db as any, user: { id: userId, role: 'user' } as any });
       expect(userResult).toEqual({ isAdmin: false, guides: [], error: 'Administrator privileges are required.' });
 
-      const adminResult = await (await import('../app/lib/ssr-loader.functions')).loadSetupManagePageDataForAuthenticatedUser({ db: db as any, user: { id: userId, role: 'admin' } as any });
+      const adminResult = await (await import('../app/lib/ssr-loader-data.server')).loadSetupManagePageDataForAuthenticatedUser({ db: db as any, user: { id: userId, role: 'admin' } as any });
       expect(adminResult.isAdmin).toBe(true);
       expect(adminResult.guides.some((g) => g.slug === draft.slug)).toBe(true);
     } finally {

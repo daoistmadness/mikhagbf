@@ -1,0 +1,12 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -91,7 +91,7 @@
+     "@types/node": "26.6.5"
+   },
+   "peerDependencies": {
+-    "effect": "~4.1.7"
++    "effect": "~4.2.0"
+   },
+   "distilled": {
+     "generatedAt": "2026-12-01",

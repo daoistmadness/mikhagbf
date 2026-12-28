@@ -29,7 +29,7 @@ export async function GET(request: Request, env: any) {
         duration_ms: Date.now() - startedAt,
         operation: 'd1_health_query',
         error_type: err instanceof Error ? err.name : 'unknown'
-      });
+      }, 'error');
     }
   }
 

@@ -87,7 +87,7 @@ export function generatePromptForCase(
   } else if (candidateId === 'optimized-v1.1') {
     prompt = buildPhase6dCandidatePrompt(evalCase, account);
   } else {
-    throw new Error(`Unsupported candidate: ${candidateId}`);
+    throw new Error(`Unsupported candidate: ${String(candidateId)}`);
   }
 
   const promptSha256 = createHash('sha256').update(prompt).digest('hex');

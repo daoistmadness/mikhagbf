@@ -11,7 +11,7 @@ const VALID_OPERATIONS: StageOperation[] = [
   'staging-operation'
 ];
 
-const rawArgs = process.argv.slice(2).filter((arg) => arg !== '--');
+const rawArgs = process.argv.slice(2).filter((arg: string) => arg !== '--');
 
 if (rawArgs.length < 2) {
   console.error('Refusing to continue: both <operation> and <stage> arguments are required.');
