@@ -9,9 +9,35 @@ import {
   transformCargoToImportPayload,
   validateWikiImageUrl
 } from '../app/lib/wiki-sync';
+import { syncImportSchemas } from '../app/lib/validation/wiki-sync';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+}
+
+async function fetchFallbackPayload(type: 'weapons' | 'summons', values: Record<string, string>) {
+  let attempts = 0;
+  const errorCode = 'internal_api_error_MediaWiki\\Exception\\MWException';
+  const cargoRows = await fetchAllCargoRows(type, {
+    limit: 10,
+    directEndpoint: 'https://wiki.test/api.php',
+    proxyEndpoint: '',
+    sleep: async () => {},
+    interPageDelayMs: 0,
+    fetchFn: async (input) => {
+      attempts++;
+      if (attempts === 1) {
+        return new Response(JSON.stringify({ error: { code: errorCode } }), {
+          headers: { 'content-type': 'application/json', 'MediaWiki-API-Error': errorCode }
+        });
+      }
+
+      const fields = new URL(input).searchParams.get('fields')?.split(',') ?? [];
+      const title = Object.fromEntries(fields.map((field) => [field, values[field]]).filter(([, value]) => value !== undefined));
+      return jsonResponse({ cargoquery: [{ title }] });
+    }
+  });
+  return transformCargoToImportPayload(type, cargoRows);
 }
 
 describe('browser-first wiki sync', () => {
@@ -62,6 +88,18 @@ describe('browser-first wiki sync', () => {
     expect(rows).toHaveLength(3);
     expect(requests).toHaveLength(2);
     expect(progress).toEqual([2, 3]);
+  });
+
+  test('weapon fallback preserves the fields required for a valid import', async () => {
+    const payload = await fetchFallbackPayload('weapons', { id: '201', name: 'Spatha', element: 'Fire', type: 'Sword', series: 'Omega' });
+    expect(syncImportSchemas.weapons.safeParse(payload).success).toBe(true);
+    expect(payload.rows[0]?.title).toMatchObject({ name: 'Spatha', element: 'Fire', type: 'Sword', series: 'Omega' });
+  });
+
+  test('summon fallback preserves element and series', async () => {
+    const payload = await fetchFallbackPayload('summons', { id: '301', name: 'Colossus', element: 'Fire', series: 'Beast' });
+    expect(syncImportSchemas.summons.safeParse(payload).success).toBe(true);
+    expect(payload.rows[0]?.title).toMatchObject({ name: 'Colossus', element: 'Fire', series: 'Beast' });
   });
 
   test('falls back to the same-origin proxy after a direct security challenge', async () => {

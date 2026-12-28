@@ -12,6 +12,7 @@ async function loginAsAdmin(page: Page) {
 }
 
 async function mockWikiPreview(page: Page, importResponse: { status: number; body: Record<string, unknown> }) {
+  const imports: Array<{ rows?: unknown[] }> = [];
   await page.route('**/api/characters?*', async (route) => {
     await route.fulfill({
       status: 200,
@@ -33,8 +34,10 @@ async function mockWikiPreview(page: Page, importResponse: { status: number; bod
     await route.fulfill({ status: 200, contentType: 'application/json', body: wikiImageResponse });
   });
   await page.route('**/api/sync/import/characters', async (route) => {
+    imports.push(route.request().postDataJSON() as { rows?: unknown[] });
     await route.fulfill({ status: importResponse.status, contentType: 'application/json', body: JSON.stringify(importResponse.body) });
   });
+  return imports;
 }
 
 async function stageManualPreview(page: Page) {
@@ -50,7 +53,7 @@ async function stageManualPreview(page: Page) {
 }
 
 test.describe('Wiki sync operational feedback', () => {
-  test('failed imports remain errors and report accepted versus unapplied staged rows', async ({ page }) => {
+  test('failed atomic imports explain that the full snapshot may have committed', async ({ page }) => {
     await loginAsAdmin(page);
     await mockWikiPreview(page, { status: 503, body: { error: 'temporary import failure' } });
     await stageManualPreview(page);
@@ -58,7 +61,7 @@ test.describe('Wiki sync operational feedback', () => {
     await page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ }).click();
     const error = page.getByRole('alert');
     await expect(error).toContainText('temporary import failure');
-    await expect(error).toContainText('0 of 1 staged rows were accepted');
+    await expect(error).toContainText('whole snapshot may already have committed');
     await expect(page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ })).toBeVisible();
   });
 
@@ -69,6 +72,21 @@ test.describe('Wiki sync operational feedback', () => {
 
     await page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ }).click();
     const success = page.getByRole('status').filter({ hasText: 'Sync successfully completed' });
-    await expect(success).toContainText('Processed 1 characters in 1 database batches');
+    await expect(success).toContainText('Processed 1 characters in one atomic database batch');
+  });
+
+  test('submits a registry larger than the old HTTP chunk size in one request', async ({ page }) => {
+    await loginAsAdmin(page);
+    const imports = await mockWikiPreview(page, { status: 200, body: { success: true, processed: 251, chunks: 26 } });
+    const rows = Array.from({ length: 251 }, (_, index) => ({ title: { name: `Full Snapshot Character ${index}`, element: 'Fire', rarity: 'SSR', series: 'Standard' } }));
+    await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Manual JSON Fallback' }).click();
+    await page.getByLabel('Paste Raw Cargo JSON Response').fill(JSON.stringify(rows));
+    await page.getByRole('button', { name: 'Parse & Stage JSON' }).click();
+    await expect(page.getByText('251 Records Staged')).toBeVisible();
+    await page.getByRole('button', { name: /Confirm & Commit Sync \(251 Changes\)/ }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Sync successfully completed' })).toBeVisible();
+    expect(imports).toHaveLength(1);
+    expect(imports[0].rows).toHaveLength(251);
   });
 });

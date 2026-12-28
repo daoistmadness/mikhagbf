@@ -49,8 +49,52 @@ export function isSameOriginMutation(request: Request) {
 }
 
 export function isLoopbackRequest(request: Request) {
-  const hostname = new URL(request.url).hostname;
+  const hostname = new URL(request.url).hostname.replace(/^\[|\]$/g, '');
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1';
+}
+
+export type BoundedJsonBodyResult =
+  | { ok: true; value: unknown }
+  | { ok: false; reason: 'too_large' | 'invalid_json' };
+
+export async function readBoundedJsonBody(request: Request, maxBytes: number): Promise<BoundedJsonBodyResult> {
+  const declaredLength = request.headers.get('content-length');
+  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
+    return { ok: false, reason: 'too_large' };
+  }
+
+  const reader = request.body?.getReader();
+  if (!reader) return { ok: false, reason: 'invalid_json' };
+  const chunks: Uint8Array[] = [];
+  let byteLength = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      byteLength += value.byteLength;
+      if (byteLength > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, reason: 'too_large' };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: 'invalid_json' };
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
+  } catch {
+    return { ok: false, reason: 'invalid_json' };
+  }
 }
 
 export function pendingRegistrationCookie(request: Request, userId: string) {

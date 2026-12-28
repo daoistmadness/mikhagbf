@@ -4,7 +4,6 @@ import { AlertCircle, CheckCircle2, Database, FileJson2, Info, Play, RefreshCw }
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   canonicalCargoName,
-  chunkWikiImportRows,
   fetchAllCargoRows,
   resolveImagesForImport,
   transformCargoToImportPayload,
@@ -122,33 +121,31 @@ function SyncToolPage() {
     }
     setSyncState('syncing');
     setError('');
-    const batches = chunkWikiImportRows(rows);
-    let processed = 0;
     setImportProgress({ processed: 0, total: rows.length });
     try {
-      for (const [index, batch] of batches.entries()) {
-        setMessage(`Committing batch ${index + 1}/${batches.length} (${batch.length} rows) to the database...`);
-        const response = await fetch(`/api/sync/import/${type}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ rows: batch })
-        });
-        const body = await response.json() as { success?: boolean; processed?: number; error?: string; details?: string; issues?: unknown[] };
-        if (!response.ok || body.success !== true) {
-          const issues = body.issues ? ` ${JSON.stringify(body.issues)}` : '';
-          throw new Error(`${body.error ?? body.details ?? `Import failed with HTTP ${response.status}.`}${issues} (batch ${index + 1}/${batches.length})`);
-        }
-        processed += body.processed ?? batch.length;
-        setImportProgress({ processed, total: rows.length });
+      setMessage(`Submitting the complete ${type} snapshot (${rows.length} rows) atomically…`);
+      const response = await fetch(`/api/sync/import/${type}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ rows })
+      });
+      const body = await response.json() as { success?: boolean; processed?: number; chunks?: number; error?: string; issues?: unknown[] };
+      if (!response.ok || body.success !== true) {
+        const issues = body.issues ? ` ${JSON.stringify(body.issues)}` : '';
+        throw new Error(`${body.error ?? `Import failed with HTTP ${response.status}.`}${issues}`);
       }
+      const processed = body.processed ?? rows.length;
+      setImportProgress({ processed, total: rows.length });
       setSyncState('complete');
-      setMessage(`Sync successfully completed! Processed ${processed} ${type} in ${batches.length} database batches. Existing ownership, notes, and copy state were preserved.`);
+      const statementCount = body.chunks ?? 0;
+      const statementLabel = statementCount === 1 ? '1 SQL statement' : `${statementCount} SQL statements`;
+      setMessage(`Sync successfully completed! Processed ${processed} ${type} in one atomic database batch (${statementLabel}). Existing ownership, notes, and copy state were preserved.`);
     } catch (caught) {
       setSyncState('preview');
-      setImportProgress({ processed, total: rows.length });
+      setImportProgress({ processed: 0, total: rows.length });
       const detail = caught instanceof Error ? caught.message : 'Registry import failed.';
-      setError(`${detail} ${processed} of ${rows.length} staged rows were accepted; the remaining staged rows were not applied.`);
+      setError(`${detail} The server commits each complete registry snapshot atomically. If this was a network failure, the whole snapshot may already have committed; retrying the same snapshot is safe.`);
     }
   };
 

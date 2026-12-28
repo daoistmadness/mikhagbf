@@ -59,5 +59,34 @@ normal query self-healing while preserving the proxy's bounded-query policy.
   `wiki.image.summary` event per preview, which keeps the console useful without
   changing upstream traffic.
 - No database write occurs during fetch, preview, or image resolution. After the
-  administrator selects **Confirm & Commit Sync**, the UI posts at most 250 rows per
-  sequential authenticated import request. Each request is an idempotent upsert.
+  administrator selects **Confirm & Commit Sync**, the UI posts the complete
+  registry snapshot once. The server applies all SQL chunks in one atomic D1
+  batch. A lost response can be reconciled by retrying the same snapshot.
+
+## Home-server CLI agent (`sync:wiki`)
+
+The Bun 1.5.0 CLI reuses the Cargo query and transform behavior above, fetches
+from the host where it runs, and sends one complete snapshot to the explicit
+`TARGET_URL`. It uses the import-only bearer secret from
+`WIKI_SYNC_IMPORT_TOKEN`; it does not use an administrator cookie or connect to
+D1. Set credentials in the service environment, never in command arguments:
+
+```bash
+export TARGET_URL=https://staging.example
+read -rsp 'Registry import token: ' WIKI_SYNC_IMPORT_TOKEN
+export WIKI_SYNC_IMPORT_TOKEN
+echo
+bun run sync:wiki -- --type=characters --dry-run
+bun run sync:wiki -- --type=characters
+```
+
+Dry-run performs Wiki retrieval and transformation without an application POST.
+The CLI emits JSON state logs, applies a 20-second request timeout, retries
+transient network errors and `429` or selected `5xx` statuses at most three
+times, and uses an OS lock so overlapping runs do not fetch concurrently. A Wiki
+challenge or access denial is reported and not retried or bypassed. The API
+enforces the 2 MiB and 3,000-row caps,
+type-specific schemas, and atomic writes. The dedicated credential is accepted
+only by the three registry import POST routes; HTTPS is required except for
+loopback development. Production imports and deployments require separate
+authorization.

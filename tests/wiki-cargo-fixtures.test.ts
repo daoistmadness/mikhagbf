@@ -142,7 +142,7 @@ describe('Cargo captured fixtures and offline guard', () => {
         }
       });
 
-      const fallbackFields = 'id,name';
+      const fallbackFields = type === 'weapons' ? 'id,name,element,type,series' : 'id,name,element,series';
       const primaryFields = type === 'weapons' ? 'id,name,element,rarity,type,series,awakening' : 'id,name,element,rarity,series';
       expect(rows).toHaveLength(1);
       expect(requests.map((url) => `${url.searchParams.get('fields')}@${url.searchParams.get('offset')}`)).toEqual([
