@@ -13,7 +13,6 @@
 /bun.lock
 /bun.lockb
 /mise.lock
-/aube-lock.yaml
 
 # Historical/generated database artifacts
 /migrations/

@@ -2,7 +2,7 @@
 	"name": "gbf-account-manager",
 	"version": "0.0.1",
 	"private": true,
-	"packageManager": "aube@2.2.12",
+	"packageManager": "bun@1.5.0",
 	"type": "module",
 	"intent": {
 		"skills": [
@@ -73,7 +73,7 @@
 		"lint:type-aware": "bun lint --no-script --type-aware",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
-		"format:check:scope": "prettier --check package.json tsconfig.json .prettierrc.json .github/workflows/ci.yml docs/typescript-toolchain.md scripts/run-cloud-tests.ts scripts/check-bun-lint-baseline.ts scripts/lib/bun-lint-baseline.ts tests/cloud/cloud-test-helper.ts tests/bun-lint-baseline.test.ts"
+		"format:check:scope": "prettier --check package.json alchemy-app/package.json bunfig.toml tsconfig.json .prettierrc.json .github/workflows/ci.yml docs/typescript-toolchain.md specs/lean-bun-ci-cd.md scripts/run-cloud-tests.ts scripts/check-bun-lint-baseline.ts scripts/lib/bun-lint-baseline.ts scripts/assert-ci-current.ts tests/cloud/cloud-test-helper.ts tests/bun-lint-baseline.test.ts tests/ci-current-revision.test.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.7.0",
@@ -145,5 +145,16 @@
 		"js-yaml": "4.3.2",
 		"rimraf": "6.1.6",
 		"valibot": "1.4.2"
+	},
+	"patchedDependencies": {
+		"@distilled.cloud/acme@1.0.0-rc.23": "patches/@distilled.cloud+acme@1.0.0-rc.23.patch",
+		"@distilled.cloud/aws@1.0.0-rc.23": "patches/@distilled.cloud+aws@1.0.0-rc.23.patch",
+		"@distilled.cloud/aws4signer@1.0.0-rc.23": "patches/@distilled.cloud+aws4signer@1.0.0-rc.23.patch",
+		"@distilled.cloud/axiom@1.0.0-rc.23": "patches/@distilled.cloud+axiom@1.0.0-rc.23.patch",
+		"@distilled.cloud/cloudflare@1.0.0-rc.23": "patches/@distilled.cloud+cloudflare@1.0.0-rc.23.patch",
+		"@distilled.cloud/core@1.0.0-rc.23": "patches/@distilled.cloud+core@1.0.0-rc.23.patch",
+		"@distilled.cloud/github@1.0.0-rc.23": "patches/@distilled.cloud+github@1.0.0-rc.23.patch",
+		"@distilled.cloud/iceberg@1.0.0-rc.23": "patches/@distilled.cloud+iceberg@1.0.0-rc.23.patch",
+		"@distilled.cloud/s3@1.0.0-rc.23": "patches/@distilled.cloud+s3@1.0.0-rc.23.patch"
 	}
 }

@@ -1,14 +1,15 @@
 {
-  "name": "alchemy-app",
-  "module": "index.ts",
-  "type": "module",
-  "private": true,
-  "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  },
+	"name": "alchemy-app",
+	"module": "index.ts",
+	"type": "module",
+	"private": true,
+	"packageManager": "bun@1.5.0",
+	"devDependencies": {
+		"@types/bun": "latest"
+	},
+	"peerDependencies": {
+		"typescript": "^5"
+	},
 	"dependencies": {
 		"@effect/platform-bun": "4.0.0-beta.102",
 		"@effect/platform-node": "4.0.0-beta.102",
@@ -16,6 +17,10 @@
 		"effect": "4.0.0-beta.102"
 	},
 	"overrides": {
+		"@hono/node-server": "1.19.10",
+		"hono": "4.12.25",
+		"lodash": "4.18.0",
+		"sharp": "0.35.3",
 		"effect": "4.0.0-beta.102"
 	}
 }

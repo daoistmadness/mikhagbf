@@ -54,13 +54,25 @@ Public and application responses use a standard Cloudflare Worker security heade
 
 The repository maintains an automated dependency audit policy:
 
-- **Release Gate**: All production releases require `0` High and `0` Critical security advisories (`aube audit --audit-level high`).
+- **Release Gate**: All production releases require `0` High and `0` Critical security advisories (`bun audit --audit-level high`).
 - **Moderate / Low Policy**: Moderate and Low advisories are audited and scheduled for deliberate dependency maintenance batches rather than opportunistic hotfixes during feature deployments.
-- **Audit Verification**: Run `aube audit --audit-level high` during pre-release verification. Dated release snapshots are recorded in `MIGRATION_LOG.md`.
+- **Audit Verification**: Run `bun audit --audit-level high` during pre-release verification. Dated release snapshots are recorded in `MIGRATION_LOG.md`.
 
 ## Dependency Vulnerability Resolutions
 
-- **GHSA-mrhx-c7xc-m3w5 (Zod)**: Zod 3.25.76 was affected by the constrained-array memory exhaustion advisory, and the app uses Zod validation on request payloads, including registry imports. Zod is pinned to 4.6.7, with the same resolution applied to CLI tooling whose current manifests still declare Zod 3. `aube audit --audit-level high` and `bun audit --audit-level high` report no known vulnerabilities. Typecheck, all Bun tests, Chromium E2E, production build, `tanstack libraries --json`, and `shadcn info` pass on this resolution. Recheck the override when those tools publish manifests accepting Zod 4.
+- **GHSA-mrhx-c7xc-m3w5 (Zod)**: Zod 3.25.76 was affected by the constrained-array memory exhaustion advisory, and the app uses Zod validation on request payloads, including registry imports. Zod is pinned to 4.6.7, with the same resolution applied to CLI tooling whose current manifests still declare Zod 3. `bun audit --audit-level high` reports no known high or critical vulnerabilities. Typecheck, all Bun tests, Chromium E2E, production build, `tanstack libraries --json`, and `shadcn info` pass on this resolution. Recheck the override when those tools publish manifests accepting Zod 4.
+
+The lockfile pins exact package versions and integrity hashes. `bunfig.toml`
+requires a 24-hour minimum release age when resolving new versions; Bun does
+not re-check versions already pinned in `bun.lock` against that age. Bun's
+default lifecycle-script allowlist is used without adding a package-specific
+trust entry. Unlike the former strict package-manager mode, Bun does not jail
+approved lifecycle scripts or enforce publisher-provenance non-downgrade
+evidence. The workflow therefore exposes Cloudflare credentials only to Alchemy
+plan/deploy/destroy steps, never dependency installation, lint, tests, or build.
+The Bun audit gate fails on registry errors and reports published package
+advisories, but it does not replace a separate malicious-package feed or
+publisher-provenance policy; dependency additions still require review.
 - **Vite and ws**: Global resolutions select Vite 8.4.6 and ws 8.23.4 to cover their security advisories across dependencies that otherwise pin older 8.x releases. Production build and local Worker E2E pass with these versions.
 - **Moderate dev-tool advisories**: The 2026-12-26 audit findings were resolved with narrowly scoped dependency resolutions. `@hono/node-server` is pinned to 2.1.13, which fixes the static-path advisory and subsequent 2.x advisories; it requires Node 20+ and peers with Hono 4. Drizzle Kit's ESM loader now resolves esbuild 0.25.12, already used by Drizzle Kit and above the advisory's patched minimum. TanStack Create's `rimraf` range accepts 6.1.6; that release resolves Glob 15.0.12 and Minimatch 11.0.23, outside the reported vulnerable ranges. Keep these resolutions only while the upstream ranges remain compatible and recheck them on the next toolchain update.
 - **Alchemy peer dependencies**: Alchemy `2.0.0-beta.88`'s Effect Node and Effect/Vitest adapters declare peers on Redis (`redis`) and Vitest. The project installs `redis` 5.10.0 and `vitest` 5.1.2 as development dependencies, with Effect packages aligned to 4.2.2. Bun Test remains the repository's test runner, no Redis service is configured, and neither peer package is bundled into the Worker. `@types/bcryptjs` was removed because `bcryptjs` 3.0.3 ships its own declarations.

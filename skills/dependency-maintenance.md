@@ -1,38 +1,36 @@
 ---
 name: dependency-maintenance
-description: >
-  Read for package, lockfile, dependency, audit, and runtime compatibility changes.
+description: Maintain the Bun-owned dependency graph safely.
 ---
 
 ## Stack
 
-- Aube 2.2.12 owns installs and `bun.lock`; do not create another lockfile.
-- Bun 1.5.0 runs scripts and tests. Node.js 24.19.0 is the Vite/Wrangler runtime.
+- Bun 1.5.0 owns installs and `bun.lock`; do not create another lockfile.
+- Node.js 24.19.0 remains in mise for supported local tools.
 - TypeScript 7.1.2 (`tsc --noEmit`) is canonical; Bun lint and Prettier are the
   supported lint and formatting tools.
-- Read-only registry inspection is allowed. Recheck versions, release notes,
-  peers, and runtime requirements before each update.
 
 ## Workflow
 
-Prefer targeted changes. Separate patch updates from major migrations, review
-direct and transitive changes, and record advisory ID, dependency path, severity,
-exposure, remediation, and owner. Do not use overrides merely to silence audits,
-or change Node's baseline implicitly. Preserve the Playwright skip baseline.
+Prefer targeted updates. Review direct and transitive changes, peers, runtime
+requirements, lifecycle scripts, advisories, and exposure. The lockfile must
+remain reproducible, and package updates must respect the 24-hour release-age
+policy in `bunfig.toml`.
 
 ```bash
-aube outdated
-aube update <package>@<version>
-aube add -D --save-exact <package>@<version>
-aube audit
-aube peers check
-aube install --frozen-lockfile
+bun update <package>
+bun add --dev --exact <package>@<version>
+bun audit --audit-level high
+bun pm ls --all
+bun pm untrusted
+bun ci
 ```
 
-Run the canonical typecheck, lint baseline, tests, and build after dependency
-changes. Keep Prettier verification scoped until wider formatting is reviewed.
+Run the canonical typecheck, lint baseline, tests, build, and relevant browser
+checks after dependency changes. Keep Prettier verification scoped until wider
+formatting is reviewed.
 
 ---
 <!-- Token budget: keep this file under 400 tokens total -->
-<!-- Last updated: 2026-12-27 -->
+<!-- Last updated: 2026-12-28 -->
 <!-- Applies to: mikhagbf -->

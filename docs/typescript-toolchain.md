@@ -2,8 +2,7 @@
 
 ## Pinned tools
 
-- Aube 2.2.12 owns dependencies and the `bun.lock` lockfile.
-- Bun 1.5.0 runs scripts, the native linter, and the Bun test suite.
+- Bun 1.5.0 owns dependencies and the `bun.lock` lockfile, and runs scripts, the native linter, and the Bun test suite.
 - TypeScript 7.1.2 is an exact development dependency and the canonical `tsc` compiler.
 - Node.js 24.19.0 remains the Vite and Wrangler toolchain runtime.
 - Prettier 3.10.3 is an exact development dependency.
@@ -11,7 +10,7 @@
 Install the graph reproducibly with:
 
 ```bash
-aube install --frozen-lockfile
+bun ci
 ```
 
 ## Type checking

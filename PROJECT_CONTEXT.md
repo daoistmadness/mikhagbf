@@ -254,10 +254,10 @@ The test suite provides layered protection across unit, service, SSR boundary, a
 
 Verification on 2026-08-14 for release baseline `a858047` reported:
 
-- `aube ci --frozen-lockfile`: passed cleanly with frozen lockfile validation.
+- Frozen dependency installation passed cleanly with lockfile validation.
 - `bun run test`: 120+ passing tests across the active unit and integration test files under `tests/*.test.ts` with 0 failures.
 - `bun run check`, `bun run lint`, and `bun run build`: passed cleanly.
-- `aube audit --audit-level high`: passed cleanly with 0 high and 0 critical advisories (11 moderate and 3 low advisories intentionally deferred to maintenance).
+- The high-severity dependency audit passed with 0 high and 0 critical advisories (11 moderate and 3 low advisories intentionally deferred to maintenance).
 - `bun run test:e2e`: 72 passed, 1 intentionally skipped test, and 0 failed across 16 Playwright suites against the automated bootstrap environment.
 
 Historical test counts are recorded as dated release evidence; future changes must run current commands rather than relying on past snapshots.

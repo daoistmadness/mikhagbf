@@ -198,17 +198,15 @@ see only their own ID, never an account directory or other users' IDs.
 
 ## Operator-Only Administrator Command
 
-Add repository scripts with a consistent Aube entry point, provisionally:
+Run the repository script directly through Bun:
 
 ```sh
-aubr admin:grant -- --stage <stage> <user-id>
-aubr admin:revoke -- --stage <stage> <user-id>
+bun scripts/admin-role.ts grant --stage <stage> <user-id>
+bun scripts/admin-role.ts revoke --stage <stage> <user-id>
 ```
 
-The implementation must verify Aube's actual argument-forwarding syntax before
-documenting these as final commands. The underlying script may use Bun as a runtime
-and the Aube-installed Wrangler executable; Bun must not install or resolve
-packages.
+The script uses Bun's local-executable path with `bun x --no-install wrangler`
+so it cannot resolve or download an unpinned CLI.
 
 The command must:
 
@@ -427,13 +425,13 @@ request.
 - Before implementation handoff, run:
 
   ```sh
-  aube install --frozen-lockfile
-  aubr check
-  aubr lint
-  aubr test
-  aubr build
-  aubr test:e2e
-  aube audit --audit-level high
+  bun ci
+  bun run check
+  bun run lint:baseline
+  bun run test
+  bun run build
+  bun run test:e2e:isolated
+  bun audit --audit-level high
   git diff --check
   ```
 

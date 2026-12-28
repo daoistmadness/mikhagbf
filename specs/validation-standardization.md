@@ -25,9 +25,9 @@ and should not be removed through broad lockfile overrides.
 
 ## Dependency rule
 
-Use the repository's Aube workflow for dependency changes. Before adding a
+Use the repository's Bun workflow for dependency changes. Before adding a
 validation library, document the compatibility boundary and confirm that the
-active application actually imports it. `aube why valibot` may show a
+active application actually imports it. `bun pm why valibot` may show a
 transitive tooling dependency; that is expected and is not a reason to restore
 Valibot as a direct dependency.
 

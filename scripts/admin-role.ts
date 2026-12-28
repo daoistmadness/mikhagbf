@@ -96,7 +96,7 @@ function findObject(value: unknown, predicate: (candidate: Record<string, unknow
 }
 
 async function wranglerJson(args: string[], userId?: string, accountId?: string) {
-  const child = Bun.spawn(['aube', 'exec', 'wrangler', ...args], {
+  const child = Bun.spawn(['bun', 'x', '--no-install', 'wrangler', ...args], {
     stdout: 'pipe',
     stderr: 'pipe',
     env: accountId ? { ...process.env, CLOUDFLARE_ACCOUNT_ID: accountId } : process.env

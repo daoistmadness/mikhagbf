@@ -20,8 +20,8 @@ release gate.
 
 The following alternatives were investigated before this migration:
 
-- A nested npm alias for `extract-zip` was rejected because Aube 1.38.0 with
-  the frozen Bun lockfile refuses the alias under strict registry-integrity
+- A nested npm alias for `extract-zip` was rejected because the frozen Bun
+  lockfile refuses the alias under strict registry-integrity
   validation.
 - Alchemy beta.70 with `@puppeteer/browsers@3.2.0` removes the advisory, but
   generated approximately 1,401 lines of broad lockfile churn unrelated to
@@ -47,7 +47,7 @@ effect               4.0.0-rc.109
 ## Peer compatibility follow-up — beta.72 stage, superseded 2026-12-26
 
 The beta.72 dependency graph resolved Alchemy's Effect SQL and Node platform
-packages at `4.0.0-rc.109`. `aube peers check` initially found the root
+packages at `4.0.0-rc.109`. Peer verification initially found the root
 `effect@4.0.0-beta.105` below those packages' peer range. That historical
 resolution was later replaced by the beta.87 graph, then by the beta.88 target
 documented below.
@@ -98,24 +98,23 @@ export at 4.2.2; that result predates the beta.88 peer contract and does not
 qualify this graph. Typecheck, tests, build, E2E, and Cloudflare lifecycle
 checks are required against beta.88 before accepting the update. Vitest 5.0.0
 initially surfaced two moderate `@vitest/mocker` advisories, so the exact peer
-was raised to 5.1.2; `aube audit` then reported no known vulnerabilities.
+was raised to 5.1.2; the dependency audit then reported no known vulnerabilities.
 
 Alchemy beta.88's published packages pin nine `@distilled.cloud/*` packages to
 rc.23, whose Effect peers require `~4.1.7`; beta.88's npm peer metadata
 requires `~4.2.0`. Distilled rc.24 and rc.25 align with Effect 4.2, but they
 move the Cloudflare secrets-store module to `unstable/secrets_store`; rc.25
 also renames operations that beta.88 calls. The project keeps beta.88's rc.23
-runtime packages. Nine Aube package patches change only their peer declaration
+runtime packages. Nine package patches change only their peer declaration
 from `effect: ~4.1.7` to `effect: ~4.2.0`, the range required by Alchemy and
 already exercised with Effect 4.2.2 by the Bun, E2E, build, and disposable
 Cloudflare lifecycle checks. No Distilled implementation code changes. The
-Bun lock's peer records match the patched package metadata so
-`aube peers check` validates the effective graph.
+Bun lock's peer records match the patched package metadata so the resolved
+peer graph remains consistent.
 
-Aube 2.2.12's lock-based peer checker does not apply patch metadata by itself,
-so keep the nine lock records synchronized when regenerating the graph. A
-clean `aube ci --frozen-lockfile` applies the patches and preserves the
-validated peer metadata.
+The nine exact-version patches are kept in `package.json` as Bun
+`patchedDependencies`; the lockfile records their patch paths and peer metadata.
+`bun ci` applies those patches from a clean install.
 
 Alchemy beta.88 has 24 documented breaking changes. This application uses
 Alchemy's Worker, Website, D1, and provider resource definitions, and does not
@@ -148,10 +147,9 @@ The beta.88 update changes dependency resolutions and the shared Alchemy state
 store version. It does not change application behavior, schema, migration
 contents, authentication, authorization, or UI behavior.
 
-Aube's paranoid maturity policy remains enabled with no Alchemy or provider
-package exclusions. The beta.88 graph is beyond the policy's release-age
-window, so no exception is needed; later package updates remain subject to
-the same policy.
+The dependency graph used a strict package maturity policy at the time. The
+current Bun toolchain applies the repository's 24-hour minimum release age to
+new resolutions; locked installs remain pinned to the reviewed graph.
 
 ## Safety invariants
 
@@ -174,11 +172,11 @@ the same policy.
 
 ## Verification results — 2026-12-27
 
-- `aube ci --frozen-lockfile`: passed from a clean `node_modules`; 476
+- Frozen lockfile install: passed from a clean `node_modules`; 476
   packages installed and all nine peer patches applied.
-- `aube audit --audit-level high`: passed; no known vulnerabilities.
-- `aube peers check`: passed; all peer dependencies satisfied.
-- Direct Aube patch inspection: passed for all nine Distilled packages; each
+- High-severity dependency audit: passed; no known vulnerabilities.
+- Peer validation: passed; all peer dependencies satisfied.
+- Direct patch inspection: passed for all nine Distilled packages; each
   installed manifest declares `effect: ~4.2.0`.
 - `bun run check`: passed. `bun run lint` is an alias for this check.
 - `bun run test`: passed; 403 tests across 46 files, 0 failures.

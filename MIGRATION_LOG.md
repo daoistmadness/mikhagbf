@@ -202,9 +202,9 @@ for this recovery.
   `0012_worried_lord_hawal.sql` with the same `routine_tasks` cleanup intent. No
   reachable, reflogged, or inspected unreachable object contained the production
   filename `0012_tidy_timeslip.sql`.
-- The lockfile was stale relative to the current Aube workspace overrides. A
-  supported `AUBE_MINIMUM_RELEASE_AGE=0 aube install --fix-lockfile` regenerated
-  only the required lockfile resolution, and `aube ci --frozen` then passed.
+- The lockfile was stale relative to the current workspace overrides. A
+  one-time release-age bypass regenerated only the required lockfile
+  resolution, and the frozen install then passed.
 - The two prior E2E failures were test-harness expectation issues: login redirects
   before the transient success toast assertion, and the accessibility helper
   counted `aria-hidden` native checkbox implementation inputs. The helpers now
@@ -311,7 +311,7 @@ and direct authenticated SSR plus hard-reload coverage for all six routes.
 Target route browser requests did not call their former authenticated API
 self-fetch endpoints. The focused modernization suite passed 7 tests.
 
-Verification: `aube ci --frozen-lockfile` pass; `aube audit --audit-level high`
+Verification: frozen lockfile install pass; high-severity dependency audit
 pass with no known vulnerabilities; `bun run check` pass; `bun run lint` pass;
 `bun run test` pass (120 tests, 0 failed, 866 assertions); `bun run build`
 pass; `E2E_STAGE=e2e bun run test:e2e` pass (53 passed, 1 intentional skip;
@@ -380,4 +380,4 @@ Executed full production release of reviewed commit `a858047632022954c3738af626e
 - **Operational Smoke Tests**: Tested weapon grids (sparse slots, Highlander validation excluding mainhand), teams, recurring tasks, export, backup, and confirmed non-admin rejection on `/api/sync/import/weapons` (`403 FORBIDDEN`).
 - **Worker Logs**: Tailed production logs via `wrangler tail` — verified 0 errors, 0 exceptions, 100% 200 OK responses.
 - **Migration Postflight**: Verified remote production D1 `gbf-account-db` (`4208d1ff-4b33-43b3-a8e5-900b43ee37cf`) has 0 pending migrations and journal consistency through `0012_tidy_timeslip.sql`.
-- **Security Advisory Snapshot**: Verified `aube audit` reported 0 high, 0 critical, 11 moderate, and 3 low advisories (moderate/low advisories intentionally deferred to maintenance).
+- **Security Advisory Snapshot**: Verified the dependency audit reported 0 high, 0 critical, 11 moderate, and 3 low advisories (moderate/low advisories intentionally deferred to maintenance).
