@@ -92,28 +92,34 @@ async function fetchWithRetry(input: string | URL, init: RequestInit, phase: 'wi
 
 export function transformCargoToImportPayload(_type: SyncType, cargoRows: unknown[]) {
   return {
-    rows: cargoRows.map((row: any) => {
-      const title = row?.title ?? row;
+    rows: cargoRows.map((row) => {
+      const title = asRecord(asRecord(row)?.title ?? row) ?? {};
       return {
         title: {
-          name: title?.name ?? title?.Page ?? title?._pageName ?? title?.link,
-          element: title?.element,
-          type: title?.type,
-          series: title?.series,
-          rarity: title?.rarity,
-          awakening: title?.awakening,
-          image: title?.image,
-          'style name': title?.['style name'],
-          style_name: title?.style_name
+          name: title.name ?? title.Page ?? title._pageName ?? title.link,
+          element: title.element,
+          type: title.type,
+          series: title.series,
+          rarity: title.rarity,
+          awakening: title.awakening,
+          image: title.image,
+          'style name': title['style name'],
+          style_name: title.style_name
         }
       };
     })
   };
 }
 
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
 export async function fetchWikiCargo(type: SyncType, delayMs = 1000) {
   const config = CARGO_QUERY_PARAMS[type];
-  const allRows: any[] = [];
+  const allRows: unknown[] = [];
   let offset = 0;
   const limit = 500;
   let fields: string = config.fields;
@@ -142,15 +148,18 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 1000) {
     }
     if (!response.ok) throw new SyncError('upstream_http_error', `gbf.wiki request failed with HTTP ${response.status}.`, response.status);
 
-    let json: any;
+    let json: unknown;
     try {
-      json = await response.json();
+      json = await response.json() as unknown;
     } catch {
       throw new SyncError('upstream_invalid_json', 'gbf.wiki returned invalid JSON.');
     }
 
-    const apiErrorCode = response.headers.get('MediaWiki-API-Error') ?? json.error?.code;
-    if (apiErrorCode || json.error) {
+    const body = asRecord(json);
+    if (!body) throw new SyncError('upstream_invalid_response', 'gbf.wiki returned a response without Cargo rows.');
+    const apiError = asRecord(body.error);
+    const apiErrorCode = response.headers.get('MediaWiki-API-Error') ?? (typeof apiError?.code === 'string' ? apiError.code : null);
+    if (apiErrorCode || body.error) {
       const isCargoRecoveryFailure = !usedImageFallback && fields === config.fields && apiErrorCode === 'internal_api_error_MediaWiki\\Exception\\MWException';
       if (isCargoRecoveryFailure) {
         usedImageFallback = true;
@@ -161,8 +170,8 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 1000) {
       throw new SyncError('upstream_api_error', 'MediaWiki rejected the Cargo query.');
     }
 
-    if (!Array.isArray(json.cargoquery)) throw new SyncError('upstream_invalid_response', 'gbf.wiki returned a response without Cargo rows.');
-    const rows = json.cargoquery;
+    if (!Array.isArray(body.cargoquery)) throw new SyncError('upstream_invalid_response', 'gbf.wiki returned a response without Cargo rows.');
+    const rows = body.cargoquery as unknown[];
     allRows.push(...rows);
     if (rows.length < limit) break;
     offset += limit;
@@ -185,7 +194,7 @@ export function validateTargetUrl(value: string) {
   return url.origin;
 }
 
-export async function postImportPayload(targetUrl: string, type: SyncType, payload: { rows: any[] }, bearerToken: string) {
+export async function postImportPayload(targetUrl: string, type: SyncType, payload: { rows: unknown[] }, bearerToken: string) {
   const endpoint = new URL(`/api/sync/import/${type}`, targetUrl);
   const response = await fetchWithRetry(endpoint, {
     method: 'POST',
@@ -229,7 +238,7 @@ export async function runSync(options: {
   logEvent('wiki_sync.run', { type: options.type, phase: 'validation', status: 'started', rows: transformed.rows.length });
   const parsed = syncImportSchemas[options.type].safeParse(transformed);
   if (!parsed.success) throw new SyncError('upstream_rows_invalid', `Transformed Wiki data failed registry validation (${parsed.error.issues.length} issue(s)).`);
-  const payload = parsed.data as { rows: any[] };
+  const payload = parsed.data;
   logEvent('wiki_sync.run', { type: options.type, phase: 'validation', status: 'complete', rows: payload.rows.length, durationMs: Date.now() - startedAt });
   if (options.dryRun) return { type: options.type, rows: payload.rows.length, dryRun: true, durationMs: Date.now() - startedAt };
   logEvent('wiki_sync.run', { type: options.type, phase: 'import', status: 'started', rows: payload.rows.length });

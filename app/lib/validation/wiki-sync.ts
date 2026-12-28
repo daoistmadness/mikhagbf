@@ -8,6 +8,12 @@ const elementNames = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'] 
 const weaponTypes = ['Sword', 'Dagger', 'Spear', 'Axe', 'Staff', 'Bow', 'Harp', 'Katana', 'Gun', 'Melee'] as const;
 const boundedString = (max: number) => z.string().trim().min(1).max(max);
 
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
 function isSafeWikiDetails(value: unknown) {
   if (value !== null && (typeof value !== 'object' || Array.isArray(value))) return false;
   let nodes = 0;
@@ -54,7 +60,9 @@ const cargoTitle = z.object({
 }).strict();
 
 function isSafeImageFile(value: string) {
-  return value.length <= 255 && value !== '.' && value !== '..' && !/[\\/\u0000-\u001f\u007f]/.test(value) && !value.includes('..');
+  return value.length <= 255 && value !== '.' && value !== '..' && !value.includes('/') && !value.includes('\\')
+    && !Array.from(value).some((character) => character.charCodeAt(0) <= 0x1f || character.charCodeAt(0) === 0x7f)
+    && !value.includes('..');
 }
 
 function isSafeWikiImageUrl(value: string) {
@@ -86,14 +94,15 @@ const weaponRow = baseRow.extend({ title: cargoTitle.extend({
 const summonRow = baseRow;
 
 export function canonicalRegistryName(type: SyncImportType, row: unknown) {
-  const record = row && typeof row === 'object' ? row as Record<string, any> : {};
-  const title = record.title ?? record;
-  const name = typeof title?.name === 'string' ? title.name.trim() : '';
+  const record = asRecord(row) ?? {};
+  const title = asRecord(record.title ?? row) ?? {};
+  const name = typeof title.name === 'string' ? title.name.trim() : '';
   if (type !== 'characters') return name;
-  const style = typeof (title?.['style name'] ?? title?.style_name) === 'string'
-    ? String(title['style name'] ?? title.style_name).trim()
+  const styleValue = title['style name'] ?? title.style_name;
+  const style = typeof styleValue === 'string'
+    ? styleValue.trim()
     : '';
-  const series = typeof title?.series === 'string' ? title.series.trim() : '';
+  const series = typeof title.series === 'string' ? title.series.trim() : '';
   const display = style || ({ grand: 'Grand', summer: 'Summer', yukata: 'Yukata', eternal: 'Eternal', evoker: 'Evoker' } as Record<string, string>)[series.toLowerCase()];
   return name ? (display && !name.includes(`(${display})`) ? `${name} (${display})` : name) : '';
 }

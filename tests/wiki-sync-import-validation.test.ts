@@ -13,6 +13,8 @@ describe('Wiki registry import validation', () => {
     expect(syncImportSchemas.characters.safeParse({ rows: [{ title: { name: 'Character', unexpected: 'field' } }] }).success).toBe(false);
     expect(syncImportSchemas.weapons.safeParse({ rows: [{ title: { name: 'Weapon', type: 'Unknown', series: 'Omega' } }] }).success).toBe(false);
     expect(syncImportSchemas.summons.safeParse({ rows: [{ title: { name: 'Summon', series: 'Omega' }, image_url: 'https://evil.example/image.png' }] }).success).toBe(false);
+    expect(syncImportSchemas.summons.safeParse({ rows: [{ title: { name: 'Summon' }, image_file: 'bad\nname.png' }] }).success).toBe(false);
+    expect(syncImportSchemas.summons.safeParse({ rows: [{ title: { name: 'Summon' }, image_file: 'bad\\name.png' }] }).success).toBe(false);
     expect(syncImportSchemas.summons.safeParse({ rows: Array.from({ length: MAX_SYNC_IMPORT_ROWS + 1 }, (_, index) => ({ title: { name: `Summon ${index}` } })) }).success).toBe(false);
   });
 

@@ -10,6 +10,7 @@ import { buildReadinessReport } from '../app/lib/services/readiness-service';
 import { getDailyPeriodKey, getRecurringTasks, getWeeklyPeriodKey, upsertRecurringStatus } from '../app/lib/services/recurring-tasks';
 import { seedNewUser } from '../app/lib/services/registration';
 import { importRegistryRows } from '../app/lib/services/sync';
+import type { AppDb } from '../app/lib/auth';
 import { copySchema, exportQuerySchema } from '../app/lib/validation/p1-p2';
 import { syncImportSchemas } from '../app/lib/validation/wiki-sync';
 import { createTestDb, seedUser } from './helpers/test-db';
@@ -102,31 +103,33 @@ describe('Account, Tasks, Sync & Integration Services', () => {
 
   test('public sharing is opt-in, user-scoped, and regenerates its public slug', async () => {
     const db = createTestDb();
+    const appDb = db as unknown as AppDb;
     const userId = 'p2-public-share-user';
     const otherUserId = 'p2-other-public-share-user';
     await seedUser(db, userId);
     await seedUser(db, otherUserId);
 
-    expect(await resolvePublicExportUserId(db as any, 'missing-slug')).toBeNull();
-    const enabled = await enablePublicExport(db as any, userId, 'https://app.example');
+    expect(await resolvePublicExportUserId(appDb, 'missing-slug')).toBeNull();
+    const enabled = await enablePublicExport(appDb, userId, 'https://app.example');
     expect(enabled.enabled).toBe(true);
     expect(enabled.slug).toMatch(/^[a-z0-9]{16}$/);
     expect(enabled.url).toBe(`https://app.example/share/${enabled.slug}`);
-    expect(await resolvePublicExportUserId(db as any, enabled.slug!)).toBe(userId);
-    expect(await getPublicExportStatus(db as any, otherUserId, 'https://app.example')).toEqual({ enabled: false, slug: null, url: null });
+    expect(await resolvePublicExportUserId(appDb, enabled.slug!)).toBe(userId);
+    expect(await getPublicExportStatus(appDb, otherUserId, 'https://app.example')).toEqual({ enabled: false, slug: null, url: null });
 
-    const disabled = await disablePublicExport(db as any, userId, 'https://app.example');
+    const disabled = await disablePublicExport(appDb, userId, 'https://app.example');
     expect(disabled.enabled).toBe(false);
-    expect(await resolvePublicExportUserId(db as any, enabled.slug!)).toBeNull();
+    expect(await resolvePublicExportUserId(appDb, enabled.slug!)).toBeNull();
   });
 
   test('registry imports preserve user copy state and existing image metadata', async () => {
     const db = createTestDb();
+    const appDb = db as unknown as AppDb;
     const userId = 'p2-sync-user';
     await seedUser(db, userId);
     const [existing] = await db.insert(schema.weapons).values({ name: 'Sync Weapon', element: 'Fire', type: 'Sword', series: 'Omega', imageFile: 'original.png', imageUrl: 'https://gbf.wiki/images/original.png', imageSyncedAt: 123 }).returning();
     await db.insert(schema.weaponCopies).values({ userId, weaponId: existing.id, stars: 5, quantity: 2, transcendenceLevel: 4 });
-    const result = await importRegistryRows(db as any, 'weapons', [
+    const result = await importRegistryRows(appDb, 'weapons', [
       { title: { name: 'Sync Weapon', element: 'Water', type: 'sabre', series: 'Primal' } },
       { title: { name: 'Second Sync Weapon', element: 'Light', type: 'staff', series: 'Dark Opus' } }
     ]);
@@ -139,24 +142,26 @@ describe('Account, Tasks, Sync & Integration Services', () => {
 
   test('registry imports deduplicate canonical names and preserve character variants', async () => {
     const db = createTestDb();
+    const appDb = db as unknown as AppDb;
     const rows = [
       { title: { name: 'Alexiel', series: 'Grand' } },
       { title: { name: 'Alexiel (Grand)' } },
       { title: { name: 'Alexiel', series: 'Summer' } }
     ];
-    const result = await importRegistryRows(db as any, 'characters', rows);
+    const result = await importRegistryRows(appDb, 'characters', rows);
     expect(result).toMatchObject({ received: 3, processed: 2, duplicates: 1 });
     expect((await db.select().from(schema.characters)).map((row) => row.name)).toEqual(['Alexiel (Grand)', 'Alexiel (Summer)']);
   });
 
   test('registry import failure rolls back every write and a retry applies the full snapshot', async () => {
     const db = createTestDb();
+    const appDb = db as unknown as AppDb;
     const user = 'p2-sync-partial-user';
     await seedUser(db, user);
     const [existing] = await db.insert(schema.weapons).values({ name: 'Partial Sync Weapon 0', element: 'Fire', type: 'Sword', series: 'Omega' }).returning();
     await db.insert(schema.weaponCopies).values({ userId: user, weaponId: existing.id, stars: 4, quantity: 3 });
 
-    (db as any).$client.run(`CREATE TRIGGER fail_second_sync_chunk BEFORE INSERT ON weapons WHEN NEW.name = 'Partial Sync Trigger' BEGIN SELECT RAISE(ABORT, 'synthetic chunk failure'); END`);
+    db.$client.run(`CREATE TRIGGER fail_second_sync_chunk BEFORE INSERT ON weapons WHEN NEW.name = 'Partial Sync Trigger' BEGIN SELECT RAISE(ABORT, 'synthetic chunk failure'); END`);
     const rows = Array.from({ length: 11 }, (_, index) => ({
       title: {
         name: index === 10 ? 'Partial Sync Trigger' : `Partial Sync Weapon ${index}`,
@@ -165,12 +170,12 @@ describe('Account, Tasks, Sync & Integration Services', () => {
         series: 'Omega'
       }
     }));
-    await expect(importRegistryRows(db as any, 'weapons', rows)).rejects.toThrow();
+    await expect(importRegistryRows(appDb, 'weapons', rows)).rejects.toThrow();
     expect((await db.select().from(schema.weapons)).map((row) => row.name)).toEqual(['Partial Sync Weapon 0']);
     expect((await db.select().from(schema.weaponCopies).where(eq(schema.weaponCopies.userId, user))).map((row) => row.stars)).toEqual([4]);
 
-    (db as any).$client.run('DROP TRIGGER fail_second_sync_chunk');
-    const retried = await importRegistryRows(db as any, 'weapons', rows);
+    db.$client.run('DROP TRIGGER fail_second_sync_chunk');
+    const retried = await importRegistryRows(appDb, 'weapons', rows);
     expect(retried).toMatchObject({ success: true, type: 'weapons', received: 11, processed: 11, duplicates: 0, chunks: 2 });
     expect((await db.select().from(schema.weapons)).length).toBe(11);
     expect((await db.select().from(schema.weaponCopies).where(eq(schema.weaponCopies.userId, user))).map((row) => row.stars)).toEqual([4]);
