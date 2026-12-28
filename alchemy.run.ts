@@ -11,7 +11,7 @@ import * as Output from 'alchemy/Output';
 import * as Redacted from 'effect/Redacted';
 
 import { Ingest, Logs, Traces } from './src/observability';
-import { isEphemeralCloudTestStage, STAGE_PUBLIC_SITE_URLS } from './app/lib/runtime-identity';
+import { isEphemeralCloudTestStage, shouldUseLocalAlchemyState } from './app/lib/runtime-identity';
 import {
   assertEphemeralCloudTestSafety,
   assertSafePreviewStage,
@@ -140,7 +140,7 @@ export default Alchemy.Stack(
       Axiom.providers(),
       GitHub.providers()
     ),
-    state: (process.env.ALCHEMY_STAGE === 'local' || process.env.ALCHEMY_STAGE === 'e2e' || isEphemeralCloudTestStage(process.env.ALCHEMY_CLOUD_TEST_STAGE ?? '') || !process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'local-placeholder')
+    state: shouldUseLocalAlchemyState(process.env.ALCHEMY_STAGE, process.env.ALCHEMY_CLOUD_TEST_STAGE, process.env.CLOUDFLARE_API_TOKEN)
       ? Alchemy.localState()
       : Cloudflare.state()
   },

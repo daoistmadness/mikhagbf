@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { classifyRuntimeStage, isEphemeralCloudTestStage, isRuntimeIdentityValid, resolveDeploymentStage, STAGE_PUBLIC_SITE_URLS } from '../app/lib/runtime-identity';
+import { classifyRuntimeStage, isEphemeralCloudTestStage, isRuntimeIdentityValid, resolveDeploymentStage, shouldUseLocalAlchemyState, STAGE_PUBLIC_SITE_URLS } from '../app/lib/runtime-identity';
 import type { RuntimeEnv } from '../app/lib/runtime';
 import type { WebsiteEnv } from '../alchemy.run';
 
@@ -39,5 +39,23 @@ describe('runtime deployment identity', () => {
     type IsUnified = AssertEqual<RuntimeEnv, WebsiteEnv>;
     const unified: IsUnified = true;
     expect(unified).toBe(true);
+  });
+});
+
+describe('Alchemy state backend selection', () => {
+  test('staging uses the remote state store without an API token env', () => {
+    expect(shouldUseLocalAlchemyState('staging', undefined, undefined)).toBe(false);
+  });
+
+  test('local and ephemeral cloud test stages keep isolated local state', () => {
+    expect(shouldUseLocalAlchemyState('local', undefined, 'token')).toBe(true);
+    expect(shouldUseLocalAlchemyState('e2e', undefined, 'token')).toBe(true);
+    expect(shouldUseLocalAlchemyState(undefined, 'ci-run123456', 'token')).toBe(true);
+  });
+
+  test('other remote stages still require an explicit Cloudflare API token', () => {
+    expect(shouldUseLocalAlchemyState('production', undefined, undefined)).toBe(true);
+    expect(shouldUseLocalAlchemyState('production', undefined, 'token')).toBe(false);
+    expect(shouldUseLocalAlchemyState('production', undefined, 'local-placeholder')).toBe(true);
   });
 });
