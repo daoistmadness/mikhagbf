@@ -141,15 +141,15 @@ Singleton enforcement: rows are seeded at migration time keyed by name. Updates 
 
 ### Sync
 - `GET /api/wiki` — Admin-only same-origin compatibility proxy for the browser sync tool. It accepts only the configured Cargo queries and bounded MediaWiki `imageinfo`/`parse` requests, always targets `https://gbf.wiki/api.php`, and forces JSON output. Unknown actions, tables, fields, parameters, oversized pages, and unbounded title lists are rejected with `400 VALIDATION_ERROR`. Upstream status and a sanitized response body are preserved for diagnostics; responses are not cached.
-- `POST /api/sync/import/characters` - Batch import character registry rows from browser sync. Requires the authenticated user's database role to be `admin`.
-- `POST /api/sync/import/weapons` - Batch import weapon registry rows from browser sync. Requires the authenticated user's database role to be `admin`.
-- `POST /api/sync/import/summons` - Batch import summon registry rows from browser sync. Requires the authenticated user's database role to be `admin`.
+- `POST /api/sync/import/characters` — Import one complete character registry snapshot. Accepts an administrator session or the dedicated `WIKI_SYNC_IMPORT_TOKEN` bearer secret.
+- `POST /api/sync/import/weapons` — Import one complete weapon registry snapshot with the same authentication options.
+- `POST /api/sync/import/summons` — Import one complete summon registry snapshot with the same authentication options.
 
-These endpoints require administrator privileges. The sync page first tries the public wiki endpoint from the browser and falls back to `/api/wiki` when browser CORS or the wiki challenge blocks the direct request. The proxy is a bounded compatibility path, not a challenge bypass. Anonymous callers receive `401 UNAUTHORIZED`; authenticated non-admin callers receive `403 FORBIDDEN` before proxy or import validation.
+The bearer secret is scoped to these three POST routes and creates no user session. It is accepted only over HTTPS, except on loopback, and does not enable CORS. The existing browser path still requires an administrator session. The sync page first tries the public Wiki endpoint from the browser and falls back to `/api/wiki` when browser CORS blocks the direct request. The proxy is a bounded compatibility path and does not bypass Wiki challenges.
 
-The sync page commits large catalogs as sequential requests of at most 250 rows. The endpoint accepts up to 1,000 rows per request, and each request is an idempotent upsert; a failed later batch can be retried without re-fetching the Wiki data.
+Each request must contain the complete registry snapshot for one type. The API rejects bodies above 2 MiB, more than 3,000 rows, unsupported fields, and invalid row values before running SQL. It builds all upsert statements and executes them in one atomic D1 batch; a failure leaves the previous registry unchanged. The caller can safely replay the same snapshot.
 
-The request payloads for these POST endpoints accept optional image metadata fields on each row: `image_file` (string filename), `image_url` (string resolved redirect URL), and `image_synced_at` (integer Unix millisecond timestamp). If these fields are omitted from a row, the server preserves any existing stored image values in the database.
+The request payload can include `image_file` and `image_url`. `image_synced_at` is accepted for compatibility but ignored; the server manages image freshness. When image values are omitted, existing stored image values are preserved.
 
 These endpoints use SQL-level Drizzle upserts keyed by canonical registry name. Registry metadata is updated, but user/copy data is preserved:
 
@@ -174,29 +174,20 @@ Successful responses include backward-compatible fields for the sync tool:
 - `chunkSize`
 - `durationMs`
 
-Chunk failures return:
-
-- `success: false`
-- `type`
-- `error`
-- `failedChunk`
-- `chunkSize`
-- `sampleNames`
-- `details`
+Failures use the standard API error shape. They never include upstream response bodies or a partial committed count.
 
 ### Exceptions
 
-The sync import endpoints (`POST /api/sync/import/characters`, `/weapons`, `/summons`) return a batch result envelope instead of the standard error shape:
+The sync import endpoints (`POST /api/sync/import/characters`, `/weapons`, `/summons`) use the standard API error shape on failure:
 
 ```json
 {
-  "success": false,
-  "imported": 0,
-  "errors": ["description of failure"]
+  "error": "Registry import failed.",
+  "code": "INTERNAL_ERROR"
 }
 ```
 
-These endpoints are intentional exceptions to the standard error convention.
+An import error does not report a partial committed count because the full registry batch rolls back.
 
 The following endpoints are retired tombstones and return `410 Gone` with `{ success: false, error: string }`:
 

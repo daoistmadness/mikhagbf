@@ -206,7 +206,8 @@ This file is for coding agents working in this repository. If you are consuming 
 - TanStack Start app for managing Granblue Fantasy roster data.
 - TanStack Table v9 and TanStack Form are integrated into selected typed data and editing surfaces.
 - Tracks characters, weapons, summons, grids, teams, and recurring tasks.
-- Uses browser-side GBF Wiki sync to avoid server-side fetch failures.
+- Uses a Bun home-server Wiki agent for Cargo retrieval and authenticated API
+  imports; the browser sync tool remains available during Phase 1 qualification.
 - Keeps registry rows separate from user-owned copy state.
 - Exports AI-ready JSON from `/api/export/roster` and the Export page.
 - Provides full database backup and destructive restore flows.
@@ -372,7 +373,7 @@ Do not do these without explicit permission:
 
 ## Known Issues and Error Patterns
 
-- Server-side GBF Wiki fetches can fail with 403 or Cloudflare blocking; use the browser-side sync tool and `/api/sync/import/*` instead.
+- Home-server GBF Wiki requests can receive 403 or Cloudflare challenges. Stop without changing identity, routing through a proxy, or otherwise bypassing upstream access controls.
 - `D1 binding "DB" is not configured` usually means the Cloudflare binding or local dev stack is misconfigured.
 - `GRID_LINKED` means a grid is still linked to a team and cannot be deleted yet.
 - Live API and Playwright tests may require `BASE_URL` or a running dev server.

@@ -9,31 +9,25 @@ This document outlines the architectural design, technical stack, and key engine
 ## 1. System Overview
 
 ```text
-[ GBF Wiki (Cargo API) ]
+[ Home-server Bun CLI ] -- GET Cargo --> [ GBF Wiki API ]
           |
-          | (1) Fetch via same-origin proxy
-          v
-[ Browser Sync Tool (TanStack Start Page) ]
-          |
-          | (1a) GET /api/wiki
-          v
-[ TanStack Start Wiki Proxy Route ]
-          |
-          | (2) POST Raw JSON Chunks
-          v
-[ TanStack Start API Route Handlers ]
-          |
-          | (3) Drizzle ORM Mapping & Batch Upsert
-          v
-[ Cloudflare D1 (SQLite) ]
-          |
-          | (4) SQL Query & Aggregation
-          v
-[ Export Service (/api/export/roster) ]
-          |
-          | (5) Aggregated JSON (Teams + Grids + Roster)
-          v
-[ AI Agent (Gemini / Claude) ]
+          +-- POST one complete snapshot per type --> [ Worker Import API ]
+                                                           |
+[ Browser Sync Tool ] -- POST one complete snapshot/type --+
+                                                           |
+                                                           | atomic batch/type
+                                                           v
+                                                   [ Cloudflare D1 ]
+                                                           |
+                                                           | SQL query & aggregation
+                                                           v
+                                              [ Export Service (/api/export/roster) ]
+                                                           |
+                                                           | aggregated roster JSON
+                                                           v
+                                                  [ AI Agent ]
+
+[ Browser Sync Tool ] -- GET /api/wiki --> [ Wiki Proxy ] -- fixed upstream --> [ GBF Wiki API ]
 ```
 
 ## 2. Technology Stack
@@ -61,18 +55,18 @@ The cloud suite and PR preview environments supplement rather than replace Bun o
 
 ## 3. Key Architectural Decisions
 
-### 3.1 Browser-First Wiki Synchronization and Gating
-The Sync Tool fetches GBF Wiki Cargo data in the administrator's browser first, then falls back to a same-origin compatibility proxy (`/api/wiki`) when direct browser CORS or a wiki challenge blocks the request. The proxy always targets the fixed GBF Wiki API origin, uses an allowlist for the supported queries, and is not a server-side or scheduled scraper.
+### 3.1 Home-server Wiki Ingestion and Browser Preview
+The Phase 1 ingestion path is a Bun 1.5.0 CLI on the home server. It fetches public GBF Wiki Cargo data from that host, transforms one registry type, and submits one complete snapshot to the existing Worker API. It has no D1 credentials or inbound listener. The browser Sync Tool remains available during staging qualification; it fetches Cargo data in the administrator's browser and uses the same import API. Its same-origin `/api/wiki` compatibility proxy remains bounded and always targets the fixed GBF Wiki API origin.
 
-The browser posts raw Cargo rows to the following REST endpoints:
+The browser and home-server CLI submit one complete snapshot to these REST endpoints:
 
 - `POST /api/sync/import/characters`
 - `POST /api/sync/import/weapons`
 - `POST /api/sync/import/summons`
 
-These endpoints, along with the `/sync-tool` page route and `/api/wiki` proxy, are protected by a single-admin gate. Access is granted only when the authenticated session resolves the current `users` row with `role = 'admin'`. The role is loaded from D1 on each session validation; it is not copied into the session cookie or accepted from the client.
+The `/sync-tool` page and `/api/wiki` proxy require an administrator session. The three import endpoints accept either that existing session or a dedicated bearer secret scoped only to registry import POST requests. The bearer secret grants no user session or access to other routes, requires HTTPS except on loopback, and is not exposed through CORS. The browser caller uses the administrator session; the home-server CLI uses the bearer secret.
 
-The Cargo transport is bounded: it limits page size and offset, retries only transient HTTP failures with a timeout and capped backoff, reads the response as text before parsing JSON, and reports short diagnostics for HTML challenges or malformed responses. Import remains explicit after a local preview, and missing Cargo rows are never deleted automatically.
+The API enforces a 2 MiB body cap, a 3,000-row cap, and strict type-specific schemas before writes. It prepares SQL chunks and sends them through one atomic D1 batch for the full registry type. Canonical registry upserts preserve ownership, notes, copy state, grids, and other user data; rows missing from Cargo are never deleted. The CLI retries only bounded transient network and HTTP failures and stops on Wiki challenges or access denials.
 
 #### 3.1.1 Image Caching and Bounded MediaWiki Resolution
 To optimize synchronizations and prevent unnecessary MediaWiki API lookup requests:
@@ -87,11 +81,11 @@ To optimize synchronizations and prevent unnecessary MediaWiki API lookup reques
 
 ### 3.2 Shared Import Utilities
 
-All registry import endpoints use shared server helpers for chunking, timing, success payloads, failure payloads, and sample-name extraction. The helpers live under `app/lib/services/sync.ts`.
+The import route authenticates before reading the request body, applies the bounded JSON parser and type-specific schema, then calls `importRegistryRows()` in `app/lib/services/sync.ts`. The service returns the existing success payload shape and logs failures at the route boundary without including request data.
 
 ### 3.3 Batch Insertion & D1 Constraints
 
-Imports are chunked conservatively and written through Drizzle SQL-level `onConflictDoUpdate` upserts. The unique conflict target is the canonical registry name for each table, which keeps re-syncs idempotent without fetching the whole registry first.
+The service groups Drizzle `onConflictDoUpdate` statements in ten-row SQL chunks, then submits every chunk for that registry type through one atomic D1 batch. The Bun SQLite test adapter uses one transaction. A failure rolls back the full registry snapshot. Canonical-name conflict targets make repeated imports idempotent without fetching the whole registry first.
 
 ### 3.4 Canonical Registry Identity
 

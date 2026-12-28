@@ -57,8 +57,9 @@ authenticated SSR, and the primary dashboard must be checked separately. Dated l
 - **Build/UI:** Vite 8, Tailwind CSS 4, shadcn/Base UI primitives, semantic theme tokens, TanStack Table v9, and TanStack Form.
 - **Agent tooling:** repository-local TanStack CLI 0.70.2 and Intent 0.3.6 with an explicit `@tanstack/*` skill allowlist. CLI is discovery/composition tooling; this existing app must not be scaffolded over.
 - **Verification:** Bun unit/integration tests and local Alchemy-backed Playwright browser tests.
-- **Wiki sync:** Browser-first GBF Wiki Cargo/MediaWiki image synchronization, with
-  a bounded same-origin administrator proxy fallback.
+- **Wiki sync:** A Bun 1.5.0 home-server Cargo ingestion agent submits validated,
+  atomic registry snapshots; the browser sync tool remains available during
+  Phase 1 qualification with a bounded same-origin proxy fallback.
 
 The SvelteKit application and its preserved tests are archived, not deleted:
 
@@ -284,7 +285,7 @@ All primary workbench surfaces have been fully modernized with Base UI primitive
 - **Weapon Grids**: Interactive 10-weapon grid builder supporting sparse slot layout, mainhand separation, uncap controls, and real-time Highlander duplicate validation (evaluating basic + extra slots, excluding mainhand).
 - **Teams**: Team composition planner linking character frontline/backline slots with assigned weapon grids and summon loadouts.
 - **Recurring Tasks**: Daily/weekly/monthly task tracker with one-click toggles and period resets.
-- **Wiki Sync**: Bounded browser-side MediaWiki sync tool gated by database-backed `users.role = 'admin'`.
+- **Wiki Sync**: Home-server CLI uses a narrowly scoped registry-import bearer secret; `/sync-tool` and the same-origin MediaWiki proxy remain administrator-session gated.
 - **Backup & Restore**: Schema-versioned full JSON database backup and transactional restore with safety phrase confirmation.
 - **Export & Readiness**: AI-ready compact payload generator with large-account D1 query batching (`BATCH_SIZE = 100`) to prevent SQLite variable limit exhaustion.
 - **Admin Setup Guides**: Database-backed CRUD under `/setups/manage` with dedicated SSR data loader `loadSetupManagePageDataForAuthenticatedUser` in `app/lib/ssr-loader.functions.ts`.
@@ -329,9 +330,9 @@ are aggregated, and database writes happen only after preview in sequential
   available while TanStack route modules are evaluated by Vite/dev tooling.
 - **Separate health from UI acceptance.** A healthy D1 query and security headers do
   not prove that authenticated SSR loaders, dashboard data, or browser flows work.
-- **Use the browser-first Wiki path.** Server-side Cargo/MediaWiki fetches can be
-  challenged; the supported sync flow fetches in the browser and imports bounded,
-  validated payloads.
+- **Use the home-server Wiki path for ingestion.** Cargo requests come from the
+  home server and import through the scoped API credential. The browser sync tool
+  remains available during qualification and uses the same bounded import API.
 - **Preserve registry/user-state separation.** Wiki re-sync updates canonical
   metadata but must not overwrite ownership, copies, grids, teams, or progression.
 
@@ -356,8 +357,11 @@ Alchemy's `--env-file` selects one dotenv file; it does not merge `.env` and
 file only by explicitly setting `ALCHEMY_ENV_FILE` and re-checking the selected
 stage.
 
-The optional `scripts/sync-wiki.ts` CLI needs an authenticated administrator
-session and posts to the local app. The browser `/sync-tool` path remains preferred.
+The `scripts/sync-wiki.ts` CLI requires an explicit `TARGET_URL`, reads its
+registry-import credential from `WIKI_SYNC_IMPORT_TOKEN`, and submits one full
+registry snapshot. Use `--dry-run` to retrieve and transform without submitting.
+Phase 1 does not include a systemd service; production imports and deployments
+require separate authorization.
 
 ## Documentation Map
 

@@ -10,7 +10,8 @@ import { buildReadinessReport } from '../app/lib/services/readiness-service';
 import { getDailyPeriodKey, getRecurringTasks, getWeeklyPeriodKey, upsertRecurringStatus } from '../app/lib/services/recurring-tasks';
 import { seedNewUser } from '../app/lib/services/registration';
 import { importRegistryRows } from '../app/lib/services/sync';
-import { copySchema, exportQuerySchema, syncImportSchema } from '../app/lib/validation/p1-p2';
+import { copySchema, exportQuerySchema } from '../app/lib/validation/p1-p2';
+import { syncImportSchemas } from '../app/lib/validation/wiki-sync';
 import { createTestDb, seedUser } from './helpers/test-db';
 
 describe('Account, Tasks, Sync & Integration Services', () => {
@@ -119,25 +120,34 @@ describe('Account, Tasks, Sync & Integration Services', () => {
     expect(await resolvePublicExportUserId(db as any, enabled.slug!)).toBeNull();
   });
 
-  test('registry imports deduplicate rows and preserve existing copy state', async () => {
+  test('registry imports preserve user copy state and existing image metadata', async () => {
     const db = createTestDb();
     const userId = 'p2-sync-user';
     await seedUser(db, userId);
-    const [existing] = await db.insert(schema.weapons).values({ name: 'Sync Weapon', element: 'Fire', type: 'Sword', series: 'Omega' }).returning();
+    const [existing] = await db.insert(schema.weapons).values({ name: 'Sync Weapon', element: 'Fire', type: 'Sword', series: 'Omega', imageFile: 'original.png', imageUrl: 'https://gbf.wiki/images/original.png', imageSyncedAt: 123 }).returning();
     await db.insert(schema.weaponCopies).values({ userId, weaponId: existing.id, stars: 5, quantity: 2, transcendenceLevel: 4 });
     const result = await importRegistryRows(db as any, 'weapons', [
-      { title: { name: 'Sync Weapon', element: 'Water', type: 'sabre', series: 'Primal' }, image_url: 'new.png' },
       { title: { name: 'Sync Weapon', element: 'Water', type: 'sabre', series: 'Primal' } },
       { title: { name: 'Second Sync Weapon', element: 'Light', type: 'staff', series: 'Dark Opus' } }
     ]);
-    expect(result).toMatchObject({ success: true, received: 3, processed: 2 });
+    expect(result).toMatchObject({ success: true, received: 2, processed: 2 });
     expect((await db.select().from(schema.weaponCopies).where(eq(schema.weaponCopies.userId, userId))).map((row) => [row.stars, row.quantity, row.transcendenceLevel])).toEqual([[5, 2, 4]]);
     const rows = await db.select().from(schema.weapons);
-    expect(rows.find((row) => row.name === 'Sync Weapon')).toMatchObject({ element: 'Water', series: 'Primal', imageUrl: 'new.png' });
+    expect(rows.find((row) => row.name === 'Sync Weapon')).toMatchObject({ element: 'Water', series: 'Primal', imageFile: 'original.png', imageUrl: 'https://gbf.wiki/images/original.png', imageSyncedAt: 123 });
     expect(rows.find((row) => row.name === 'Second Sync Weapon')?.type).toBe('Staff');
   });
 
-  test('registry imports preserve the documented partial-failure envelope and support idempotent retry', async () => {
+  test('registry service rejects duplicate canonical names before writing', async () => {
+    const db = createTestDb();
+    const rows = [
+      { title: { name: 'Alexiel', series: 'Grand' } },
+      { title: { name: 'Alexiel (Grand)' } }
+    ];
+    await expect(importRegistryRows(db as any, 'characters', rows)).rejects.toThrow('duplicate canonical names');
+    expect(await db.select().from(schema.characters)).toHaveLength(0);
+  });
+
+  test('registry import failure rolls back every write and a retry applies the full snapshot', async () => {
     const db = createTestDb();
     const user = 'p2-sync-partial-user';
     await seedUser(db, user);
@@ -153,21 +163,13 @@ describe('Account, Tasks, Sync & Integration Services', () => {
         series: 'Omega'
       }
     }));
-    const failed = await importRegistryRows(db as any, 'weapons', rows);
-    expect(failed).toMatchObject({
-      success: false,
-      type: 'weapons',
-      error: 'Weapon import failed',
-      failedChunk: 2,
-      chunkSize: 10,
-      sampleNames: ['Partial Sync Trigger']
-    });
-    expect((await db.select().from(schema.weapons)).length).toBe(10);
+    await expect(importRegistryRows(db as any, 'weapons', rows)).rejects.toThrow();
+    expect((await db.select().from(schema.weapons)).map((row) => row.name)).toEqual(['Partial Sync Weapon 0']);
     expect((await db.select().from(schema.weaponCopies).where(eq(schema.weaponCopies.userId, user))).map((row) => row.stars)).toEqual([4]);
 
     (db as any).$client.run('DROP TRIGGER fail_second_sync_chunk');
     const retried = await importRegistryRows(db as any, 'weapons', rows);
-    expect(retried).toMatchObject({ success: true, type: 'weapons', received: 11, processed: 11, failed: 0, chunks: 2 });
+    expect(retried).toMatchObject({ success: true, type: 'weapons', received: 11, processed: 11, duplicates: 0, chunks: 2 });
     expect((await db.select().from(schema.weapons)).length).toBe(11);
     expect((await db.select().from(schema.weaponCopies).where(eq(schema.weaponCopies.userId, user))).map((row) => row.stars)).toEqual([4]);
   });
@@ -196,8 +198,8 @@ describe('Account, Tasks, Sync & Integration Services', () => {
     expect(copySchema.safeParse({ stars: 5, quantity: 2, transcendence_level: 5 }).success).toBe(true);
     expect(exportQuerySchema.safeParse({ scope: 'characters' }).success).toBe(true);
     expect(exportQuerySchema.safeParse({ scope: 'invalid' }).success).toBe(false);
-    expect(syncImportSchema.safeParse({ rows: [{ title: { name: 'Valid' } }] }).success).toBe(true);
-    expect(syncImportSchema.safeParse({ rows: [] }).success).toBe(false);
+    expect(syncImportSchemas.characters.safeParse({ rows: [{ title: { name: 'Valid' } }] }).success).toBe(true);
+    expect(syncImportSchemas.characters.safeParse({ rows: [] }).success).toBe(false);
   });
 
   test('Recurring task period-key rollover marks completed task in prior period as incomplete in next period', async () => {

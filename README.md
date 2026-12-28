@@ -71,22 +71,29 @@ Production release `a858047632022954c3738af626edd529625d2a78` is fully deployed 
 - Unit & integration tests: 49 test files in `tests/` (`mise exec -- bun run test`).
 - Playwright E2E suite files: 22 files under `tests/*.playwright.ts`.
 
-## Optional Admin CLI Fallback (`sync:wiki`)
+## Home-server Wiki sync agent (`sync:wiki`)
 
-The supported path is the browser sync tool. If the wiki challenges the browser path, the CLI is an optional local fallback and still requires an authorized admin token; it is not a background or production scraper:
+The Bun CLI fetches public Wiki Cargo data from the machine where it runs and submits one complete registry snapshot to MikhaGBF. It does not connect to D1. Configure an explicit application URL and the scoped registry-import credential in the process environment; keep the credential out of shell history and command arguments:
 
 ```bash
-cd ~/code/repos/mikhagbf
+export TARGET_URL='https://your-staging-worker.example'
+read -rsp 'Registry import token: ' WIKI_SYNC_IMPORT_TOKEN
+export WIKI_SYNC_IMPORT_TOKEN
+echo
 
-# Run scraper for characters (default URL: http://localhost:3000)
-bun run sync:wiki -- --type=characters --token=<ADMIN_TOKEN>
+# Fetch and transform without submitting anything.
+bun run sync:wiki -- --type=characters --dry-run
 
-# Run scraper for weapons or summons
-bun run sync:wiki -- --type=weapons --token=<ADMIN_TOKEN>
-bun run sync:wiki -- --type=summons --token=<ADMIN_TOKEN>
+# Submit one complete registry type. Repeat for weapons and summons.
+bun run sync:wiki -- --type=characters
+bun run sync:wiki -- --type=weapons
+bun run sync:wiki -- --type=summons
+unset WIKI_SYNC_IMPORT_TOKEN
 ```
 
-This script queries the GBF Wiki Cargo API from your local connection, formats the response into the canonical import schema, and posts the payload into `/api/sync/import/[type]`. It does not bypass the wiki challenge or change the browser/proxy safety boundary.
+`TARGET_URL` is required; HTTPS is required except for loopback development URLs. The CLI uses the dedicated `WIKI_SYNC_IMPORT_TOKEN`, retries only transient network and HTTP failures, emits structured JSON logs, and prevents overlapping runs with a process lock. If the Wiki returns an access denial or challenge, the CLI stops without attempting to bypass it. The API validates the whole request and commits each registry snapshot atomically while preserving user-owned records.
+
+Production imports and deployments need separate authorization. Phase 1 has no systemd unit; the home-server installation and service account are Phase 2.
 
 ## Local Development
 
@@ -141,7 +148,7 @@ Contributors who do not install these tools continue to use `mise run dev` and
 ## Key Workflows
 
 1. Token + PIN account access with no email required. Save the generated recovery token before setting the PIN.
-2. Same-origin GBF Wiki sync through `/sync-tool`, which proxies wiki requests through the app to avoid browser CORS failures and imports registry rows while preserving user-managed ownership, copy state, and notes.
+2. GBF Wiki synchronization through the home-server `sync:wiki` CLI or `/sync-tool`; each complete registry import preserves user-managed ownership, copy state, and notes.
 3. AI-ready roster export through `/api/export/roster`, with owned-only weapons and summons by default and `?include_unowned=true` for the full registry.
 4. Optional detailed character wiki sync stores parsed stats, charge attacks, skills, and support skills as JSON on character rows; AI exports include it only when `?include_character_details=true` is requested.
 5. Account setup utilities through `/setup` for clearing account data or creating the Rank 120 Wind Omega starter account.

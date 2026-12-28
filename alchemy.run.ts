@@ -123,7 +123,8 @@ export const Website = Cloudflare.Website.Vite(
             ? STAGING_SITE_URL
             : isEphemeralCloudTestStage(stage)
               ? ''
-              : Config.String('PUBLIC_SITE_URL')
+              : Config.String('PUBLIC_SITE_URL'),
+        WIKI_SYNC_IMPORT_TOKEN: Config.Redacted('WIKI_SYNC_IMPORT_TOKEN').pipe(Config.withDefault(''))
       }
     };
   })
