@@ -1,5 +1,23 @@
 import { describe, expect, test } from 'bun:test';
-import { CARGO_IMAGE_FALLBACK_FIELDS, CARGO_QUERY_PARAMS, fetchWikiCargo, postImportPayload, runSync, transformCargoToImportPayload } from '../scripts/sync-wiki';
+import { CARGO_QUERY_PARAMS, fetchWikiCargo, postImportPayload, runSync, transformCargoToImportPayload } from '../scripts/sync-wiki';
+import { syncImportSchemas } from '../app/lib/validation/wiki-sync';
+
+async function fetchFallbackPayload(type: 'weapons' | 'summons', values: Record<string, string>) {
+  const originalFetch = globalThis.fetch;
+  let attempts = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    attempts++;
+    if (attempts === 1) return Response.json({ error: { code: 'internal_api_error_MediaWiki\\Exception\\MWException' } });
+    const fields = new URL(String(input)).searchParams.get('fields')?.split(',') ?? [];
+    const title = Object.fromEntries(fields.map((field) => [field, values[field]]).filter(([, value]) => value !== undefined));
+    return Response.json({ cargoquery: [{ title }] });
+  }) as typeof fetch;
+  try {
+    return transformCargoToImportPayload(type, await fetchWikiCargo(type, 0));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
 
 describe('Sync Wiki CLI Payload Transformation', () => {
   test('transformCargoToImportPayload formats raw cargo query rows into import payload structure', () => {
@@ -35,12 +53,16 @@ describe('Sync Wiki CLI Payload Transformation', () => {
     expect(result.rows[1].title.type).toBe('Katana');
   });
 
-  test('keeps image-field fallback fields aligned across registry types', () => {
-    expect(CARGO_IMAGE_FALLBACK_FIELDS).toEqual({
-      characters: 'id,name,element,rarity,series',
-      weapons: 'id,name',
-      summons: 'id,name'
-    });
+  test('weapon fallback preserves the fields required for a valid import', async () => {
+    const payload = await fetchFallbackPayload('weapons', { id: '201', name: 'Spatha', element: 'Fire', type: 'Sword', series: 'Omega' });
+    expect(syncImportSchemas.weapons.safeParse(payload).success).toBe(true);
+    expect(payload.rows[0]?.title).toMatchObject({ name: 'Spatha', element: 'Fire', type: 'Sword', series: 'Omega' });
+  });
+
+  test('summon fallback preserves element and series', async () => {
+    const payload = await fetchFallbackPayload('summons', { id: '301', name: 'Colossus', element: 'Fire', series: 'Beast' });
+    expect(syncImportSchemas.summons.safeParse(payload).success).toBe(true);
+    expect(payload.rows[0]?.title).toMatchObject({ name: 'Colossus', element: 'Fire', series: 'Beast' });
   });
 
   test('uses low-volume Cargo fields', () => {
