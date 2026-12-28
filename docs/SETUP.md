@@ -8,8 +8,8 @@
 - **oprserver**: Connect from Windows through SSH/Tailscale. WSL is retired from
   the active development workflow.
 - **mise 2026.9.6**: Project-local runtime and tool authority.
-- **Bun 1.5.0**, **Node 24.19.0**, and **Aube 2.2.12**: resolved by mise.
-- **TypeScript 7.1.2** and **Prettier 3.10.3**: exact development dependencies installed by Aube.
+- **Bun 1.5.0** and **Node 24.19.0**: resolved by mise.
+- **TypeScript 7.1.2** and **Prettier 3.10.3**: exact development dependencies installed by Bun.
 - **Alchemy**: Infrastructure and local Worker development CLI.
 - **Wrangler**: Cloudflare tooling used by the project dependencies and optional
   direct local database commands.
@@ -23,12 +23,12 @@ cd mikhagbf
 
 # Install exact runtimes and dependencies
 mise install
-aube install --frozen-lockfile
+bun ci
 ```
 
-Aube 2.2.12 and `bun.lock` are the dependency installation authority, as pinned
-by `packageManager` in `package.json`. Bun 1.5.0 remains the script and test
-runtime.
+`packageManager` in `package.json` pins Bun 1.5.0, and `bun ci` installs the
+exact graph from `bun.lock`. `bunfig.toml` applies a 24-hour minimum age when
+resolving new package versions.
 
 ## 3. Alchemy and D1 Configuration
 
@@ -85,10 +85,11 @@ The canonical checker is TypeScript 7.1.2 `tsc --noEmit`. Bun 1.5.0
 is the native linter; `lint:baseline` is the read-only gate that checks for
 new diagnostics without requiring a repository-wide lint cleanup.
 
-Browser E2E remains a specialized workflow and is not part of the generic
-quality gate: `E2E_STAGE=e2e bun run test:e2e`.
+The CI browser gate runs the complete Chromium suite through
+`bun run test:e2e:isolated`; local verification can use the same isolated
+runner.
 
-The documented `E2E_STAGE=e2e bun run test:e2e` command starts an isolated
+The isolated runner starts a disposable
 Alchemy/D1 stage, waits for its health endpoint after local migrations are
 reconciled, and then Playwright global setup creates the deterministic registry
 fixture before browser tests begin. A first run from an empty `.alchemy/` state

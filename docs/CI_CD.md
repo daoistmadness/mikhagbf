@@ -11,10 +11,11 @@ The CI/CD pipeline is built on **GitHub Actions** and **Alchemy v2**, configured
 ### Core Principles
 
 1. **Strict Production Database Isolation**: Production D1 (`gbf-account-db` / `4208d1ff-4b33-43b3-a8e5-900b43ee37cf`) is adopted live state. Ephemeral PR environments **never** bind to, mutate, migrate, adopt, destroy, or access the production D1 database.
-2. **Ephemeral PR Preview Lifecycle**: Pull requests automatically provision isolated preview environments (`pr-<number>`) containing their own Cloudflare Worker and D1 database, migrating schema automatically on deploy and destroying all resources on PR close.
-3. **Multi-layer Validation Gate**: All pushes and pull requests run typechecking, linting, unit/integration tests, production build, Playwright browser tests, and whitespace checks prior to any deployment step.
-4. **Production Deployment Protection**: The production workflow references the GitHub `production` environment, but that reference gates deployment only when a supported protection rule is configured. On 2026-12-28, GitHub rejected the required-reviewer rule for this private repository and returned `Upgrade to GitHub Pro or make this repository public` for main-branch protection. Public visibility is prohibited; production remains release-blocked until a private-repository approval control is available and verified.
-5. **Credentials as Code**: CI tokens are provisioned with least-privilege policies via `stacks/github.ts` using an administrative profile, never hardcoded.
+2. **Ephemeral PR Preview Lifecycle**: Same-repository pull requests update isolated preview environments (`pr-<number>`) containing their own Cloudflare Worker and D1 database. The preview job checks that its PR is still open at the exact requested head before deployment; close cleanup serializes with deploys and reports failures.
+3. **Multi-layer Validation Gate**: All pushes and pull requests run audit, native lint baseline, scoped formatting, typechecking, unit/integration tests, production build, Playwright browser tests, and whitespace checks prior to any deployment step. Independent static checks run concurrently, and all remain required.
+4. **Production Deployment Protection**: On 2026-12-28, read-only GitHub metadata confirmed that `main` requires pull-request reviews and both CI status checks, disallows force pushes and branch deletion, and that the `production` environment has reviewer protection restricted to protected branches. Recheck these controls before release changes.
+5. **Credential Isolation**: The Cloudflare token and account ID are scoped only to Alchemy plan, deploy, and destroy steps. Dependency installation, audit, typecheck, tests, build, and revision checks do not receive Cloudflare credentials.
+6. **Credentials as Code**: CI tokens are provisioned with least-privilege policies via `stacks/github.ts` using an administrative profile, never hardcoded.
 
 ---
 
@@ -50,30 +51,11 @@ on:
    └────────┬────────┘                     └────────┬────────┘
             │                                       │
             ▼                                       ▼
-   ┌─────────────────┐                     ┌─────────────────┐
-   │ preview-deploy  │                     │ production-plan │
-   │ (deploy pr-NN,  │                     │ (alchemy plan   │
-   │  update comment)│                     │  --stage prod)  │
-   └─────────────────┘                     └────────┬────────┘
-                                                    │
-                                                    ▼
-                                           ┌─────────────────┐
-                                           │ GitHub Approval │
-                                           │ (Env: production│
-                                           └────────┬────────┘
-                                                    │
-                                                    ▼
-                                           ┌─────────────────┐
-                                           │production-deploy│
-                                           │ (alchemy deploy │
-                                           │  --stage prod)  │
-                                           └────────┬────────┘
-                                                    │
-                                                    ▼
-                                           ┌─────────────────┐
-                                           │ smoke-checks    │
-                                           │ (/api/health)   │
-                                           └─────────────────┘
+   ┌─────────────────┐                     ┌─────────────────────────────┐
+   │ preview-deploy  │                     │ production-release          │
+   │ (deploy pr-NN,  │                     │ (freshness, plan, approval, │
+   │  update comment)│                     │  deploy, health checks)     │
+   └─────────────────┘                     └─────────────────────────────┘
 
 [ PR Closed / Merged ]
             │
@@ -117,7 +99,16 @@ On each deployment, Alchemy's `GitHub.Comment` resource (`preview-comment`) crea
 When a PR is closed or merged:
 1. The `preview-cleanup` job is triggered.
 2. `scripts/assert-safe-stage.ts` verifies that the target stage strictly matches `^pr-[0-9]+$` for the `preview-destroy` operation and rejects protected stages (`production`, `prod`, `staging`, `local`, `e2e`).
-3. `bun alchemy destroy --stage pr-<num> --yes` destroys the Worker and D1 database cleanly.
+3. `bun ci` installs the locked deployment graph, then `bun alchemy destroy --stage pr-<num> --yes` destroys only that stage. A failed destroy is reported instead of ignored.
+
+The two required branch checks are `Validation & Local E2E Gate` and
+`Deploy PR Preview`. Because the preview check is required, preview deployment
+continues on each qualifying PR revision; it cannot move to an on-demand trigger
+without changing repository protection and its merge-gate semantics. Preview
+jobs do not cancel an in-progress deploy, and a queued stale head fails its
+read-only GitHub API check before Alchemy can mutate resources. Playwright's
+trace, screenshot, video, and HTML report are uploaded for seven days only when
+the browser gate fails.
 
 ---
 
@@ -137,18 +128,27 @@ When a PR is closed or merged:
 
 ### Plan and Review Requirement
 
-A push to `main` triggers:
-1. `validate`: Complete test & build verification.
-2. `production-plan`: Runs `bun alchemy plan --stage production`. The generated plan is logged for review. The plan must confirm:
+A push to `main` triggers validation followed by the single `production-release`
+job. The job is protected by GitHub's `production` environment and uses a
+non-cancelable production concurrency group. GitHub requires environment
+approval before the job's steps run; after approval, the job checks that its
+revision is still current before planning and again before deployment. The
+Alchemy plan must confirm:
    - `ProductionDatabase`: `NOOP` / unchanged.
    - `TanStackStart`: `UPDATED` (or unchanged).
    - Zero unexpected creates, replaces, or deletes.
-3. `production-deploy`: References the GitHub `production` environment before executing `bun alchemy deploy --stage production --yes`. This pauses for approval only when an effective reviewer rule is configured; the current private-repository plan rejected that rule, so do not merge while protection is unavailable.
-4. Post-deploy smoke verification runs immediately against `https://gbfroster.mikuy.my.id/api/health` and `https://gbf-account-manager-production.mikhailryu.workers.dev/api/health`.
+The same job executes `bun alchemy deploy --stage production --yes` and checks
+`https://gbfroster.mikuy.my.id/api/health` plus
+`https://gbf-account-manager-production.mikhailryu.workers.dev/api/health`.
 
 ### Required One-Time GitHub Configuration
 
-The `production` job's environment reference is not itself a protection rule. The GitHub API rejected required reviewers for this private repository's current plan; the attempted empty environment was removed. Keep release blocked until a supported private-repository control is available. The API explicitly requires GitHub Pro for private main-branch protection (or public visibility, which is not allowed here). Once enabled, protect `main` with pull requests, one approving review, dismissal of stale approvals, required `Validation & Local E2E Gate` and `Deploy PR Preview` checks, admin enforcement, and no force pushes or deletions. This gates the existing production-on-main workflow before merge. Do not treat an unprotected `production` environment as an approval gate.
+The `production` environment reference alone is not an approval. The current
+remote environment has two configured reviewers and permits deployments only
+from protected branches. The `main` branch currently requires a pull request,
+review, `Validation & Local E2E Gate`, and `Deploy PR Preview`; force pushes and
+deletion are disabled and administrators are included. These settings are
+verified remotely, not by this repository's files.
 
 ---
 

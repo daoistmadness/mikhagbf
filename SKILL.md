@@ -65,7 +65,7 @@ and the minimum verification command set for that change type.
 
 ## Engineering Toolchain
 
-- Install with `aube install --frozen-lockfile`; Aube owns `bun.lock`.
+- Install with `bun ci`; Bun 1.5.0 owns `bun.lock`.
 - `bun run check` is the canonical TypeScript 7.1.2 check; keep `tsc --noEmit` authoritative.
 - `bun run lint:baseline` runs Bun 1.5.0 native lint and rejects new diagnostics against the checked-in baseline.
 - `bun run lint:type-aware` is an optional diagnostic pass; do not treat it as the CI gate until its existing findings are reviewed.

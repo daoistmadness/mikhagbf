@@ -1,10 +1,6 @@
-# Mise owns project runtimes and developer tools. Aube owns Node dependencies.
+# Mise owns project runtimes and developer tools. Bun owns Node dependencies.
 [tools]
 node = "24.19.0"
-aube = "2.2.12"
-
-# Bun remains a deliberate runtime-only exception for Bun's test runner and
-# Bun-specific APIs used by the sync CLI and test fixtures.
 bun = "1.5.0"
 
 [tasks.dev]

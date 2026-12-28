@@ -16,7 +16,7 @@ cp .env.example .env
 
 # Install exact runtimes and dependencies
 mise install
-aube install --frozen-lockfile
+bun ci
 
 # Start the full Alchemy-owned dev stack (TanStack Start + workerd + local D1)
 mise run dev
@@ -40,8 +40,7 @@ For a new roster account, the recommended path is:
 ## Tech Stack
 
 - **Framework**: [TanStack Start](https://tanstack.com/start) with React 19
-- **Package Manager**: Aube 2.2.12 with `bun.lock`
-- **JavaScript Runtime**: [Bun](https://bun.sh/) 1.5.0
+- **Package Manager and JavaScript Runtime**: [Bun](https://bun.sh/) 1.5.0 with `bun.lock`
 - **Database**: [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite)
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team/)
 - **Styling**: [Tailwind CSS 4.x](https://tailwindcss.com/) with Base UI primitives and semantic CSS tokens (see `DESIGN.md`)
@@ -92,14 +91,14 @@ This script queries the GBF Wiki Cargo API from your local connection, formats t
 ## Local Development
 
 
-Use the project-local mise toolchain on `oprserver`: Bun 1.5.0, Node 24.19.0,
-and Aube 2.2.12. Connect from Windows through SSH/Tailscale; WSL is not part
+Use the project-local mise toolchain on `oprserver`: Bun 1.5.0 and Node 24.19.0.
+Connect from Windows through SSH/Tailscale; WSL is not part
 of the current workflow.
 
 ```bash
 # Install exact project runtimes and dependencies
 mise install
-aube install --frozen-lockfile
+bun ci
 
 # Verify type safety and UI consistency
 mise run check

@@ -218,8 +218,7 @@ This file is for coding agents working in this repository. If you are consuming 
 
 - TypeScript 7.1.2; `bun run check` uses the pinned `tsc --noEmit` compiler
 - React 19, TanStack Start, and TanStack Router
-- Aube 2.2.12 for package management and `bun.lock` updates
-- Bun 1.5.0 for scripts, native lint, and tests
+- Bun 1.5.0 for package management, scripts, native lint, and tests
 - Prettier 3.10.3 for formatting
 - Cloudflare Workers, Cloudflare D1, Alchemy, and Wrangler
 - Drizzle ORM and Drizzle Kit
@@ -250,7 +249,7 @@ This file is for coding agents working in this repository. If you are consuming 
 
 Verified commands only:
 
-- Install dependencies: `aube install --frozen-lockfile`
+- Install dependencies: `bun ci`
 - Start the full local stack: `./start-dev.sh up`
 - Stop the local stack: `./start-dev.sh down`
 - Check local stack status: `./start-dev.sh status`

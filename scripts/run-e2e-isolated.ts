@@ -167,7 +167,7 @@ async function main() {
 
     const playwrightBin = join(repoRoot, 'node_modules', '.bin', 'playwright');
     if (!existsSync(playwrightBin)) {
-      throw new Error(`Playwright binary not found at ${playwrightBin}. Run aube install --frozen-lockfile first.`);
+      throw new Error(`Playwright binary not found at ${playwrightBin}. Run bun ci first.`);
     }
 
     console.log(`[e2e-isolated] root=${isolatedRoot} base=${baseUrl} stage=${stage}`);
