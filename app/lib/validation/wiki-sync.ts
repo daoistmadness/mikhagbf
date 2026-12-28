@@ -98,19 +98,12 @@ export function canonicalRegistryName(type: SyncImportType, row: unknown) {
   return name ? (display && !name.includes(`(${display})`) ? `${name} (${display})` : name) : '';
 }
 
-const importSchema = <TRow extends z.ZodType>(type: SyncImportType, rowSchema: TRow) => z.object({
+const importSchema = <TRow extends z.ZodType>(rowSchema: TRow) => z.object({
   rows: z.array(rowSchema).min(1).max(MAX_SYNC_IMPORT_ROWS)
-}).strict().superRefine(({ rows }, context) => {
-  const names = new Set<string>();
-  rows.forEach((row, index) => {
-    const key = canonicalRegistryName(type, row).toLowerCase();
-    if (names.has(key)) context.addIssue({ code: 'custom', path: ['rows', index], message: 'Duplicate canonical registry name.' });
-    names.add(key);
-  });
-});
+}).strict();
 
 export const syncImportSchemas = {
-  characters: importSchema('characters', characterRow),
-  weapons: importSchema('weapons', weaponRow),
-  summons: importSchema('summons', summonRow)
+  characters: importSchema(characterRow),
+  weapons: importSchema(weaponRow),
+  summons: importSchema(summonRow)
 } as const;

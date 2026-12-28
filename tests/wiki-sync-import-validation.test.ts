@@ -16,12 +16,12 @@ describe('Wiki registry import validation', () => {
     expect(syncImportSchemas.summons.safeParse({ rows: Array.from({ length: MAX_SYNC_IMPORT_ROWS + 1 }, (_, index) => ({ title: { name: `Summon ${index}` } })) }).success).toBe(false);
   });
 
-  test('rejects duplicate canonical names while preserving distinct character variants', () => {
-    expect(syncImportSchemas.weapons.safeParse({ rows: [{ title: { name: 'Weapon' } }, { title: { name: ' weapon ' } }] }).success).toBe(false);
+  test('accepts catalog duplicates for deterministic canonical importer deduplication', () => {
+    expect(syncImportSchemas.weapons.safeParse({ rows: [{ title: { name: 'Weapon', type: 'Sword' } }, { title: { name: ' weapon ', type: 'Sword' } }] }).success).toBe(true);
     expect(syncImportSchemas.characters.safeParse({ rows: [
       { title: { name: 'Alexiel', series: 'Grand' } },
       { title: { name: 'Alexiel (Grand)' } }
-    ] }).success).toBe(false);
+    ] }).success).toBe(true);
     expect(syncImportSchemas.characters.safeParse({ rows: [
       { title: { name: 'Alexiel', series: 'Grand' } },
       { title: { name: 'Alexiel', series: 'Summer' } }

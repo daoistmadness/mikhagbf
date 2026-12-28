@@ -36,7 +36,7 @@ export async function importRegistryRows(db: AppDb, type: ImportType, rows: Carg
     const name = canonicalRegistryName(type, row);
     if (!name) throw new Error('Registry import row is missing a canonical name.');
     const duplicateKey = name.toLowerCase();
-    if (seen.has(duplicateKey)) throw new Error('Registry import contains duplicate canonical names.');
+    if (seen.has(duplicateKey)) continue;
     seen.add(duplicateKey);
     const imageFile = row.image_file ?? undefined;
     const imageUrl = row.image_url ?? undefined;

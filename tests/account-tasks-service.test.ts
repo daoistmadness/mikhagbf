@@ -137,14 +137,16 @@ describe('Account, Tasks, Sync & Integration Services', () => {
     expect(rows.find((row) => row.name === 'Second Sync Weapon')?.type).toBe('Staff');
   });
 
-  test('registry service rejects duplicate canonical names before writing', async () => {
+  test('registry imports deduplicate canonical names and preserve character variants', async () => {
     const db = createTestDb();
     const rows = [
       { title: { name: 'Alexiel', series: 'Grand' } },
-      { title: { name: 'Alexiel (Grand)' } }
+      { title: { name: 'Alexiel (Grand)' } },
+      { title: { name: 'Alexiel', series: 'Summer' } }
     ];
-    await expect(importRegistryRows(db as any, 'characters', rows)).rejects.toThrow('duplicate canonical names');
-    expect(await db.select().from(schema.characters)).toHaveLength(0);
+    const result = await importRegistryRows(db as any, 'characters', rows);
+    expect(result).toMatchObject({ received: 3, processed: 2, duplicates: 1 });
+    expect((await db.select().from(schema.characters)).map((row) => row.name)).toEqual(['Alexiel (Grand)', 'Alexiel (Summer)']);
   });
 
   test('registry import failure rolls back every write and a retry applies the full snapshot', async () => {
