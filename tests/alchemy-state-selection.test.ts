@@ -34,3 +34,30 @@ test('CLI staging selects the Cloudflare state layer without ALCHEMY_STAGE', asy
     else process.env.CLOUDFLARE_API_TOKEN = previousToken;
   }
 });
+
+test('configured state commands use ALCHEMY_STAGE when Alchemy provides its placeholder stage', async () => {
+  const previousStage = process.env.ALCHEMY_STAGE;
+  const previousCloudTestStage = process.env.ALCHEMY_CLOUD_TEST_STAGE;
+  const previousToken = process.env.CLOUDFLARE_API_TOKEN;
+  process.env.ALCHEMY_STAGE = 'staging';
+  delete process.env.ALCHEMY_CLOUD_TEST_STAGE;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+
+  try {
+    const { default: stack } = await import('../alchemy.run');
+    const build = Layer.build(stack.state).pipe(
+      Effect.provideService(Stage, 'placeholder'),
+      Effect.provide(BunServices.layer),
+      Effect.scoped
+    );
+    const result = await Effect.runPromiseExit(build as Effect.Effect<unknown>);
+    expect(String(result)).toContain('Service not found: effect/HttpClient');
+  } finally {
+    if (previousStage === undefined) delete process.env.ALCHEMY_STAGE;
+    else process.env.ALCHEMY_STAGE = previousStage;
+    if (previousCloudTestStage === undefined) delete process.env.ALCHEMY_CLOUD_TEST_STAGE;
+    else process.env.ALCHEMY_CLOUD_TEST_STAGE = previousCloudTestStage;
+    if (previousToken === undefined) delete process.env.CLOUDFLARE_API_TOKEN;
+    else process.env.CLOUDFLARE_API_TOKEN = previousToken;
+  }
+});
