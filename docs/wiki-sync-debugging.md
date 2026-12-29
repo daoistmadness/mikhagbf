@@ -95,7 +95,7 @@ For an update, wait for all syncs and dry-runs to finish. Record the previous
 release path with `readlink /opt/mikhagbf-sync/source` and keep it for rollback.
 
 ```bash
-set -o pipefail
+set -euo pipefail
 qualified_sha='replace-with-verified-main-sha'
 test "$(git rev-parse HEAD)" = "$qualified_sha"
 release="/opt/mikhagbf-sync/releases/$qualified_sha"
@@ -138,11 +138,12 @@ makes no import POST. Run each type in sequence and stop if one fails.
 
 ```bash
 staging_url=https://gbf-account-manager-staging.mikhailryu.workers.dev
+set -euo pipefail
 sudo install -d -o mikhagbf-sync -g mikhagbf-sync -m 0700 /run/mikhagbf-sync
 for type in characters weapons summons; do
   sudo -u mikhagbf-sync env -i PATH=/usr/bin:/bin XDG_RUNTIME_DIR=/run/mikhagbf-sync \
     /opt/mikhagbf-sync/bin/bun /opt/mikhagbf-sync/source/scripts/sync-wiki.ts \
-    --type="$type" --url="$staging_url" --dry-run || break
+    --type="$type" --url="$staging_url" --dry-run
 done
 ```
 
