@@ -1,0 +1,20 @@
+[Unit]
+Description=MikhaGBF Wiki registry sync (%i)
+
+[Service]
+Type=oneshot
+User=mikhagbf-sync
+Group=mikhagbf-sync
+WorkingDirectory=/opt/mikhagbf-sync/source
+EnvironmentFile=/etc/mikhagbf-sync.env
+RuntimeDirectory=mikhagbf-sync
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+Environment=XDG_RUNTIME_DIR=/run/mikhagbf-sync
+ExecStart=/opt/mikhagbf-sync/bin/bun scripts/sync-wiki.ts --type=%i
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+SocketBindDeny=any

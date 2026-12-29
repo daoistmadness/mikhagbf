@@ -65,28 +65,134 @@ normal query self-healing while preserving the proxy's bounded-query policy.
 
 ## Home-server CLI agent (`sync:wiki`)
 
-The Bun 1.5.0 CLI reuses the Cargo query and transform behavior above, fetches
-from the host where it runs, and sends one complete snapshot to the explicit
-`TARGET_URL`. It uses the import-only bearer secret from
-`WIKI_SYNC_IMPORT_TOKEN`; it does not use an administrator cookie or connect to
-D1. Set credentials in the service environment, never in command arguments:
+The Bun 1.5.0 CLI fetches public Cargo data and submits one complete registry
+snapshot per run. It logs JSON state transitions, uses a 20-second request
+timeout, and makes up to three attempts for transient failures. A Wiki
+challenge or access denial ends the run. The import API enforces the 2 MiB and
+3,000-row caps, validates by registry type, and writes atomically.
+
+### Install or update on the home server
+
+Use a Linux host with systemd socket bind filtering, `flock` (from util-linux),
+trusted CA certificates, and outbound DNS and HTTPS access. Run the examples
+in Bash. Qualify the service against staging first. Production configuration
+and imports require separate authorization.
+
+The target host has a dedicated non-login account named `mikhagbf-sync`
+(UID 993, GID 981). Verify its identity; do not replace or modify the personal
+UID 1000 account. If the service account is missing, stop and provision a
+dedicated unprivileged account before proceeding. Verify the pinned runtime.
 
 ```bash
-export TARGET_URL=https://staging.example
-read -rsp 'Registry import token: ' WIKI_SYNC_IMPORT_TOKEN
-export WIKI_SYNC_IMPORT_TOKEN
-echo
-bun run sync:wiki -- --type=characters --dry-run
-bun run sync:wiki -- --type=characters
+id mikhagbf-sync
+sudo -u mikhagbf-sync /opt/mikhagbf-sync/bin/bun --version
 ```
 
-Dry-run performs Wiki retrieval and transformation without an application POST.
-The CLI emits JSON state logs, applies a 20-second request timeout, retries
-transient network errors and `429` or selected `5xx` statuses at most three
-times, and uses an OS lock so overlapping runs do not fetch concurrently. A Wiki
-challenge or access denial is reported and not retried or bypassed. The API
-enforces the 2 MiB and 3,000-row caps,
-type-specific schemas, and atomic writes. The dedicated credential is accepted
-only by the three registry import POST routes; HTTPS is required except for
-loopback development. Production imports and deployments require separate
-authorization.
+Confirm the version prints `1.5.0` before proceeding. From a clean checkout of
+the qualified merged revision, prepare its root-owned source and locked
+dependencies. Set `qualified_sha` to the SHA verified on protected `main`.
+For an update, wait for all syncs and dry-runs to finish. Record the previous
+release path with `readlink /opt/mikhagbf-sync/source` and keep it for rollback.
+
+```bash
+set -euo pipefail
+qualified_sha='replace-with-verified-main-sha'
+test "$(git rev-parse HEAD)" = "$qualified_sha"
+release="/opt/mikhagbf-sync/releases/$qualified_sha"
+if sudo test -e "$release"; then
+  printf 'Release already exists; verify it instead of overwriting it.\n' >&2
+  exit 1
+fi
+sudo install -d -o root -g root -m 0755 /opt/mikhagbf-sync/bin /opt/mikhagbf-sync/releases "$release"
+git archive HEAD | sudo tar -x --no-same-owner -C "$release"
+sudo /opt/mikhagbf-sync/bin/bun install --cwd "$release" --frozen-lockfile --ignore-scripts
+```
+
+Proceed after those commands succeed. Create the restricted environment file
+on first install and edit it with `sudoedit`. Set `TARGET_URL` to the explicit
+staging HTTPS application origin and `WIKI_SYNC_IMPORT_TOKEN` to the matching
+staging import credential. Keep those two settings out of the checkout and
+the command line.
+
+```bash
+if ! sudo test -e /etc/mikhagbf-sync.env; then
+  sudo install -o root -g mikhagbf-sync -m 0640 /dev/null /etc/mikhagbf-sync.env
+fi
+sudoedit /etc/mikhagbf-sync.env
+```
+
+Point the service at the prepared release and load the unit definition.
+
+```bash
+sudo ln -sfnT "$release" /opt/mikhagbf-sync/source
+sudo install -D -o root -g root -m 0644 "$release/deploy/systemd/mikhagbf-sync@.service" \
+  /etc/systemd/system/mikhagbf-sync@.service
+sudo systemctl daemon-reload
+```
+
+### Dry-run and sync one registry at a time
+
+The direct dry-run uses the explicit staging URL and the same runtime lock
+directory as systemd. It fetches and validates Wiki data, prints counts, and
+makes no import POST. Run each type in sequence and stop if one fails.
+
+```bash
+staging_url=https://gbf-account-manager-staging.mikhailryu.workers.dev
+set -euo pipefail
+sudo install -d -o mikhagbf-sync -g mikhagbf-sync -m 0700 /run/mikhagbf-sync
+for type in characters weapons summons; do
+  sudo -u mikhagbf-sync env -i PATH=/usr/bin:/bin XDG_RUNTIME_DIR=/run/mikhagbf-sync \
+    /opt/mikhagbf-sync/bin/bun /opt/mikhagbf-sync/source/scripts/sync-wiki.ts \
+    --type="$type" --url="$staging_url" --dry-run
+done
+```
+
+After checking the dry-run counts, start one instance and inspect its result.
+Then repeat with `weapons` and `summons`, checking each result before starting
+the next. All instances and the direct dry-runs share one lock file under
+`/run/mikhagbf-sync`. The runtime directory stays in place between runs.
+
+```bash
+sudo systemctl start mikhagbf-sync@characters.service
+sudo systemctl status mikhagbf-sync@characters.service
+sudo systemctl show -p Result -p ExecMainStatus mikhagbf-sync@characters.service
+sudo journalctl -u mikhagbf-sync@characters.service -n 50 --no-pager
+```
+
+A successful oneshot exits and returns to `inactive (dead)` because it has
+finished its work. Check for `Result=success`, `ExecMainStatus=0`, and the
+CLI's final success event in the journal.
+
+### Rotate credentials, disable, or roll back
+
+For rotation, wait for current runs to finish and hold new starts. Update the
+Worker's `WIKI_SYNC_IMPORT_TOKEN` through the reviewed staging Alchemy plan.
+Verify the plan preserves the existing Worker and D1 bindings. Then replace
+the service token with `sudoedit /etc/mikhagbf-sync.env` and verify the file
+remains root-owned, group-readable by `mikhagbf-sync`, and mode `0640`. Do not
+put the separate `ADMIN_USER_ID` Worker binding in the service environment.
+The next manual start reads the updated file.
+
+To disable manual systemd starts, wait for current runs to finish and mask the
+template. Use `sudo systemctl unmask mikhagbf-sync@.service` when ready to
+resume.
+
+```bash
+sudo systemctl mask mikhagbf-sync@.service
+```
+
+For a release rollback, hold new starts, wait for current runs to finish, and
+use the previous release path recorded during the update.
+
+```bash
+previous=/opt/mikhagbf-sync/releases/PREVIOUS_COMMIT
+sudo ln -sfnT "$previous" /opt/mikhagbf-sync/source
+sudo install -D -o root -g root -m 0644 "$previous/deploy/systemd/mikhagbf-sync@.service" \
+  /etc/systemd/system/mikhagbf-sync@.service
+sudo systemctl daemon-reload
+```
+
+If the previous release predates the template, keep it masked, remove
+`/etc/systemd/system/mikhagbf-sync@.service`, reload systemd, and
+use the existing browser sync tool if needed. A release rollback changes the
+code used by future runs. Review any completed import separately.
