@@ -1,3 +1,5 @@
+import { appendFile } from 'node:fs/promises';
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -34,11 +36,57 @@ async function readGitHubJson(path: string) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`GitHub freshness check failed with HTTP ${response.status}.`);
-  return response.json() as Promise<unknown>;
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    throw new Error('GitHub freshness check returned invalid JSON.');
+  }
 }
 
 async function main() {
   const mode = Bun.argv[2];
+  if (mode === 'preview-cleanup') {
+    const number = process.env.PR_NUMBER;
+    const expectedSha = process.env.EXPECTED_PR_HEAD_SHA;
+    const repository = process.env.GITHUB_REPOSITORY;
+    const output = process.env.GITHUB_OUTPUT;
+    if (
+      !number ||
+      !/^[1-9]\d*$/.test(number) ||
+      !Number.isSafeInteger(Number(number)) ||
+      !expectedSha ||
+      !/^[a-f\d]{40}$/i.test(expectedSha) ||
+      !output
+    ) {
+      throw new Error(
+        'PR_NUMBER, EXPECTED_PR_HEAD_SHA, and GITHUB_OUTPUT are required for cleanup.',
+      );
+    }
+    const current = await readGitHubJson(`pulls/${number}`);
+    if (
+      !isRecord(current) ||
+      current.number !== Number(number) ||
+      !isRecord(current.base) ||
+      !isRecord(current.base.repo) ||
+      typeof current.base.repo.full_name !== 'string' ||
+      current.base.repo.full_name.toLowerCase() !== repository?.toLowerCase() ||
+      (current.state !== 'open' && current.state !== 'closed') ||
+      !isRecord(current.head) ||
+      typeof current.head.sha !== 'string' ||
+      !/^[a-f\d]{40}$/i.test(current.head.sha)
+    ) {
+      throw new Error('GitHub returned invalid pull request state or identity.');
+    }
+    const allowed =
+      current.state === 'closed' && current.head.sha.toLowerCase() === expectedSha.toLowerCase();
+    await appendFile(output, `allow_cleanup=${allowed}\n`);
+    console.log(
+      allowed
+        ? 'Current closed PR matches; cleanup allowed.'
+        : 'Stale close event; cleanup skipped.',
+    );
+    return;
+  }
   if (mode === 'pull-request') {
     const number = process.env.PR_NUMBER;
     const expectedSha = process.env.EXPECTED_PR_HEAD_SHA;
@@ -63,7 +111,7 @@ async function main() {
     return;
   }
 
-  throw new Error('Usage: bun scripts/assert-ci-current.ts <pull-request|main>');
+  throw new Error('Usage: bun scripts/assert-ci-current.ts <pull-request|preview-cleanup|main>');
 }
 
 if (import.meta.main) {
