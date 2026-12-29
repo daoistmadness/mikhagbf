@@ -53,6 +53,10 @@ describe('Alchemy state backend selection', () => {
     expect(shouldUseLocalAlchemyState(undefined, 'ci-run123456', 'token')).toBe(true);
   });
 
+  test('ephemeral cloud test state takes precedence over an inherited staging stage', () => {
+    expect(shouldUseLocalAlchemyState('staging', 'ci-run123456', undefined)).toBe(true);
+  });
+
   test('other remote stages still require an explicit Cloudflare API token', () => {
     expect(shouldUseLocalAlchemyState('production', undefined, undefined)).toBe(true);
     expect(shouldUseLocalAlchemyState('production', undefined, 'token')).toBe(false);
