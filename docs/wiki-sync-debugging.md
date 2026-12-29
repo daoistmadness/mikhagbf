@@ -78,29 +78,34 @@ trusted CA certificates, and outbound DNS and HTTPS access. Run the examples
 in Bash. Qualify the service against staging first. Production configuration
 and imports require separate authorization.
 
-On first install, create the dedicated account and install an approved
-Bun 1.5.0 binary. Substitute its local path below.
+The target host has a dedicated non-login account named `mikhagbf-sync`
+(UID 993, GID 981). Verify its identity; do not replace or modify the personal
+UID 1000 account. If the service account is missing, stop and provision a
+dedicated unprivileged account before proceeding. Verify the pinned runtime.
 
 ```bash
-sudo useradd --system --user-group --no-create-home --home-dir /nonexistent \
-  --shell /usr/sbin/nologin mikhagbf-sync
-sudo install -d -m 0755 /opt/mikhagbf-sync/bin /opt/mikhagbf-sync/releases
-sudo install -o root -g root -m 0755 /path/to/verified/bun /opt/mikhagbf-sync/bin/bun
+id mikhagbf-sync
 sudo -u mikhagbf-sync /opt/mikhagbf-sync/bin/bun --version
 ```
 
-Confirm the version prints `1.5.0` before proceeding. From a checkout of the
-approved release, prepare its root-owned source and locked dependencies. For
-an update, wait for any running sync or dry-run to finish and record the
-previous release path with `readlink /opt/mikhagbf-sync/source`. Keep that
-release directory for rollback.
+Confirm the version prints `1.5.0` before proceeding. From a clean checkout of
+the qualified merged revision, prepare its root-owned source and locked
+dependencies. Set `qualified_sha` to the SHA verified on protected `main`.
+For an update, wait for all syncs and dry-runs to finish. Record the previous
+release path with `readlink /opt/mikhagbf-sync/source` and keep it for rollback.
 
 ```bash
 set -o pipefail
-release="/opt/mikhagbf-sync/releases/$(git rev-parse HEAD)"
-sudo mkdir -m 0755 "$release"
+qualified_sha='replace-with-verified-main-sha'
+test "$(git rev-parse HEAD)" = "$qualified_sha"
+release="/opt/mikhagbf-sync/releases/$qualified_sha"
+if sudo test -e "$release"; then
+  printf 'Release already exists; verify it instead of overwriting it.\n' >&2
+  exit 1
+fi
+sudo install -d -o root -g root -m 0755 /opt/mikhagbf-sync/bin /opt/mikhagbf-sync/releases "$release"
 git archive HEAD | sudo tar -x --no-same-owner -C "$release"
-(cd "$release" && sudo /opt/mikhagbf-sync/bin/bun install --frozen-lockfile --ignore-scripts)
+sudo /opt/mikhagbf-sync/bin/bun install --cwd "$release" --frozen-lockfile --ignore-scripts
 ```
 
 Proceed after those commands succeed. Create the restricted environment file
@@ -121,24 +126,23 @@ Point the service at the prepared release and load the unit definition.
 ```bash
 sudo ln -sfnT "$release" /opt/mikhagbf-sync/source
 sudo install -D -o root -g root -m 0644 "$release/deploy/systemd/mikhagbf-sync@.service" \
-  /usr/local/lib/systemd/system/mikhagbf-sync@.service
+  /etc/systemd/system/mikhagbf-sync@.service
 sudo systemctl daemon-reload
 ```
 
 ### Dry-run and sync one registry at a time
 
-Replace the example URL with the staging origin. Run the pinned Bun directly
-as the service account with the shared runtime directory. A dry-run fetches
-and validates Wiki data, prints counts, and makes no import POST. Run each
-type in sequence and stop if one fails.
+The direct dry-run uses the explicit staging URL and the same runtime lock
+directory as systemd. It fetches and validates Wiki data, prints counts, and
+makes no import POST. Run each type in sequence and stop if one fails.
 
 ```bash
-staging_url=https://staging.example
+staging_url=https://gbf-account-manager-staging.mikhailryu.workers.dev
 sudo install -d -o mikhagbf-sync -g mikhagbf-sync -m 0700 /run/mikhagbf-sync
-cd /opt/mikhagbf-sync/source
 for type in characters weapons summons; do
   sudo -u mikhagbf-sync env -i PATH=/usr/bin:/bin XDG_RUNTIME_DIR=/run/mikhagbf-sync \
-    /opt/mikhagbf-sync/bin/bun scripts/sync-wiki.ts --type="$type" --url="$staging_url" --dry-run || break
+    /opt/mikhagbf-sync/bin/bun /opt/mikhagbf-sync/source/scripts/sync-wiki.ts \
+    --type="$type" --url="$staging_url" --dry-run || break
 done
 ```
 
@@ -160,10 +164,13 @@ CLI's final success event in the journal.
 
 ### Rotate credentials, disable, or roll back
 
-For rotation, wait for current runs to finish and hold new starts. Rotate the
-`WIKI_SYNC_IMPORT_TOKEN` secret on the matching Worker through the approved
-release process, then replace the value with
-`sudoedit /etc/mikhagbf-sync.env`. The next manual start reads the updated file.
+For rotation, wait for current runs to finish and hold new starts. Update the
+Worker's `WIKI_SYNC_IMPORT_TOKEN` through the reviewed staging Alchemy plan.
+Verify the plan preserves the existing Worker and D1 bindings. Then replace
+the service token with `sudoedit /etc/mikhagbf-sync.env` and verify the file
+remains root-owned, group-readable by `mikhagbf-sync`, and mode `0640`. Do not
+put the separate `ADMIN_USER_ID` Worker binding in the service environment.
+The next manual start reads the updated file.
 
 To disable manual systemd starts, wait for current runs to finish and mask the
 template. Use `sudo systemctl unmask mikhagbf-sync@.service` when ready to
@@ -180,11 +187,11 @@ use the previous release path recorded during the update.
 previous=/opt/mikhagbf-sync/releases/PREVIOUS_COMMIT
 sudo ln -sfnT "$previous" /opt/mikhagbf-sync/source
 sudo install -D -o root -g root -m 0644 "$previous/deploy/systemd/mikhagbf-sync@.service" \
-  /usr/local/lib/systemd/system/mikhagbf-sync@.service
+  /etc/systemd/system/mikhagbf-sync@.service
 sudo systemctl daemon-reload
 ```
 
 If the previous release predates the template, keep it masked, remove
-`/usr/local/lib/systemd/system/mikhagbf-sync@.service`, reload systemd, and
+`/etc/systemd/system/mikhagbf-sync@.service`, reload systemd, and
 use the existing browser sync tool if needed. A release rollback changes the
 code used by future runs. Review any completed import separately.
