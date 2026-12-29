@@ -32,10 +32,10 @@ export function shouldUseLocalAlchemyState(
   cloudTestStage: string | undefined,
   cloudflareApiToken: string | undefined
 ) {
+  if (isEphemeralCloudTestStage(cloudTestStage ?? '')) return true;
   if (stage === 'staging') return false;
   return stage === 'local'
     || stage === 'e2e'
-    || isEphemeralCloudTestStage(cloudTestStage ?? '')
     || !cloudflareApiToken
     || cloudflareApiToken === 'local-placeholder';
 }
