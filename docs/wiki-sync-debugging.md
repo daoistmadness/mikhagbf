@@ -173,12 +173,22 @@ remains root-owned, group-readable by `mikhagbf-sync`, and mode `0640`. Do not
 put the separate `ADMIN_USER_ID` Worker binding in the service environment.
 The next manual start reads the updated file.
 
-To disable manual systemd starts, wait for current runs to finish and mask the
-template. Use `sudo systemctl unmask mikhagbf-sync@.service` when ready to
-resume.
+To disable manual systemd starts, wait for current runs to finish. Remove the
+installed template and reload systemd. Starts fail until you restore the file.
 
 ```bash
-sudo systemctl mask mikhagbf-sync@.service
+sudo rm /etc/systemd/system/mikhagbf-sync@.service
+sudo systemctl daemon-reload
+```
+
+To resume manual starts, restore the template from the active release and
+reload systemd.
+
+```bash
+sudo install -D -o root -g root -m 0644 \
+  /opt/mikhagbf-sync/source/deploy/systemd/mikhagbf-sync@.service \
+  /etc/systemd/system/mikhagbf-sync@.service
+sudo systemctl daemon-reload
 ```
 
 For a release rollback, hold new starts, wait for current runs to finish, and
@@ -187,12 +197,16 @@ use the previous release path recorded during the update.
 ```bash
 previous=/opt/mikhagbf-sync/releases/PREVIOUS_COMMIT
 sudo ln -sfnT "$previous" /opt/mikhagbf-sync/source
-sudo install -D -o root -g root -m 0644 "$previous/deploy/systemd/mikhagbf-sync@.service" \
-  /etc/systemd/system/mikhagbf-sync@.service
+if sudo test -f "$previous/deploy/systemd/mikhagbf-sync@.service"; then
+  sudo install -D -o root -g root -m 0644 \
+    "$previous/deploy/systemd/mikhagbf-sync@.service" \
+    /etc/systemd/system/mikhagbf-sync@.service
+else
+  sudo rm -f /etc/systemd/system/mikhagbf-sync@.service
+fi
 sudo systemctl daemon-reload
 ```
 
-If the previous release predates the template, keep it masked, remove
-`/etc/systemd/system/mikhagbf-sync@.service`, reload systemd, and
-use the existing browser sync tool if needed. A release rollback changes the
+If the previous release predates the template, the rollback removes the unit.
+Use the existing browser sync tool if needed. A release rollback changes the
 code used by future runs. Review any completed import separately.
