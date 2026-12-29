@@ -51,8 +51,11 @@ describe('CI deployment boundaries', () => {
     expect(steps[destroyIndex]?.if).toBe(
       "success() && steps.verify-current-pr.outputs.allow_cleanup == 'true'",
     );
-    expect(cleanup?.permissions).toMatchObject({ contents: 'read', 'pull-requests': 'read' });
-    expect(cleanup?.permissions?.issues).toBeUndefined();
+    expect(cleanup?.permissions).toMatchObject({
+      contents: 'read',
+      'pull-requests': 'write',
+      issues: 'write',
+    });
   });
 
   test('production deploy requires an explicit workflow dispatch input', () => {
