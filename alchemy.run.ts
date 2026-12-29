@@ -140,9 +140,12 @@ export default Alchemy.Stack(
       Axiom.providers(),
       GitHub.providers()
     ),
-    state: shouldUseLocalAlchemyState(process.env.ALCHEMY_STAGE, process.env.ALCHEMY_CLOUD_TEST_STAGE, process.env.CLOUDFLARE_API_TOKEN)
-      ? Alchemy.localState()
-      : Cloudflare.state()
+    state: Layer.unwrap(Effect.gen(function* () {
+      const stage = yield* Stage;
+      return shouldUseLocalAlchemyState(stage === 'placeholder' ? process.env.ALCHEMY_STAGE : stage, process.env.ALCHEMY_CLOUD_TEST_STAGE, process.env.CLOUDFLARE_API_TOKEN)
+        ? Alchemy.localState()
+        : Cloudflare.state();
+    }))
   },
   Effect.gen(function* () {
     const stage = yield* Stage;
