@@ -83,18 +83,14 @@ export async function setUserPin(db: AppDb, userId: string, pin: string) {
   const timestamp = nowMs();
   const pinHash = await bcrypt.hash(pin, BCRYPT_ROUNDS);
 
-  const existing = await db
-    .select({ id: users.id, pinSet: users.pinSet })
-    .from(users)
-    .where(eq(users.id, userId))
-    .get();
-
-  if (!existing || existing.pinSet) return null;
-
-  await db
+  const initialized = await db
     .update(users)
     .set({ pinHash, pinSet: true, updatedAt: timestamp })
-    .where(eq(users.id, userId));
+    .where(and(eq(users.id, userId), eq(users.pinSet, false)))
+    .returning({ id: users.id })
+    .get();
+
+  if (!initialized) return null;
 
   return createSession(db, userId);
 }
