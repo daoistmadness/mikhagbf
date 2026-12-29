@@ -52,6 +52,16 @@ test('configured state commands use ALCHEMY_STAGE when Alchemy provides its plac
     );
     const result = await Effect.runPromiseExit(build as Effect.Effect<unknown>);
     expect(String(result)).toContain('Service not found: effect/HttpClient');
+
+    process.env.ALCHEMY_STAGE = 'local';
+    process.env.CLOUDFLARE_API_TOKEN = 'configured-test-token';
+    const localBuild = Layer.build(stack.state).pipe(
+      Effect.provideService(Stage, 'placeholder'),
+      Effect.provide(BunServices.layer),
+      Effect.scoped
+    );
+    const localResult = await Effect.runPromiseExit(localBuild as Effect.Effect<unknown>);
+    expect(localResult._tag).toBe('Success');
   } finally {
     if (previousStage === undefined) delete process.env.ALCHEMY_STAGE;
     else process.env.ALCHEMY_STAGE = previousStage;
