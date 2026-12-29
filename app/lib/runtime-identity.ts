@@ -27,6 +27,19 @@ export function isEphemeralCloudTestStage(value: unknown): value is EphemeralClo
     && EPHEMERAL_STAGE_PATTERNS.some((pattern) => pattern.test(value));
 }
 
+export function shouldUseLocalAlchemyState(
+  stage: string | undefined,
+  cloudTestStage: string | undefined,
+  cloudflareApiToken: string | undefined
+) {
+  if (isEphemeralCloudTestStage(cloudTestStage ?? '')) return true;
+  if (stage === 'staging') return false;
+  return stage === 'local'
+    || stage === 'e2e'
+    || !cloudflareApiToken
+    || cloudflareApiToken === 'local-placeholder';
+}
+
 export function isRuntimeStage(value: unknown): value is RuntimeStage {
   return isDeploymentStage(value) || isEphemeralCloudTestStage(value);
 }
