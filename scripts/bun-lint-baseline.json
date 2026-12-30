@@ -1,6 +1,6 @@
 {
   "bunVersion": "1.5.0",
-  "diagnosticCount": 782,
+  "diagnosticCount": 777,
   "diagnostics": [
     {
       "file": ".intent/hooks/intent-claude-gate.mjs",
@@ -1065,24 +1065,6 @@
       "contextHash": "705ebe81c3e0d09a2c008d84e94db0835d90bfb5c4a0a2c0447fce70c417201f"
     },
     {
-      "file": "app/routes/api.db-test.ts",
-      "ruleId": "@typescript-eslint/no-explicit-any",
-      "severity": 1,
-      "line": 6,
-      "column": 50,
-      "message": "Unexpected any. Specify a different type.",
-      "contextHash": "5526248dbf961f01559c607c30f87a4149622b8d08535f302a6dabbf9373d4d8"
-    },
-    {
-      "file": "app/routes/api.db-test.ts",
-      "ruleId": "@typescript-eslint/no-explicit-any",
-      "severity": 1,
-      "line": 59,
-      "column": 17,
-      "message": "Unexpected any. Specify a different type.",
-      "contextHash": "ba08f664ff06e94ced60e84851e3a7d81b936467e1345bc511c8f36c9d8d2b50"
-    },
-    {
       "file": "app/routes/api.health.ts",
       "ruleId": "@typescript-eslint/no-explicit-any",
       "severity": 1,
@@ -1099,33 +1081,6 @@
       "column": 19,
       "message": "Unexpected any. Specify a different type.",
       "contextHash": "799c01d770a12935ae3f7b8f8c70f10a00b430185726feb2d67914da83ca44b2"
-    },
-    {
-      "file": "app/routes/api.login-test.ts",
-      "ruleId": "@typescript-eslint/no-unused-vars",
-      "severity": 1,
-      "line": 6,
-      "column": 46,
-      "message": "'env' is defined but never used.",
-      "contextHash": "9a0459798da879e32f28c6f1c6bd6b1ae90f7a74cc38e4a257ceb6429cbd4a22"
-    },
-    {
-      "file": "app/routes/api.login-test.ts",
-      "ruleId": "@typescript-eslint/no-explicit-any",
-      "severity": 1,
-      "line": 6,
-      "column": 51,
-      "message": "Unexpected any. Specify a different type.",
-      "contextHash": "42ac34173dcdd2a182635c3e844bcfbc6cbcf412bd5646345086540b4d3fae3f"
-    },
-    {
-      "file": "app/routes/api.login-test.ts",
-      "ruleId": "@typescript-eslint/no-explicit-any",
-      "severity": 1,
-      "line": 63,
-      "column": 17,
-      "message": "Unexpected any. Specify a different type.",
-      "contextHash": "aa8b679b8268e46c3c5c0f116814bbdd8dcd14d860df923522894baa9f74ce81"
     },
     {
       "file": "app/routes/api.user-me.ts",
