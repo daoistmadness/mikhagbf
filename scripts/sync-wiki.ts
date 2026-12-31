@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'util';
-import { syncImportSchemas } from '../app/lib/validation/wiki-sync';
+import { MAX_SYNC_IMPORT_ROWS, syncImportSchemas } from '../app/lib/validation/wiki-sync';
 
 export const WIKI_USER_AGENT = 'mikhagbf-sync-tool/1.0 (+https://gbfroster.mikuy.my.id)';
 export const WIKI_ENDPOINT = 'https://gbf.wiki/api.php';
@@ -124,15 +124,17 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 1000) {
   const limit = 500;
   let fields: string = config.fields;
   let usedImageFallback = false;
+  const fullPages = new Set<string>();
 
   while (true) {
+    const pageSize = Math.min(limit, MAX_SYNC_IMPORT_ROWS - offset + 1);
     const url = new URL(WIKI_ENDPOINT);
     url.searchParams.set('action', 'cargoquery');
     url.searchParams.set('format', 'json');
     url.searchParams.set('tables', config.tables);
     url.searchParams.set('fields', fields);
     url.searchParams.set('where', config.where);
-    url.searchParams.set('limit', String(limit));
+    url.searchParams.set('limit', String(pageSize));
     url.searchParams.set('offset', String(offset));
 
     const response = await fetchWithRetry(url, {
@@ -163,6 +165,9 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 1000) {
       const isCargoRecoveryFailure = !usedImageFallback && fields === config.fields && apiErrorCode === 'internal_api_error_MediaWiki\\Exception\\MWException';
       if (isCargoRecoveryFailure) {
         usedImageFallback = true;
+        allRows.length = 0;
+        offset = 0;
+        fullPages.clear();
         fields = CARGO_IMAGE_FALLBACK_FIELDS[type];
         logEvent('wiki_sync.query_fallback', { type, phase: 'wiki', status: 'minimal_cargo' });
         continue;
@@ -172,9 +177,17 @@ export async function fetchWikiCargo(type: SyncType, delayMs = 1000) {
 
     if (!Array.isArray(body.cargoquery)) throw new SyncError('upstream_invalid_response', 'gbf.wiki returned a response without Cargo rows.');
     const rows = body.cargoquery as unknown[];
+    if (allRows.length + rows.length > MAX_SYNC_IMPORT_ROWS) {
+      throw new SyncError('upstream_row_limit', `Wiki snapshot exceeds ${MAX_SYNC_IMPORT_ROWS} rows.`);
+    }
+    if (rows.length === limit) {
+      const page = JSON.stringify(rows);
+      if (fullPages.has(page)) throw new SyncError('upstream_repeated_page', 'Wiki returned the same full page twice.');
+      fullPages.add(page);
+    }
     allRows.push(...rows);
-    if (rows.length < limit) break;
-    offset += limit;
+    if (rows.length < pageSize) break;
+    offset += pageSize;
     if (delayMs > 0) await sleep(delayMs);
   }
 
@@ -296,7 +309,7 @@ async function main() {
   const lockPath = join(lockDirectory, 'sync-wiki.lock');
   mkdirSync(lockDirectory, { recursive: true, mode: 0o700 });
   const child = Bun.spawn([
-    'flock', '-n', '-E', '75', lockPath, process.execPath, process.argv[1], ...process.argv.slice(2)
+    'flock', '-n', '-E', '75', lockPath, 'timeout', '--kill-after=5s', '10m', process.execPath, process.argv[1], ...process.argv.slice(2)
   ], {
     env: { ...process.env, MIKHAGBF_WIKI_SYNC_LOCKED: '1' },
     stdout: 'inherit',
@@ -307,6 +320,9 @@ async function main() {
     logEvent('wiki_sync.run', { phase: 'lock', status: 'busy', errorCode: 'sync_already_running' });
     process.exitCode = 1;
   } else if (exitCode !== 0) {
+    if (exitCode === 124) {
+      logEvent('wiki_sync.run', { phase: 'complete', status: 'failed', errorCode: 'sync_runtime_limit' });
+    }
     process.exitCode = exitCode;
   }
 }

@@ -53,6 +53,10 @@ export function isLoopbackRequest(request: Request) {
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '::1';
 }
 
+export function isLocalTestRequest(request: Request, stage: unknown) {
+  return (stage === 'local' || stage === 'e2e') && isLoopbackRequest(request);
+}
+
 export type BoundedJsonBodyResult =
   | { ok: true; value: unknown }
   | { ok: false; reason: 'too_large' | 'invalid_json' };

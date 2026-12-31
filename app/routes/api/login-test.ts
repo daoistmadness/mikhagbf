@@ -3,16 +3,16 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { sessions, users } from '../../db/schema';
 import { applySecurityHeaders, serializeCookie } from '../../middleware/context';
-import { isLoopbackRequest } from '../../lib/http';
+import { isLocalTestRequest } from '../../lib/http';
 import { getRuntimeEnv } from '../../lib/runtime';
 
 export const Route = createFileRoute('/api/login-test')({
   server: { handlers: { POST: async ({ request }) => {
     const headers = applySecurityHeaders(new Headers({ 'content-type': 'application/json' }));
-    if (!isLoopbackRequest(request)) return new Response(JSON.stringify({ ok: false, message: 'Not found.' }), { status: 404, headers });
+    const env = getRuntimeEnv();
+    if (!isLocalTestRequest(request, env.DEPLOYMENT_STAGE)) return new Response(JSON.stringify({ ok: false, message: 'Not found.' }), { status: 404, headers });
     try {
       const body = await request.json() as { username?: string; password?: string };
-      const env = getRuntimeEnv();
       const isDemoFixture = body.username === 'demo-user' && body.password === 'spike123';
       const isAdminFixture = env.DEPLOYMENT_STAGE === 'e2e' && body.username === 'e2e-admin' && body.password === 'e2e-admin-pass';
       if (!isDemoFixture && !isAdminFixture) {
