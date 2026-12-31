@@ -91,6 +91,7 @@ function SyncToolPage() {
       await preparePreview(payload.rows);
     } catch (caught) {
       setSyncState('error');
+      setMessage('');
       setError(caught instanceof Error ? caught.message : 'GBF Wiki fetch failed.');
     }
   };
@@ -110,6 +111,7 @@ function SyncToolPage() {
       await preparePreview(payload.rows);
     } catch (caught) {
       setSyncState('error');
+      setMessage('');
       setError(caught instanceof Error ? caught.message : 'Manual JSON could not be parsed.');
     }
   };
@@ -180,15 +182,15 @@ function SyncToolPage() {
         {[['01', 'Current database'], ['02', 'Fetch & validate'], ['03', 'Preview diff'], ['04', 'Confirm & apply']].map(([number, label], index) => <li key={label} className={`rounded-lg border px-3 py-2 ${index < (syncState === 'idle' ? 1 : syncState === 'preview' || syncState === 'syncing' || syncState === 'complete' ? 3 : 2) ? 'border-primary/35 bg-primary/8' : 'border-border bg-card/50'}`}><span className="font-mono text-[0.65rem] text-primary">{number}</span><span className="ml-2 text-xs font-medium">{label}</span></li>)}
       </ol>
 
-      {error && <div className="alert alert-error text-sm shadow-sm" role="alert" aria-live="assertive">{error}</div>}
+      {error && <div className="alert alert-error text-sm shadow-sm" role="alert" aria-live="assertive"><span className="min-w-0 [overflow-wrap:anywhere]">{error}</span></div>}
       {message && syncState !== 'syncing' && syncState !== 'complete' && <div className="alert alert-info text-sm shadow-sm" role="status" aria-live="polite">{message}</div>}
 
       {/* Input / Method Section */}
-      <div className="app-surface p-5">
-        <div className="card-body p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-base-300 pb-3">
+      <div className="app-surface p-3 sm:p-5">
+        <div className="card-body min-w-0 p-0 sm:p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 pb-3">
             <div><p className="app-eyebrow">Stage 01</p><h2 className="mt-1 text-lg font-semibold">Select data source</h2></div>
-            <div className="tabs tabs-boxed bg-base-300 text-xs">
+            <div className="tabs tabs-boxed flex flex-wrap bg-base-300 text-xs">
                 <button
                 type="button"
                 className={`tab ${activeTab === 'cargo' ? 'tab-active' : ''}`}
@@ -208,18 +210,19 @@ function SyncToolPage() {
             </div>
           </div>
 
+          <div className="form-control w-full min-w-0 sm:max-w-md">
+            <label htmlFor="sync-registry-type" className="label">
+              <span className="label-text font-medium">Target Registry</span>
+            </label>
+            <select id="sync-registry-type" className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setSyncState('idle'); setError(''); setMessage(''); }}>
+              <option value="characters">Characters (GBF Wiki Cargo)</option>
+              <option value="weapons">Weapons (GBF Wiki Cargo)</option>
+              <option value="summons">Summons (GBF Wiki Cargo)</option>
+            </select>
+          </div>
+
           {activeTab === 'cargo' ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-              <div className="form-control w-full col-span-2">
-                <label htmlFor="sync-registry-type" className="label">
-                  <span className="label-text font-medium">Target Registry</span>
-                </label>
-                <select id="sync-registry-type" className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setSyncState('idle'); setError(''); setMessage(''); }}>
-                  <option value="characters">Characters (GBF Wiki Cargo)</option>
-                  <option value="weapons">Weapons (GBF Wiki Cargo)</option>
-                  <option value="summons">Summons (GBF Wiki Cargo)</option>
-                </select>
-              </div>
+            <div>
               <button
                 type="button"
                 onClick={() => void fetchRows()}
@@ -231,6 +234,13 @@ function SyncToolPage() {
             </div>
           ) : (
             <div className="space-y-3">
+              <h3 className="font-semibold">How to sync manually</h3>
+              <ol className="list-decimal space-y-2 pl-5 text-sm">
+                <li>Select the registry that matches your data above.</li>
+                <li>Paste the rows from a trusted Wiki Cargo export as a JSON array or an object with a <code>rows</code> array. If the export has a <code>cargoquery</code> array, paste that array by itself.</li>
+                <li>Choose Parse &amp; Stage JSON and review the staged count. Choose Discard if you selected the wrong registry or the count looks wrong.</li>
+                <li>Choose Confirm &amp; Commit Sync to apply the registry updates.</li>
+              </ol>
               <label htmlFor="sync-manual-json" className="label">
                 <span className="label-text font-medium">Paste Raw Cargo JSON Response</span>
               </label>
@@ -268,39 +278,39 @@ function SyncToolPage() {
 
       {/* Preview Section */}
       {(syncState === 'preview' || syncState === 'syncing' || syncState === 'complete') && (
-        <div className="app-surface p-5">
-          <div className="card-body p-6 space-y-6">
-            <div className="flex items-center justify-between border-b border-base-300 pb-3">
+        <div className="app-surface p-3 sm:p-5">
+          <div className="card-body min-w-0 p-0 sm:p-4 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 pb-3">
               <div><p className="app-eyebrow">Stage 02</p><h2 className="mt-1 text-lg font-semibold">Staged diff & impact analysis</h2></div>
               <span className="badge badge-primary font-mono text-xs">{rows.length} Records Staged</span>
             </div>
 
             {/* Metrics Grid */}
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 xl:grid-cols-5">
               <div className="app-surface p-4">
-                <div className="stat-title text-xs font-semibold text-success">New Entries</div>
+                <div className="stat-title whitespace-normal text-xs font-semibold text-success">New Entries</div>
                 <div className="stat-value text-2xl text-success">+{stats.newEntries}</div>
-                <div className="stat-desc text-xs">Ready to insert</div>
+                <div className="stat-desc whitespace-normal text-xs">Ready to insert</div>
               </div>
               <div className="app-surface p-4">
-                <div className="stat-title text-xs font-semibold text-warning">Updated Rows</div>
+                <div className="stat-title whitespace-normal text-xs font-semibold text-warning">Updated Rows</div>
                 <div className="stat-value text-2xl text-warning">{stats.updatedRows}</div>
-                <div className="stat-desc text-xs">Metadata changes</div>
+                <div className="stat-desc whitespace-normal text-xs">Metadata changes</div>
               </div>
               <div className="app-surface p-4">
-                <div className="stat-title text-xs font-semibold text-base-content/60">Unchanged</div>
+                <div className="stat-title whitespace-normal text-xs font-semibold text-base-content/60">Unchanged</div>
                 <div className="stat-value text-2xl text-base-content/60">{stats.unchanged}</div>
-                <div className="stat-desc text-xs">Untouched rows</div>
+                <div className="stat-desc whitespace-normal text-xs">Untouched rows</div>
               </div>
               <div className="app-surface p-4">
-                <div className="stat-title text-xs font-semibold text-info">Protected User Rows</div>
+                <div className="stat-title whitespace-normal text-xs font-semibold text-info">Protected User Rows</div>
                 <div className="stat-value text-2xl text-info">100%</div>
-                <div className="stat-desc text-xs">0 user fields overwritten</div>
+                <div className="stat-desc whitespace-normal text-xs">0 user fields overwritten</div>
               </div>
               <div className="app-surface p-4">
-                <div className="stat-title text-xs font-semibold text-warning">Image Attention</div>
+                <div className="stat-title whitespace-normal text-xs font-semibold text-warning">Image Attention</div>
                 <div className="stat-value text-2xl text-warning">{(imageProgress?.missing ?? 0) + (imageProgress?.failed ?? 0)}</div>
-                <div className="stat-desc text-xs">Missing or failed lookups</div>
+                <div className="stat-desc whitespace-normal text-xs">Missing or failed lookups</div>
               </div>
             </div>
 
@@ -322,11 +332,11 @@ function SyncToolPage() {
 
             {/* Action Buttons */}
             {syncState === 'preview' && (
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-wrap justify-end gap-3 pt-2">
                 <button type="button" onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-ghost btn-sm">
                   Discard
                 </button>
-                <button type="button" onClick={() => void importRows()} className="btn btn-success btn-sm text-white" disabled={busy}>
+                <button type="button" onClick={() => void importRows()} className="btn btn-success min-h-9 h-auto py-2 whitespace-normal text-white" disabled={busy}>
                   <Play aria-hidden="true" className="size-4" /> Confirm & Commit Sync ({rows.length} Changes)
                 </button>
               </div>

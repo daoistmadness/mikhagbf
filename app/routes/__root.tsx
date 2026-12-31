@@ -31,7 +31,7 @@ export const Route = createRootRoute({
     if (session.status === 'error') throw new Error('Authentication service unavailable.');
     if (!authenticated) throw redirect({ href: authEntryHref(currentPath(location.pathname, location.searchStr)) });
   },
-  head: () => ({ meta: [{ title: 'Mikhagbf — GBF Roster Manager' }] }),
+  head: () => ({ meta: [{ title: 'Mikhagbf — GBF Roster Manager' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }] }),
   component: RootLayout,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound
