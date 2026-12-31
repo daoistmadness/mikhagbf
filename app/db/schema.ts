@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, index, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { check, integer, index, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const elements = [
   'Fire',
@@ -474,4 +474,30 @@ export const setupGuides = sqliteTable('setup_guides', {
   updatedAt: integer('updated_at').notNull()
 }, (table) => ({
   slugUnique: uniqueIndex('setup_guides_slug_unique').on(table.slug)
+}));
+
+export const registrySyncHeads = sqliteTable('registry_sync_heads', {
+  registryType: text('registry_type').primaryKey(),
+  revision: integer('revision').notNull().default(0),
+  contentChecksum: text('content_checksum'),
+  publicationId: text('publication_id'),
+  targetOrigin: text('target_origin'),
+  updatedAt: integer('updated_at').notNull()
+}, (table) => ({
+  registryTypeValid: check('registry_sync_heads_type_valid', sql`${table.registryType} IN ('characters', 'weapons', 'summons')`)
+}));
+
+export const registrySyncReceipts = sqliteTable('registry_sync_receipts', {
+  registryType: text('registry_type').notNull(),
+  publicationId: text('publication_id').notNull(),
+  revision: integer('revision').notNull(),
+  contentChecksum: text('content_checksum').notNull(),
+  recordCount: integer('record_count').notNull(),
+  schemaVersion: integer('schema_version').notNull(),
+  targetOrigin: text('target_origin').notNull(),
+  createdAt: integer('created_at').notNull()
+}, (table) => ({
+  pk: primaryKey({ columns: [table.registryType, table.publicationId] }),
+  registryRevisionIdx: index('registry_sync_receipts_registry_revision_idx').on(table.registryType, table.revision),
+  registryTypeValid: check('registry_sync_receipts_type_valid', sql`${table.registryType} IN ('characters', 'weapons', 'summons')`)
 }));

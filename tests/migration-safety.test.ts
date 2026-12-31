@@ -45,7 +45,7 @@ describe('migration safety', () => {
     }
 
     const tableNames = (db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((row) => row.name);
-    for (const table of ['users', 'sessions', 'characters', 'weapons', 'summons', 'grids', 'teams', 'setup_guides']) {
+    for (const table of ['users', 'sessions', 'characters', 'weapons', 'summons', 'grids', 'teams', 'setup_guides', 'registry_sync_heads', 'registry_sync_receipts']) {
       expect(tableNames).toContain(table);
     }
     expect(db.query("SELECT name, dflt_value FROM pragma_table_info('users') WHERE name = 'role'").all()).toEqual([
@@ -53,14 +53,14 @@ describe('migration safety', () => {
     ]);
     const usersTable = db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() as { sql: string } | undefined;
     expect(usersTable?.sql).toContain("CHECK (`role` IN ('user', 'admin'))");
-    expect(migrations.at(-1)).toBe('0012_tidy_timeslip.sql');
+    expect(migrations.at(-1)).toBe('0013_registry_sync_publishing.sql');
     db.close();
   });
 
-  test('Drizzle metadata covers every committed migration through 0012', () => {
+  test('Drizzle metadata covers every committed migration through 0013', () => {
     const migrations = migrationEntries(migrationsDir);
     expect(migrations.map((migration) => migration.file)).toEqual(committedMigrations());
-    expect(migrations.at(-1)?.file).toBe('0012_tidy_timeslip.sql');
+    expect(migrations.at(-1)?.file).toBe('0013_registry_sync_publishing.sql');
     for (const migration of migrations) expect(existsSync(migration.snapshotPath)).toBe(true);
 
     const previous = readSnapshot(migrations[7].snapshotPath);
@@ -103,13 +103,29 @@ describe('migration safety', () => {
       '0009_registry_copy_constraints.sql',
       '0010_tough_lord_tyger.sql',
       '0011_worried_hiroim.sql',
-      '0012_tidy_timeslip.sql'
+      '0012_tidy_timeslip.sql',
+      '0013_registry_sync_publishing.sql'
     ]);
     expect(entries.map((entry) => entry.directory)).toEqual([...entries.map((entry) => entry.directory)].sort());
-    for (const entry of entries) {
+    for (const entry of entries.slice(0, 13)) {
       const digest = createHash('sha256').update(readFileSync(entry.sqlPath)).digest('hex');
       expect(digest).toBe(historicalMigrationHashes[entry.file]);
     }
+  });
+
+  test('0013 adds the guarded registry synchronization tables', () => {
+    const db = new Database(':memory:');
+    for (const file of committedMigrations()) applyMigration(db, file);
+
+    expect(db.query("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'registry_sync_receipts_guard'").get()).toEqual({
+      name: 'registry_sync_receipts_guard'
+    });
+    expect(() => db.run("INSERT INTO registry_sync_receipts VALUES ('characters', 'pub-test', 1, 'sha256', 1, 1, 'https://staging.example', 1)"))
+      .toThrow('registry_sync_guard_failed');
+    db.run("INSERT INTO registry_sync_heads VALUES ('characters', 1, 'sha256', 'pub-test', 'https://staging.example', 1)");
+    db.run("INSERT INTO registry_sync_receipts VALUES ('characters', 'pub-test', 1, 'sha256', 1, 1, 'https://staging.example', 1)");
+    expect(db.query("SELECT publication_id, revision FROM registry_sync_receipts").all()).toEqual([{ publication_id: 'pub-test', revision: 1 }]);
+    db.close();
   });
 
   test('fresh replay and upgraded 0007-to-0012 replay produce the same final schema and preserve synthetic data', () => {
