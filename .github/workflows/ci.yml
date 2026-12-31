@@ -214,7 +214,8 @@ jobs:
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          NO_COLOR=1 bun alchemy plan --stage production | tee "$RUNNER_TEMP/production-plan"
+          NO_COLOR=1 bun alchemy plan --stage production | tee "$RUNNER_TEMP/production-plan.raw"
+          sed -E 's/^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}\] //; s/^(INFO: Plan ready) \([0-9]+(\.[0-9]+)?(ms|s)\)$/\1/' "$RUNNER_TEMP/production-plan.raw" > "$RUNNER_TEMP/production-plan"
           test -s "$RUNNER_TEMP/production-plan"
           echo "source_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           echo "plan_sha256=$(sha256sum "$RUNNER_TEMP/production-plan" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
@@ -261,7 +262,8 @@ jobs:
           test "$REVIEWED_SHA" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
           [[ "$REVIEWED_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          NO_COLOR=1 bun alchemy plan --stage production > "$RUNNER_TEMP/production-plan"
+          NO_COLOR=1 bun alchemy plan --stage production | tee "$RUNNER_TEMP/production-plan.raw"
+          sed -E 's/^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}\] //; s/^(INFO: Plan ready) \([0-9]+(\.[0-9]+)?(ms|s)\)$/\1/' "$RUNNER_TEMP/production-plan.raw" > "$RUNNER_TEMP/production-plan"
           printf '%s  %s\n' "$REVIEWED_PLAN_SHA256" "$RUNNER_TEMP/production-plan" | sha256sum --check
           bun alchemy deploy --stage production --yes
 
