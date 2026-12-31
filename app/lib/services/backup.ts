@@ -769,7 +769,12 @@ export async function resetDatabaseCopyState(env: { DB: D1Database }, userId: st
 }
 
 export async function seedDatabaseDummyData(env: { DB: D1Database }, userId: string) {
-	const statements = [...buildResetCopyStateStatements(env, userId), ...buildSeedDummyDataStatements(env, userId)];
+	const now = Date.now();
+	const statements = [
+		...buildResetCopyStateStatements(env, userId),
+		...buildSeedDummyDataStatements(env, userId),
+		...buildRegistryHeadInvalidationStatements(env, ['characters', 'weapons', 'summons'], now)
+	];
 	await env.DB.batch(statements);
 	return {
 		success: true,
@@ -783,6 +788,23 @@ export async function seedDatabaseDummyData(env: { DB: D1Database }, userId: str
 			summon_copies: ['Tiamat Omega']
 		}
 	};
+}
+
+function buildRegistryHeadInvalidationStatements(
+	env: { DB: D1Database },
+	types: readonly string[],
+	now: number
+) {
+	return types.map((type) => env.DB.prepare(
+		`INSERT INTO "registry_sync_heads" ("registry_type", "revision", "content_checksum", "publication_id", "target_origin", "updated_at")
+		 VALUES (?, 1, NULL, NULL, NULL, ?)
+		 ON CONFLICT("registry_type") DO UPDATE SET
+		 "revision" = "revision" + 1,
+		 "content_checksum" = NULL,
+		 "publication_id" = NULL,
+		 "target_origin" = NULL,
+		 "updated_at" = excluded."updated_at"`
+	).bind(type, now));
 }
 
 export async function restoreDatabaseBackup(env: { DB: D1Database }, userId: string, body: RestoreRequest) {
@@ -812,7 +834,12 @@ export async function restoreDatabaseBackup(env: { DB: D1Database }, userId: str
 		};
 	}
 
-	const statements = [...buildDeleteStatements(env, userId), ...buildInsertStatements(env, backup)];
+	const now = Date.now();
+	const statements = [
+		...buildDeleteStatements(env, userId),
+		...buildInsertStatements(env, backup),
+		...buildRegistryHeadInvalidationStatements(env, ['characters', 'weapons', 'summons'], now)
+	];
 	await env.DB.batch(statements);
 
 	return {

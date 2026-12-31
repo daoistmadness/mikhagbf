@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { and, eq } from 'drizzle-orm';
+import type { AppDb } from '../app/lib/auth';
 import * as schema from '../app/db/schema';
 import { AtomicBatchUnsupportedError, executeAtomicBatch } from '../app/lib/db-batch';
 import { createSimpleAccountForUser, resetUserData } from '../app/lib/services/backup';
@@ -43,15 +44,15 @@ describe('atomic batch mutation boundary', () => {
       db.insert(schema.accountProfile).values({ userId }),
       db.insert(schema.accountProfile).values({ userId })
     ];
-    await expect(executeAtomicBatch(db as any, statements)).rejects.toThrow();
+    await expect(executeAtomicBatch(db as unknown as AppDb, statements)).rejects.toThrow();
     const rows = await db.select().from(schema.accountProfile).where(eq(schema.accountProfile.userId, userId));
     expect(rows).toHaveLength(0);
   });
 
   test('rejects adapters without atomic batch support before executing any statement', async () => {
     const db = createTestDb();
-    delete (db as any).$client;
-    await expect(seedNewUser(db as any, 'atomic-unsupported-user')).rejects.toBeInstanceOf(AtomicBatchUnsupportedError);
+    delete (db as unknown as { $client?: unknown }).$client;
+    await expect(seedNewUser(db as unknown as AppDb, 'atomic-unsupported-user')).rejects.toBeInstanceOf(AtomicBatchUnsupportedError);
     expect(await db.select().from(schema.accountProfile).where(eq(schema.accountProfile.userId, 'atomic-unsupported-user'))).toHaveLength(0);
     expect(await db.select().from(schema.eternals).where(eq(schema.eternals.userId, 'atomic-unsupported-user'))).toHaveLength(0);
   });
@@ -60,13 +61,13 @@ describe('atomic batch mutation boundary', () => {
     const { db, state } = createD1BatchTestDb();
     const userId = 'atomic-d1-user';
     await seedUser(db, userId);
-    await seedNewUser(db as any, userId);
+    await seedNewUser(db as unknown as AppDb, userId);
     expect(await db.select().from(schema.accountProfile).where(eq(schema.accountProfile.userId, userId))).toHaveLength(1);
     expect(state.batchCount).toBe(1);
 
     const beforeProfile = await db.select().from(schema.accountProfile).where(eq(schema.accountProfile.userId, userId)).get();
     state.failAfterWrites = true;
-    await expect(resetUserData(db as any, userId)).rejects.toThrow('synthetic D1 batch failure');
+    await expect(resetUserData(db as unknown as AppDb, userId)).rejects.toThrow('synthetic D1 batch failure');
     expect(await db.select().from(schema.accountProfile).where(eq(schema.accountProfile.userId, userId)).get()).toEqual(beforeProfile);
     expect(await db.select().from(schema.eternals).where(eq(schema.eternals.userId, userId))).toHaveLength(ETERNAL_NAMES.length);
     state.failAfterWrites = false;
@@ -77,11 +78,11 @@ describe('atomic batch mutation boundary', () => {
     const userId = 'atomic-team-create-user';
     await seedUser(db, userId);
     const [character] = await db.insert(schema.characters).values({ name: 'Atomic Team Create Character', element: 'Wind', version: 'Standard' }).returning();
-    const grid = (await createGrid(db as any, userId, { element: 'Wind', name: 'Atomic team create grid' })).data;
+    const grid = (await createGrid(db as unknown as AppDb, userId, { element: 'Wind', name: 'Atomic team create grid' })).data;
     state.batchCount = 0;
     state.batchSizes = [];
 
-    const created = await createTeam(db as any, userId, {
+    const created = await createTeam(db as unknown as AppDb, userId, {
       name: 'Atomic create team',
       element: 'Wind',
       type: 'FA',
@@ -93,7 +94,7 @@ describe('atomic batch mutation boundary', () => {
     expect(state.batchSizes).toEqual([2]);
 
     state.failAfterWrites = true;
-    await expect(createTeam(db as any, userId, {
+    await expect(createTeam(db as unknown as AppDb, userId, {
       name: 'Atomic failed create team',
       element: 'Wind',
       type: 'FA',
@@ -107,7 +108,7 @@ describe('atomic batch mutation boundary', () => {
     expect(failedTeam).toBeUndefined();
     expect(await db.select().from(schema.teamCharacters)).toHaveLength(1);
 
-    await expect(createTeam(db as any, userId, {
+    await expect(createTeam(db as unknown as AppDb, userId, {
       name: 'Atomic create team',
       element: 'Wind',
       type: 'FA',
@@ -127,7 +128,7 @@ describe('atomic batch mutation boundary', () => {
     state.batchCount = 0;
     state.batchSizes = [];
 
-    await createSimpleAccountForUser(db as any, userId);
+    await createSimpleAccountForUser(db as unknown as AppDb, userId);
     expect(state.batchCount).toBe(1);
     expect(state.batchSizes).toEqual([25]);
 
@@ -156,7 +157,7 @@ describe('atomic batch mutation boundary', () => {
     expect(await db.select().from(schema.weaponCopies)).toHaveLength(2);
     expect(await db.select().from(schema.summonCopies)).toHaveLength(1);
 
-    await createSimpleAccountForUser(db as any, userId);
+    await createSimpleAccountForUser(db as unknown as AppDb, userId);
     expect(state.batchCount).toBe(2);
     expect(await db.select().from(schema.grids).where(eq(schema.grids.userId, userId))).toHaveLength(1);
     expect(await db.select().from(schema.teams).where(eq(schema.teams.userId, userId))).toHaveLength(1);
@@ -180,7 +181,7 @@ describe('atomic batch mutation boundary', () => {
     state.batchCount = 0;
     state.batchSizes = [];
     state.failAfterWrites = true;
-    await expect(createSimpleAccountForUser(db as any, userId)).rejects.toThrow('synthetic D1 batch failure');
+    await expect(createSimpleAccountForUser(db as unknown as AppDb, userId)).rejects.toThrow('synthetic D1 batch failure');
     state.failAfterWrites = false;
     expect(state.batchCount).toBe(1);
     expect(await db.select().from(schema.accountProfile).where(eq(schema.accountProfile.userId, userId)).get()).toEqual(before.profile);
@@ -195,7 +196,7 @@ describe('atomic batch mutation boundary', () => {
     state.failAfterWrites = false;
     state.batchCount = 0;
     state.batchSizes = [];
-    await expect(createSimpleAccountForUser(db as any, userId)).rejects.toThrow('Summon not found in registry: Tiamat Omega');
+    await expect(createSimpleAccountForUser(db as unknown as AppDb, userId)).rejects.toThrow('Summon not found in registry: Tiamat Omega');
     expect(state.batchCount).toBe(0);
     expect(await db.select().from(schema.grids).where(eq(schema.grids.userId, userId))).toEqual(before.grids);
     expect(await db.select().from(schema.teams).where(eq(schema.teams.userId, userId))).toEqual(before.teams);
@@ -209,7 +210,7 @@ describe('atomic batch mutation boundary', () => {
     state.batchCount = 0;
     state.batchSizes = [];
 
-    const created = await createCharacter(db as any, userId, {
+    const created = await createCharacter(db as unknown as AppDb, userId, {
       name: 'Atomic Character Created',
       element: 'Wind',
       version: 'Standard',
@@ -219,10 +220,10 @@ describe('atomic batch mutation boundary', () => {
     });
     expect(created).toMatchObject({ name: 'Atomic Character Created', isOwned: true, notes: 'created note', level: 75 });
     expect(state.batchCount).toBe(1);
-    expect(state.batchSizes).toEqual([2]);
+    expect(state.batchSizes).toEqual([3]);
 
     state.failAfterWrites = true;
-    await expect(createCharacter(db as any, userId, {
+    await expect(createCharacter(db as unknown as AppDb, userId, {
       name: 'Atomic Character Failed',
       element: 'Wind',
       version: 'Standard',
@@ -233,7 +234,7 @@ describe('atomic batch mutation boundary', () => {
     expect(await db.select().from(schema.characters).where(eq(schema.characters.name, 'Atomic Character Failed'))).toHaveLength(0);
     expect(await db.select().from(schema.characterOwnership).where(eq(schema.characterOwnership.userId, userId))).toHaveLength(1);
 
-    await expect(createCharacter(db as any, userId, {
+    await expect(createCharacter(db as unknown as AppDb, userId, {
       name: 'Atomic Character Created',
       element: 'Wind',
       version: 'Standard',
@@ -244,7 +245,7 @@ describe('atomic batch mutation boundary', () => {
     state.batchCount = 0;
     state.batchSizes = [];
     state.failAfterWrites = true;
-    await expect(updateCharacter(db as any, userId, {
+    await expect(updateCharacter(db as unknown as AppDb, userId, {
       id: created.id,
       name: 'Atomic Character Renamed',
       notes: 'changed note'
@@ -255,10 +256,10 @@ describe('atomic batch mutation boundary', () => {
     const ownership = await db.select().from(schema.characterOwnership).where(and(eq(schema.characterOwnership.userId, userId), eq(schema.characterOwnership.characterId, created.id))).get();
     expect(ownership?.notes).toBe('created note');
 
-    const updated = await updateCharacter(db as any, userId, { id: created.id, name: 'Atomic Character Renamed', notes: 'changed note' });
+    const updated = await updateCharacter(db as unknown as AppDb, userId, { id: created.id, name: 'Atomic Character Renamed', notes: 'changed note' });
     expect(updated).toMatchObject({ name: 'Atomic Character Renamed', notes: 'changed note' });
     expect(state.batchCount).toBe(2);
-    expect(state.batchSizes).toEqual([2, 2]);
+    expect(state.batchSizes).toEqual([3, 3]);
   });
 
   test('bulk character updates preflight missing ids and roll back all rows on a later constraint failure', async () => {
@@ -276,14 +277,14 @@ describe('atomic batch mutation boundary', () => {
     ]);
 
     state.batchCount = 0;
-    await expect(bulkUpdateCharacters(db as any, userId, [
+    await expect(bulkUpdateCharacters(db as unknown as AppDb, userId, [
       { id: first.id, name: 'Bulk Character Changed', notes: 'would change' },
       { id: 999999, notes: 'missing' }
     ])).rejects.toThrow('Character not found.');
     expect(state.batchCount).toBe(0);
     expect((await db.select().from(schema.characters).where(eq(schema.characters.id, first.id)).get())?.name).toBe('Bulk Character A');
 
-    await expect(bulkUpdateCharacters(db as any, userId, [
+    await expect(bulkUpdateCharacters(db as unknown as AppDb, userId, [
       { id: first.id, name: 'Bulk Character Changed', notes: 'would change' },
       { id: second.id, name: 'Bulk Character C', notes: 'duplicate name' }
     ])).rejects.toThrow();
@@ -299,16 +300,16 @@ describe('atomic batch mutation boundary', () => {
     await seedUser(db, userId);
     const [weapon] = await db.insert(schema.weapons).values({ name: 'Atomic Weapon', element: 'Fire', type: 'Sword', series: 'Omega' }).returning();
     const [character] = await db.insert(schema.characters).values({ name: 'Atomic Character', element: 'Fire', version: 'Standard' }).returning();
-    const grid = (await createGrid(db as any, userId, { element: 'Fire', name: 'Atomic grid' })).data;
-    await replaceGridSlots(db as any, userId, 'Fire', { gridId: grid.id, weaponSlots: [{ slotType: 'basic', slotIndex: 0, weaponId: weapon.id }] });
-    const team = (await createTeam(db as any, userId, { name: 'Atomic team', element: 'Fire', type: 'FA', gridId: grid.id })).data;
-    const beforeGrid = await getGrid(db as any, userId, 'Fire', grid.id);
+    const grid = (await createGrid(db as unknown as AppDb, userId, { element: 'Fire', name: 'Atomic grid' })).data;
+    await replaceGridSlots(db as unknown as AppDb, userId, 'Fire', { gridId: grid.id, weaponSlots: [{ slotType: 'basic', slotIndex: 0, weaponId: weapon.id }] });
+    const team = (await createTeam(db as unknown as AppDb, userId, { name: 'Atomic team', element: 'Fire', type: 'FA', gridId: grid.id })).data;
+    const beforeGrid = await getGrid(db as unknown as AppDb, userId, 'Fire', grid.id);
 
     state.failAfterWrites = true;
-    await expect(replaceGridSlots(db as any, userId, 'Fire', { gridId: grid.id, weaponSlots: [] })).rejects.toThrow('synthetic D1 batch failure');
-    await expect(updateTeam(db as any, userId, { id: team.id, name: 'Changed team', element: 'Fire', type: 'FA', gridId: grid.id, characters: [{ characterId: character.id, slotIndex: 0 }] })).rejects.toThrow('synthetic D1 batch failure');
+    await expect(replaceGridSlots(db as unknown as AppDb, userId, 'Fire', { gridId: grid.id, weaponSlots: [] })).rejects.toThrow('synthetic D1 batch failure');
+    await expect(updateTeam(db as unknown as AppDb, userId, { id: team.id, name: 'Changed team', element: 'Fire', type: 'FA', gridId: grid.id, characters: [{ characterId: character.id, slotIndex: 0 }] })).rejects.toThrow('synthetic D1 batch failure');
     state.failAfterWrites = false;
-    expect(await getGrid(db as any, userId, 'Fire', grid.id)).toEqual(beforeGrid);
+    expect(await getGrid(db as unknown as AppDb, userId, 'Fire', grid.id)).toEqual(beforeGrid);
     const [teamRow] = await db.select().from(schema.teams).where(eq(schema.teams.id, team.id));
     expect(teamRow.name).toBe('Atomic team');
   });

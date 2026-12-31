@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { characterOwnership, characters } from '../../db/schema';
 import type { AppDb } from '../auth';
 import { executeAtomicBatch } from '../db-batch';
+import { buildRegistryHeadInvalidationStatement } from './registry-revisions';
 
 const elements = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'] as const;
 const versions = ['Standard', 'Grand', 'Eternal', 'Evoker', 'Summer', 'Yukata', '4 Saints', '12 Generals', 'Fantasy', 'Collab'] as const;
@@ -28,7 +29,9 @@ type CharacterFields = {
   isFavorite: boolean;
 };
 
-function characterProjection(userId: string) {
+type CharacterUpdateInput = Record<string, unknown> & { id: number };
+
+function characterProjection() {
   return {
     id: characters.id,
     name: characters.name,
@@ -53,7 +56,7 @@ function characterProjection(userId: string) {
 }
 
 function scopedCharacterQuery(db: AppDb, userId: string) {
-  return db.select(characterProjection(userId)).from(characters).leftJoin(
+  return db.select(characterProjection()).from(characters).leftJoin(
     characterOwnership,
     and(eq(characterOwnership.characterId, characters.id), eq(characterOwnership.userId, userId))
   );
@@ -110,7 +113,8 @@ export class CharacterServiceError extends Error {
 
 export async function createCharacter(db: AppDb, userId: string, body: Record<string, any>) {
   const ownershipFields = ['is_owned', 'notes', 'level', 'awakening_type', 'awakening_level', 'emp_notes', 'ring_earring_notes', 'role_tags', 'is_favorite'];
-  const statements: any[] = [
+  const now = Date.now();
+  const statements: unknown[] = [
     db.insert(characters).values({ name: body.name, element: body.element, version: body.version, wikiDetails: null })
   ];
   if (ownershipFields.some((key) => body[key] !== undefined)) {
@@ -121,6 +125,7 @@ export async function createCharacter(db: AppDb, userId: string, body: Record<st
       ringEarringNotes: body.ring_earring_notes ?? '', roleTags: body.role_tags ?? '', isFavorite: body.is_favorite ?? false
     }));
   }
+  statements.push(buildRegistryHeadInvalidationStatement(db, 'characters', now));
   await executeAtomicBatch(db, statements);
   const inserted = await db.select({ id: characters.id }).from(characters).where(eq(characters.name, body.name)).get();
   if (!inserted) throw new CharacterServiceError(500, 'Character creation failed.');
@@ -128,11 +133,14 @@ export async function createCharacter(db: AppDb, userId: string, body: Record<st
   return data!;
 }
 
-function buildCharacterUpdateStatements(db: AppDb, userId: string, body: Record<string, any>, now: number) {
-  const statements: any[] = [];
+function buildCharacterUpdateStatements(db: AppDb, userId: string, body: CharacterUpdateInput, now: number) {
+  const statements: unknown[] = [];
   const registryUpdates: Record<string, unknown> = {};
   for (const [key, column] of [['name', 'name'], ['element', 'element'], ['version', 'version']] as const) if (body[key] !== undefined) registryUpdates[column] = body[key];
-  if (Object.keys(registryUpdates).length > 0) statements.push(db.update(characters).set({ ...registryUpdates, updatedAt: now }).where(eq(characters.id, body.id)));
+  if (Object.keys(registryUpdates).length > 0) {
+    statements.push(db.update(characters).set({ ...registryUpdates, updatedAt: now }).where(eq(characters.id, body.id)));
+    statements.push(buildRegistryHeadInvalidationStatement(db, 'characters', now));
+  }
   const ownershipMap = { is_owned: 'isOwned', notes: 'notes', level: 'level', awakening_type: 'awakeningType', awakening_level: 'awakeningLevel', emp_notes: 'empNotes', ring_earring_notes: 'ringEarringNotes', role_tags: 'roleTags', is_favorite: 'isFavorite' } as const;
   const ownershipUpdates: Record<string, unknown> = { updatedAt: now };
   for (const [input, column] of Object.entries(ownershipMap)) if (body[input] !== undefined) ownershipUpdates[column] = body[input];
@@ -145,7 +153,7 @@ function buildCharacterUpdateStatements(db: AppDb, userId: string, body: Record<
   return statements;
 }
 
-export async function updateCharacter(db: AppDb, userId: string, body: Record<string, any>) {
+export async function updateCharacter(db: AppDb, userId: string, body: CharacterUpdateInput) {
   const statements = buildCharacterUpdateStatements(db, userId, body, Date.now());
   if (statements.length > 0) await executeAtomicBatch(db, statements);
   const data = await getCharacter(db, userId, body.id);
@@ -157,7 +165,7 @@ export async function getCharacter(db: AppDb, userId: string, id: number): Promi
   return (await scopedCharacterQuery(db, userId).where(eq(characters.id, id)).limit(1).all())[0] ?? null;
 }
 
-export async function bulkUpdateCharacters(db: AppDb, userId: string, updates: Array<Record<string, any>>) {
+export async function bulkUpdateCharacters(db: AppDb, userId: string, updates: CharacterUpdateInput[]) {
   const uniqueIds = Array.from(new Set(updates.map((update) => Number(update.id))));
   if (uniqueIds.length > 0) {
     const existing = await db.select({ id: characters.id }).from(characters).where(inArray(characters.id, uniqueIds));

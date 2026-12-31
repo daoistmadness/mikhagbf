@@ -72,7 +72,7 @@ describe('legacy D1 migration identity contract', () => {
     expect(firstDatabase).toBeGreaterThan(guard);
   });
 
-  test('maps and materializes all 13 historical identities without changing SQL bytes', () => {
+  test('projects all 14 migrations while preserving the 13 historical SQL identities', () => {
     const dir = tempDir();
     const sourceCopy = join(dir, 'source');
     const projection = join(dir, 'projection');
@@ -80,7 +80,10 @@ describe('legacy D1 migration identity contract', () => {
       mkdirSync(sourceCopy);
       copyMigrationSqlFiles(sourceCopy);
       const sources = readLegacyProjectionSources(sourceCopy);
-      expect(sources).toHaveLength(HISTORICAL_MIGRATION_COUNT);
+      expect(sources).toHaveLength(MIGRATION_IDENTITIES.length);
+      expect(sources.slice(0, HISTORICAL_MIGRATION_COUNT).map((item) => item.legacyFile)).toEqual(
+        MIGRATION_IDENTITIES.slice(0, HISTORICAL_MIGRATION_COUNT).map((item) => item.legacyFile),
+      );
 
       const projected = materializeLegacyProjection(sourceCopy, projection);
       expect(projected.map((item) => item.legacyFile)).toEqual(
@@ -147,14 +150,14 @@ describe('legacy D1 migration identity contract', () => {
     }
   });
 
-  test('production preflight accepts the exact 13-row Wrangler ledger and reports no replay', () => {
+  test('production preflight accepts the historical ledger and reports only 0013 pending', () => {
     const db = createLedger(13);
     try {
       expect(inspectSqliteMigrationLedger(db)).toMatchObject({
         status: 'ready',
         migration0009: 'applied',
         appliedMigrations: 13,
-        pendingMigrations: [],
+        pendingMigrations: ['0013_registry_sync_publishing.sql'],
         reasons: [],
       });
     } finally {
@@ -162,14 +165,14 @@ describe('legacy D1 migration identity contract', () => {
     }
   });
 
-  test('production preflight accepts exact historical names with an AUTOINCREMENT offset', () => {
+  test('production preflight accepts historical names with an AUTOINCREMENT offset and reports 0013 pending', () => {
     const db = createLedger(13, false, 14);
     try {
       expect(inspectSqliteMigrationLedger(db)).toMatchObject({
         status: 'ready',
         migration0009: 'applied',
         appliedMigrations: 13,
-        pendingMigrations: [],
+        pendingMigrations: ['0013_registry_sync_publishing.sql'],
         reasons: [],
       });
     } finally {
@@ -312,26 +315,26 @@ describe('legacy D1 migration identity contract', () => {
     }
   });
 
-  test('allows only a single newly manifested migration after all historical identities', () => {
+  test('allows only a single newly manifested migration after the current identities', () => {
     const future = {
-      legacyFile: '0013_future_probe.sql',
+      legacyFile: '0014_future_probe.sql',
       directory: '20261228000000_future_probe',
       sha256: 'a'.repeat(64),
     } as const;
     const identities = [...MIGRATION_IDENTITIES, future];
-    const db = createLedger(13);
+    const db = createLedger(14);
     try {
       expect(inspectSqliteMigrationLedger(db, identities)).toMatchObject({
         status: 'ready',
         migration0009: 'applied',
-        pendingMigrations: ['0013_future_probe.sql'],
-        appliedMigrations: 13,
+        pendingMigrations: ['0014_future_probe.sql'],
+        appliedMigrations: 14,
         reasons: [],
       });
       const twoPending = [
         ...identities,
         {
-          legacyFile: '0014_future_probe_two.sql',
+          legacyFile: '0015_future_probe_two.sql',
           directory: '20261228000001_future_probe_two',
           sha256: 'b'.repeat(64),
         },

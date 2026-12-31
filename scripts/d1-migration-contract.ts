@@ -77,6 +77,11 @@ export const MIGRATION_IDENTITIES: readonly MigrationIdentity[] = [
     directory: '20260812130000_tidy_timeslip',
     sha256: '3d6bdf7faa5474ea23ec00112881fcd47f9c412f2ce3e17afeea3474d2da3726',
   },
+  {
+    legacyFile: '0013_registry_sync_publishing.sql',
+    directory: '20261231000000_registry_sync_publishing',
+    sha256: '63fe31b19c546d3bbc8535c9d9509f0a4a1abe7b42171e055b615423963d7f69',
+  },
 ] as const;
 
 export interface LegacyProjectionFile {

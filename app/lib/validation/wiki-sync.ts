@@ -2,17 +2,34 @@ import { z } from 'zod';
 
 export const MAX_SYNC_IMPORT_ROWS = 3000;
 export const MAX_SYNC_IMPORT_BYTES = 2 * 1024 * 1024;
-export type SyncImportType = 'characters' | 'weapons' | 'summons';
+export const REGISTRY_SYNC_SCHEMA_VERSION = 1;
+export const REGISTRY_IMPORT_TYPES = ['characters', 'weapons', 'summons'] as const;
+
+function isCanonicalOrigin(value: string) {
+  try {
+    const url = new URL(value);
+    return url.origin === value && !url.username && !url.password && !url.search && !url.hash
+      && (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)));
+  } catch {
+    return false;
+  }
+}
+
+export const registryPublicationSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Publication identity must be 16-64 URL-safe characters.'),
+  registry: z.enum(REGISTRY_IMPORT_TYPES),
+  schemaVersion: z.literal(REGISTRY_SYNC_SCHEMA_VERSION),
+  contentChecksum: z.string().regex(/^[0-9a-f]{64}$/, 'Content checksum must be lowercase SHA-256 hex.'),
+  recordCount: z.number().int().min(1).max(MAX_SYNC_IMPORT_ROWS),
+  expectedRevision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  targetOrigin: z.string().max(255).refine(isCanonicalOrigin, 'Invalid target origin.')
+}).strict();
+
+export type RegistryPublication = z.infer<typeof registryPublicationSchema>;
 
 const elementNames = ['Fire', 'Water', 'Earth', 'Wind', 'Light', 'Dark', 'Any'] as const;
 const weaponTypes = ['Sword', 'Dagger', 'Spear', 'Axe', 'Staff', 'Bow', 'Harp', 'Katana', 'Gun', 'Melee'] as const;
 const boundedString = (max: number) => z.string().trim().min(1).max(max);
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined;
-}
 
 function isSafeWikiDetails(value: unknown) {
   if (value !== null && (typeof value !== 'object' || Array.isArray(value))) return false;
@@ -60,9 +77,11 @@ const cargoTitle = z.object({
 }).strict();
 
 function isSafeImageFile(value: string) {
-  return value.length <= 255 && value !== '.' && value !== '..' && !value.includes('/') && !value.includes('\\')
-    && !Array.from(value).some((character) => character.charCodeAt(0) <= 0x1f || character.charCodeAt(0) === 0x7f)
-    && !value.includes('..');
+  const hasControlCharacter = [...value].some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
+  return value.length <= 255 && value !== '.' && value !== '..' && !value.includes('/') && !value.includes('\\') && !hasControlCharacter && !value.includes('..');
 }
 
 function isSafeWikiImageUrl(value: string) {
@@ -93,22 +112,9 @@ const weaponRow = baseRow.extend({ title: cargoTitle.extend({
 }) });
 const summonRow = baseRow;
 
-export function canonicalRegistryName(type: SyncImportType, row: unknown) {
-  const record = asRecord(row) ?? {};
-  const title = asRecord(record.title ?? row) ?? {};
-  const name = typeof title.name === 'string' ? title.name.trim() : '';
-  if (type !== 'characters') return name;
-  const styleValue = title['style name'] ?? title.style_name;
-  const style = typeof styleValue === 'string'
-    ? styleValue.trim()
-    : '';
-  const series = typeof title.series === 'string' ? title.series.trim() : '';
-  const display = style || ({ grand: 'Grand', summer: 'Summer', yukata: 'Yukata', eternal: 'Eternal', evoker: 'Evoker' } as Record<string, string>)[series.toLowerCase()];
-  return name ? (display && !name.includes(`(${display})`) ? `${name} (${display})` : name) : '';
-}
-
 const importSchema = <TRow extends z.ZodType>(rowSchema: TRow) => z.object({
-  rows: z.array(rowSchema).min(1).max(MAX_SYNC_IMPORT_ROWS)
+  rows: z.array(rowSchema).min(1).max(MAX_SYNC_IMPORT_ROWS),
+  publication: registryPublicationSchema.optional()
 }).strict();
 
 export const syncImportSchemas = {
