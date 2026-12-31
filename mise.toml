@@ -18,3 +18,31 @@ run = "bun run test"
 [tasks.build]
 description = "Build the production artifact"
 run = "bun run build"
+
+[tasks.sync]
+description = "Prepare all registries and publish them to staging"
+run = "bun scripts/sync-wiki.ts sync --env=staging"
+
+[tasks."sync-prepare"]
+description = "Fetch, normalize, validate, and store local registry snapshots"
+run = "bun scripts/sync-wiki.ts prepare"
+
+[tasks."sync-preview"]
+description = "Preview stored registry snapshots and publication intents"
+run = "bun scripts/sync-wiki.ts preview --env=staging"
+
+[tasks."sync-publish"]
+description = "Publish stored snapshots to staging with revision and checksum verification"
+run = "bun scripts/sync-wiki.ts publish --env=staging"
+
+[tasks."sync-publish-production"]
+description = "Publish stored snapshots to production (requires explicit production configuration and authorization)"
+run = "bun scripts/sync-wiki.ts publish --env=production"
+
+[tasks."sync-status"]
+description = "Show local snapshot/intent status and optionally compare with staging"
+run = "bun scripts/sync-wiki.ts status"
+
+[tasks."sync-resume"]
+description = "Resume unresolved publication intents without refetching Wiki data"
+run = "bun scripts/sync-wiki.ts resume"
