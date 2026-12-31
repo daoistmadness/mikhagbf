@@ -1,3 +1,4 @@
+import { isLocalTestRequest } from '../app/lib/http';
 import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { eq } from 'drizzle-orm';
@@ -174,4 +175,18 @@ describe('authentication route security helpers', () => {
       globalThis.fetch = originalFetch;
     }
   });
+});
+
+test('test routes require a trusted local or E2E stage and a loopback URL', () => {
+  const loopback = new Request('http://localhost/api/login-test');
+  for (const stage of ['production', 'staging', 'unknown', undefined]) {
+    expect(isLocalTestRequest(loopback, stage)).toBe(false);
+  }
+  for (const stage of ['local', 'e2e']) {
+    expect(isLocalTestRequest(loopback, stage)).toBe(true);
+    const remote = new Request('https://example.com/api/login-test', {
+      headers: { Host: 'localhost', 'X-Forwarded-Host': 'localhost' }
+    });
+    expect(isLocalTestRequest(remote, stage)).toBe(false);
+  }
 });

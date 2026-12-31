@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { users } from '../../db/schema';
 import { applySecurityHeaders } from '../../middleware/context';
-import { isLoopbackRequest } from '../../lib/http';
+import { isLocalTestRequest } from '../../lib/http';
 import { getRuntimeEnv } from '../../lib/runtime';
 
 export const Route = createFileRoute('/api/db-test')({
@@ -12,7 +12,7 @@ export const Route = createFileRoute('/api/db-test')({
       GET: async ({ request }) => {
         const env = getRuntimeEnv();
         const headers = applySecurityHeaders(new Headers({ 'content-type': 'application/json' }));
-        if (!isLoopbackRequest(request)) return new Response(JSON.stringify({ ok: false, error: 'Not found.' }), { status: 404, headers });
+        if (!isLocalTestRequest(request, env.DEPLOYMENT_STAGE)) return new Response(JSON.stringify({ ok: false, error: 'Not found.' }), { status: 404, headers });
         if (!env.DB) return new Response(JSON.stringify({ ok: false, error: 'D1 binding DB is not available.' }), { status: 500, headers });
 
         try {

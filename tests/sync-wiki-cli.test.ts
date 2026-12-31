@@ -229,3 +229,37 @@ describe('Sync Wiki CLI Payload Transformation', () => {
     }
   });
 });
+
+test.each([0, 17, 3000, 3001])('bounds a Wiki catalog of %i rows', async (total) => {
+  const originalFetch = globalThis.fetch;
+  const sizes: number[] = [];
+  globalThis.fetch = (async (input) => {
+    const url = new URL(String(input));
+    const offset = Number(url.searchParams.get('offset'));
+    const size = Number(url.searchParams.get('limit'));
+    sizes.push(size);
+    return Response.json({
+      cargoquery: Array.from({ length: Math.max(0, Math.min(size, total - offset)) }, (_, i) => ({
+        title: { name: `Fixture ${offset + i}` }
+      }))
+    });
+  }) as typeof fetch;
+  try {
+    if (total > 3000) await expect(fetchWikiCargo('characters', 0)).rejects.toThrow('exceeds 3000');
+    else expect(await fetchWikiCargo('characters', 0)).toHaveLength(total);
+    expect(sizes).toEqual(total < 500 ? [500] : [500, 500, 500, 500, 500, 500, 1]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('rejects a repeated full page before it can produce a snapshot', async () => {
+  const originalFetch = globalThis.fetch;
+  const page = Array.from({ length: 500 }, (_, id) => ({ title: { id } }));
+  globalThis.fetch = (async (_input: RequestInfo | URL) => Response.json({ cargoquery: page })) as typeof fetch;
+  try {
+    await expect(fetchWikiCargo('summons', 0)).rejects.toThrow('same full page twice');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

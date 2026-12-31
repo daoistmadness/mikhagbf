@@ -29,8 +29,10 @@ export const Route = createFileRoute('/api/health')({
               const names = result.results.map((row) => row.name);
               migrations = { count: names.length, latest: names.at(-1) ?? null, names };
             }
-          } catch (error) {
-            dbError = error instanceof Error ? error.message : String(error);
+          } catch {
+            dbQuerySucceeds = false;
+            dbError = 'D1 health check failed.';
+            console.error('health.d1_check_failed');
           }
         }
 
