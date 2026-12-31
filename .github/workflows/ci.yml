@@ -219,7 +219,7 @@ jobs:
           echo "source_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
           echo "plan_sha256=$(sha256sum "$RUNNER_TEMP/production-plan" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
-  production-deploy:
+  production-release:
     name: Deploy to Production
     needs: [production-plan]
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true
