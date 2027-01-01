@@ -27,6 +27,7 @@ function ExportPage() {
   const [detail, setDetail] = useState<PromptDetail>('full');
   const [userQuestion, setUserQuestion] = useState('');
   const [output, setOutput] = useState<{ prompt: string; inputKey: string } | null>(null);
+  const [failedRefreshInputKey, setFailedRefreshInputKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [copying, setCopying] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'status' | 'error'; message: string } | null>(null);
@@ -34,7 +35,10 @@ function ExportPage() {
   const promptInputs = { intent, model, scope, element, promptDetail: detail, userQuestion, targetContent, customTargetContext };
   const inputKey = JSON.stringify(promptInputs);
   const generatedPrompt = output?.prompt;
-  const stale = output !== null && output.inputKey !== inputKey;
+  const stale = output !== null && (output.inputKey !== inputKey || output.inputKey === failedRefreshInputKey);
+  const staleMessage = output?.inputKey !== inputKey
+    ? 'Prompt options changed. Generate again before copying or downloading.'
+    : 'The latest refresh failed. This is the last successful prompt; generate again before copying or downloading.';
   const outputUnavailable = loading || stale;
 
   const handleGenerate = async () => {
@@ -54,8 +58,10 @@ function ExportPage() {
       const json = await res.text();
       const prompt = buildFullPrompt(promptInputs, json);
       setOutput({ prompt, inputKey });
+      setFailedRefreshInputKey(null);
       setFeedback({ kind: 'status', message: 'Prompt generated from the private export schema 2.2.0 payload.' });
     } catch (error) {
+      setFailedRefreshInputKey(inputKey);
       setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Error generating prompt export.' });
     } finally {
       setLoading(false);
@@ -227,7 +233,7 @@ function ExportPage() {
             )}
           </div>
 
-          {stale && <p role="status" className="alert alert-warning text-sm">Prompt options changed. Generate again before copying or downloading.</p>}
+          {stale && <p role="status" className="alert alert-warning text-sm">{staleMessage}</p>}
           {generatedPrompt ? (
             <textarea
               readOnly
