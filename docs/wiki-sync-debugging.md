@@ -134,10 +134,15 @@ revision baseline.
   `registry_sync_heads` so pruning never resets it. Legacy `{rows}` imports
   advance revisions without a publication ID, and direct admin registry
   mutations/restore/seed paths invalidate the accepted checksum.
-- Credentials are never forwarded to a different origin and cross-origin
-  redirects are rejected for both status GET and publication POST. `TARGET_URL`
-  / `MIKHAGBF_SYNC_STAGING_URL` / `MIKHAGBF_SYNC_PRODUCTION_URL` must be HTTPS
-  except for loopback development.
+- Cross-origin redirects are rejected for both status GET and publication POST.
+  `sync`, `publish --env=staging`, and `status --url=...` only accept the
+  configured staging origin (`MIKHAGBF_SYNC_STAGING_URL` or
+  `STAGING_TARGET_URL`, defaulting to the canonical staging origin); `--url`
+  and `TARGET_URL` cannot override it. `resume` applies the same check to
+  unresolved staging intents before sending. Canonical production intents still
+  require `MIKHAGBF_SYNC_ALLOW_PRODUCTION=1`. The legacy single-registry
+  `--type` flow still uses its explicit URL. Target URLs must be HTTPS except
+  for loopback development.
 
 ### Staging rollout and rollback requirements (not executed here)
 

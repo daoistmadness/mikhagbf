@@ -596,6 +596,14 @@ export interface TargetConfig {
   origin: string;
 }
 
+function configuredStagingOrigin(environment: NodeJS.ProcessEnv) {
+  return validateTargetUrl(
+    environment.MIKHAGBF_SYNC_STAGING_URL?.trim()
+      || environment.STAGING_TARGET_URL?.trim()
+      || STAGE_PUBLIC_SITE_URLS.staging
+  );
+}
+
 export function resolveSyncTarget(options: {
   env?: string;
   url?: string;
@@ -627,8 +635,8 @@ export function resolveSyncTarget(options: {
   const origin = validateTargetUrl(configuredUrl);
   const isProductionOrigin = origin === STAGE_PUBLIC_SITE_URLS.production;
   const isStagingOrigin = origin === STAGE_PUBLIC_SITE_URLS.staging;
-  if (requestedEnvironment === 'staging' && isProductionOrigin) {
-    throw new SyncError('target_environment_mismatch', 'Staging publishing cannot target the production origin.');
+  if (requestedEnvironment === 'staging' && (origin !== configuredStagingOrigin(environment) || isProductionOrigin)) {
+    throw new SyncError('target_environment_mismatch', 'Staging publishing must target the configured staging origin.');
   }
   if ((requestedEnvironment === 'production' || isProductionOrigin) && !allowProduction) {
     throw new SyncError('production_authorization_required', 'Production publishing requires MIKHAGBF_SYNC_ALLOW_PRODUCTION=1 and explicit production configuration.');
@@ -652,14 +660,10 @@ export function resolveSyncTargetFromIntent(intent: PublicationIntent, environme
   if (isProductionOrigin && environment.MIKHAGBF_SYNC_ALLOW_PRODUCTION !== '1') {
     throw new SyncError('production_authorization_required', 'Resuming production publishing requires MIKHAGBF_SYNC_ALLOW_PRODUCTION=1.');
   }
-  const targetEnvironment = intent.targetOrigin === STAGE_PUBLIC_SITE_URLS.production
-    ? 'production'
-    : intent.targetOrigin === STAGE_PUBLIC_SITE_URLS.staging
-      ? 'staging'
-      : origin === validateTargetUrl(STAGE_PUBLIC_SITE_URLS.local)
-        ? 'local'
-        : 'custom';
-  return { environment: targetEnvironment, origin };
+  if (isProductionOrigin) return { environment: 'production', origin };
+  if (origin === configuredStagingOrigin(environment)) return { environment: 'staging', origin };
+  if (origin === validateTargetUrl(STAGE_PUBLIC_SITE_URLS.local)) return { environment: 'local', origin };
+  throw new SyncError('target_environment_mismatch', 'Publication intent target must match the configured staging origin or an authorized production origin.');
 }
 
 export async function postImportPayload(targetUrl: string, type: SyncType, payload: { rows: unknown[] }, bearerToken: string) {
@@ -1569,7 +1573,7 @@ async function runCliCommand(command: string, values: Record<string, unknown>) {
   if (command === 'status') {
     const url = typeof values.url === 'string' ? values.url : undefined;
     const env = typeof values.env === 'string' ? values.env : undefined;
-    const target = url || env ? resolveSyncTarget({ env, url }) : undefined;
+    const target = url || env ? resolveSyncTarget({ env: env ?? (url ? 'staging' : undefined), url }) : undefined;
     const result = await getSyncStatus({
       store,
       targetOrigin: target?.origin,
