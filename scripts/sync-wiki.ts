@@ -520,12 +520,8 @@ export class SnapshotStore {
   private pinnedSnapshotFiles() {
     const pinned = new Set<string>();
     for (const type of REGISTRY_TYPES) {
-      try {
-        const intent = this.readIntent(type);
-        if (intent?.snapshotFile) pinned.add(`${type}/${intent.snapshotFile}`);
-      } catch {
-        // An unreadable intent does not make unrelated snapshots deletable.
-      }
+      const intent = this.readIntent(type);
+      if (intent?.snapshotFile) pinned.add(`${type}/${intent.snapshotFile}`);
     }
     return pinned;
   }
