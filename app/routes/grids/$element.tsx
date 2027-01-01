@@ -109,9 +109,6 @@ function GridBuilderPage() {
     }
   };
 
-  const currentWeaponSlots = () => !detail ? [] : (['mainhand', 'basic', 'extra'] as const).flatMap((slotType) => detail.weapons[slotType].flatMap((slot) => slot.weapon ? [{ slotType, slotIndex: slot.slotIndex, weaponId: slot.weapon.id, weaponCopyId: slot.weaponCopyId ?? null, stars: slot.stars, transcendenceLevel: slot.transcendenceLevel, augmentation: slot.augmentation ?? null, keySkill2: slot.keySkill2 ?? null, keySkill3: slot.keySkill3 ?? null }] : []));
-  const currentSummonSlots = () => !detail ? [] : (['main', 'friend', 'sub', 'sub_aura'] as const).flatMap((slotType) => detail.summons[slotType].flatMap((slot) => slot.summon ? [{ slotType, slotIndex: slot.slotIndex, summonId: slot.summon.id, summonCopyId: slot.summonCopyId ?? null, stars: slot.stars, transcendenceLevel: slot.transcendenceLevel }] : []));
-
   const saveSlot = async (slotType: string, slotIndex: number, value: string, kind: 'weapon' | 'summon', skills: { keySkill2?: string | null; keySkill3?: string | null } = {}) => {
     if (!detail) {
       setError('Create a grid before assigning slots.');
@@ -127,11 +124,10 @@ function GridBuilderPage() {
     }
     if (!beginMutation()) return false;
     try {
-      const weaponSlots = (kind === 'weapon' ? currentWeaponSlots().filter((slot) => slot.slotType !== slotType || slot.slotIndex !== slotIndex) : currentWeaponSlots());
-      const summonSlots = (kind === 'summon' ? currentSummonSlots().filter((slot) => slot.slotType !== slotType || slot.slotIndex !== slotIndex) : currentSummonSlots());
-      if (value && kind === 'weapon' && item && copy) weaponSlots.push({ slotType: slotType as 'mainhand' | 'basic' | 'extra', slotIndex, weaponId: item.id, weaponCopyId: copy.id, stars: copy.stars, transcendenceLevel: copy.transcendenceLevel, augmentation: null, keySkill2: skills.keySkill2 ?? null, keySkill3: skills.keySkill3 ?? null });
-      if (value && kind === 'summon' && item && copy) summonSlots.push({ slotType: slotType as 'main' | 'friend' | 'sub' | 'sub_aura', slotIndex, summonId: item.id, summonCopyId: copy.id, stars: copy.stars, transcendenceLevel: copy.transcendenceLevel });
-      const response = await fetch(`/api/grids/${element}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gridId: detail.grid.id, weaponSlots, summonSlots }) });
+      const body = kind === 'weapon'
+        ? { gridId: detail.grid.id, slotType, slotIndex, weaponId: item?.id ?? null, weaponCopyId: copy?.id, stars: copy?.stars, transcendenceLevel: copy?.transcendenceLevel, augmentation: null, keySkill2: skills.keySkill2 ?? null, keySkill3: skills.keySkill3 ?? null }
+        : { gridId: detail.grid.id, slotType, slotIndex, summonId: item?.id ?? null, summonCopyId: copy?.id, stars: copy?.stars, transcendenceLevel: copy?.transcendenceLevel };
+      const response = await fetch(`/api/grids/${element}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       await readData(response, 'Slot update failed.');
       await router.invalidate({ sync: true });
       setStatus('Grid slot saved.');
