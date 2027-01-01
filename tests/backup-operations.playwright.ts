@@ -205,6 +205,86 @@ test('backup restore preserves copy identity and rejects mismatched weapon and s
   }
 });
 
+test('validates backup column types and preserves valid legacy boolean values', async ({ page }) => {
+  await loginFixtureUser(page);
+  const origin = new URL(page.url()).origin;
+  const exportBackup = async () => {
+    const response = await page.request.get(`${origin}/api/backup/export`);
+    expect(response.status()).toBe(200);
+    return response.json() as Promise<{ tables: Record<string, unknown[]>; [key: string]: unknown }>;
+  };
+  const restore = (backup: { tables: Record<string, unknown[]>; [key: string]: unknown }) => page.request.post(`${origin}/api/backup/import`, {
+    data: { confirmation: 'RESTORE FULL DATABASE BACKUP', allow_destructive_restore: true, backup }
+  });
+  const before = await exportBackup();
+
+  try {
+    const gridResponse = await page.request.post(`${origin}/api/grids`, { data: { name: `Backup types ${Date.now()}`, element: 'Wind' } });
+    expect(gridResponse.status()).toBe(201);
+    const grid = (await gridResponse.json() as { data: { id: number } }).data;
+    const teamResponse = await page.request.post(`${origin}/api/teams`, {
+      data: { name: `Backup types ${Date.now()}`, element: 'Wind', type: 'FA', grid_id: grid.id, mc_skills: ['Wind skill'] }
+    });
+    expect(teamResponse.status()).toBe(201);
+    const team = (await teamResponse.json() as { data: { id: number } }).data;
+    const registryResponse = await page.request.get(`${origin}/api/weapons?full=true`);
+    expect(registryResponse.status()).toBe(200);
+    const [weapon] = (await registryResponse.json() as { data: Array<{ id: number }> }).data;
+    if (!weapon) throw new Error('E2E backup type fixture requires a weapon registry row.');
+    const copyResponse = await page.request.post(`${origin}/api/weapons/${weapon.id}/copies`, {
+      data: { stars: 5, awakening_type: '', quantity: 1 }
+    });
+    expect(copyResponse.status()).toBe(200);
+    const original = await exportBackup();
+    const teamRow = (original.tables.teams as Array<Record<string, unknown>>).find((row) => row.id === team.id);
+    const ownershipRow = (original.tables.character_ownership as Array<Record<string, unknown>>)[0];
+    if (!teamRow || !ownershipRow) throw new Error('E2E backup type fixture requires team and ownership rows.');
+
+    async function expectRejectedWithoutMutation(malformed: typeof original) {
+      const response = await restore(malformed);
+      expect(response.status()).toBe(400);
+      expect((await exportBackup()).tables).toEqual(original.tables);
+    }
+
+    const invalidInteger = structuredClone(original);
+    (invalidInteger.tables.character_ownership as Array<Record<string, unknown>>)
+      .find((row) => row.id === ownershipRow.id)!.level = 'not-an-integer';
+    await expectRejectedWithoutMutation(invalidInteger);
+
+    const invalidJson = structuredClone(original);
+    (invalidJson.tables.teams as Array<Record<string, unknown>>).find((row) => row.id === team.id)!.mc_skills = '{';
+    await expectRejectedWithoutMutation(invalidJson);
+
+    const wrongJsonShape = structuredClone(original);
+    (wrongJsonShape.tables.teams as Array<Record<string, unknown>>).find((row) => row.id === team.id)!.mc_skills = '{"unexpected":true}';
+    await expectRejectedWithoutMutation(wrongJsonShape);
+
+    const invalidEnum = structuredClone(original);
+    (invalidEnum.tables.teams as Array<Record<string, unknown>>).find((row) => row.id === team.id)!.element = 'Mars';
+    await expectRejectedWithoutMutation(invalidEnum);
+
+    const persistedCopyValue = structuredClone(original);
+    const weaponCopy = (persistedCopyValue.tables.weapon_copies as Array<Record<string, unknown>>)[0];
+    if (!weaponCopy) throw new Error('E2E backup type fixture requires a weapon copy row.');
+    weaponCopy.awakening_type = '';
+    expect((await restore(persistedCopyValue)).status()).toBe(200);
+    const normalizedWeaponCopy = (await exportBackup()).tables.weapon_copies as Array<Record<string, unknown>>;
+    expect(normalizedWeaponCopy.find((row) => row.id === weaponCopy.id)?.awakening_type).toBe('');
+
+    const legacyBoolean = structuredClone(original);
+    const legacyOwnershipRow = (legacyBoolean.tables.character_ownership as Array<Record<string, unknown>>)[0];
+    if (!legacyOwnershipRow) throw new Error('E2E backup type fixture requires character ownership data.');
+    legacyOwnershipRow.is_owned = true;
+    expect((await restore(legacyBoolean)).status()).toBe(200);
+    const normalizedBoolean = (await exportBackup()).tables.character_ownership as Array<Record<string, unknown>>;
+    expect(normalizedBoolean.find((row) => row.id === legacyOwnershipRow.id)?.is_owned).toBe(1);
+  } finally {
+    const cleanup = await restore(before);
+    expect(cleanup.status()).toBe(200);
+    expect((await exportBackup()).tables).toEqual(before.tables);
+  }
+});
+
 test('a different account cannot restore a populated backup and both snapshots stay unchanged', async ({ page, browser }) => {
   await loginFixtureUser(page);
   const origin = new URL(page.url()).origin;
