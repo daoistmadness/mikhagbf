@@ -74,6 +74,23 @@ describe('migration safety', () => {
     for (let index = 9; index < migrations.length; index += 1) {
       expect(readSnapshot(migrations[index].snapshotPath).prevIds).toContain(readSnapshot(migrations[index - 1].snapshotPath).id);
     }
+
+    const latest = readSnapshot(migrations.at(-1)!.snapshotPath);
+    expect(latest.ddl.filter((entry) => entry.entityType === 'pks' && ['registry_sync_heads', 'registry_sync_receipts'].includes(entry.table ?? '')).map(({ table, columns }) => ({ table, columns }))).toEqual([
+      { table: 'registry_sync_heads', columns: ['registry_type'] },
+      { table: 'registry_sync_receipts', columns: ['registry_type', 'publication_id'] }
+    ]);
+    expect(latest.ddl.filter((entry) => entry.entityType === 'checks' && ['registry_sync_heads', 'registry_sync_receipts'].includes(entry.table ?? '')).map(({ table, name, value }) => ({ table, name, value }))).toEqual([
+      { table: 'registry_sync_heads', name: 'registry_sync_heads_type_valid', value: "\"registry_sync_heads\".\"registry_type\" IN ('characters', 'weapons', 'summons')" },
+      { table: 'registry_sync_receipts', name: 'registry_sync_receipts_type_valid', value: "\"registry_sync_receipts\".\"registry_type\" IN ('characters', 'weapons', 'summons')" }
+    ]);
+    expect(latest.ddl.filter((entry) => entry.entityType === 'indexes' && entry.table === 'registry_sync_receipts').map(({ name, columns, isUnique, where, origin }) => ({ name, columns, isUnique, where, origin }))).toContainEqual({
+      name: 'registry_sync_receipts_registry_revision_idx',
+      columns: [{ value: 'registry_type', isExpression: false }, { value: 'revision', isExpression: false }],
+      isUnique: false,
+      where: null,
+      origin: 'manual'
+    });
   });
 
   test('0010 adds only the focused grid listing index', () => {
@@ -116,6 +133,22 @@ describe('migration safety', () => {
   test('0013 adds the guarded registry synchronization tables', () => {
     const db = new Database(':memory:');
     for (const file of committedMigrations()) applyMigration(db, file);
+
+    const heads = db.query("PRAGMA table_info('registry_sync_heads')").all() as Array<{ name: string; pk: number }>;
+    const receipts = db.query("PRAGMA table_info('registry_sync_receipts')").all() as Array<{ name: string; pk: number }>;
+    const indexes = db.query("PRAGMA index_info('registry_sync_receipts_registry_revision_idx')").all() as Array<{ name: string }>;
+    expect(heads.filter((column) => column.name === 'registry_type')).toMatchObject([
+      { pk: 1 }
+    ]);
+    expect(receipts.filter((column) => column.pk > 0).map(({ name, pk }) => ({ name, pk }))).toEqual([
+      { name: 'registry_type', pk: 1 },
+      { name: 'publication_id', pk: 2 }
+    ]);
+    expect(indexes.map((column) => column.name)).toEqual([
+      'registry_type',
+      'revision'
+    ]);
+    expect(() => db.run("INSERT INTO registry_sync_heads VALUES ('invalid', 1, 'sha256', 'pub-invalid', 'https://staging.example', 1)")).toThrow();
 
     expect(db.query("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'registry_sync_receipts_guard'").get()).toEqual({
       name: 'registry_sync_receipts_guard'
@@ -264,6 +297,6 @@ function readSnapshot(path: string) {
   return JSON.parse(readFileSync(path, 'utf8')) as {
     id: string;
     prevIds: string[];
-    ddl: Array<{ entityType: string; table?: string; name?: string; default?: unknown }>;
+    ddl: Array<{ entityType: string; table?: string; name?: string; columns?: (string | { value: string; isExpression: boolean })[]; value?: string; isUnique?: boolean; where?: string | null; origin?: string; default?: unknown }>;
   };
 }
