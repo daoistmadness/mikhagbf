@@ -148,7 +148,7 @@ test('populated v8 restore preserves distinct copies and grid relationships acro
   async function snapshot() {
     const response = await page.request.get(`${origin}/api/backup/export`);
     expect(response.status()).toBe(200);
-    return response.json() as Promise<{ meta: { schema_version: number }; tables: Record<string, Row[]> }>;
+    return response.json() as Promise<{ meta: { schema_version: number; user_id: string }; tables: Record<string, Row[]> }>;
   }
   async function restore(backup: Awaited<ReturnType<typeof snapshot>>) {
     const response = await page.request.post(`${origin}/api/backup/import`, {
@@ -157,32 +157,40 @@ test('populated v8 restore preserves distinct copies and grid relationships acro
     expect(response.status()).toBe(200);
   }
 
-  const original = await snapshot();
-  try {
-    const seed = await page.request.post(`${origin}/api/backup/reset`, {
-      data: { action: 'seed', confirmation: 'SEED DUMMY TEST DATA' }
-    });
-    expect(seed.status()).toBe(200);
-    const legacy = await snapshot();
-    legacy.meta.schema_version = 8;
-    delete legacy.tables.character_ownership;
-    for (const row of legacy.tables.weapon_copies) {
-      for (const field of ['plus_marks', 'ax_skills', 'skill_level', 'is_favorite']) delete row[field];
-    }
-    for (const row of legacy.tables.summon_copies) {
-      for (const field of ['plus_marks', 'sub_aura_relevance', 'is_favorite']) delete row[field];
-    }
-    const slot = legacy.tables.grid_weapons.find((row) => row.weapon_copy_id !== null)!;
-    const copy = legacy.tables.weapon_copies.find((row) => row.id === slot.weapon_copy_id)!;
-    const duplicateId = Math.max(...legacy.tables.weapon_copies.map((row) => Number(row.id))) + 10_000;
-    const duplicateStars = (Number(copy.stars) + 1) % 6;
-    legacy.tables.weapon_copies.push({ ...copy, id: duplicateId, stars: duplicateStars, notes: 'second synthetic copy' });
-    const otherSlot = legacy.tables.grid_weapons.find((row) => row.id !== slot.id)!;
-    otherSlot.weapon_id = copy.weapon_id;
-    otherSlot.weapon_copy_id = duplicateId;
-    otherSlot.stars = duplicateStars;
-    otherSlot.transcendence_level = copy.transcendence_level;
+  async function registry() {
+    return Promise.all(['characters', 'weapons', 'summons'].map(async (type) => {
+      const response = await page.request.get(`${origin}/api/${type}?full=true`);
+      expect(response.status()).toBe(200);
+      const { data } = await response.json() as { data: Array<{ id: number; name: string; element: string }> };
+      expect(data.length).toBeGreaterThan(0);
+      return data;
+    }));
+  }
 
+  const original = await snapshot();
+  const before = await registry();
+  const [character, weapon, summon] = before.map((rows) => rows[0]);
+  const user_id = original.meta.user_id;
+  const base = { user_id, created_at: 1, updated_at: 1 };
+  // Reserved synthetic IDs in the disposable test database.
+  const id = 900_001;
+  const duplicateId = id + 1;
+  const duplicateStars = 4;
+  const copy = { ...base, id, weapon_id: weapon.id, stars: 3, awakening_type: '', awakening_level: 1, transcendence_level: 0, quantity: 1, notes: '' };
+  const slot = { id, grid_id: id, slot_type: 'basic', slot_index: 0, weapon_id: weapon.id, weapon_copy_id: id, stars: 3, transcendence_level: 0, augmentation: null, key_skill_2: null, key_skill_3: null };
+  const otherSlot = { ...slot, id: duplicateId, slot_index: 1, weapon_copy_id: duplicateId, stars: duplicateStars };
+  const legacy = structuredClone(original);
+  legacy.meta.schema_version = 8;
+  delete legacy.tables.character_ownership;
+  legacy.tables.weapon_copies = [copy, { ...copy, id: duplicateId, stars: duplicateStars, notes: 'second synthetic copy' }];
+  legacy.tables.summon_copies = [{ ...base, id, summon_id: summon.id, stars: 3, quantity: 1, transcendence_level: 0, notes: '' }];
+  legacy.tables.grids = [{ ...base, id, name: 'Legacy restore fixture', element: weapon.element, category: 'FA', highlander_enabled: 0, highlander_reason: '' }];
+  legacy.tables.grid_weapons = [slot, otherSlot];
+  legacy.tables.grid_summons = [{ id, grid_id: id, slot_type: 'main', slot_index: 0, summon_id: summon.id, summon_copy_id: id, stars: 3, transcendence_level: 0 }];
+  legacy.tables.teams = [{ ...base, id, name: 'Legacy restore team', element: character.element, type: 'FA', mc_class: '', mc_skills: '[]', mc_notes: '', mainhand_note: '', grid_id: id, notes: '' }];
+  legacy.tables.team_characters = [{ team_id: id, character_id: character.id, slot_index: 0, is_essential: 0, slot_role: 'Standard' }];
+
+  try {
     await restore(legacy);
     const normalized = await snapshot();
     expect(normalized.tables.grid_weapons).toEqual(expect.arrayContaining([
@@ -198,5 +206,7 @@ test('populated v8 restore preserves distinct copies and grid relationships acro
     expect((await snapshot()).tables).toEqual(normalized.tables);
   } finally {
     await restore(original);
+    expect((await snapshot()).tables).toEqual(original.tables);
+    expect(await registry()).toEqual(before);
   }
 });
