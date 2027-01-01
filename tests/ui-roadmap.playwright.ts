@@ -359,9 +359,13 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(subTwo).toHaveValue(summonValue);
 
     const replacementRequest = page.waitForRequest((request) => request.url().includes('/api/grids/Fire') && request.method() === 'POST');
+    const replacementResponse = page.waitForResponse((response) => response.url().includes('/api/grids/Fire') && response.request().method() === 'POST');
     await basicTwo.selectOption(replacementWeaponValue);
     const replacementPayload = JSON.parse((await replacementRequest).postData()!);
-    expect(replacementPayload.weaponSlots).toEqual(expect.arrayContaining([expect.objectContaining({ slotType: 'basic', slotIndex: 1, weaponId: replacementWeapon.id })]));
+    expect(replacementPayload).toMatchObject({ gridId: grid.id, slotType: 'basic', slotIndex: 1, weaponId: replacementWeapon.id, weaponCopyId: replacementCopy.id, stars: 4, transcendenceLevel: 0 });
+    expect(replacementPayload).not.toHaveProperty('weaponSlots');
+    expect(replacementPayload).not.toHaveProperty('summonSlots');
+    expect((await replacementResponse).status()).toBe(200);
     await expect(basicOne).toHaveValue('');
     await expect(basicTwo).toHaveValue(replacementWeaponValue);
 
@@ -378,11 +382,18 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(subTwo).toHaveValue(summonValue);
 
     const clearRequest = page.waitForRequest((request) => request.url().includes('/api/grids/Fire') && request.method() === 'POST');
+    const clearResponse = page.waitForResponse((response) => response.url().includes('/api/grids/Fire') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Clear basic weapon slot 2' }).click();
     const clearPayload = JSON.parse((await clearRequest).postData()!);
-    expect(clearPayload.weaponSlots).not.toEqual(expect.arrayContaining([expect.objectContaining({ slotType: 'basic', slotIndex: 0 })]));
+    expect(clearPayload).toMatchObject({ gridId: grid.id, slotType: 'basic', slotIndex: 1, weaponId: null });
+    expect(clearPayload).not.toHaveProperty('weaponSlots');
+    expect(clearPayload).not.toHaveProperty('summonSlots');
+    expect((await clearResponse).status()).toBe(200);
     await expect(basicOne).toHaveValue('');
     await expect(basicTwo).toHaveValue('');
+    const cleared = await page.request.get(absoluteE2EUrl(`/api/grids/Fire?grid_id=${grid.id}`, page));
+    expect(cleared.status()).toBe(200);
+    expect(((await cleared.json()) as { data: { weapons: { basic: unknown[] } } }).data.weapons.basic).toEqual([]);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(basicOne).toHaveValue('');
     await expect(basicTwo).toHaveValue('');
