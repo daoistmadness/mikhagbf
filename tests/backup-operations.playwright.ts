@@ -140,3 +140,24 @@ test('a different account cannot restore a populated backup and both snapshots s
     await other.close();
   }
 });
+
+test('backup import and reset reject JSON null without changing account data', async ({ page }) => {
+  await loginFixtureUser(page);
+  const origin = new URL(page.url()).origin;
+  const before = await page.request.get(`${origin}/api/backup/export`);
+  expect(before.status()).toBe(200);
+  const snapshot = await before.json();
+  const jsonNull = { data: 'null', headers: { 'content-type': 'application/json' } };
+
+  const importResponse = await page.request.post(`${origin}/api/backup/import`, jsonNull);
+  expect(importResponse.status()).toBe(400);
+  expect(await importResponse.json()).toMatchObject({ success: false, error: 'Request body must be a JSON object.' });
+
+  const resetResponse = await page.request.post(`${origin}/api/backup/reset`, jsonNull);
+  expect(resetResponse.status()).toBe(400);
+  expect(await resetResponse.json()).toMatchObject({ error: 'Request body must be a JSON object.' });
+
+  const after = await page.request.get(`${origin}/api/backup/export`);
+  expect(after.status()).toBe(200);
+  expect((await after.json()).tables).toEqual(snapshot.tables);
+});

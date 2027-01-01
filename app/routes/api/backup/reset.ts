@@ -16,24 +16,29 @@ export const Route = createFileRoute('/api/backup/reset')({
         const auth = await authenticateRequest(request);
         if (auth instanceof Response) return auth;
 
-        let body: ResetRequest;
+        let body: unknown;
         try {
-          body = await request.json() as ResetRequest;
+          body = await request.json();
         } catch {
           return apiError(400, 'VALIDATION_ERROR', 'Request body must be valid JSON.');
         }
 
-        if (body.action !== 'clear' && body.action !== 'seed') {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return apiError(400, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
+        }
+        const resetRequest = body as ResetRequest;
+
+        if (resetRequest.action !== 'clear' && resetRequest.action !== 'seed') {
           return apiError(400, 'VALIDATION_ERROR', 'Action must be either "clear" or "seed".');
         }
 
-        const expected = body.action === 'clear' ? CLEAR_COPY_STATE_CONFIRMATION : SEED_DUMMY_DATA_CONFIRMATION;
-        if (body.confirmation !== expected) {
+        const expected = resetRequest.action === 'clear' ? CLEAR_COPY_STATE_CONFIRMATION : SEED_DUMMY_DATA_CONFIRMATION;
+        if (resetRequest.confirmation !== expected) {
           return apiError(400, 'VALIDATION_ERROR', `Type ${expected} to continue.`);
         }
 
         try {
-          if (body.action === 'clear') {
+          if (resetRequest.action === 'clear') {
             await resetDatabaseCopyState(auth.env, auth.user.id);
             return apiOk({ success: true, action: 'clear' as const, completed_at: new Date().toISOString() });
           }
