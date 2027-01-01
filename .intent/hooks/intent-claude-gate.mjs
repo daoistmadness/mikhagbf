@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { chmodSync, closeSync, constants, fchmodSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -7,7 +7,6 @@ import { createHash } from 'node:crypto'
 import { performance } from 'node:perf_hooks'
 
 const AGENT = "claude"
-const CATALOG_COMMAND = "bunx @tanstack/intent@latest list --json --no-notices"
 const EDIT_TOOLS = new Set(["Edit","MultiEdit","NotebookEdit","Write"])
 const GATE_DENY_REASON = "Blocked: load matching TanStack guidance before editing. Follow this repo's TanStack guidance setup, then retry the edit."
 const INTENT_COMMAND_PATTERN = /(?:^|&&|\|\||;|\|)\s*((?:bunx\s+@tanstack\/intent(?:@latest)?)|(?:pnpm\s+exec\s+intent)|(?:pnpm\s+dlx\s+@tanstack\/intent(?:@latest)?)|(?:npx\s+@tanstack\/intent(?:@latest)?)|(?:yarn\s+dlx\s+@tanstack\/intent(?:@latest)?)|(?:intent))\s+(list|load)(?:\s+([^\s|;&]+))?/i
@@ -74,12 +73,11 @@ async function createSessionCatalogContext(root) {
 }
 
 function readIntentList(root) {
-  const output = execFileSync(CATALOG_COMMAND, {
+  const output = execFileSync('bun', ['run', 'intent:list'], {
     cwd: root,
     encoding: 'utf8',
     env: { ...process.env, INTENT_AUDIENCE: 'agent' },
     maxBuffer: 1024 * 1024,
-    shell: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 9000,
   })
@@ -150,7 +148,9 @@ function stateFileForEvent(event) {
   const sessionId = typeof event?.session_id === 'string' ? event.session_id : 'unknown'
   const cwd = typeof event?.cwd === 'string' ? event.cwd : process.cwd()
   const key = createHash('sha256').update(AGENT + '\0' + cwd + '\0' + sessionId).digest('hex')
-  return join(tmpdir(), 'tanstack-intent-hooks', key + '.jsonl')
+  const userId = typeof process.getuid === 'function' ? String(process.getuid()) : process.env.USER ?? 'unknown'
+  const userKey = createHash('sha256').update(userId).digest('hex').slice(0, 16)
+  return join(safeTempRootPath() ?? tmpdir(), `tanstack-intent-hooks-${userKey}`, key + '.jsonl')
 }
 
 function observationFromEvent(event) {
@@ -161,7 +161,7 @@ function observationFromEvent(event) {
   const command = typeof toolInput === 'string' ? safeCommandFromString(toolInput) : commandFromObject(toolInput)
   const parsed = parseIntentInvocation(command)
   if (!parsed || typeof command !== 'string') return undefined
-  return { action: parsed.action, skillUse: parsed.skillUse, raw: command }
+  return { action: parsed.action }
 }
 
 function parseIntentInvocation(command) {
@@ -189,17 +189,69 @@ function safeCommandFromString(value) {
 }
 
 function appendObservation(stateFile, observation) {
+  let descriptor
   try {
-    mkdirSync(dirname(stateFile), { recursive: true })
-    appendFileSync(stateFile, JSON.stringify({ ts: new Date().toISOString(), ...observation }) + '\n')
+    if (!isSafeTempRoot(tmpdir())) return
+    mkdirSync(dirname(stateFile), { recursive: true, mode: 0o700 })
+    if (!isPrivateDirectory(dirname(stateFile))) return
+    chmodSync(dirname(stateFile), 0o700)
+    descriptor = openSync(
+      stateFile,
+      constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+      0o600,
+    )
+    const state = fstatSync(descriptor)
+    if (!state.isFile() || !ownedByCurrentUser(state)) return
+    fchmodSync(descriptor, 0o600)
+    writeSync(descriptor, JSON.stringify({ ts: new Date().toISOString(), ...observation }) + '\n')
   } catch {
+    return
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor)
   }
 }
 
-function hasLoad(stateFile) {
-  if (!existsSync(stateFile)) return false
+function isPrivateDirectory(path) {
   try {
-    return readFileSync(stateFile, 'utf8')
+    const directory = lstatSync(path)
+    return directory.isDirectory() && ownedByCurrentUser(directory)
+  } catch {
+    return false
+  }
+}
+
+function isSafeTempRoot(path) {
+  return safeTempRootPath(path) !== undefined
+}
+
+function safeTempRootPath(path = tmpdir()) {
+  try {
+    const root = realpathSync(path)
+    let current = root
+    while (true) {
+      const directory = lstatSync(current)
+      if (!directory.isDirectory() || ((directory.mode & 0o022) !== 0 && (directory.mode & 0o1000) === 0)) return undefined
+      const parent = dirname(current)
+      if (parent === current) return root
+      current = parent
+    }
+  } catch {
+    return undefined
+  }
+}
+
+function ownedByCurrentUser(stat) {
+  return typeof process.getuid !== 'function' || stat.uid === process.getuid()
+}
+
+function hasLoad(stateFile) {
+  let descriptor
+  try {
+    if (!isSafeTempRoot(tmpdir()) || !isPrivateDirectory(dirname(stateFile))) return false
+    descriptor = openSync(stateFile, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+    const state = fstatSync(descriptor)
+    if (!state.isFile() || !ownedByCurrentUser(state)) return false
+    return readFileSync(descriptor, 'utf8')
       .split('\n')
       .filter(Boolean)
       .some((line) => {
@@ -211,6 +263,8 @@ function hasLoad(stateFile) {
       })
   } catch {
     return false
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor)
   }
 }
 
