@@ -5,6 +5,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   statSync,
   unlinkSync,
@@ -1645,10 +1646,40 @@ async function runUnderLock() {
   }
 }
 
+function isLockedChild(lockPath: string) {
+  if (process.env.MIKHAGBF_WIKI_SYNC_LOCKED !== '1') return false;
+  try {
+    // The environment marker is public; only trust it across our exact flock/timeout child chain.
+    const parentPid = process.ppid;
+    const parentArgs = readFileSync(`/proc/${parentPid}/cmdline`, 'utf8').split('\0').filter(Boolean);
+    const parentExecutable = readlinkSync(`/proc/${parentPid}/exe`).split('/').pop();
+    const parentStat = readFileSync(`/proc/${parentPid}/stat`, 'utf8');
+    const flockPid = Number(parentStat.slice(parentStat.lastIndexOf(')') + 2).split(' ')[1]);
+    if (!Number.isInteger(flockPid) || flockPid < 2) return false;
+    const flockArgs = readFileSync(`/proc/${flockPid}/cmdline`, 'utf8').split('\0').filter(Boolean);
+    const flockExecutable = readlinkSync(`/proc/${flockPid}/exe`).split('/').pop();
+    return parentExecutable === 'timeout'
+      && parentArgs[0] === 'timeout'
+      && parentArgs[1] === '--kill-after=5s'
+      && parentArgs[2] === '10m'
+      && parentArgs[3] === process.execPath
+      && parentArgs[4] === process.argv[1]
+      && flockExecutable === 'flock'
+      && flockArgs[0] === 'flock'
+      && flockArgs[1] === '-n'
+      && flockArgs[2] === '-E'
+      && flockArgs[3] === '75'
+      && flockArgs[4] === lockPath
+      && flockArgs[5] === 'timeout';
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
-  if (process.env.MIKHAGBF_WIKI_SYNC_LOCKED === '1') return runUnderLock();
   const lockDirectory = process.env.XDG_RUNTIME_DIR ? join(process.env.XDG_RUNTIME_DIR, 'mikhagbf') : join(homedir(), '.cache', 'mikhagbf');
   const lockPath = join(lockDirectory, 'sync-wiki.lock');
+  if (isLockedChild(lockPath)) return runUnderLock();
   mkdirSync(lockDirectory, { recursive: true, mode: 0o700 });
   const child = Bun.spawn([
     'flock', '-n', '-E', '75', lockPath, 'timeout', '--kill-after=5s', '10m', process.execPath, process.argv[1], ...process.argv.slice(2)
