@@ -320,32 +320,45 @@ export async function fetchAllCargoRows(
   const limit = options.limit ?? WIKI_PAGE_LIMIT;
   const maxRows = options.maxRows ?? 10_000;
   const rows: CargoRow[] = [];
+  const fullPages = new Set<string>();
   let offset = 0;
   let cargoFields = options.cargoFields;
   let cargoFallbackUsed = false;
   const fallbackConfig = WIKI_CARGO_FALLBACK_CONFIG[type];
 
   while (true) {
+    const pageSize = Math.min(limit, maxRows - offset + 1);
     let page;
     try {
-      page = await fetchCargoWindow(type, offset, limit, { ...options, cargoFields });
+      page = await fetchCargoWindow(type, offset, pageSize, { ...options, cargoFields });
     } catch (error) {
       if (!fallbackConfig || cargoFallbackUsed || cargoFields !== undefined || !isCargoImageFieldFailure(error)) throw error;
       cargoFallbackUsed = true;
       cargoFields = fallbackConfig.fields;
+      rows.length = 0;
+      fullPages.clear();
+      offset = 0;
       // TODO: wire these structured wiki fallback events into Axiom once an external observability backend lands.
       logStructuredEvent('wiki.cargo.query_fallback', { type, tier: 'minimal-cargo', reason: 'MediaWiki MWException' });
       continue;
     }
+    if (page.rows.length > pageSize || rows.length + page.rows.length > maxRows) {
+      throw new WikiSyncError('GBF Wiki pagination exceeded the configured safety limit.');
+    }
+    if (page.rows.length === pageSize) {
+      const signature = JSON.stringify(page.rows);
+      if (fullPages.has(signature)) throw new WikiSyncError('GBF Wiki pagination returned a repeated full page.');
+      fullPages.add(signature);
+    }
     rows.push(...page.rows);
     options.onProgress?.({ offset, rows: rows.length });
-    if (page.rows.length < limit) break;
-    offset += limit;
-    if (offset > WIKI_MAX_OFFSET || rows.length >= maxRows) throw new WikiSyncError('GBF Wiki pagination exceeded the configured safety limit.');
+    if (page.rows.length < pageSize) break;
+    offset += pageSize;
+    if (offset > WIKI_MAX_OFFSET) throw new WikiSyncError('GBF Wiki pagination exceeded the configured safety limit.');
     if ((options.interPageDelayMs ?? WIKI_INTER_PAGE_DELAY_MS) > 0) await (options.sleep ?? defaultSleep)(options.interPageDelayMs ?? WIKI_INTER_PAGE_DELAY_MS);
   }
 
-  return rows.slice(0, maxRows);
+  return rows;
 }
 
 export async function fetchMediaWikiQuery(
