@@ -142,3 +142,63 @@ test('a different account cannot restore a populated backup and both snapshots s
     await other.close();
   }
 });
+
+test('populated v8 restore preserves distinct copies and grid relationships across repeated imports', async ({ page }) => {
+  await loginFixtureUser(page);
+  const origin = new URL(page.url()).origin;
+  type Row = Record<string, string | number | boolean | null>;
+  async function snapshot() {
+    const response = await page.request.get(`${origin}/api/backup/export`);
+    expect(response.status()).toBe(200);
+    return response.json() as Promise<{ meta: { schema_version: number }; tables: Record<string, Row[]> }>;
+  }
+  async function restore(backup: Awaited<ReturnType<typeof snapshot>>) {
+    const response = await page.request.post(`${origin}/api/backup/import`, {
+      data: { confirmation: 'RESTORE FULL DATABASE BACKUP', allow_destructive_restore: true, backup }
+    });
+    expect(response.status()).toBe(200);
+  }
+
+  const original = await snapshot();
+  try {
+    const seed = await page.request.post(`${origin}/api/backup/reset`, {
+      data: { action: 'seed', confirmation: 'SEED DUMMY TEST DATA' }
+    });
+    expect(seed.status()).toBe(200);
+    const legacy = await snapshot();
+    legacy.meta.schema_version = 8;
+    delete legacy.tables.character_ownership;
+    for (const row of legacy.tables.weapon_copies) {
+      for (const field of ['plus_marks', 'ax_skills', 'skill_level', 'is_favorite']) delete row[field];
+    }
+    for (const row of legacy.tables.summon_copies) {
+      for (const field of ['plus_marks', 'sub_aura_relevance', 'is_favorite']) delete row[field];
+    }
+    const slot = legacy.tables.grid_weapons.find((row) => row.weapon_copy_id !== null)!;
+    const copy = legacy.tables.weapon_copies.find((row) => row.id === slot.weapon_copy_id)!;
+    const duplicateId = Math.max(...legacy.tables.weapon_copies.map((row) => Number(row.id))) + 10_000;
+    const duplicateStars = (Number(copy.stars) + 1) % 6;
+    legacy.tables.weapon_copies.push({ ...copy, id: duplicateId, stars: duplicateStars, notes: 'second synthetic copy' });
+    const otherSlot = legacy.tables.grid_weapons.find((row) => row.id !== slot.id)!;
+    otherSlot.weapon_id = copy.weapon_id;
+    otherSlot.weapon_copy_id = duplicateId;
+    otherSlot.stars = duplicateStars;
+    otherSlot.transcendence_level = copy.transcendence_level;
+
+    await restore(legacy);
+    const normalized = await snapshot();
+    expect(normalized.tables.grid_weapons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: slot.id, weapon_copy_id: copy.id, weapon_id: copy.weapon_id }),
+      expect.objectContaining({ id: otherSlot.id, weapon_copy_id: duplicateId, weapon_id: copy.weapon_id })
+    ]));
+    expect(normalized.tables.weapon_copies).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: duplicateId, stars: duplicateStars, notes: 'second synthetic copy', plus_marks: 0 })
+    ]));
+    expect(normalized.tables.grid_summons).toEqual(legacy.tables.grid_summons);
+    expect(normalized.tables.teams).toEqual(legacy.tables.teams);
+    await restore(legacy);
+    expect((await snapshot()).tables).toEqual(normalized.tables);
+  } finally {
+    await restore(original);
+  }
+});
