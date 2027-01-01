@@ -500,6 +500,8 @@ function validateBackupPayload(value: unknown): ValidationResult {
 	const teamIds = new Set(normalizedTables.teams.map((row) => row.id));
 	const weaponCopyIds = new Set(normalizedTables.weapon_copies.map((row) => row.id));
 	const summonCopyIds = new Set(normalizedTables.summon_copies.map((row) => row.id));
+	const weaponCopiesById = new Map(normalizedTables.weapon_copies.map((row) => [row.id, row]));
+	const summonCopiesById = new Map(normalizedTables.summon_copies.map((row) => [row.id, row]));
 	if (
 		normalizedTables.teams.some((row) => row.grid_id !== null && !gridIds.has(row.grid_id)) ||
 		normalizedTables.team_characters.some((row) => !teamIds.has(row.team_id)) ||
@@ -507,6 +509,20 @@ function validateBackupPayload(value: unknown): ValidationResult {
 		normalizedTables.grid_summons.some((row) => !gridIds.has(row.grid_id) || (row.summon_copy_id !== null && !summonCopyIds.has(row.summon_copy_id)))
 	) {
 		return { ok: false, status: 400, error: 'Backup contains relationships outside the backup user scope.' };
+	}
+	if (
+		normalizedTables.grid_weapons.some((row) => {
+			if (row.weapon_copy_id === null) return false;
+			const copy = weaponCopiesById.get(row.weapon_copy_id);
+			return !copy || row.weapon_id !== copy.weapon_id || row.stars !== copy.stars;
+		}) ||
+		normalizedTables.grid_summons.some((row) => {
+			if (row.summon_copy_id === null) return false;
+			const copy = summonCopiesById.get(row.summon_copy_id);
+			return !copy || row.summon_id !== copy.summon_id || row.stars !== copy.stars;
+		})
+	) {
+		return { ok: false, status: 400, error: 'Backup grid slots must match their selected copy.' };
 	}
 
 	const table_counts = emptyCounts();

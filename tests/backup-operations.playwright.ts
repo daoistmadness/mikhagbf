@@ -87,7 +87,7 @@ test('populated backup round trips and a failed insert rolls back the D1 restore
     const response = await page.request.get(`${origin}/api/backup/export`);
     expect(response.status()).toBe(200);
     return response.json() as Promise<ReturnType<typeof validPreviewBackup> & {
-      tables: { character_ownership: Record<string, unknown>[] };
+      tables: Record<string, unknown[]>;
     }>;
   }
   async function restore(backup: Awaited<ReturnType<typeof exportBackup>>) {
@@ -107,6 +107,101 @@ test('populated backup round trips and a failed insert rolls back the D1 restore
   expect((await exportBackup()).tables).toEqual(original.tables);
 });
 
+test('backup restore preserves copy identity and rejects mismatched weapon and summon registry items', async ({ page }) => {
+  await loginFixtureUser(page);
+  const origin = new URL(page.url()).origin;
+  async function exportBackup() {
+    const response = await page.request.get(`${origin}/api/backup/export`);
+    expect(response.status()).toBe(200);
+    return response.json() as Promise<{ tables: Record<string, unknown[]> }>;
+  }
+  const restore = (backup: { tables: Record<string, unknown[]> }) => page.request.post(`${origin}/api/backup/import`, {
+    data: { confirmation: 'RESTORE FULL DATABASE BACKUP', allow_destructive_restore: true, backup }
+  });
+  const original = await exportBackup();
+
+  try {
+    const registryResponse = await page.request.get(`${origin}/api/weapons?full=true`);
+    expect(registryResponse.status()).toBe(200);
+    const registry = (await registryResponse.json() as { data: Array<{ id: number; element: string }> }).data;
+    const [weapon, differentWeapon] = registry;
+    if (!weapon || !differentWeapon || weapon.id === differentWeapon.id) throw new Error('E2E weapon registry fixture requires two distinct rows.');
+
+    const copyResponse = await page.request.post(`${origin}/api/weapons/${weapon.id}/copies`, { data: { stars: 5, quantity: 1, transcendence_level: 0 } });
+    expect(copyResponse.status()).toBe(200);
+    const copy = (await copyResponse.json() as { data: { id: number } }).data;
+    const gridResponse = await page.request.post(`${origin}/api/grids`, { data: { name: 'Backup Copy Identity Fixture', element: weapon.element } });
+    expect(gridResponse.status()).toBe(201);
+    const grid = (await gridResponse.json() as { data: { id: number } }).data;
+    const slotResponse = await page.request.post(`${origin}/api/grids/${weapon.element}`, {
+      data: { gridId: grid.id, slotType: 'basic', slotIndex: 0, weaponId: weapon.id, weaponCopyId: copy.id, stars: 5, transcendenceLevel: 0 }
+    });
+    expect(slotResponse.status()).toBe(200);
+
+    const summonRegistryResponse = await page.request.get(`${origin}/api/summons?full=true`);
+    expect(summonRegistryResponse.status()).toBe(200);
+    const summonRegistry = (await summonRegistryResponse.json() as { data: Array<{ id: number }> }).data;
+    const [summon, differentSummon] = summonRegistry;
+    if (!summon || !differentSummon || summon.id === differentSummon.id) throw new Error('E2E summon registry fixture requires two distinct rows.');
+    const summonCopyResponse = await page.request.post(`${origin}/api/summons/${summon.id}/copies`, { data: { stars: 5, quantity: 1, transcendence_level: 0 } });
+    expect(summonCopyResponse.status()).toBe(200);
+    const summonCopy = (await summonCopyResponse.json() as { data: { id: number } }).data;
+    const summonSlotResponse = await page.request.post(`${origin}/api/grids/${weapon.element}`, {
+      data: { gridId: grid.id, slotType: 'main', slotIndex: 0, summonId: summon.id, summonCopyId: summonCopy.id, stars: 5, transcendenceLevel: 0 }
+    });
+    expect(summonSlotResponse.status()).toBe(200);
+
+    // Copy upgrades do not rewrite existing grid slots; restore must round-trip this exported state.
+    expect((await page.request.post(`${origin}/api/weapons/${weapon.id}/copies`, {
+      data: { stars: 5, quantity: 1, transcendence_level: 1 }
+    })).status()).toBe(200);
+    expect((await page.request.post(`${origin}/api/summons/${summon.id}/copies`, {
+      data: { stars: 5, quantity: 1, transcendence_level: 1 }
+    })).status()).toBe(200);
+
+    const populated = await exportBackup();
+    expect((await restore(populated)).status()).toBe(200);
+    expect((await exportBackup()).tables).toEqual(populated.tables);
+
+    const weaponStarsMismatch = structuredClone(populated);
+    const weaponStarTarget = (weaponStarsMismatch.tables.grid_weapons as Array<Record<string, unknown>>)
+      .find((row) => row.grid_id === grid.id && row.weapon_copy_id === copy.id);
+    if (!weaponStarTarget) throw new Error('E2E backup omitted the created weapon slot.');
+    weaponStarTarget.stars = 4;
+    expect((await restore(weaponStarsMismatch)).status()).toBe(400);
+    expect((await exportBackup()).tables).toEqual(populated.tables);
+
+    const summonStarsMismatch = structuredClone(populated);
+    const summonStarTarget = (summonStarsMismatch.tables.grid_summons as Array<Record<string, unknown>>)
+      .find((row) => row.grid_id === grid.id && row.summon_copy_id === summonCopy.id);
+    if (!summonStarTarget) throw new Error('E2E backup omitted the created summon slot.');
+    summonStarTarget.stars = 4;
+    expect((await restore(summonStarsMismatch)).status()).toBe(400);
+    expect((await exportBackup()).tables).toEqual(populated.tables);
+
+    const weaponMismatch = structuredClone(populated);
+    const weaponSlots = weaponMismatch.tables.grid_weapons as Array<Record<string, unknown>>;
+    const weaponTarget = weaponSlots.find((row) => row.grid_id === grid.id && row.weapon_copy_id === copy.id);
+    if (!weaponTarget) throw new Error('E2E backup omitted the created weapon slot.');
+    weaponTarget.weapon_id = differentWeapon.id;
+
+    expect((await restore(weaponMismatch)).status()).toBe(400);
+    expect((await exportBackup()).tables).toEqual(populated.tables);
+
+    const summonMismatch = structuredClone(populated);
+    const summonSlots = summonMismatch.tables.grid_summons as Array<Record<string, unknown>>;
+    const summonTarget = summonSlots.find((row) => row.grid_id === grid.id && row.summon_copy_id === summonCopy.id);
+    if (!summonTarget) throw new Error('E2E backup omitted the created summon slot.');
+    summonTarget.summon_id = differentSummon.id;
+
+    expect((await restore(summonMismatch)).status()).toBe(400);
+    expect((await exportBackup()).tables).toEqual(populated.tables);
+  } finally {
+    const cleanup = await restore(original);
+    expect(cleanup.status()).toBe(200);
+    expect((await exportBackup()).tables).toEqual(original.tables);
+  }
+});
 
 test('a different account cannot restore a populated backup and both snapshots stay unchanged', async ({ page, browser }) => {
   await loginFixtureUser(page);
