@@ -89,6 +89,7 @@ describe('Setup Guide Service DB-Backed CRUD Engine', () => {
 
   test('rejects malformed guide tags and sections before storing them', async () => {
     const db = createTestDb();
+    const serviceDb = db as unknown as Parameters<typeof upsertSetupGuide>[0];
     const invalidGuides = [
       { slug: 'invalid-guide-tags', title: 'Invalid tags', tags: ['Fire', null], sections: [] },
       { slug: 'invalid-guide-sections', title: 'Invalid sections', tags: ['Fire'], sections: [null] },
@@ -96,14 +97,15 @@ describe('Setup Guide Service DB-Backed CRUD Engine', () => {
     ];
 
     for (const guide of invalidGuides) {
-      await expect(upsertSetupGuide(db as any, guide)).rejects.toMatchObject({ status: 400 });
-      expect(await getSetupGuideBySlug(db as any, guide.slug)).toBeNull();
+      await expect(upsertSetupGuide(serviceDb, guide)).rejects.toMatchObject({ status: 400 });
+      expect(await getSetupGuideBySlug(serviceDb, guide.slug)).toBeNull();
     }
   });
 
   test('normalizes the existing comma-separated tag input', async () => {
     const db = createTestDb();
-    const guide = await upsertSetupGuide(db as any, {
+    const serviceDb = db as unknown as Parameters<typeof upsertSetupGuide>[0];
+    const guide = await upsertSetupGuide(serviceDb, {
       slug: 'comma-separated-guide-tags',
       title: 'Comma-separated tags',
       tags: 'Fire, Full Auto, ',
