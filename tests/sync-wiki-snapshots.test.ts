@@ -272,6 +272,7 @@ describe('durable local snapshot store', () => {
     expect(() => resolveSyncTarget({ url: STAGE_PUBLIC_SITE_URLS.production, environment: {} })).toThrow('MIKHAGBF_SYNC_ALLOW_PRODUCTION=1');
     expect(() => resolveSyncTarget({ env: 'staging', url: STAGE_PUBLIC_SITE_URLS.production, environment: { MIKHAGBF_SYNC_ALLOW_PRODUCTION: '1' } })).toThrow('configured staging origin');
     expect(() => resolveSyncTarget({ env: 'staging', url: 'https://collector.example', environment: {} })).toThrow('configured staging origin');
+    expect(() => resolveSyncTarget({ env: '', url: 'https://collector.example', environment: {} })).toThrow('Expected --env to be staging or production.');
     expect(resolveSyncTarget({
       env: 'staging',
       url: 'https://custom-staging.example',

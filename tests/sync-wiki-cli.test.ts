@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CARGO_QUERY_PARAMS, fetchWikiCargo, postImportPayload, runSync, transformCargoToImportPayload } from '../scripts/sync-wiki';
+import { CARGO_QUERY_PARAMS, fetchWikiCargo, postImportPayload, runLegacyCli, runSync, transformCargoToImportPayload } from '../scripts/sync-wiki';
 import { syncImportSchemas, REGISTRY_SYNC_SCHEMA_VERSION, type RegistryPublication } from '../app/lib/validation/wiki-sync';
 import type { AppDb } from '../app/lib/auth';
 import * as schema from '../app/db/schema';
@@ -224,6 +224,49 @@ describe('Sync Wiki CLI Payload Transformation', () => {
       expect(urls).toHaveLength(1);
       expect(urls[0]).toContain('action=cargoquery');
       expect(urls[0]).not.toContain('/api/sync/import/');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('legacy staging mode rejects an unconfigured target before Wiki or API requests', async () => {
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return Response.json({ cargoquery: [{ title: { name: 'Legacy Character', element: 'Fire', rarity: 'SSR', series: 'Standard' } }] });
+    }) as typeof fetch;
+    try {
+      await expect(runLegacyCli({
+        type: 'characters',
+        url: 'https://collector.example',
+        env: 'staging',
+        delay: '0',
+        'dry-run': true
+      })).rejects.toThrow('configured staging origin');
+      expect(urls).toHaveLength(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('legacy direct target remains usable when no environment is specified', async () => {
+    const originalFetch = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return Response.json({ cargoquery: [{ title: { name: 'Legacy Character', element: 'Fire', rarity: 'SSR', series: 'Standard' } }] });
+    }) as typeof fetch;
+    try {
+      const result = await runLegacyCli({
+        type: 'characters',
+        url: 'https://collector.example',
+        delay: '0',
+        'dry-run': true
+      });
+      expect(result).toMatchObject({ type: 'characters', rows: 1, dryRun: true });
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toContain('action=cargoquery');
     } finally {
       globalThis.fetch = originalFetch;
     }
