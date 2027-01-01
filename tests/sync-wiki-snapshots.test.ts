@@ -270,7 +270,13 @@ describe('durable local snapshot store', () => {
     expect(resolveSyncTarget({ environment: {} }).origin).toBe(STAGE_PUBLIC_SITE_URLS.staging);
     expect(() => resolveSyncTarget({ env: 'production', environment: {} })).toThrow('MIKHAGBF_SYNC_ALLOW_PRODUCTION=1');
     expect(() => resolveSyncTarget({ url: STAGE_PUBLIC_SITE_URLS.production, environment: {} })).toThrow('MIKHAGBF_SYNC_ALLOW_PRODUCTION=1');
-    expect(() => resolveSyncTarget({ env: 'staging', url: STAGE_PUBLIC_SITE_URLS.production, environment: { MIKHAGBF_SYNC_ALLOW_PRODUCTION: '1' } })).toThrow('Staging publishing cannot target');
+    expect(() => resolveSyncTarget({ env: 'staging', url: STAGE_PUBLIC_SITE_URLS.production, environment: { MIKHAGBF_SYNC_ALLOW_PRODUCTION: '1' } })).toThrow('configured staging origin');
+    expect(() => resolveSyncTarget({ env: 'staging', url: 'https://collector.example', environment: {} })).toThrow('configured staging origin');
+    expect(resolveSyncTarget({
+      env: 'staging',
+      url: 'https://custom-staging.example',
+      environment: { MIKHAGBF_SYNC_STAGING_URL: 'https://custom-staging.example' }
+    })).toEqual({ environment: 'staging', origin: 'https://custom-staging.example' });
     expect(() => resolveSyncTarget({ env: 'production', url: 'https://staging.example', environment: { MIKHAGBF_SYNC_ALLOW_PRODUCTION: '1' } })).toThrow('Production publishing must target');
     expect(resolveSyncTarget({
       env: 'production',
@@ -284,6 +290,44 @@ describe('durable local snapshot store', () => {
 });
 
 describe('prepare, publish, resume, and recovery workflow', () => {
+  test('resume refuses an unresolved intent for an unconfigured origin before sending the bearer', async () => {
+    const { store } = tempStore();
+    const snapshot = await store.writeSnapshot('weapons', normalizedFixture('weapons'));
+    const targetOrigin = 'https://collector.example';
+    store.writeIntent({
+      schemaVersion: 1,
+      registry: 'weapons',
+      publicationId: createPublicationId({
+        registry: 'weapons',
+        schemaVersion: snapshot.schemaVersion,
+        contentChecksum: snapshot.contentChecksum,
+        targetOrigin,
+        expectedRevision: 0
+      }),
+      targetOrigin,
+      snapshotFile: snapshot.file!,
+      snapshotChecksum: snapshot.contentChecksum,
+      recordCount: snapshot.recordCount,
+      expectedRevision: 0,
+      status: 'UNKNOWN',
+      outcome: 'UNKNOWN',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = (async (_input: RequestInfo | URL, _init?: RequestInit) => {
+      requests++;
+      return Response.json({ success: true, status: 'COMMITTED' });
+    }) as typeof fetch;
+    try {
+      await expect(resumePublishing({ store, bearerToken: TOKEN, types: ['weapons'], environment: {} })).rejects.toThrow('configured staging origin');
+      expect(requests).toBe(0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test('prepare fetches, normalizes, and validates all three registries before storing snapshots; failures keep prior valid snapshots', async () => {
     const { store } = tempStore();
     const originalFetch = globalThis.fetch;
@@ -424,7 +468,7 @@ describe('prepare, publish, resume, and recovery workflow', () => {
       }) as typeof fetch;
       let resumed;
       try {
-        resumed = await resumePublishing({ store, bearerToken: TOKEN });
+        resumed = await resumePublishing({ store, bearerToken: TOKEN, environment: { MIKHAGBF_SYNC_STAGING_URL: syncServer.origin } });
       } finally {
         globalThis.fetch = originalFetch;
       }
@@ -501,7 +545,8 @@ describe('prepare, publish, resume, and recovery workflow', () => {
       };
       store.writeIntent(intent);
 
-      const conflict = await resumePublishing({ store, bearerToken: TOKEN, types: ['weapons'] });
+      const environment = { MIKHAGBF_SYNC_STAGING_URL: syncServer.origin };
+      const conflict = await resumePublishing({ store, bearerToken: TOKEN, types: ['weapons'], environment });
       expect(conflict.allResolved).toBe(false);
       expect(conflict.results.weapons).toMatchObject({
         status: 'CONFLICT',
@@ -520,7 +565,7 @@ describe('prepare, publish, resume, and recovery workflow', () => {
       expect(serverAfterConflict.publicationId).toBe(serverPublication.id);
       const postsAfterConflict = syncServer.counts.post.weapons ?? 0;
 
-      const again = await resumePublishing({ store, bearerToken: TOKEN, types: ['weapons'] });
+      const again = await resumePublishing({ store, bearerToken: TOKEN, types: ['weapons'], environment });
       expect(again.allResolved).toBe(false);
       expect(again.results.weapons).toMatchObject({ status: 'CONFLICT', resumed: false });
       expect(syncServer.counts.post.weapons ?? 0).toBe(postsAfterConflict);
