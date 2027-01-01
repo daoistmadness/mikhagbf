@@ -345,6 +345,54 @@ test('a single-registry CLI fetch cannot publish over a newer registry revision'
   }
 });
 
+test('a single-registry CLI fetch cannot publish over a concurrent legacy import', async () => {
+  const originalFetch = globalThis.fetch;
+  const db = createTestDb() as unknown as AppDb;
+  const target = 'https://staging.example';
+  const newerRows = [{ title: { name: 'Race Weapon', element: 'Water', type: 'Staff', series: 'Omega' } }];
+  const staleCargoRows = [{ title: { name: 'Race Weapon', element: 'Fire', type: 'Sword', series: 'Primal' } }];
+  let legacyImported = false;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.origin === target && (init?.method ?? 'GET') === 'GET') {
+      const status = await getRegistrySyncStatus(db, 'weapons');
+      return Response.json({ success: true, target: { origin: target }, ...status });
+    }
+    if (url.origin === 'https://gbf.wiki') {
+      if (!legacyImported) {
+        await importRegistryRows(db, 'weapons', newerRows);
+        legacyImported = true;
+      }
+      return Response.json({ cargoquery: staleCargoRows.map((row) => ({ title: row.title })) });
+    }
+    if (url.origin === target && init?.method === 'POST') {
+      const payload = JSON.parse(String(init.body)) as {
+        rows: typeof staleCargoRows;
+        publication?: Parameters<typeof publishRegistrySnapshot>[2];
+      };
+      expect(payload.publication).toBeDefined();
+      const result = await publishRegistrySnapshot(db, 'weapons', payload.publication!, payload.rows, target);
+      return Response.json(result, { status: result.status === 'CONFLICT' ? 409 : 200 });
+    }
+    throw new Error(`Unexpected test request: ${init?.method ?? 'GET'} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    let failure: unknown;
+    try {
+      await runSync({ type: 'weapons', targetUrl: target, bearerToken: 'synthetic-test-token', delayMs: 0 });
+    } catch (error) {
+      failure = error;
+    }
+    expect(await db.select().from(schema.weapons)).toMatchObject([
+      { name: 'Race Weapon', element: 'Water', type: 'Staff', series: 'Omega' }
+    ]);
+    expect(failure).toMatchObject({ code: 'revision_conflict' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('single-registry CLI publication retry replays one idempotent receipt', async () => {
   const originalFetch = globalThis.fetch;
   const db = createTestDb() as unknown as AppDb;
