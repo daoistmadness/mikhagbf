@@ -339,6 +339,7 @@ test('dummy seeding requires an administrator and leaves the account untouched o
   expect(after.ok()).toBe(true);
   expect((await after.json()).tables).toEqual(baseline);
 });
+});
 
 test('backup import and reset reject JSON null without changing account data', async ({ page }) => {
   await loginFixtureUser(page);
