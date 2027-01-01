@@ -284,6 +284,12 @@ describe('durable local snapshot store', () => {
 
       writeFileSync(join(dir, 'intents', 'weapons.json'), '{invalid json');
 
+      const beforeRejectedWrite = readdirSync(snapshotDirectory).sort();
+      await expect(store.writeSnapshot('weapons', normalizedFixture('weapons', [
+        { title: { name: 'Rejected While Intent Is Unreadable', element: 'Fire', type: 'Axe', series: 'Omega' } }
+      ]))).rejects.toThrow();
+      expect(readdirSync(snapshotDirectory).sort()).toEqual(beforeRejectedWrite);
+
       let pruneError: unknown;
       try {
         await store.prune();
