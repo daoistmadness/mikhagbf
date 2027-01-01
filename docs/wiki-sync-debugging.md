@@ -135,8 +135,8 @@ revision baseline.
   advance revisions without a publication ID, and direct admin registry
   mutations/restore/seed paths invalidate the accepted checksum.
 - Cross-origin redirects are rejected for both status GET and publication POST.
-  `sync`, `publish --env=staging`, and `status --url=...` only accept the
-  configured staging origin (`MIKHAGBF_SYNC_STAGING_URL` or
+  `sync --env=staging`, `publish --env=staging`, and `status --url=...` only
+  accept the configured staging origin (`MIKHAGBF_SYNC_STAGING_URL` or
   `STAGING_TARGET_URL`, defaulting to the canonical staging origin); `--url`
   and `TARGET_URL` cannot override it. `resume` applies the same check to
   unresolved staging intents before sending. Canonical production intents still
