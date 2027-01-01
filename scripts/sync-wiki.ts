@@ -615,7 +615,7 @@ export function resolveSyncTarget(options: {
   const environment = options.environment ?? process.env;
   const requestedEnvironment = options.env?.trim().toLowerCase();
   const allowProduction = options.allowProduction ?? environment.MIKHAGBF_SYNC_ALLOW_PRODUCTION === '1';
-  if (requestedEnvironment && requestedEnvironment !== 'staging' && requestedEnvironment !== 'production') {
+  if (options.env !== undefined && requestedEnvironment !== 'staging' && requestedEnvironment !== 'production') {
     throw new SyncError('invalid_environment', 'Expected --env to be staging or production.');
   }
   const configuredUrl = options.url?.trim()
@@ -1507,7 +1507,7 @@ function selectedTypes(values: Record<string, unknown>): readonly SyncType[] | u
   return [values.type as SyncType];
 }
 
-async function runLegacyCli(values: Record<string, unknown>) {
+export async function runLegacyCli(values: Record<string, unknown>) {
   const typeValue = values.type ?? 'characters';
   if (typeof typeValue !== 'string' || !(REGISTRY_TYPES as readonly string[]).includes(typeValue)) throw new SyncError('invalid_type', 'Expected --type to be characters, weapons, or summons.');
   if (typeof values.url !== 'string' || !values.url) throw new SyncError('missing_target_url', 'Set TARGET_URL or pass --url with an explicit application URL.');
@@ -1517,7 +1517,10 @@ async function runLegacyCli(values: Record<string, unknown>) {
   const targetUrl = values.url;
   const delayMs = Number(values.delay);
   if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 60_000) throw new SyncError('invalid_delay', '--delay must be an integer from 0 to 60000 milliseconds.');
-  if (!dryRun) {
+  if (values.env !== undefined) {
+    if (typeof values.env !== 'string') throw new SyncError('invalid_environment', 'Expected --env to be staging or production.');
+    resolveSyncTarget({ env: values.env, url: targetUrl, requireUrl: true });
+  } else if (!dryRun) {
     resolveSyncTarget({ url: targetUrl, requireUrl: true });
   }
 
