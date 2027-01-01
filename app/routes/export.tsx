@@ -26,14 +26,19 @@ function ExportPage() {
   const [model, setModel] = useState<PromptModel>('openai');
   const [detail, setDetail] = useState<PromptDetail>('full');
   const [userQuestion, setUserQuestion] = useState('');
-  const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
+  const [output, setOutput] = useState<{ prompt: string; inputKey: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [copying, setCopying] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'status' | 'error'; message: string } | null>(null);
 
+  const promptInputs = { intent, model, scope, element, promptDetail: detail, userQuestion, targetContent, customTargetContext };
+  const inputKey = JSON.stringify(promptInputs);
+  const generatedPrompt = output?.prompt;
+  const stale = output !== null && output.inputKey !== inputKey;
+  const outputUnavailable = loading || stale;
+
   const handleGenerate = async () => {
     setLoading(true);
-    setGeneratedPrompt(null);
     setFeedback(null);
     try {
       const query = new URLSearchParams({
@@ -47,20 +52,8 @@ function ExportPage() {
         throw new Error(body.error || `Roster export failed (HTTP ${res.status}).`);
       }
       const json = await res.text();
-      const prompt = buildFullPrompt(
-        {
-          intent,
-          model,
-          scope,
-          element,
-          promptDetail: detail,
-          userQuestion,
-          targetContent,
-          customTargetContext
-        },
-        json
-      );
-      setGeneratedPrompt(prompt);
+      const prompt = buildFullPrompt(promptInputs, json);
+      setOutput({ prompt, inputKey });
       setFeedback({ kind: 'status', message: 'Prompt generated from the private export schema 2.2.0 payload.' });
     } catch (error) {
       setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Error generating prompt export.' });
@@ -70,7 +63,7 @@ function ExportPage() {
   };
 
   const handleCopy = async () => {
-    if (!generatedPrompt) return;
+    if (!generatedPrompt || outputUnavailable) return;
     setCopying(true);
     try {
       await navigator.clipboard.writeText(generatedPrompt);
@@ -83,7 +76,7 @@ function ExportPage() {
   };
 
   const handleDownload = () => {
-    if (!generatedPrompt) return;
+    if (!generatedPrompt || outputUnavailable) return;
     const blob = new Blob([generatedPrompt], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -224,16 +217,17 @@ function ExportPage() {
             <div><p className="app-eyebrow">Private output · JSON schema 2.2.0</p><h2 className="mt-1 text-lg font-semibold">Generated prompt</h2></div>
             {generatedPrompt && (
               <div className="flex gap-2">
-                <button type="button" onClick={() => void handleCopy()} disabled={copying} className="btn btn-sm btn-outline">
+                <button type="button" onClick={() => void handleCopy()} disabled={copying || outputUnavailable} className="btn btn-sm btn-outline">
                   <ClipboardCopy aria-hidden="true" className="size-4" /> {copying ? 'Copying...' : 'Copy Prompt'}
                 </button>
-                <button type="button" onClick={handleDownload} className="btn btn-sm btn-secondary">
+                <button type="button" onClick={handleDownload} disabled={outputUnavailable} className="btn btn-sm btn-secondary">
                   <Download aria-hidden="true" className="size-4" /> Download
                 </button>
               </div>
             )}
           </div>
 
+          {stale && <p role="status" className="alert alert-warning text-sm">Prompt options changed. Generate again before copying or downloading.</p>}
           {generatedPrompt ? (
             <textarea
               readOnly
