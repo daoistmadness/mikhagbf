@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
-import { resolve } from 'node:path';
+import { lstatSync, realpathSync } from 'node:fs';
+import { basename, resolve, sep } from 'node:path';
 import { E2E_BASE_URL } from './tests/e2e-url';
 
 const isCI = !!process.env.CI;
@@ -12,9 +13,32 @@ if (e2eStage !== 'e2e') {
 if (!isolatedRoot) {
 	throw new Error('Playwright E2E must run through `bun run test:e2e:isolated`.');
 }
+const resolvedIsolatedRoot = realpathSync(resolve(isolatedRoot));
+const repositoryRoot = realpathSync(import.meta.dirname);
+if (
+	!basename(resolvedIsolatedRoot).startsWith('mikhagbf-e2e-') ||
+	resolvedIsolatedRoot === repositoryRoot ||
+	resolvedIsolatedRoot.startsWith(`${repositoryRoot}${sep}`)
+) {
+	throw new Error('E2E_ISOLATED_ROOT must be outside the repository and use the isolated-runner prefix.');
+}
 
-const alchemyDir = resolve(isolatedRoot, '.alchemy');
-const alchemyEnvFile = resolve(isolatedRoot, '.env');
+const alchemyDir = resolve(resolvedIsolatedRoot, '.alchemy');
+const alchemyEnvFile = resolve(resolvedIsolatedRoot, '.env');
+function assertChildPathIsIsolated(path: string, label: string) {
+	try {
+		lstatSync(path);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+		throw error;
+	}
+	const resolvedPath = realpathSync(path);
+	if (resolvedPath !== resolvedIsolatedRoot && !resolvedPath.startsWith(`${resolvedIsolatedRoot}${sep}`)) {
+		throw new Error(`${label} must resolve inside E2E_ISOLATED_ROOT.`);
+	}
+}
+assertChildPathIsIsolated(alchemyDir, 'ALCHEMY_DIR');
+assertChildPathIsIsolated(alchemyEnvFile, 'ALCHEMY_ENV_FILE');
 if (resolve(process.env.ALCHEMY_DIR ?? alchemyDir) !== alchemyDir) {
 	throw new Error('ALCHEMY_DIR must stay inside E2E_ISOLATED_ROOT.');
 }

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'bun:test';
@@ -45,34 +45,69 @@ describe('isolated E2E entrypoint', () => {
     expect(direct.status).not.toBe(0);
     expect(direct.output).toContain('must run through `bun run test:e2e:isolated`');
 
-    const root = join(tmpdir(), 'mikhagbf-e2e-config-test');
-    const local = loadPlaywrightConfig({
-      E2E_STAGE: 'local',
-      E2E_ISOLATED_ROOT: root,
-      ALCHEMY_DIR: join(root, '.alchemy'),
-      ALCHEMY_ENV_FILE: join(root, '.env')
-    });
-    expect(local.status).not.toBe(0);
-    expect(local.output).toContain('E2E_STAGE must be e2e');
+    const root = mkdtempSync(join(tmpdir(), 'mikhagbf-e2e-config-test-'));
+    try {
+      const local = loadPlaywrightConfig({
+        E2E_STAGE: 'local',
+        E2E_ISOLATED_ROOT: root,
+        ALCHEMY_DIR: join(root, '.alchemy'),
+        ALCHEMY_ENV_FILE: join(root, '.env')
+      });
+      expect(local.status).not.toBe(0);
+      expect(local.output).toContain('E2E_STAGE must be e2e');
 
-    const sharedState = loadPlaywrightConfig({
-      E2E_ISOLATED_ROOT: root,
-      ALCHEMY_DIR: join(repoRoot, '.alchemy'),
-      ALCHEMY_ENV_FILE: join(root, '.env')
-    });
-    expect(sharedState.status).not.toBe(0);
-    expect(sharedState.output).toContain('ALCHEMY_DIR must stay inside E2E_ISOLATED_ROOT');
+      const repositoryState = loadPlaywrightConfig({
+        E2E_ISOLATED_ROOT: repoRoot,
+        ALCHEMY_DIR: join(repoRoot, '.alchemy'),
+        ALCHEMY_ENV_FILE: join(repoRoot, '.env')
+      });
+      expect(repositoryState.status).not.toBe(0);
+      expect(repositoryState.output).toContain('outside the repository and use the isolated-runner prefix');
+
+      const sharedState = loadPlaywrightConfig({
+        E2E_ISOLATED_ROOT: root,
+        ALCHEMY_DIR: join(repoRoot, '.alchemy'),
+        ALCHEMY_ENV_FILE: join(root, '.env')
+      });
+      expect(sharedState.status).not.toBe(0);
+      expect(sharedState.output).toContain('ALCHEMY_DIR must stay inside E2E_ISOLATED_ROOT');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test('accepts the isolated e2e state paths', () => {
-    const root = join(tmpdir(), 'mikhagbf-e2e-config-test');
-    const isolated = loadPlaywrightConfig({
-      E2E_ISOLATED_ROOT: root,
-      ALCHEMY_DIR: `${root}/.alchemy`,
-      ALCHEMY_ENV_FILE: `${root}/.env`
-    });
+    const root = mkdtempSync(join(tmpdir(), 'mikhagbf-e2e-config-test-'));
+    try {
+      const isolated = loadPlaywrightConfig({
+        E2E_ISOLATED_ROOT: root,
+        ALCHEMY_DIR: `${root}/.alchemy`,
+        ALCHEMY_ENV_FILE: `${root}/.env`
+      });
 
-    expect(isolated.status).toBe(0);
+      expect(isolated.status).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('rejects isolated state paths that resolve into the repository', () => {
+    const root = mkdtempSync(join(tmpdir(), 'mikhagbf-e2e-config-test-'));
+    try {
+      const alchemyDir = join(root, '.alchemy');
+      symlinkSync(repoRoot, alchemyDir, 'dir');
+      writeFileSync(join(root, '.env'), '');
+      const result = loadPlaywrightConfig({
+        E2E_ISOLATED_ROOT: root,
+        ALCHEMY_DIR: alchemyDir,
+        ALCHEMY_ENV_FILE: join(root, '.env')
+      });
+
+      expect(result.status).not.toBe(0);
+      expect(result.output).toContain('ALCHEMY_DIR must resolve inside E2E_ISOLATED_ROOT');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test('does not accept 120 rows for a fixture that reads row index 120', () => {
