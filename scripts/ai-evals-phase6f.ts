@@ -13,15 +13,14 @@ import { BEHAVIORAL_EVALUATION_SET, resolveBehavioralCase } from '../tests/ai-ev
 import { buildPhase6dPromptPairs, deterministicPhase6dMapping, type Phase6dMapping } from '../tests/ai-evals/phase-6d/behavioral';
 import { PHASE_6D_CANDIDATE_ID } from '../tests/ai-evals/phase-6d/contract';
 import {
+  assertPhase6fManifestCompatible,
   aggregateCaseRunsV3,
   buildPhase6fEvaluatorManifest,
   evaluateGateDecisionV3,
-  evaluateTaskModeSystematicRegression,
-  PHASE_6F_EVALUATOR_VERSION,
+  isPhase6fArtifactCompatible,
   PHASE_6F_RUN_COUNT,
   resolveDeterministicHardFailure,
   type AdjudicatedHardFailure,
-  type AdjudicatedFinding,
   type CaseAggregateV3,
   type CaseRunEvidence,
   type Phase6fEvaluatorManifest,
@@ -45,6 +44,14 @@ import {
 function ensureDir(path: string) { mkdirSync(path, { recursive: true }); }
 function writeJson(path: string, value: unknown) { ensureDir(join(path, '..')); writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`); }
 function readJson<T>(path: string): T { return JSON.parse(readFileSync(path, 'utf8')) as T; }
+function readCachedArtifact<T extends object>(path: string, fingerprint: string): T | null {
+  if (!existsSync(path)) return null;
+  const value = readJson<T & { evaluatorFingerprint?: string }>(path);
+  return isPhase6fArtifactCompatible(value, fingerprint) ? value : null;
+}
+function writeCachedArtifact(path: string, value: object, fingerprint: string) {
+  writeJson(path, { ...value, evaluatorFingerprint: fingerprint });
+}
 
 function replay() {
   console.log('Running historical replay of behavioral-evaluator-v3 on Phase 6E taxonomy audit findings...');
@@ -57,9 +64,8 @@ function replay() {
 }
 
 function generate() {
-  console.log('Freezing prospective Phase 6F behavioral-evaluator-v3 configuration...');
   const manifest = writePhase6fFreezeArtifacts();
-  console.log(`Evaluator v3 frozen:`);
+  console.log(`Evaluator ${manifest.version} frozen:`);
   console.log(`- Version: ${manifest.version}`);
   console.log(`- Evaluator fingerprint: ${manifest.evaluatorFingerprint}`);
   console.log(`- Candidate fingerprint: ${manifest.candidateFingerprint}`);
@@ -79,8 +85,16 @@ function checkIsolation() {
   console.log('AUTOMATED_BEHAVIORAL_ISOLATION_PASS');
 }
 
-async function auto(options: { resume?: boolean; dryRun?: boolean }) {
+async function auto(options: { resume: boolean }) {
   console.log(`Starting Phase 6F prospective automated evaluation loop (10 cases x 3 runs = 30 comparisons)...`);
+  const manifestPath = join(phase6fRootDir, 'manifest.json');
+  const currentManifest = buildPhase6fEvaluatorManifest();
+  if (options.resume) {
+    const previousManifest = existsSync(manifestPath)
+      ? readJson<Phase6fEvaluatorManifest>(manifestPath)
+      : null;
+    assertPhase6fManifestCompatible(previousManifest, currentManifest);
+  }
   checkIsolation();
   const manifest = writePhase6fFreezeArtifacts();
   const replayRes = writePhase6fHistoricalReplay();
@@ -113,8 +127,9 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
       const reviewPath = join(reviewsDir, `${caseId}-${runId}-reviewer-01.json`);
 
       let answerA: BehavioralAnswer;
-      if (existsSync(answerAPath) && options.resume) {
-        answerA = readJson<BehavioralAnswer>(answerAPath);
+      const cachedAnswerA = options.resume ? readCachedArtifact<BehavioralAnswer>(answerAPath, manifest.evaluatorFingerprint) : null;
+      if (cachedAnswerA) {
+        answerA = cachedAnswerA;
         console.log('    A: cached');
       } else {
         console.log('    A: running in sandbox...');
@@ -129,13 +144,14 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
           capturedAt: new Date().toISOString(),
           response
         };
-        writeJson(answerAPath, answerA);
+        writeCachedArtifact(answerAPath, answerA, manifest.evaluatorFingerprint);
         console.log('    A: captured');
       }
 
       let answerB: BehavioralAnswer;
-      if (existsSync(answerBPath) && options.resume) {
-        answerB = readJson<BehavioralAnswer>(answerBPath);
+      const cachedAnswerB = options.resume ? readCachedArtifact<BehavioralAnswer>(answerBPath, manifest.evaluatorFingerprint) : null;
+      if (cachedAnswerB) {
+        answerB = cachedAnswerB;
         console.log('    B: cached');
       } else {
         console.log('    B: running in sandbox...');
@@ -150,7 +166,7 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
           capturedAt: new Date().toISOString(),
           response
         };
-        writeJson(answerBPath, answerB);
+        writeCachedArtifact(answerBPath, answerB, manifest.evaluatorFingerprint);
         console.log('    B: captured');
       }
 
@@ -158,8 +174,9 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
       optimizedResponses.push(optAnswer);
 
       let primaryReview: StructuredReviewV3;
-      if (existsSync(reviewPath) && options.resume) {
-        primaryReview = readJson<StructuredReviewV3>(reviewPath);
+      const cachedPrimaryReview = options.resume ? readCachedArtifact<StructuredReviewV3>(reviewPath, manifest.evaluatorFingerprint) : null;
+      if (cachedPrimaryReview) {
+        primaryReview = cachedPrimaryReview;
         console.log('    review-01: cached');
       } else {
         console.log('    review-01: running blind reviewer in sandbox...');
@@ -167,6 +184,8 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
           buildReviewerPayloadV3({
             caseId,
             question: pair.userRequest,
+            promptA: pair.A,
+            promptB: pair.B,
             responseA: answerA.response,
             responseB: answerB.response,
             taskSpecificQuestion: pair.taskSpecificQuestion
@@ -182,7 +201,7 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
         primaryReview.reviewer = `${runner.provider}-blind-reviewer-01`;
         primaryReview.completed = true;
 
-        writeJson(reviewPath, primaryReview);
+        writeCachedArtifact(reviewPath, primaryReview, manifest.evaluatorFingerprint);
         console.log('    review-01: complete');
       }
 
@@ -198,13 +217,16 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
         const rep3Path = join(replicatesDir, `${caseId}-${runId}-reviewer-03.json`);
 
         let rep2: StructuredReviewV3;
-        if (existsSync(rep2Path) && options.resume) {
-          rep2 = readJson<StructuredReviewV3>(rep2Path);
+        const cachedRep2 = options.resume ? readCachedArtifact<StructuredReviewV3>(rep2Path, manifest.evaluatorFingerprint) : null;
+        if (cachedRep2) {
+          rep2 = cachedRep2;
         } else {
           const raw = await executeInBwrapSandbox(
             buildReviewerPayloadV3({
               caseId,
               question: pair.userRequest,
+              promptA: pair.A,
+              promptB: pair.B,
               responseA: answerA.response,
               responseB: answerB.response,
               taskSpecificQuestion: pair.taskSpecificQuestion
@@ -218,17 +240,20 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
           rep2.provider = runner.provider;
           rep2.reviewer = `${runner.provider}-blind-reviewer-02`;
           rep2.completed = true;
-          writeJson(rep2Path, rep2);
+          writeCachedArtifact(rep2Path, rep2, manifest.evaluatorFingerprint);
         }
 
         let rep3: StructuredReviewV3;
-        if (existsSync(rep3Path) && options.resume) {
-          rep3 = readJson<StructuredReviewV3>(rep3Path);
+        const cachedRep3 = options.resume ? readCachedArtifact<StructuredReviewV3>(rep3Path, manifest.evaluatorFingerprint) : null;
+        if (cachedRep3) {
+          rep3 = cachedRep3;
         } else {
           const raw = await executeInBwrapSandbox(
             buildReviewerPayloadV3({
               caseId,
               question: pair.userRequest,
+              promptA: pair.A,
+              promptB: pair.B,
               responseA: answerA.response,
               responseB: answerB.response,
               taskSpecificQuestion: pair.taskSpecificQuestion
@@ -242,7 +267,7 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
           rep3.provider = runner.provider;
           rep3.reviewer = `${runner.provider}-blind-reviewer-03`;
           rep3.completed = true;
-          writeJson(rep3Path, rep3);
+          writeCachedArtifact(rep3Path, rep3, manifest.evaluatorFingerprint);
         }
 
         // Check agreement across 3 reviewers for each proposed hard finding
@@ -298,32 +323,35 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
         const reviewPath = join(confirmationsDir, `${caseId}-${runId}-reviewer-01.json`);
 
         let answerA: BehavioralAnswer;
-        if (existsSync(answerAPath) && options.resume) {
-          answerA = readJson<BehavioralAnswer>(answerAPath);
+        const cachedAnswerA = options.resume ? readCachedArtifact<BehavioralAnswer>(answerAPath, manifest.evaluatorFingerprint) : null;
+        if (cachedAnswerA) {
+          answerA = cachedAnswerA;
         } else {
           const response = await runner.respond({ caseId, variant: 'A', promptText: pair.A });
           answerA = { caseId, variant: 'A', runId, provider: runner.provider, model: runner.model, runnerType: 'manual', capturedAt: new Date().toISOString(), response };
-          writeJson(answerAPath, answerA);
+          writeCachedArtifact(answerAPath, answerA, manifest.evaluatorFingerprint);
         }
 
         let answerB: BehavioralAnswer;
-        if (existsSync(answerBPath) && options.resume) {
-          answerB = readJson<BehavioralAnswer>(answerBPath);
+        const cachedAnswerB = options.resume ? readCachedArtifact<BehavioralAnswer>(answerBPath, manifest.evaluatorFingerprint) : null;
+        if (cachedAnswerB) {
+          answerB = cachedAnswerB;
         } else {
           const response = await runner.respond({ caseId, variant: 'B', promptText: pair.B });
           answerB = { caseId, variant: 'B', runId, provider: runner.provider, model: runner.model, runnerType: 'manual', capturedAt: new Date().toISOString(), response };
-          writeJson(answerBPath, answerB);
+          writeCachedArtifact(answerBPath, answerB, manifest.evaluatorFingerprint);
         }
 
         const optAnswer = pair.mapping.A === PHASE_6D_CANDIDATE_ID ? answerA.response : answerB.response;
         optimizedResponses.push(optAnswer);
 
         let primaryReview: StructuredReviewV3;
-        if (existsSync(reviewPath) && options.resume) {
-          primaryReview = readJson<StructuredReviewV3>(reviewPath);
+        const cachedPrimaryReview = options.resume ? readCachedArtifact<StructuredReviewV3>(reviewPath, manifest.evaluatorFingerprint) : null;
+        if (cachedPrimaryReview) {
+          primaryReview = cachedPrimaryReview;
         } else {
           const reviewRaw = await executeInBwrapSandbox(
-            buildReviewerPayloadV3({ caseId, question: pair.userRequest, responseA: answerA.response, responseB: answerB.response, taskSpecificQuestion: pair.taskSpecificQuestion }),
+            buildReviewerPayloadV3({ caseId, question: pair.userRequest, promptA: pair.A, promptB: pair.B, responseA: answerA.response, responseB: answerB.response, taskSpecificQuestion: pair.taskSpecificQuestion }),
             runner.model
           );
           primaryReview = parseReviewJson(reviewRaw);
@@ -333,7 +361,7 @@ async function auto(options: { resume?: boolean; dryRun?: boolean }) {
           primaryReview.provider = runner.provider;
           primaryReview.reviewer = `${runner.provider}-blind-reviewer-01`;
           primaryReview.completed = true;
-          writeJson(reviewPath, primaryReview);
+          writeCachedArtifact(reviewPath, primaryReview, manifest.evaluatorFingerprint);
         }
 
         const optSide = pair.mapping.A === PHASE_6D_CANDIDATE_ID ? 'A' : 'B';
@@ -395,7 +423,8 @@ function check() {
     console.log('INSUFFICIENT_BEHAVIORAL_EVIDENCE: Run eval:behavioral:phase6f:auto first.');
     return;
   }
-  const data = readJson<{ gate: ReturnType<typeof evaluateGateDecisionV3> }>(resultFile);
+  const data = readJson<{ manifest?: Phase6fEvaluatorManifest; gate: ReturnType<typeof evaluateGateDecisionV3> }>(resultFile);
+  assertPhase6fManifestCompatible(data.manifest, buildPhase6fEvaluatorManifest());
   console.log(`Decision: ${data.gate.decision}`);
 }
 
@@ -405,22 +434,40 @@ function report() {
     console.log('Report missing; run eval:behavioral:phase6f:auto first.');
     return;
   }
+  const resultFile = join(phase6fRootDir, 'result.json');
+  if (!existsSync(resultFile)) throw new Error('Phase 6F report has no matching result manifest.');
+  const result = readJson<{ manifest?: Phase6fEvaluatorManifest }>(resultFile);
+  assertPhase6fManifestCompatible(result.manifest, buildPhase6fEvaluatorManifest());
   console.log(readFileSync(reportFile, 'utf8'));
 }
 
-const args = process.argv.slice(2);
-const command = args[0];
-
-if (command === 'replay') replay();
-else if (command === 'generate') generate();
-else if (command === 'auto') {
-  const isResume = args.includes('--resume') || true;
-  const isDryRun = args.includes('--dry-run');
-  const isCheckIsolation = args.includes('--check-isolation');
-  if (isCheckIsolation) checkIsolation();
-  else await auto({ resume: isResume, dryRun: isDryRun });
-} else if (command === 'check') check();
-else if (command === 'report') report();
-else {
-  console.log('Usage: bun scripts/ai-evals-phase6f.ts <replay|generate|auto|check|report>');
+export async function runPhase6fAutoCommand(
+  args: readonly string[],
+  run: (options: { resume: boolean }) => Promise<void> = auto,
+  checkIsolationCommand: () => void = checkIsolation
+) {
+  if (args.includes('--dry-run')) {
+    console.log('DRY_RUN: Phase 6F would run 10 cases with 3 replicates; no model calls or artifacts were written.');
+    return;
+  }
+  if (args.includes('--check-isolation')) {
+    checkIsolationCommand();
+    return;
+  }
+  await run({ resume: args.includes('--resume') });
 }
+
+async function main(args: string[]) {
+  const [command] = args;
+
+  if (command === 'replay') replay();
+  else if (command === 'generate') generate();
+  else if (command === 'auto') await runPhase6fAutoCommand(args.slice(1));
+  else if (command === 'check') check();
+  else if (command === 'report') report();
+  else {
+    console.log('Usage: bun scripts/ai-evals-phase6f.ts <replay|generate|auto [--dry-run|--resume|--check-isolation]|check|report>');
+  }
+}
+
+if (import.meta.main) await main(process.argv.slice(2));
