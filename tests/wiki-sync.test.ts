@@ -90,6 +90,25 @@ describe('browser-first wiki sync', () => {
     expect(progress).toEqual([2, 3]);
   });
 
+  test.each([
+    { pages: [['A', 'B'], ['C', 'D'], []], maxRows: 4, accepted: true },
+    { pages: [['A', 'B', 'C'], ['D', 'E']], maxRows: 4, accepted: false },
+    { pages: [['A', 'B'], ['A', 'B'], []], maxRows: 10, accepted: false }
+  ])('stages only complete Cargo pagination: %j', async ({ pages, maxRows, accepted }) => {
+    let index = 0;
+    const result = fetchAllCargoRows('weapons', {
+      limit: pages[0].length,
+      maxRows,
+      interPageDelayMs: 0,
+      directEndpoint: 'https://wiki.test/api.php',
+      proxyEndpoint: '',
+      fetchFn: async () => jsonResponse({ cargoquery: pages[index++].map((name) => ({ title: { name } })) })
+    });
+
+    if (accepted) expect(await result).toHaveLength(maxRows);
+    else await expect(result).rejects.toThrow(/pagination/);
+  });
+
   test('weapon fallback preserves the fields required for a valid import', async () => {
     const payload = await fetchFallbackPayload('weapons', { id: '201', name: 'Spatha', element: 'Fire', type: 'Sword', series: 'Omega' });
     expect(syncImportSchemas.weapons.safeParse(payload).success).toBe(true);
