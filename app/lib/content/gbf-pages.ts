@@ -343,7 +343,7 @@ export const gbfPages: Record<string, GbfPage> = {
 };
 
 export function getGbfPage(slug: string) {
-  return gbfPages[slug] ?? null;
+  return Object.hasOwn(gbfPages, slug) ? gbfPages[slug] : null;
 }
 
 export function resolveGbfPages(slugs: readonly string[]) {
