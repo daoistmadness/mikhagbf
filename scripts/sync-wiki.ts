@@ -484,6 +484,7 @@ export class SnapshotStore {
     };
     const validated = await validateSnapshotObject(type, candidate);
     const file = `${createdAt}-${contentChecksum.slice(0, 16)}.json`;
+    this.pinnedSnapshotFiles();
     atomicWriteJson(join(this.snapshotDirectory(type), file), {
       schemaVersion: validated.schemaVersion,
       registry: validated.registry,
