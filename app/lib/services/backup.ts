@@ -495,6 +495,20 @@ function validateBackupPayload(value: unknown): ValidationResult {
 		normalizedTables[table.name] = normalizedRows;
 	}
 
+	// Restored relationships must resolve within the same account snapshot.
+	const gridIds = new Set(normalizedTables.grids.map((row) => row.id));
+	const teamIds = new Set(normalizedTables.teams.map((row) => row.id));
+	const weaponCopyIds = new Set(normalizedTables.weapon_copies.map((row) => row.id));
+	const summonCopyIds = new Set(normalizedTables.summon_copies.map((row) => row.id));
+	if (
+		normalizedTables.teams.some((row) => row.grid_id !== null && !gridIds.has(row.grid_id)) ||
+		normalizedTables.team_characters.some((row) => !teamIds.has(row.team_id)) ||
+		normalizedTables.grid_weapons.some((row) => !gridIds.has(row.grid_id) || (row.weapon_copy_id !== null && !weaponCopyIds.has(row.weapon_copy_id))) ||
+		normalizedTables.grid_summons.some((row) => !gridIds.has(row.grid_id) || (row.summon_copy_id !== null && !summonCopyIds.has(row.summon_copy_id)))
+	) {
+		return { ok: false, status: 400, error: 'Backup contains relationships outside the backup user scope.' };
+	}
+
 	const table_counts = emptyCounts();
 	for (const table of BACKUP_TABLES) table_counts[table.name] = normalizedTables[table.name].length;
 	const total_rows = Object.values(table_counts).reduce((total, count) => total + count, 0);

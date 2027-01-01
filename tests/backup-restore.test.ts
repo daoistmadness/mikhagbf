@@ -76,6 +76,24 @@ describe('backup restore safety', () => {
     expect(batches).toHaveLength(0);
   });
 
+  test.each(['grid_weapons', 'grid_summons', 'team_characters'] as const)(
+    'rejects %s rows without a parent in the snapshot before writing',
+    async (tableName) => {
+      const { env, batches } = fakeD1();
+      const backup = emptyBackup();
+      const definition = BACKUP_TABLES.find((table) => table.name === tableName)!;
+      backup.tables[tableName].push(Object.fromEntries(definition.columns.map((column) => [column, column === 'grid_id' || column === 'team_id' ? 1 : null])));
+      const result = await restoreDatabaseBackup(env, USER_ID, {
+        confirmation: RESTORE_CONFIRMATION,
+        allow_destructive_restore: true,
+        backup
+      });
+      expect(result.status).toBe(400);
+      expect(result.body.error).toContain('relationships outside');
+      expect(batches).toHaveLength(0);
+    }
+  );
+
   test('validates and executes a scoped empty restore as one D1 batch', async () => {
     const { env, batches } = fakeD1();
     const result = await restoreDatabaseBackup(env, USER_ID, {
