@@ -186,7 +186,7 @@ To prepare the application for public release, a robust, decentralized security 
 
 - **Deterministic Login Lookup**: Login computes a SHA-256 `token_lookup` from the submitted token and queries the indexed `users.token_lookup` column before bcrypt-verifying `token_hash` and `pin_hash`. Legacy users with a null lookup can still authenticate through the old fallback path, which backfills `token_lookup` after successful token and PIN verification.
 - **D1-Backed Rate Limiting**: Both `/api/auth/login` and `/share/[slug]` utilize a D1 database-backed rate limiter keyed by client IP addresses from Cloudflare request headers. Login attempts are restricted to 10 failures per 15 minutes, while public share links are rate-limited to 10 requests per minute to prevent scrapers.
-- **Lazy Session & Counter Cleanup**: Instead of setting up active, external cron scheduling (which adds infrastructure complexity), expired session records and rate limit counters are lazily pruned during session creation.
+- **Expired Session and Counter Handling**: Expired sessions are deleted when validated or when a new session is created for the same user. Rate-limit windows reset when the same key is reused; the namespace cleanup helper has no runtime caller or schedule, so inactive counters can persist.
 - **Isolate Performance Optimization**: The `bcryptjs` cost factor was reduced from 10 to 8 to avoid Cloudflare Workers CPU limit timeout errors on the free/paid isolate tiers, ensuring login processing times remain under ~60ms while retaining robust PIN cryptosecurity.
 
 ### 3.10 Production Schema Reconciliation
