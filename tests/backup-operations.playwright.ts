@@ -143,7 +143,9 @@ test('a different account cannot restore a populated backup and both snapshots s
   }
 });
 
-test('populated v8 restore preserves distinct copies and grid relationships across repeated imports', async ({ page }) => {
+test.describe('populated historical backups', () => {
+for (const version of [7, 8]) {
+test(`populated v${version} restore preserves distinct copies and grid relationships across repeated imports`, async ({ page }) => {
   await loginFixtureUser(page);
   const origin = new URL(page.url()).origin;
   type Row = Record<string, string | number | boolean | null>;
@@ -182,7 +184,21 @@ test('populated v8 restore preserves distinct copies and grid relationships acro
   const slot = { id, grid_id: id, slot_type: 'basic', slot_index: 0, weapon_id: weapon.id, weapon_copy_id: id, stars: 3, transcendence_level: 0, augmentation: null, key_skill_2: null, key_skill_3: null };
   const otherSlot = { ...slot, id: duplicateId, slot_index: 1, weapon_copy_id: duplicateId, stars: duplicateStars };
   const legacy = structuredClone(original);
-  legacy.meta.schema_version = 8;
+  legacy.meta.schema_version = version;
+  if (version === 7) {
+    for (const row of legacy.tables.eternals) {
+      row.domain_weapon = row.revenant_weapon;
+      row.domain_weapon_flb = row.revenant_weapon_flb;
+      delete row.revenant_weapon;
+      delete row.revenant_weapon_flb;
+    }
+    for (const row of legacy.tables.evokers) {
+      row.domain_summon = row.sephira_domain;
+      row.providence_key_stage = row.nwf_weapon_stage;
+      delete row.sephira_domain;
+      delete row.nwf_weapon_stage;
+    }
+  }
   delete legacy.tables.character_ownership;
   legacy.tables.weapon_copies = [copy, { ...copy, id: duplicateId, stars: duplicateStars, notes: 'second synthetic copy' }];
   legacy.tables.summon_copies = [{ ...base, id, summon_id: summon.id, stars: 3, quantity: 1, transcendence_level: 0, notes: '' }];
@@ -211,4 +227,6 @@ test('populated v8 restore preserves distinct copies and grid relationships acro
     expect((await snapshot()).tables).toEqual(original.tables);
     expect(await registry()).toEqual(before);
   }
+});
+}
 });
