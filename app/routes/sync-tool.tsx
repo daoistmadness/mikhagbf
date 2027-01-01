@@ -3,10 +3,13 @@ import { createFileRoute } from '@tanstack/react-router';
 import { AlertCircle, CheckCircle2, Database, FileJson2, Info, Play, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
+  buildCargoQueryParams,
   canonicalCargoName,
   fetchAllCargoRows,
   resolveImagesForImport,
   transformCargoToImportPayload,
+  WIKI_ENDPOINT,
+  WIKI_MAX_PAGE_LIMIT,
   type CargoProgress,
   type CargoRow,
   type ExistingImageRow,
@@ -236,8 +239,13 @@ function SyncToolPage() {
             <div className="space-y-3">
               <h3 className="font-semibold">How to sync manually</h3>
               <ol className="list-decimal space-y-2 pl-5 text-sm">
-                <li>Select the registry that matches your data above.</li>
-                <li>Paste the rows from a trusted Wiki Cargo export as a JSON array or an object with a <code>rows</code> array. If the export has a <code>cargoquery</code> array, paste that array by itself.</li>
+                <li>
+                  Select a registry above, then{' '}
+                  <a className="link link-primary" href={`${WIKI_ENDPOINT}?${buildCargoQueryParams(type, 0, WIKI_MAX_PAGE_LIMIT)}`} target="_blank" rel="noopener noreferrer">
+                    open the GBF Wiki Cargo query for {type} (new tab)
+                  </a>.
+                </li>
+                <li>Paste the rows from a trusted Wiki Cargo export as a JSON array or an object with a <code>rows</code> array. If the export has a <code>cargoquery</code> array, copy the rows from that array. If a page returns 500 rows, increase the URL’s <code>offset</code> by 500 and combine the pages into one JSON array before staging.</li>
                 <li>Choose Parse &amp; Stage JSON and review the staged count. Choose Discard if you selected the wrong registry or the count looks wrong.</li>
                 <li>Choose Confirm &amp; Commit Sync to apply the registry updates.</li>
               </ol>
