@@ -599,6 +599,34 @@ test.describe('UI/UX testing roadmap', () => {
     expect(requests).toBe(2);
   });
 
+  test('Phase 6 — failed refresh with unchanged options marks the previous prompt stale', async ({ page }) => {
+    await loginAsDemoUser(page);
+    let requests = 0;
+    await page.route('**/api/export/roster?*', (route) => {
+      if (++requests === 1) {
+        return route.fulfill({ json: { meta: { schema_version: '2.2.0' }, characters: [] } });
+      }
+      return route.fulfill({ status: 503, json: { error: 'Synthetic refresh failure' } });
+    });
+    await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    const generate = page.getByRole('button', { name: 'Generate AI Prompt' });
+    const copy = page.getByRole('button', { name: 'Copy Prompt' });
+    const download = page.getByRole('button', { name: 'Download', exact: true });
+    const output = page.getByLabel('Generated prompt output');
+
+    await generate.click();
+    await expect(copy).toBeEnabled();
+    const previous = await output.inputValue();
+    await generate.click();
+
+    await expect(page.getByRole('alert')).toContainText('Synthetic refresh failure');
+    await expect(output).toHaveValue(previous);
+    await expect(page.getByRole('status').filter({ hasText: 'last successful prompt' })).toBeVisible();
+    await expect(copy).toBeDisabled();
+    await expect(download).toBeDisabled();
+    expect(requests).toBe(2);
+  });
+
   test('Phase 7 — backup restore remains gated behind a valid file and exact confirmation', async ({ page }) => {
     await loginAsDemoUser(page);
     await expectPageHeading(page, '/backup', /Database Backup & Restore/i);
