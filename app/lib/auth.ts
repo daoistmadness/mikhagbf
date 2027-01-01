@@ -79,6 +79,30 @@ export async function registerUser(db: AppDb) {
   return { token, userId };
 }
 
+export async function registrationTokenStatus(db: AppDb, userId: string, token: string) {
+  if (!isValidToken(token)) return 'invalid' as const;
+  const tokenLookup = await generateTokenLookup(token);
+  const user = await db
+    .select({ tokenHash: users.tokenHash, pinSet: users.pinSet, createdAt: users.createdAt })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.tokenLookup, tokenLookup)))
+    .get();
+  if (!user || !(await bcrypt.compare(token, user.tokenHash))) return 'invalid' as const;
+  const timestamp = nowMs();
+  if (!user.pinSet && (user.createdAt <= timestamp - PENDING_TTL_SECONDS * 1000 || user.createdAt > timestamp)) return 'expired' as const;
+  return user.pinSet ? 'initialized' as const : 'pending' as const;
+}
+
+export async function verifyTokenAndPin(db: AppDb, userId: string, token: string, pin: string) {
+  const tokenLookup = await generateTokenLookup(token);
+  const user = await db
+    .select({ tokenHash: users.tokenHash, pinHash: users.pinHash })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.pinSet, true), eq(users.tokenLookup, tokenLookup)))
+    .get();
+  return Boolean(user && await bcrypt.compare(token, user.tokenHash) && await bcrypt.compare(pin, user.pinHash));
+}
+
 export async function setUserPin(db: AppDb, userId: string, pin: string) {
   const timestamp = nowMs();
   const pinHash = await bcrypt.hash(pin, BCRYPT_ROUNDS);
