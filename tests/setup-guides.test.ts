@@ -87,6 +87,33 @@ describe('Setup Guide Service DB-Backed CRUD Engine', () => {
     })).rejects.toThrow('A setup guide with slug "fire-burst-test" already exists.');
   });
 
+  test('rejects malformed guide tags and sections before storing them', async () => {
+    const db = createTestDb();
+    const invalidGuides = [
+      { slug: 'invalid-guide-tags', title: 'Invalid tags', tags: ['Fire', null], sections: [] },
+      { slug: 'invalid-guide-sections', title: 'Invalid sections', tags: ['Fire'], sections: [null] },
+      { slug: 'invalid-guide-section-fields', title: 'Invalid section fields', sections: [{ title: 'Overview', body: 42 }] }
+    ];
+
+    for (const guide of invalidGuides) {
+      await expect(upsertSetupGuide(db as any, guide)).rejects.toMatchObject({ status: 400 });
+      expect(await getSetupGuideBySlug(db as any, guide.slug)).toBeNull();
+    }
+  });
+
+  test('normalizes the existing comma-separated tag input', async () => {
+    const db = createTestDb();
+    const guide = await upsertSetupGuide(db as any, {
+      slug: 'comma-separated-guide-tags',
+      title: 'Comma-separated tags',
+      tags: 'Fire, Full Auto, ',
+      sections: [{ title: 'Overview', body: '' }]
+    });
+
+    expect(guide.tags).toEqual(['Fire', 'Full Auto']);
+    expect(guide.sections).toEqual([{ title: 'Overview', body: '' }]);
+  });
+
   test('Updates existing guide and toggles publish status', async () => {
     const db = createTestDb();
 
