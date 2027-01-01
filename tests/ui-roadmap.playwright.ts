@@ -524,8 +524,34 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.getByRole('button', { name: 'Copy Prompt' })).toBeVisible();
   });
 
-  test.fixme('Phase 6 — changing prompt options should visibly mark generated output stale', async () => {
-    // Current UI regenerates on demand but has no stale-output indicator.
+  test('Phase 6 — changing prompt options marks generated output stale until reverted or regenerated', async ({ page }) => {
+    await loginAsDemoUser(page);
+    await page.route('**/api/export/roster?*', (route) => route.fulfill({
+      json: { meta: { schema_version: '2.2.0' }, characters: [] }
+    }));
+    await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    const target = page.getByLabel('Target Content');
+    const generate = page.getByRole('button', { name: 'Generate AI Prompt' });
+    const notice = page.getByText('Prompt options changed. Generate again before copying or downloading.');
+    const copy = page.getByRole('button', { name: 'Copy Prompt' });
+    const download = page.getByRole('button', { name: 'Download', exact: true });
+
+    await generate.click();
+    await expect(copy).toBeEnabled();
+    const original = await target.inputValue();
+    await target.selectOption('full_auto');
+    await expect(notice).toBeVisible();
+    await expect(copy).toBeDisabled();
+    await expect(download).toBeDisabled();
+
+    await target.selectOption(original);
+    await expect(notice).toHaveCount(0);
+    await expect(copy).toBeEnabled();
+    await target.selectOption('full_auto');
+    await generate.click();
+    await expect(page.getByLabel('Generated prompt output')).toHaveValue(/Target Type: Full Auto/);
+    await expect(notice).toHaveCount(0);
+    await expect(copy).toBeEnabled();
   });
 
 
