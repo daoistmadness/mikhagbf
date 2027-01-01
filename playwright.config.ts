@@ -1,11 +1,25 @@
 import { defineConfig, devices } from '@playwright/test';
+import { resolve } from 'node:path';
 import { E2E_BASE_URL } from './tests/e2e-url';
 
 const isCI = !!process.env.CI;
 const e2eStage = process.env.E2E_STAGE ?? 'e2e';
+const isolatedRoot = process.env.E2E_ISOLATED_ROOT;
 
-if (e2eStage !== 'local' && e2eStage !== 'e2e') {
-	throw new Error(`E2E_STAGE must be local or e2e, received: ${e2eStage}`);
+if (e2eStage !== 'e2e') {
+	throw new Error(`E2E_STAGE must be e2e, received: ${e2eStage}`);
+}
+if (!isolatedRoot) {
+	throw new Error('Playwright E2E must run through `bun run test:e2e:isolated`.');
+}
+
+const alchemyDir = resolve(isolatedRoot, '.alchemy');
+const alchemyEnvFile = resolve(isolatedRoot, '.env');
+if (resolve(process.env.ALCHEMY_DIR ?? alchemyDir) !== alchemyDir) {
+	throw new Error('ALCHEMY_DIR must stay inside E2E_ISOLATED_ROOT.');
+}
+if (resolve(process.env.ALCHEMY_ENV_FILE ?? alchemyEnvFile) !== alchemyEnvFile) {
+	throw new Error('ALCHEMY_ENV_FILE must stay inside E2E_ISOLATED_ROOT.');
 }
 
 const e2eUrl = new URL(E2E_BASE_URL);
@@ -24,19 +38,14 @@ function stringEnv(source: NodeJS.ProcessEnv) {
 	return result;
 }
 
-const isolatedRoot = process.env.E2E_ISOLATED_ROOT;
 const webServerEnv = stringEnv({
 	...process.env,
 	ALCHEMY_STAGE: e2eStage,
+	ALCHEMY_DIR: alchemyDir,
+	ALCHEMY_ENV_FILE: alchemyEnvFile,
 	PORT: e2eUrl.port,
 	ALCHEMY_DEV_PORT: e2eUrl.port,
 	BASE_URL: E2E_BASE_URL,
-	...(isolatedRoot
-		? {
-				ALCHEMY_DIR: process.env.ALCHEMY_DIR ?? `${isolatedRoot}/.alchemy`,
-				ALCHEMY_ENV_FILE: process.env.ALCHEMY_ENV_FILE ?? `${isolatedRoot}/.env`
-			}
-		: {})
 });
 
 export default defineConfig({

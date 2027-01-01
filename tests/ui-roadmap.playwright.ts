@@ -1,5 +1,9 @@
 import { expect, test, type Page } from './fixtures';
 import { absoluteE2EUrl, E2E_BASE_URL } from './e2e-url';
+import {
+  E2E_MIN_REGISTRY_ROWS,
+  hasCompleteE2ERegistryFixture,
+} from './e2e-registry-fixture';
 
 const baseUrl = E2E_BASE_URL;
 const backupTableNames = [
@@ -41,13 +45,13 @@ async function seedLargeRosterFixture(page: Page) {
     expect(response.status()).toBe(200);
     return await response.json() as { data: Array<{ name: string }> };
   }));
-  if (existing.every((body) => body.data.length > 100)) return;
+  if (hasCompleteE2ERegistryFixture(existing.map((body) => body.data.length))) return;
 
   await page.context().clearCookies();
   await loginAsFixture(page, 'e2e-admin', 'e2e-admin-pass');
   for (const surface of surfaces) {
     const response = await page.request.post(absoluteE2EUrl(surface.importPath, page), {
-      data: { rows: Array.from({ length: 121 }, (_, index) => ({ title: surface.payload(index) })) }
+      data: { rows: Array.from({ length: E2E_MIN_REGISTRY_ROWS }, (_, index) => ({ title: surface.payload(index) })) }
     });
     expect(response.status(), `${surface.importPath} should seed the complete fixture`).toBe(200);
   }
@@ -224,7 +228,7 @@ test.describe('UI/UX testing roadmap', () => {
       const payload = await response.body();
       const body = JSON.parse(payload.toString()) as { data: Array<{ id: number; name: string; element: string }>; total: number };
       console.info(`[roster-full-registry] ${surface.itemLabel}: ${body.data.length} rows, ${payload.byteLength} bytes, ${Date.now() - startedAt}ms`);
-      expect(body.data.length).toBeGreaterThan(100);
+      expect(body.data.length).toBeGreaterThanOrEqual(E2E_MIN_REGISTRY_ROWS);
       expect(body.total).toBe(body.data.length);
 
       const target = body.data[120]!;
