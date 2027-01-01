@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { absoluteE2EUrl } from './e2e-url';
+import { request } from '@playwright/test';
 
 // The A-to-Z flow necessarily renders a one-time Recovery Token. Do not put
 // that token in trace, video, or screenshot artifacts if a later assertion fails.
@@ -23,7 +24,7 @@ async function createDisposableAccount(page: import('@playwright/test').Page) {
   const registration = await browserPost(page, '/api/auth/register');
   expect(registration.status).toBe(201);
   const registrationBody = registration.body as { token: string };
-  const setPin = await browserPost(page, '/api/auth/set-pin', { pin: PIN });
+  const setPin = await browserPost(page, '/api/auth/set-pin', { pin: PIN, token: registrationBody.token });
   expect(setPin.status).toBe(200);
   return registrationBody.token;
 }
@@ -141,10 +142,74 @@ test.describe('public to private authentication boundary', () => {
 
     const registration = await browserPost(page, '/api/auth/register');
     expect(registration.status).toBe(201);
-    const invalidPin = await browserPost(page, '/api/auth/set-pin', { pin: '123' });
+    const invalidPin = await browserPost(page, '/api/auth/set-pin', { pin: '123', token: (registration.body as { token: string }).token });
     expect(invalidPin.status).toBe(400);
     expect((invalidPin.body as { code: string }).code).toBe('VALIDATION_ERROR');
     expect((await context.cookies()).find((cookie) => cookie.name === 'auth_session')).toBeUndefined();
+  });
+
+  test('registration retry recovers a committed setup after its response is lost', async ({ page, context }) => {
+    const setupBodies: Array<{ pin?: string; token?: string }> = [];
+    const retryBodies: Array<{ pin?: string; token?: string }> = [];
+    await page.route('**/api/auth/set-pin', async (route) => {
+      setupBodies.push(route.request().postDataJSON() as { pin?: string; token?: string });
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary network failure.' }) });
+    });
+
+    await page.goto('/welcome');
+    await page.getByLabel('Create PIN Code (4-8 digits)').fill(PIN);
+    await page.getByLabel('Confirm PIN Code').fill(PIN);
+    await page.getByRole('button', { name: 'Initialize Account' }).click();
+    await expect(page.getByRole('alert')).toContainText('Temporary network failure.');
+    await page.unroute('**/api/auth/set-pin');
+
+    const pendingCookie = (await context.cookies()).find((cookie) => cookie.name === 'pending_auth_user');
+    expect(pendingCookie?.value).toBeTruthy();
+    const isolatedRequest = await request.newContext();
+    try {
+      const committedResponse = await isolatedRequest.post(absoluteE2EUrl('/api/auth/set-pin', page), {
+        headers: {
+          cookie: `pending_auth_user=${pendingCookie!.value}`,
+          origin: new URL(page.url()).origin
+        },
+        data: { pin: PIN, token: setupBodies[0]?.token }
+      });
+      expect(committedResponse.status()).toBe(200);
+    } finally {
+      await isolatedRequest.dispose();
+    }
+
+    await page.route('**/api/auth/set-pin', async (route) => {
+      retryBodies.push(route.request().postDataJSON() as { pin?: string; token?: string });
+      await route.continue();
+    });
+
+    await page.reload();
+    await page.getByLabel('Create PIN Code (4-8 digits)').fill(PIN);
+    await page.getByLabel('Confirm PIN Code').fill(PIN);
+    await page.getByRole('button', { name: 'Retry PIN setup' }).click();
+
+    await expect(page.locator('[aria-label="Recovery Token"]')).toBeVisible();
+    expect(setupBodies).toHaveLength(1);
+    expect(retryBodies).toHaveLength(1);
+    expect(setupBodies[0]?.token).toMatch(/^\d{20}$/);
+    expect(retryBodies[0]?.token).toBe(setupBodies[0]?.token);
+  });
+
+  test('pending setup token is removed from active state when its server grant expires', async ({ page }) => {
+    await page.clock.install();
+    await page.route('**/api/auth/set-pin', async (route) => {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Temporary failure.' }) });
+    });
+    await page.goto('/welcome');
+    await page.getByLabel('Create PIN Code (4-8 digits)').fill(PIN);
+    await page.getByLabel('Confirm PIN Code').fill(PIN);
+    await page.getByRole('button', { name: 'Initialize Account' }).click();
+    await expect(page.getByRole('button', { name: 'Retry PIN setup' })).toBeVisible();
+
+    await page.clock.fastForward(30 * 60 * 1000);
+    await expect(page.getByRole('button', { name: 'Initialize Account' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry PIN setup' })).toHaveCount(0);
   });
 
   test('sync APIs distinguish anonymous from authenticated non-admin access', async ({ page }) => {

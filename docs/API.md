@@ -40,7 +40,7 @@ Validation failures may include an optional `issues` array with structured valid
 ### Auth
 
 - `POST /api/auth/register` — Creates a token-only account and returns `{ token, message }`. The token is a 20-digit numeric string and is shown once. A short-lived pending-registration cookie is set so the next step can set the PIN.
-- `POST /api/auth/set-pin` — Accepts `{ "pin": "1234" }` for a pending registration. PINs must be 4–8 digits. On success, issues the `auth_session` cookie and clears the pending-registration cookie.
+- `POST /api/auth/set-pin` — Accepts `{ "token": "<20-digit recovery token>", "pin": "1234" }` for a pending registration. PINs must be 4–8 digits. The token must belong to the pending account. On success, issues the `auth_session` cookie and clears the pending-registration cookie; same-account retries can recover a committed setup whose response was lost.
 - `POST /api/auth/login` — Accepts `{ "token": "20 digits", "pin": "4 to 8 digits" }`. Wrong token and wrong PIN both return `401 UNAUTHORIZED` with the same message.
 - `POST /api/auth/logout` — Deletes the current session row when present and clears the `auth_session` cookie.
 
