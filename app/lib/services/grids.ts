@@ -429,7 +429,17 @@ export async function upsertGridSlot(db: AppDb, userId: string, element: CombatE
         keySkill3: body.keySkill3
       });
     }
-    await replaceGridSlots(db, userId, element, { gridId: parent.id, weaponSlots: replacement });
+    const normalized = await normalizeWeaponReplacementSlots(db, userId, replacement);
+    const slot = normalized?.find((row) => row.slotType === body.slotType && row.slotIndex === slotIndex);
+    const statements: unknown[] = [db.delete(gridWeapons).where(and(
+      eq(gridWeapons.gridId, parent.id),
+      eq(gridWeapons.slotType, body.slotType as WeaponSlotType),
+      eq(gridWeapons.slotIndex, slotIndex)
+    ))];
+    if (slot) statements.push(db.insert(gridWeapons).values({ gridId: parent.id, ...slot }));
+    statements.push(db.update(grids).set({ updatedAt: Date.now() }).where(and(eq(grids.id, parent.id), eq(grids.userId, userId))));
+    await executeAtomicBatch(db, statements);
+    if (!await gridForUser(db, userId, parent.id, element)) throw new GridServiceError(404, 'Grid not found.');
     return { data: body.weaponId === null ? { cleared: true } : { upserted: true } };
   }
 
@@ -447,6 +457,16 @@ export async function upsertGridSlot(db: AppDb, userId: string, element: CombatE
       transcendenceLevel: level
     });
   }
-  await replaceGridSlots(db, userId, element, { gridId: parent.id, summonSlots: replacement });
+  const normalized = await normalizeSummonReplacementSlots(db, userId, replacement);
+  const slot = normalized?.find((row) => row.slotType === body.slotType && row.slotIndex === slotIndex);
+  const statements: unknown[] = [db.delete(gridSummons).where(and(
+    eq(gridSummons.gridId, parent.id),
+    eq(gridSummons.slotType, body.slotType as SummonSlotType),
+    eq(gridSummons.slotIndex, slotIndex)
+  ))];
+  if (slot) statements.push(db.insert(gridSummons).values({ gridId: parent.id, ...slot }));
+  statements.push(db.update(grids).set({ updatedAt: Date.now() }).where(and(eq(grids.id, parent.id), eq(grids.userId, userId))));
+  await executeAtomicBatch(db, statements);
+  if (!await gridForUser(db, userId, parent.id, element)) throw new GridServiceError(404, 'Grid not found.');
   return { data: body.summonId === null ? { cleared: true } : { upserted: true } };
 }
