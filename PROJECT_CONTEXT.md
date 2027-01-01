@@ -179,7 +179,7 @@ Authentication is Token + PIN with no email or other required PII:
   HTTPS, `SameSite=Strict`, path `/`, with a 30-day TTL and sliding refresh.
 - Login is rate-limited to 10 failed attempts per IP per 15 minutes. Public share
   access is rate-limited separately to 10 requests per IP per minute.
-- Session and rate-limit cleanup is lazy and D1-backed; there is no cron dependency.
+- Expired sessions are deleted when validated or when another session is created for that user. Rate-limit windows reset when the same key is reused; the cleanup helper has no runtime caller or schedule, so inactive counters can persist.
 
 Administrator authorization is database-backed. `validateSession()` loads the
 current `users.role` value from D1, and admin-only surfaces require
