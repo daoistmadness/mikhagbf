@@ -393,7 +393,9 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(basicTwo).toHaveValue('');
     const cleared = await page.request.get(absoluteE2EUrl(`/api/grids/Fire?grid_id=${grid.id}`, page));
     expect(cleared.status()).toBe(200);
-    expect(((await cleared.json()) as { data: { weapons: { basic: unknown[] } } }).data.weapons.basic).toEqual([]);
+    const clearedBody = await cleared.json() as { data: { weapons: { basic: unknown[] }; summons: { sub: Array<{ slotIndex: number; summonCopyId: number; summon: { id: number } }> } } };
+    expect(clearedBody.data.weapons.basic).toEqual([]);
+    expect(clearedBody.data.summons.sub).toEqual([expect.objectContaining({ slotIndex: 1, summonCopyId: fixture.summonCopy.id, summon: expect.objectContaining({ id: fixture.summon.id }) })]);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(basicOne).toHaveValue('');
     await expect(basicTwo).toHaveValue('');
