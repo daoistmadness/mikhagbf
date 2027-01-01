@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './fixtures';
+import { expect, test, waitForHydration, type Page } from './fixtures';
 
 const BACKUP_TABLE_NAMES = [
   'weapon_copies', 'summon_copies', 'grids', 'grid_weapons', 'grid_summons', 'teams', 'team_characters',
@@ -6,10 +6,11 @@ const BACKUP_TABLE_NAMES = [
   'eternals', 'evokers', 'sandbox_zones', 'proud_quests', 'character_ownership'
 ];
 
-async function loginAsDemoUser(page: Page) {
+async function loginFixtureUser(page: Page, username = 'demo-user', password = 'spike123') {
   await page.goto('/login-test', { waitUntil: 'domcontentloaded' });
-  await page.locator('input[type="text"]').fill('demo-user');
-  await page.locator('input[type="password"]').fill('spike123');
+  await waitForHydration(page);
+  await page.locator('input[type="text"]').fill(username);
+  await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page).toHaveURL(/\/protected-test$/);
   const sessionId = (await page.context().cookies()).find((cookie) => cookie.name === 'spike_session')?.value;
@@ -33,7 +34,7 @@ function validPreviewBackup() {
 
 test.describe('backup operational feedback', () => {
   test('previews schema and row counts but keeps server ownership errors as failures', async ({ page }) => {
-    await loginAsDemoUser(page);
+    await loginFixtureUser(page);
     await page.route('**/api/backup/import', async (route) => {
       await route.fulfill({
         status: 400,
@@ -60,7 +61,7 @@ test.describe('backup operational feedback', () => {
   });
 
   test('malformed restore files and backup generation failures remain visible errors', async ({ page }) => {
-    await loginAsDemoUser(page);
+    await loginFixtureUser(page);
     await page.route('**/api/backup/export', async (route) => {
       await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'backup service unavailable' }) });
     });
@@ -77,4 +78,65 @@ test.describe('backup operational feedback', () => {
     await expect(page.getByRole('alert')).toContainText('HTTP 503');
     await expect(page.getByRole('status')).not.toContainText('Backup downloaded successfully');
   });
+});
+
+test('populated backup round trips and a failed insert rolls back the D1 restore', async ({ page }) => {
+  await loginFixtureUser(page);
+  const origin = new URL(page.url()).origin;
+  async function exportBackup() {
+    const response = await page.request.get(`${origin}/api/backup/export`);
+    expect(response.status()).toBe(200);
+    return response.json() as Promise<ReturnType<typeof validPreviewBackup> & {
+      tables: { character_ownership: Record<string, unknown>[] };
+    }>;
+  }
+  async function restore(backup: Awaited<ReturnType<typeof exportBackup>>) {
+    return page.request.post(`${origin}/api/backup/import`, {
+      data: { confirmation: 'RESTORE FULL DATABASE BACKUP', allow_destructive_restore: true, backup }
+    });
+  }
+
+  const original = await exportBackup();
+  expect(original.tables.character_ownership.length).toBeGreaterThan(0);
+  expect((await restore(original)).status()).toBe(200);
+  expect((await exportBackup()).tables).toEqual(original.tables);
+
+  const duplicate = structuredClone(original);
+  duplicate.tables.character_ownership.push(duplicate.tables.character_ownership[0]);
+  expect((await restore(duplicate)).status()).toBe(500);
+  expect((await exportBackup()).tables).toEqual(original.tables);
+});
+
+
+test('a different account cannot restore a populated backup and both snapshots stay unchanged', async ({ page, browser }) => {
+  await loginFixtureUser(page);
+  const origin = new URL(page.url()).origin;
+  const other = await browser.newContext({ baseURL: origin });
+  try {
+    const requester = await other.newPage();
+    await loginFixtureUser(requester, 'e2e-admin', 'e2e-admin-pass');
+    async function snapshot(account: Page) {
+      const response = await account.request.get(`${origin}/api/backup/export`);
+      expect(response.status()).toBe(200);
+      return response.json() as Promise<{
+        meta: { user_id: string };
+        tables: Record<string, unknown[]>;
+      }>;
+    }
+
+    const original = await snapshot(page);
+    const requesterBefore = await snapshot(requester);
+    expect(original.meta.user_id).not.toBe(requesterBefore.meta.user_id);
+    expect(original.tables.character_ownership.length).toBeGreaterThan(0);
+
+    const response = await requester.request.post(`${origin}/api/backup/import`, {
+      data: { confirmation: 'RESTORE FULL DATABASE BACKUP', allow_destructive_restore: true, backup: original }
+    });
+    expect(response.status()).toBe(400);
+    expect(await response.json()).toMatchObject({ success: false, error: expect.stringContaining('different user') });
+    expect((await snapshot(page)).tables).toEqual(original.tables);
+    expect((await snapshot(requester)).tables).toEqual(requesterBefore.tables);
+  } finally {
+    await other.close();
+  }
 });
