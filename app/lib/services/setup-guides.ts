@@ -2,6 +2,10 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { AppDb } from '../auth';
 import { setupGuides } from '../../db/schema';
 import { setupGuides as staticSetupGuides } from '../content/setup-guides';
+import { z } from 'zod';
+
+const guideTagsSchema = z.array(z.string());
+const guideSectionsSchema = z.array(z.object({ title: z.string(), body: z.string() }));
 
 export class SetupGuideServiceError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -122,8 +126,21 @@ export async function upsertSetupGuide(db: AppDb, body: any) {
     }
   }
 
-  const tags = Array.isArray(body.tags) ? body.tags : typeof body.tags === 'string' ? body.tags.split(',').map((s: string) => s.trim()).filter(Boolean) : [];
-  const sections = Array.isArray(body.sections) ? body.sections : [];
+  const tagsInput = body.tags;
+  const tags = typeof tagsInput === 'string'
+    ? { success: true as const, data: tagsInput.split(',').map((tag: string) => tag.trim()).filter(Boolean) }
+    : tagsInput === undefined ? { success: true as const, data: [] } : guideTagsSchema.safeParse(tagsInput);
+  if (!tags.success) {
+    throw new SetupGuideServiceError(400, '"tags" must be a string or an array of strings.');
+  }
+
+  const sectionsInput = body.sections;
+  const sections = sectionsInput === undefined
+    ? { success: true as const, data: [] }
+    : guideSectionsSchema.safeParse(sectionsInput);
+  if (!sections.success) {
+    throw new SetupGuideServiceError(400, '"sections" must be an array of objects with string titles and bodies.');
+  }
   const setupPayload = body.setup ? (typeof body.setup === 'string' ? body.setup : JSON.stringify(body.setup)) : null;
   const published = Boolean(body.published);
   const publishedAt = published ? (body.publishedAt || new Date().toISOString().split('T')[0]) : null;
@@ -136,10 +153,10 @@ export async function upsertSetupGuide(db: AppDb, body: any) {
     contentType: String(body.contentType || 'General').trim(),
     difficulty: String(body.difficulty || 'Normal').trim(),
     teamType: String(body.teamType || 'FA').trim(),
-    tags: JSON.stringify(tags),
+    tags: JSON.stringify(tags.data),
     published,
     publishedAt,
-    sections: JSON.stringify(sections),
+    sections: JSON.stringify(sections.data),
     setupPayload,
     relatedGbfSlugs: JSON.stringify(Array.isArray(body.relatedGbfSlugs) ? body.relatedGbfSlugs : []),
     updatedAt: now

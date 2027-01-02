@@ -15,7 +15,11 @@ export function parseCookies(cookieHeader: string | null): Record<string, string
   for (const pair of cookieHeader.split(';')) {
     const [key, ...valueParts] = pair.trim().split('=');
     if (key) {
-      cookies[key] = decodeURIComponent(valueParts.join('='));
+      try {
+        cookies[key] = decodeURIComponent(valueParts.join('='));
+      } catch {
+        continue;
+      }
     }
   }
   return cookies;
