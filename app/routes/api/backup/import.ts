@@ -29,7 +29,7 @@ export const Route = createFileRoute('/api/backup/import')({
           console.error('[backup/import] restore failed', error);
           return Response.json({
             success: false,
-            error: error instanceof Error ? error.message : 'Database restore failed.'
+            error: 'Database restore failed.'
           }, {
             status: 500,
             headers: { 'Cache-Control': 'private, no-store' }

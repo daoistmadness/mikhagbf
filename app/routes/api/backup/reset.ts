@@ -40,7 +40,7 @@ export const Route = createFileRoute('/api/backup/reset')({
           return apiOk(await seedDatabaseDummyData(auth.env, auth.user.id));
         } catch (error) {
           console.error('[backup/reset] operation failed', error);
-          return apiError(500, 'INTERNAL_ERROR', error instanceof Error ? error.message : 'Database reset operation failed.');
+          return apiError(500, 'INTERNAL_ERROR', 'Database reset operation failed.');
         }
       }
     }
