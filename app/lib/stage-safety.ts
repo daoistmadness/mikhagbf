@@ -2,7 +2,7 @@
 // [Pure stage resolution and operation-aware safety guards for Alchemy environments and CI/CD]
 // [Tech Stack: TypeScript / Bun / Alchemy v2]
 
-import { isEphemeralCloudTestStage, STAGE_PUBLIC_SITE_URLS } from './runtime-identity';
+import { isDedicatedCloudTestStage, isEphemeralCloudTestStage, STAGE_PUBLIC_SITE_URLS } from './runtime-identity';
 
 export const PRODUCTION_DATABASE_NAME = 'gbf-account-db';
 export const PRODUCTION_DATABASE_ID = '4208d1ff-4b33-43b3-a8e5-900b43ee37cf';
@@ -190,7 +190,7 @@ export function assertSafePreviewStage(stage: string, operation: 'preview-deploy
  * Defensive check for ephemeral cloud-test stages.
  */
 export function assertEphemeralCloudTestSafety(stage: string) {
-  if (!isEphemeralCloudTestStage(stage)) {
+  if (!isDedicatedCloudTestStage(stage)) {
     throw new Error(`Unsafe cloud-test stage: ${stage || '<empty>'}`);
   }
   assertOperationSafety('cloud-test', stage);
