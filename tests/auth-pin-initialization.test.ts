@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { sessions, users } from '../app/db/schema';
 import { loginWithTokenAndPin, registerUser, setUserPin, type AppDb } from '../app/lib/auth';
+import { completeNewUserSetup } from '../app/lib/services/registration';
 import { createTestDb } from './helpers/test-db';
 
 function holdTwoUpdates(db: ReturnType<typeof createTestDb>) {
@@ -123,4 +124,69 @@ test('a failed session insert leaves the winning PIN usable for login', async ()
   db.$client.run('DROP TRIGGER reject_test_sessions');
   expect(await loginWithTokenAndPin(appDb, token, '2468')).not.toBeNull();
   expect(await loginWithTokenAndPin(appDb, token, '1357')).toBeNull();
+});
+
+test('registration setup can retry after progression seeding fails without committing a PIN or session', async () => {
+  const db = createTestDb();
+  const appDb = db as unknown as AppDb;
+  const { token, userId } = await registerUser(appDb);
+  db.$client.run(
+    `CREATE TRIGGER reject_test_profile BEFORE INSERT ON account_profile BEGIN SELECT RAISE(ABORT, 'synthetic seed failure'); END`,
+  );
+
+  await expect(completeNewUserSetup(appDb, userId, token, '2468')).rejects.toThrow();
+  expect(
+    (await db.select({ pinSet: users.pinSet }).from(users).where(eq(users.id, userId)).get())
+      ?.pinSet,
+  ).toBe(false);
+  expect(await countSessions(db)).toBe(0);
+
+  db.$client.run('DROP TRIGGER reject_test_profile');
+  expect(await completeNewUserSetup(appDb, userId, token, '2468')).not.toBeNull();
+  expect(
+    (await db.select({ pinSet: users.pinSet }).from(users).where(eq(users.id, userId)).get())
+      ?.pinSet,
+  ).toBe(true);
+  expect(await countSessions(db)).toBe(1);
+});
+
+test('registration setup rejects a token that does not belong to the pending account', async () => {
+  const db = createTestDb();
+  const appDb = db as unknown as AppDb;
+  const first = await registerUser(appDb);
+  const second = await registerUser(appDb);
+
+  expect(await completeNewUserSetup(appDb, first.userId, second.token, '2468')).toBeNull();
+  expect(
+    (await db.select({ pinSet: users.pinSet }).from(users).where(eq(users.id, first.userId)).get())
+      ?.pinSet,
+  ).toBe(false);
+  expect(await countSessions(db)).toBe(0);
+});
+
+test('initialized setup verifies the PIN before attempting any seed writes', async () => {
+  const db = createTestDb();
+  const appDb = db as unknown as AppDb;
+  const { token, userId } = await registerUser(appDb);
+  expect(await setUserPin(appDb, userId, '2468')).not.toBeNull();
+  db.$client.run(
+    `CREATE TRIGGER reject_test_profile BEFORE INSERT ON account_profile BEGIN SELECT RAISE(ABORT, 'synthetic seed failure'); END`,
+  );
+
+  expect(await completeNewUserSetup(appDb, userId, token, '1357')).toBeNull();
+  expect(await countSessions(db)).toBe(1);
+});
+
+test('expired pending registration is rejected before seeding progression', async () => {
+  const db = createTestDb();
+  const appDb = db as unknown as AppDb;
+  const { token, userId } = await registerUser(appDb);
+  await db.update(users).set({ createdAt: Date.now() - 31 * 60 * 1000 }).where(eq(users.id, userId));
+
+  expect(await completeNewUserSetup(appDb, userId, token, '2468')).toBeNull();
+  expect(
+    (await db.select({ pinSet: users.pinSet }).from(users).where(eq(users.id, userId)).get())
+      ?.pinSet,
+  ).toBe(false);
+  expect(await db.select().from(sessions)).toHaveLength(0);
 });
