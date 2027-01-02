@@ -13,8 +13,9 @@ const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci
     string,
     {
       if?: string;
+      env?: Record<string, unknown>;
       permissions?: Record<string, string>;
-      steps?: Array<{ id?: string; name?: string; if?: string; run?: string }>;
+      steps?: Array<{ id?: string; name?: string; if?: string; run?: string; env?: Record<string, unknown> }>;
     }
   >;
 };
@@ -67,5 +68,26 @@ describe('CI deployment boundaries', () => {
     expect(workflow.jobs?.['production-release']?.if).toBe(
       "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true",
     );
+  });
+
+  test('production Cloudflare credentials are scoped to Alchemy steps', () => {
+    for (const jobName of ['production-plan', 'production-release']) {
+      const job = workflow.jobs?.[jobName];
+      const cloudflareVariables = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'] as const;
+      for (const variable of cloudflareVariables) expect(job?.env?.[variable]).toBeUndefined();
+      expect(job?.env?.PUBLIC_SITE_URL).toBeUndefined();
+      const alchemyStep = job?.steps?.find((step) => step.run?.includes('bun alchemy'));
+      expect(alchemyStep?.env).toMatchObject({
+        CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+        CLOUDFLARE_ACCOUNT_ID: '${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}',
+        PUBLIC_SITE_URL: 'https://gbfroster.mikuy.my.id',
+      });
+      for (const step of job?.steps ?? []) {
+        if (step !== alchemyStep) {
+          for (const variable of cloudflareVariables) expect(step.env?.[variable]).toBeUndefined();
+          expect(step.env?.PUBLIC_SITE_URL).toBeUndefined();
+        }
+      }
+    }
   });
 });
