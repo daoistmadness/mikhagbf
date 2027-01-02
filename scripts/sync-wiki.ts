@@ -484,6 +484,7 @@ export class SnapshotStore {
     };
     const validated = await validateSnapshotObject(type, candidate);
     const file = `${createdAt}-${contentChecksum.slice(0, 16)}.json`;
+    this.pinnedSnapshotFiles();
     atomicWriteJson(join(this.snapshotDirectory(type), file), {
       schemaVersion: validated.schemaVersion,
       registry: validated.registry,
@@ -520,12 +521,8 @@ export class SnapshotStore {
   private pinnedSnapshotFiles() {
     const pinned = new Set<string>();
     for (const type of REGISTRY_TYPES) {
-      try {
-        const intent = this.readIntent(type);
-        if (intent?.snapshotFile) pinned.add(`${type}/${intent.snapshotFile}`);
-      } catch {
-        // An unreadable intent does not make unrelated snapshots deletable.
-      }
+      const intent = this.readIntent(type);
+      if (intent?.snapshotFile) pinned.add(`${type}/${intent.snapshotFile}`);
     }
     return pinned;
   }
