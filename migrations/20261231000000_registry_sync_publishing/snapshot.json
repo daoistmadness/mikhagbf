@@ -2683,6 +2683,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "registry_sync_receipts",
+      "name": "registry_sync_receipts_registry_revision_idx",
+      "columns": [
+        {
+          "value": "registry_type",
+          "isExpression": false
+        },
+        {
+          "value": "revision",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "sandbox_zones",
       "name": "sandbox_zones_user_id_name_unique",
       "columns": [
@@ -3355,6 +3373,18 @@
       "entityType": "checks"
     },
     {
+      "table": "registry_sync_heads",
+      "name": "registry_sync_heads_type_valid",
+      "value": "\"registry_sync_heads\".\"registry_type\" IN ('characters', 'weapons', 'summons')",
+      "entityType": "checks"
+    },
+    {
+      "table": "registry_sync_receipts",
+      "name": "registry_sync_receipts_type_valid",
+      "value": "\"registry_sync_receipts\".\"registry_type\" IN ('characters', 'weapons', 'summons')",
+      "entityType": "checks"
+    },
+    {
       "table": "summon_copies",
       "name": "summon_copies_plus_marks_min",
       "value": "\"summon_copies\".\"plus_marks\" >= 0",
@@ -3539,6 +3569,25 @@
       "name": "recurring_task_templates_pk",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "registry_sync_heads",
+      "name": "registry_sync_heads_pk",
+      "columns": [
+        "registry_type"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "registry_sync_receipts",
+      "name": "registry_sync_receipts_pk",
+      "columns": [
+        "registry_type",
+        "publication_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"
