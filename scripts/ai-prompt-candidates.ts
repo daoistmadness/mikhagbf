@@ -8,6 +8,14 @@ import {
   resolveRuntimeCandidate
 } from '../app/lib/prompt-candidates';
 import { buildPhase6dPromptPairs } from '../tests/ai-evals/phase-6d/behavioral';
+import { buildPhase6dCandidatePrompt } from '../tests/ai-evals/phase-6d/contract';
+import { buildEvaluationPrompt } from '../tests/ai-evals/harness';
+
+export function assertFullPromptParity(caseCount: number, optimizedPass: number, baselinePass: number) {
+  if (caseCount !== 18 || optimizedPass !== 18 || baselinePass !== 18) {
+    throw new Error(`Full evaluation suite parity requires 18/18 optimized and baseline matches; got ${optimizedPass}/${caseCount} optimized and ${baselinePass}/${caseCount} baseline.`);
+  }
+}
 
 function compare(caseId: string) {
   const evalCase = evaluationCases.find((c) => c.id === caseId) || resolveBehavioralCase(caseId);
@@ -94,6 +102,7 @@ function integrationCheck() {
   // 8. Full 18/18 parity check — evaluation default and baseline comparison path.
   let fullSuitePass = 0;
   let baselineDrift = 0;
+  let optimizedSuitePass = 0;
   for (const evalCase of evaluationCases) {
     const account = evaluationFixtures[evalCase.fixture];
     const defaultGen = generatePromptForCase(evalCase, account);
@@ -101,9 +110,18 @@ function integrationCheck() {
     if (!defaultGen.prompt || !rollbackGen.prompt) {
       throw new Error(`Empty prompt generated for case ${evalCase.id}`);
     }
-    if (defaultGen.candidateId !== 'optimized-v1.1') baselineDrift++;
-    fullSuitePass++;
+    if (
+      defaultGen.candidateId !== 'optimized-v1.1' ||
+      defaultGen.prompt !== buildPhase6dCandidatePrompt(evalCase, account)
+    ) {
+      throw new Error(`Optimized prompt drift for case ${evalCase.id}`);
+    }
+    optimizedSuitePass++;
+    if (rollbackGen.prompt !== buildEvaluationPrompt(evalCase, account)) baselineDrift++;
+    else fullSuitePass++;
   }
+
+  assertFullPromptParity(evaluationCases.length, optimizedSuitePass, fullSuitePass);
 
   console.log(`\n- Evaluation default: optimized-v1.1 (PASS)`);
   console.log(`- Production resolver: baseline-full-v1 (PASS)`);
@@ -119,15 +137,18 @@ function integrationCheck() {
   console.log(`\nEVALUATION_ONLY_CANDIDATE_CHECK_PASS`);
 }
 
-const args = process.argv.slice(2);
-const command = args[0];
+function main(args: string[]) {
+  const [command] = args;
 
-if (command === 'compare') {
-  const caseFlagIdx = args.indexOf('--case');
-  const caseId = caseFlagIdx !== -1 && args[caseFlagIdx + 1] ? args[caseFlagIdx + 1] : 'stress-account-assessment-001';
-  compare(caseId);
-} else if (command === 'check') {
-  integrationCheck();
-} else {
-  console.log('Usage: bun scripts/ai-prompt-candidates.ts <compare --case <caseId> | check>');
+  if (command === 'compare') {
+    const caseFlagIdx = args.indexOf('--case');
+    const caseId = caseFlagIdx !== -1 && args[caseFlagIdx + 1] ? args[caseFlagIdx + 1] : 'stress-account-assessment-001';
+    compare(caseId);
+  } else if (command === 'check') {
+    integrationCheck();
+  } else {
+    console.log('Usage: bun scripts/ai-prompt-candidates.ts <compare --case <caseId> | check>');
+  }
 }
+
+if (import.meta.main) main(process.argv.slice(2));
