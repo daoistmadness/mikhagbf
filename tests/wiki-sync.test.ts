@@ -4,6 +4,7 @@ import {
   buildWikiImageRedirectUrl,
   chunkWikiImportRows,
   fetchAllCargoRows,
+  fetchCargoWindow,
   requestWikiJson,
   resolveImagesForImport,
   transformCargoToImportPayload,
@@ -66,6 +67,27 @@ describe('browser-first wiki sync', () => {
 
     expect(result.ok).toBe(true);
     expect(calls).toBe(2);
+  });
+
+  test('does not expose HTML access-challenge bodies to sync-tool users', async () => {
+    let failure: unknown;
+    try {
+      await fetchCargoWindow('characters', 0, 1, {
+        directEndpoint: 'https://wiki.test/api.php',
+        proxyEndpoint: '',
+        fetchFn: async () => new Response('<html><title>Denied</title><body>challenge page</body></html>', {
+          status: 403,
+          headers: { 'content-type': 'text/html' }
+        })
+      });
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain('Manual JSON Fallback');
+    expect((failure as Error).message).not.toContain('<html');
+    expect((failure as Error).message).not.toContain('challenge page');
   });
 
   test('fetches multiple bounded Cargo pages and reports progress', async () => {

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { AlertCircle, CheckCircle2, Database, FileJson2, Info, Play, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Copy, Database, ExternalLink, FileJson2, Info, Play, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   canonicalizeRegistryRecords,
@@ -22,7 +22,8 @@ import {
   type WikiImageProgress,
   type WikiRegistryType
 } from '../lib/wiki-sync';
-import { REGISTRY_SYNC_SCHEMA_VERSION } from '../lib/validation/wiki-sync';
+import { manualCargoPageSignature, parseManualCargoPayload } from '../lib/manual-cargo-input';
+import { MAX_SYNC_IMPORT_BYTES, MAX_SYNC_IMPORT_ROWS, REGISTRY_SYNC_SCHEMA_VERSION } from '../lib/validation/wiki-sync';
 import { PageHeader } from '../lib/components/page-header';
 import { loadSyncToolPageData } from '../lib/ssr-loader.functions';
 
@@ -30,6 +31,8 @@ type SyncState = 'idle' | 'fetching' | 'preview' | 'syncing' | 'complete' | 'err
 type RegistryResponse = { data: ExistingImageRow[]; total: number; limit: number; offset: number };
 type ImportProgress = { processed: number; total: number };
 type RegistrySyncBaseline = { revision: number; targetOrigin: string };
+type RegistrySyncStatus = { revision?: number; target?: { origin?: string }; updatedAt?: number | null; publicationId?: string | null };
+type ManualCargoPage = { rows: CargoRow[]; signature: string };
 
 export const Route = createFileRoute('/sync-tool')({
   loader: () => loadSyncToolPageData(),
@@ -51,6 +54,20 @@ async function fetchRegistryRows(type: WikiRegistryType) {
   }
 }
 
+async function fetchRegistrySyncStatus(type: WikiRegistryType): Promise<RegistrySyncStatus> {
+  const response = await fetch(`/api/sync/import/${type}`);
+  if (!response.ok) throw new Error('Could not load registry sync status.');
+  return await response.json() as RegistrySyncStatus;
+}
+
+function manualRowsNameSet(rows: CargoRow[], registry: WikiRegistryType) {
+  return new Set(rows.map((row) => canonicalCargoName(registry, row).toLowerCase()).filter(Boolean));
+}
+
+function formatSyncTimestamp(timestamp: number) {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(timestamp);
+}
+
 function SyncToolPage() {
   const { accessDenied } = Route.useLoaderData();
   const [activeTab, setActiveTab] = useState<'cargo' | 'json'>('cargo');
@@ -58,6 +75,10 @@ function SyncToolPage() {
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [rows, setRows] = useState<CargoRow[]>([]);
   const [manualJson, setManualJson] = useState('');
+  const [manualPages, setManualPages] = useState<ManualCargoPage[]>([]);
+  const manualRows = manualPages.flatMap((page) => page.rows);
+  const manualCargoHref = `${WIKI_ENDPOINT}?${buildCargoQueryParams(type, manualRows.length, WIKI_MAX_PAGE_LIMIT)}`;
+  const [manualLinkCopied, setManualLinkCopied] = useState(false);
   const [progress, setProgress] = useState<CargoProgress | null>(null);
   const [imageProgress, setImageProgress] = useState<WikiImageProgress | null>(null);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
@@ -65,11 +86,25 @@ function SyncToolPage() {
   const [error, setError] = useState('');
   const [stats, setStats] = useState({ newEntries: 0, updatedRows: 0, unchanged: 0 });
   const [syncBaseline, setSyncBaseline] = useState<RegistrySyncBaseline | null>(null);
+  const [lastSuccessfulSyncAt, setLastSuccessfulSyncAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (accessDenied) {
+      setLastSuccessfulSyncAt(null);
+      return;
+    }
+    let active = true;
+    void fetchRegistrySyncStatus(type).then((status) => {
+      if (!active) return;
+      setLastSuccessfulSyncAt(status.publicationId && Number.isSafeInteger(status.updatedAt) ? Number(status.updatedAt) : null);
+    }).catch(() => {
+      if (active) setLastSuccessfulSyncAt(null);
+    });
+    return () => { active = false; };
+  }, [accessDenied, type]);
 
   const preparePreview = async (inputRows: CargoRow[]) => {
-    const statusResponse = await fetch(`/api/sync/import/${type}`);
-    if (!statusResponse.ok) throw new Error('Could not load the registry revision before previewing.');
-    const status = await statusResponse.json() as { revision?: number; target?: { origin?: string } };
+    const status = await fetchRegistrySyncStatus(type);
     if (!Number.isSafeInteger(status.revision) || status.revision! < 0 || !status.target?.origin) {
       throw new Error('The registry revision response was invalid.');
     }
@@ -100,6 +135,8 @@ function SyncToolPage() {
   const fetchRows = async () => {
     setSyncState('fetching');
     setRows([]);
+    setManualPages([]);
+    setManualJson('');
     setSyncBaseline(null);
     setProgress(null);
     setImageProgress(null);
@@ -120,21 +157,88 @@ function SyncToolPage() {
   const loadManualJson = async () => {
     setSyncState('fetching');
     setSyncBaseline(null);
-    setMessage('Parsing manual JSON payload…');
+    setMessage('Validating manual Cargo page…');
     setError('');
     setImageProgress(null);
     setImportProgress(null);
     try {
-      const parsed = JSON.parse(manualJson) as unknown;
-      const rawRows = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' && 'rows' in parsed ? (parsed as { rows?: unknown }).rows : null;
-      if (!Array.isArray(rawRows)) throw new Error('Expected an array or an object with a rows array.');
-      const payload = transformCargoToImportPayload(type, rawRows);
-      if (payload.rows.length === 0) throw new Error('No usable Cargo rows were found.');
-      await preparePreview(payload.rows);
+      const pageRows = parseManualCargoPayload(manualJson, type);
+      if (pageRows.length === 0) {
+        if (manualRows.length === 0) throw new Error('The Cargo response is empty. No rows are available to preview.');
+        await preparePreview(manualRows);
+        return;
+      }
+      const signature = manualCargoPageSignature(pageRows);
+      if (manualPages.some((page) => page.signature === signature)) {
+        throw new Error('This Cargo page was already added. Open the next-page query link and paste the next response.');
+      }
+
+      const existingNames = manualRowsNameSet(manualRows, type);
+      if (pageRows.some((row) => existingNames.has(canonicalCargoName(type, row).toLowerCase()))) {
+        throw new Error('This Cargo page overlaps rows already staged. Check the offset and avoid adding the same page twice.');
+      }
+      if (manualRows.length + pageRows.length > MAX_SYNC_IMPORT_ROWS) {
+        throw new Error(`The combined Cargo pages exceed the ${MAX_SYNC_IMPORT_ROWS}-row import limit.`);
+      }
+
+      const nextPages = [...manualPages, { rows: pageRows, signature }];
+      const nextRows = nextPages.flatMap((page) => page.rows);
+      setManualPages(nextPages);
+      setManualJson('');
+
+      if (pageRows.length === WIKI_MAX_PAGE_LIMIT || nextRows.length === MAX_SYNC_IMPORT_ROWS) {
+        setSyncState('idle');
+        setMessage(nextRows.length === MAX_SYNC_IMPORT_ROWS
+          ? `The ${MAX_SYNC_IMPORT_ROWS}-row limit is staged. Add the next Cargo page to confirm the snapshot has ended; it must be empty before preview.`
+          : `${nextRows.length} rows staged from ${nextPages.length} Cargo page${nextPages.length === 1 ? '' : 's'}. Add the next Cargo page; a short or empty page completes the snapshot.`);
+        return;
+      }
+
+      await preparePreview(nextRows);
     } catch (caught) {
       setSyncState('error');
       setMessage('');
       setError(caught instanceof Error ? caught.message : 'Manual JSON could not be parsed.');
+    }
+  };
+
+  const previewManualPages = async () => {
+    if (manualRows.length === 0) return;
+    setSyncState('fetching');
+    setError('');
+    setMessage(`Preparing ${manualRows.length} accumulated Cargo rows…`);
+    try {
+      await preparePreview(manualRows);
+    } catch (caught) {
+      setSyncState('error');
+      setMessage('');
+      setError(caught instanceof Error ? caught.message : 'The accumulated Cargo rows could not be staged.');
+    }
+  };
+
+  const copyManualCargoLink = async () => {
+    try {
+      await navigator.clipboard.writeText(new URL(manualCargoHref, window.location.origin).toString());
+      setManualLinkCopied(true);
+      window.setTimeout(() => setManualLinkCopied(false), 2000);
+    } catch {
+      setManualLinkCopied(false);
+      setError('Could not copy the Cargo query link. Use the Open GBF Wiki Cargo JSON link instead.');
+    }
+  };
+
+  const loadManualFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > MAX_SYNC_IMPORT_BYTES) {
+      setError(`Cargo input exceeds the ${Math.floor(MAX_SYNC_IMPORT_BYTES / (1024 * 1024))} MiB import limit.`);
+      return;
+    }
+    try {
+      setManualJson(await file.text());
+      setError('');
+      setMessage(`${file.name} loaded. Review the JSON, then stage it.`);
+    } catch {
+      setError('Could not read the selected JSON file.');
     }
   };
 
@@ -191,6 +295,9 @@ function SyncToolPage() {
       const statementCount = body.chunks ?? 0;
       const statementLabel = statementCount === 1 ? '1 SQL statement' : `${statementCount} SQL statements`;
       setMessage(`Sync successfully completed! Processed ${processed} ${type} in one atomic database batch (${statementLabel}). Existing ownership, notes, and copy state were preserved.`);
+      void fetchRegistrySyncStatus(type).then((status) => {
+        setLastSuccessfulSyncAt(status.publicationId && Number.isSafeInteger(status.updatedAt) ? Number(status.updatedAt) : null);
+      }).catch(() => setLastSuccessfulSyncAt(null));
     } catch (caught) {
       setSyncState(revisionConflict ? 'idle' : 'preview');
       if (revisionConflict) {
@@ -266,7 +373,7 @@ function SyncToolPage() {
             <label htmlFor="sync-registry-type" className="label">
               <span className="label-text font-medium">Target Registry</span>
             </label>
-            <select id="sync-registry-type" className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setSyncBaseline(null); setSyncState('idle'); setError(''); setMessage(''); }}>
+            <select id="sync-registry-type" className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setManualPages([]); setManualJson(''); setSyncBaseline(null); setSyncState('idle'); setError(''); setMessage(''); }}>
               <option value="characters">Characters (GBF Wiki Cargo)</option>
               <option value="weapons">Weapons (GBF Wiki Cargo)</option>
               <option value="summons">Summons (GBF Wiki Cargo)</option>
@@ -287,16 +394,22 @@ function SyncToolPage() {
           ) : (
             <div className="space-y-3">
               <h3 className="font-semibold">How to sync manually</h3>
-              <ol className="list-decimal space-y-2 pl-5 text-sm">
-                <li>
-                  Select a registry above, then{' '}
-                  <a className="link link-primary" href={`${WIKI_ENDPOINT}?${buildCargoQueryParams(type, 0, WIKI_MAX_PAGE_LIMIT)}`} target="_blank" rel="noopener noreferrer">
-                    open the GBF Wiki Cargo query for {type} (new tab)
-                  </a>.
-                </li>
-                <li>Paste the rows from a trusted Wiki Cargo export as a JSON array or an object with a <code>rows</code> array. If the export has a <code>cargoquery</code> array, copy the rows from that array. If a page returns 500 rows, increase the URL’s <code>offset</code> by 500 and combine the pages into one JSON array before staging.</li>
-                <li>Choose Parse &amp; Stage JSON and review the staged count. Choose Discard if you selected the wrong registry or the count looks wrong.</li>
-                <li>Choose Confirm &amp; Commit Sync to apply the registry updates.</li>
+              <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2">
+                <p className="text-sm">Open the generated query for <span className="font-semibold">{type}</span> in a new tab.</p>
+                <div className="flex flex-wrap gap-2">
+                  <a className="btn btn-primary btn-sm" href={manualCargoHref} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink aria-hidden="true" className="size-4" /> Open GBF Wiki Cargo JSON
+                  </a>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => void copyManualCargoLink()} disabled={busy}>
+                    <Copy aria-hidden="true" className="size-4" /> {manualLinkCopied ? 'Query link copied' : 'Copy query link'}
+                  </button>
+                </div>
+                {manualRows.length > 0 && <p className="text-xs text-base-content/70" role="status">Next-page query offset: {manualRows.length}</p>}
+              </div>
+              <ol className="list-decimal space-y-1 pl-5 text-sm">
+                <li>Paste the complete JSON response or choose a JSON file. Cargo response wrappers are accepted.</li>
+                <li>Add each 500-row page; use the updated query link for the next offset. A short page is previewed automatically.</li>
+                <li>Review the staged count and diff, then confirm the atomic import.</li>
               </ol>
               <label htmlFor="sync-manual-json" className="label">
                 <span className="label-text font-medium">Paste Raw Cargo JSON Response</span>
@@ -304,19 +417,23 @@ function SyncToolPage() {
               <textarea
                 id="sync-manual-json"
                 className="textarea textarea-bordered h-32 w-full font-mono text-xs"
-                placeholder='[{"id": "3040001000", "name": "Lancelot", ...}]'
+                placeholder='{"cargoquery":[{"title":{"name":"Lancelot"}}]}'
                 value={manualJson}
                 disabled={busy}
                 onChange={(e) => setManualJson(e.target.value)}
               />
-              <button
-                type="button"
-                onClick={() => void loadManualJson()}
-                className="btn btn-primary btn-sm"
-                disabled={busy || !manualJson.trim()}
-              >
-                <FileJson2 aria-hidden="true" className="size-4" /> {syncState === 'fetching' ? 'Parsing...' : 'Parse & Stage JSON'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="sync-manual-file" className="btn btn-outline btn-sm">
+                  <FileJson2 aria-hidden="true" className="size-4" /> Choose JSON file
+                </label>
+                <input id="sync-manual-file" type="file" accept=".json,application/json" className="sr-only" disabled={busy} onChange={(event) => { void loadManualFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
+                <button type="button" onClick={() => void loadManualJson()} className="btn btn-primary btn-sm" disabled={busy || !manualJson.trim()}>
+                  <FileJson2 aria-hidden="true" className="size-4" /> {syncState === 'fetching' ? 'Parsing...' : manualPages.length ? 'Add Cargo Page' : 'Parse & Stage JSON'}
+                </button>
+                {manualRows.length > 0 && manualRows.length < MAX_SYNC_IMPORT_ROWS && manualPages.at(-1)?.rows.length !== WIKI_MAX_PAGE_LIMIT && <button type="button" onClick={() => void previewManualPages()} className="btn btn-outline btn-sm" disabled={busy}>Preview {manualRows.length} accumulated rows</button>}
+              </div>
+              {manualRows.length > 0 && <p className="text-xs text-base-content/70" role="status">{manualRows.length} rows staged from {manualPages.length} Cargo page{manualPages.length === 1 ? '' : 's'}.</p>}
+              {lastSuccessfulSyncAt !== null && <p className="text-xs text-base-content/70">Last successful registry publication: {formatSyncTimestamp(lastSuccessfulSyncAt)}. The upstream source was not recorded.</p>}
             </div>
           )}
 
