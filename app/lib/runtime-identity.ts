@@ -1,11 +1,16 @@
 export const DEPLOYMENT_STAGES = ['local', 'e2e', 'staging', 'production'] as const;
 export type DeploymentStage = (typeof DEPLOYMENT_STAGES)[number];
 export type EphemeralCloudTestStage = `alchemy-test-${string}` | `ci-${string}` | `pr-${string}`;
+export type DedicatedCloudTestStage = `alchemy-test-${string}` | `ci-${string}`;
 export type RuntimeStage = DeploymentStage | EphemeralCloudTestStage;
 
-const EPHEMERAL_STAGE_PATTERNS = [
+const DEDICATED_CLOUD_TEST_STAGE_PATTERNS = [
   /^alchemy-test-[a-z0-9][a-z0-9-]{7,31}$/,
-  /^ci-[a-z0-9][a-z0-9-]{7,39}$/,
+  /^ci-[a-z0-9][a-z0-9-]{7,39}$/
+] as const;
+
+const EPHEMERAL_STAGE_PATTERNS = [
+  ...DEDICATED_CLOUD_TEST_STAGE_PATTERNS,
   /^pr-[1-9][0-9]*$/,
   /^pr-[1-9][0-9]*-[a-z0-9][a-z0-9-]{7,31}$/
 ] as const;
@@ -25,6 +30,12 @@ export function isEphemeralCloudTestStage(value: unknown): value is EphemeralClo
   return typeof value === 'string'
     && value.length <= 48
     && EPHEMERAL_STAGE_PATTERNS.some((pattern) => pattern.test(value));
+}
+
+export function isDedicatedCloudTestStage(value: unknown): value is DedicatedCloudTestStage {
+  return typeof value === 'string'
+    && value.length <= 48
+    && DEDICATED_CLOUD_TEST_STAGE_PATTERNS.some((pattern) => pattern.test(value));
 }
 
 export function shouldUseLocalAlchemyState(
