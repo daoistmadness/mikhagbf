@@ -1,4 +1,5 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import type { AnySQLiteColumn, AnySQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { AppDb } from '../auth';
 import { executeAtomicBatch } from '../db-batch';
 import {
@@ -222,6 +223,32 @@ type BackupRow = Record<string, BackupScalar>;
 type BackupTables = Record<BackupTableName, BackupRow[]>;
 type BackupSchemaVersion = (typeof SUPPORTED_BACKUP_SCHEMA_VERSIONS)[number];
 
+const BACKUP_SCHEMA_TABLES: Record<BackupTableName, AnySQLiteTable> = {
+	weapon_copies: weaponCopies,
+	summon_copies: summonCopies,
+	grids,
+	grid_weapons: gridWeapons,
+	grid_summons: gridSummons,
+	teams,
+	team_characters: teamCharacters,
+	recurring_task_statuses: recurringTaskStatuses,
+	recurring_task_customizations: recurringTaskCustomizations,
+	account_profile: accountProfile,
+	unite_and_fight: uniteAndFight,
+	eternals,
+	evokers,
+	sandbox_zones: sandboxZones,
+	proud_quests: proudQuests,
+	character_ownership: characterOwnership
+};
+
+const BACKUP_COLUMN_DEFINITIONS = new Map<BackupTableName, Map<string, AnySQLiteColumn>>(
+	BACKUP_TABLES.map((table) => [
+		table.name,
+		new Map(Object.values(getTableColumns(BACKUP_SCHEMA_TABLES[table.name])).map((column) => [column.name, column]))
+	] as const)
+);
+
 export type ResetAction = 'clear' | 'seed';
 
 export type ResetRequest = {
@@ -277,6 +304,28 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function isBackupScalar(value: unknown): value is BackupScalar {
 	return value === null || ['string', 'number', 'boolean'].includes(typeof value);
+}
+
+function isBackupCell(tableName: BackupTableName, columnName: string, value: unknown): value is BackupScalar {
+	const column = BACKUP_COLUMN_DEFINITIONS.get(tableName)?.get(columnName);
+	if (!column) return false;
+	if (value === null) return !column.notNull;
+	if (column.dataType === 'boolean') return typeof value === 'boolean' || value === 0 || value === 1;
+	if (column.dataType === 'number int53') return typeof value === 'number' && Number.isSafeInteger(value);
+	if (column.dataType === 'string enum') {
+		if (tableName === 'weapon_copies' && columnName === 'awakening_type') return typeof value === 'string';
+		return typeof value === 'string' && column.enumValues?.includes(value) === true;
+	}
+	if (column.dataType === 'object json') {
+		if (typeof value !== 'string') return false;
+		try {
+			const parsed: unknown = JSON.parse(value);
+			return tableName !== 'teams' || columnName !== 'mc_skills' || (Array.isArray(parsed) && parsed.every((skill) => typeof skill === 'string'));
+		} catch {
+			return false;
+		}
+	}
+	return column.dataType === 'string' && typeof value === 'string';
 }
 
 const BACKUP_V7_COLUMN_ALIASES: Partial<Record<BackupTableName, Record<string, string>>> = {
@@ -473,11 +522,11 @@ function validateBackupPayload(value: unknown): ValidationResult {
 				const hasAliasColumn = aliasColumn ? Object.prototype.hasOwnProperty.call(row, aliasColumn) : false;
 				const hasDefault = Object.prototype.hasOwnProperty.call(legacyDefaults, column);
 				const cell = hasColumn ? row[column] : hasAliasColumn && aliasColumn ? row[aliasColumn] : hasDefault ? legacyDefaults[column] : undefined;
-				if (!isBackupScalar(cell)) {
+				if (!isBackupCell(table.name, column, cell)) {
 					return {
 						ok: false,
 						status: 400,
-						error: `Backup table ${table.name} contains unsupported JSON values.`
+						error: `Backup table ${table.name} contains values that do not match the database schema.`
 					};
 				}
 				normalizedRow[column] = cell;
