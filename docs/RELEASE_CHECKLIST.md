@@ -142,7 +142,7 @@ Checklist:
 
 - [ ] Inspect generated migration SQL.
 - [ ] Replace unsafe D1 table rebuild SQL with explicit additive `ALTER TABLE ... ADD COLUMN ...` statements when required.
-- [ ] Confirm `migrations/` and `migrations/meta/_journal.json` are consistent.
+- [ ] Confirm each new timestamped directory under `migrations/` contains its generated `migration.sql` and `snapshot.json`. Verify ordering and ledger compatibility with the migration preflight.
 - [ ] Update backup schema/version and backup validation when DB columns affect backup/restore.
 - [ ] Update tests and docs in the same patch.
 
@@ -269,7 +269,7 @@ Checklist:
 
 - [ ] Confirm `main` contains the exact reviewed release commit.
 - [ ] Push only after required local checks and, for schema releases, the production D1 gate succeeds.
-- [ ] Review the production Alchemy plan (via GitHub Actions `production-plan` or CLI) and approve the GitHub `production` deployment environment.
+- [ ] Verify the GitHub `production` environment policy, then manually dispatch CI/CD from `main` with `deploy_production` enabled. Inspect the Alchemy plan and confirm the deploy job compared it successfully before applying changes.
 - [ ] Confirm `bun alchemy deploy` output (`ProductionDatabase: NOOP`, `TanStackStart: UPDATED`).
 - [ ] Record the deployment identifier, Worker URL, and commit.
 - [ ] Stop if deployment fails.

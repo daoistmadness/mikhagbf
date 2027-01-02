@@ -14,6 +14,13 @@ function serialize(type: ProgressionType, row: any) {
 
 function tableFor(type: ProgressionType) { return type === 'eternals' ? eternals : type === 'evokers' ? evokers : type === 'sandbox-zones' ? sandboxZones : proudQuests; }
 
+export class ProgressionServiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProgressionServiceError';
+  }
+}
+
 export async function listProgression(db: AppDb, userId: string, type: ProgressionType) {
   await ensureProgressionSeeded(db, userId);
   const rows = await db.select().from(tableFor(type)).where(eq(tableFor(type).userId, userId)).orderBy(asc(tableFor(type).id)).all();
@@ -24,7 +31,7 @@ export async function updateProgression(db: AppDb, userId: string, type: Progres
   await ensureProgressionSeeded(db, userId);
   const table: any = tableFor(type);
   const existing = await db.select().from(table).where(and(eq(table.userId, userId), eq(table.name, name))).get();
-  if (!existing) { const label = type === 'sandbox-zones' ? 'Sandbox zone' : type === 'proud-quests' ? 'Proud quest' : type === 'eternals' ? 'Eternal' : 'Evoker'; throw new Error(`${label} with name "${name}" not found.`); }
+  if (!existing) { const label = type === 'sandbox-zones' ? 'Sandbox zone' : type === 'proud-quests' ? 'Proud quest' : type === 'eternals' ? 'Eternal' : 'Evoker'; throw new ProgressionServiceError(`${label} with name "${name}" not found.`); }
   const updates: Record<string, unknown> = { updatedAt: Date.now() };
   if (type === 'eternals') {
     if (fields.obtained !== undefined) updates.obtained = fields.obtained ? 1 : 0;
