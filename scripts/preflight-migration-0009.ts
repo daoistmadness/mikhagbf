@@ -60,9 +60,116 @@ function hasUniqueIndex(db: Database, table: string, indexName: string, columns:
   return indexColumns.map((column) => column.name).join(',') === columns.join(',');
 }
 
-function hasCheckConstraint(db: Database, table: string, constraintName: string): boolean {
+type SqlToken = { kind: 'identifier' | 'number' | 'string' | 'symbol'; value: string; quoted?: boolean };
+
+function tokenizeSql(sql: string): SqlToken[] {
+  const tokens: SqlToken[] = [];
+  for (let i = 0; i < sql.length; i += 1) {
+    const character = sql[i];
+    const next = sql[i + 1];
+    if (/\s/.test(character)) continue;
+    if (character === '-' && next === '-') {
+      while (i < sql.length && sql[i] !== '\n' && sql[i] !== '\r') i += 1;
+      continue;
+    }
+    if (character === '/' && next === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      i = end < 0 ? sql.length : end + 1;
+      continue;
+    }
+    if (character === "'" || character === '"' || character === '`' || character === '[') {
+      const closing = character === '[' ? ']' : character;
+      const kind = character === "'" ? 'string' : 'identifier';
+      let value = '';
+      for (i += 1; i < sql.length; i += 1) {
+        if (sql[i] === closing) {
+          if (closing !== ']' && sql[i + 1] === closing) {
+            value += closing;
+            i += 1;
+          } else {
+            break;
+          }
+        } else {
+          value += sql[i];
+        }
+      }
+      tokens.push({ kind, value: value.toLowerCase(), quoted: kind === 'identifier' });
+      continue;
+    }
+    if (/[a-z_]/i.test(character)) {
+      let end = i + 1;
+      while (/[a-z0-9_$]/i.test(sql[end] ?? '')) end += 1;
+      tokens.push({ kind: 'identifier', value: sql.slice(i, end).toLowerCase() });
+      i = end - 1;
+      continue;
+    }
+    if (/[0-9]/.test(character) || (character === '.' && /[0-9]/.test(next ?? ''))) {
+      const match = /^(?:0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/.exec(sql.slice(i));
+      if (match) {
+        tokens.push({ kind: 'number', value: match[0].toLowerCase() });
+        i += match[0].length - 1;
+        continue;
+      }
+    }
+    const operator = /^(?:>=|<=|<>|!=|==|<<|>>|\|\||->)/.exec(sql.slice(i))?.[0];
+    if (operator) {
+      tokens.push({ kind: 'symbol', value: operator });
+      i += operator.length - 1;
+    } else {
+      tokens.push({ kind: 'symbol', value: character });
+    }
+  }
+  return tokens;
+}
+
+function tokensMatch(actual: SqlToken[], expected: SqlToken[]): boolean {
+  return actual.length === expected.length && actual.every((token, index) =>
+    token.kind === expected[index]?.kind && token.value === expected[index]?.value
+  );
+}
+
+function hasCheckConstraint(db: Database, table: string, constraintName: string, expression?: string): boolean {
   const row = db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string } | undefined;
-  return typeof row?.sql === 'string' && row.sql.includes(`CONSTRAINT "${constraintName}" CHECK`);
+  if (typeof row?.sql !== 'string') return false;
+  const tokens = tokenizeSql(row.sql);
+  const expectedName = constraintName.toLowerCase();
+  const expectedExpression = expression === undefined ? null : tokenizeSql(expression);
+  let tableDepth = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (token.kind === 'symbol' && token.value === '(') {
+      tableDepth += 1;
+      continue;
+    }
+    if (token.kind === 'symbol' && token.value === ')') {
+      tableDepth -= 1;
+      if (tableDepth === 0) break;
+      continue;
+    }
+    if (tableDepth !== 1 || token.kind !== 'identifier' || token.quoted || token.value !== 'constraint') continue;
+    const name = tokens[i + 1];
+    const check = tokens[i + 2];
+    const opening = tokens[i + 3];
+    if (name?.kind !== 'identifier' || name.value !== expectedName) continue;
+    if (check?.kind !== 'identifier' || check.quoted || check.value !== 'check') continue;
+    if (opening?.kind !== 'symbol' || opening.value !== '(') continue;
+
+    let expressionDepth = 1;
+    const actualTokens: SqlToken[] = [];
+    for (let cursor = i + 4; cursor < tokens.length; cursor += 1) {
+      const expressionToken = tokens[cursor];
+      if (expressionToken.kind === 'symbol' && expressionToken.value === '(') expressionDepth += 1;
+      if (expressionToken.kind === 'symbol' && expressionToken.value === ')') {
+        expressionDepth -= 1;
+        if (expressionDepth === 0) {
+          if (expectedExpression === null || tokensMatch(actualTokens, expectedExpression)) return true;
+          break;
+        }
+      }
+      actualTokens.push(expressionToken);
+    }
+  }
+  return false;
 }
 
 function validateReferenceSchema(db: Database, applied: boolean): string | null {
@@ -98,17 +205,17 @@ function validateReferenceSchema(db: Database, applied: boolean): string | null 
     ['summon_copies', 'summon_copies_user_id_summon_id_stars_unique', ['user_id', 'summon_id', 'stars']]
   ] as const;
   const migrationChecks = [
-    ['weapon_copies', 'weapon_copies_plus_marks_min'],
-    ['weapon_copies', 'weapon_copies_skill_level_min'],
-    ['summon_copies', 'summon_copies_plus_marks_min']
+    ['weapon_copies', 'weapon_copies_plus_marks_min', 'plus_marks >= 0'],
+    ['weapon_copies', 'weapon_copies_skill_level_min', 'skill_level >= 1'],
+    ['summon_copies', 'summon_copies_plus_marks_min', 'plus_marks >= 0']
   ] as const;
 
   if (applied) {
     for (const [table, indexName, columns] of migrationIndexes) {
       if (!hasUniqueIndex(db, table, indexName, [...columns])) return `migration 0009 index is missing from ${table}`;
     }
-    for (const [table, constraintName] of migrationChecks) {
-      if (!hasCheckConstraint(db, table, constraintName)) return `migration 0009 check is missing from ${table}`;
+    for (const [table, constraintName, expression] of migrationChecks) {
+      if (!hasCheckConstraint(db, table, constraintName, expression)) return `migration 0009 check is missing or incorrect on ${table}`;
     }
   } else {
     for (const [table, constraintName] of migrationChecks) {
