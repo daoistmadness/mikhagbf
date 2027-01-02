@@ -57,19 +57,21 @@ async function stageManualPreview(page: Page) {
 }
 
 test.describe('Wiki sync operational feedback', () => {
-  test('manual sync fits a phone viewport', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
+  test('manual sync fits 320, 360, and 390 pixel phone viewports', async ({ page }) => {
     await loginAsAdmin(page);
     await mockWikiPreview(page, { status: 200, body: { success: true, processed: 1 } });
-    await stageManualPreview(page);
-    await expect(page.getByRole('heading', { name: 'How to sync manually' })).toBeVisible();
-    const widths = await page.evaluate(() => ({
-      content: document.documentElement.scrollWidth,
-      viewport: document.documentElement.clientWidth
-    }));
-    expect(widths.content).toBeLessThanOrEqual(widths.viewport);
-    await page.getByRole('button', { name: /Confirm & Commit Sync/ }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Sync successfully completed' })).toBeVisible();
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await stageManualPreview(page);
+      await expect(page.getByRole('heading', { name: 'How to sync manually' })).toBeVisible();
+      const widths = await page.evaluate(() => ({
+        content: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth
+      }));
+      expect(widths.content, `content width at ${width}px`).toBeLessThanOrEqual(widths.viewport);
+      await page.getByRole('button', { name: /Confirm & Commit Sync/ }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Sync successfully completed' })).toBeVisible();
+    }
   });
 
   test('failed atomic imports explain that the full snapshot may have committed', async ({ page }) => {
