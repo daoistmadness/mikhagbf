@@ -3,6 +3,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { AlertCircle, CheckCircle2, Database, FileJson2, Info, Play, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
+  canonicalizeRegistryRecords,
+  computeRegistryContentChecksum,
+  computeRegistryPublicationId,
+  normalizeRegistryRows
+} from '../lib/registry-normalization';
+import {
   buildCargoQueryParams,
   canonicalCargoName,
   fetchAllCargoRows,
@@ -16,12 +22,14 @@ import {
   type WikiImageProgress,
   type WikiRegistryType
 } from '../lib/wiki-sync';
+import { REGISTRY_SYNC_SCHEMA_VERSION } from '../lib/validation/wiki-sync';
 import { PageHeader } from '../lib/components/page-header';
 import { loadSyncToolPageData } from '../lib/ssr-loader.functions';
 
 type SyncState = 'idle' | 'fetching' | 'preview' | 'syncing' | 'complete' | 'error';
 type RegistryResponse = { data: ExistingImageRow[]; total: number; limit: number; offset: number };
 type ImportProgress = { processed: number; total: number };
+type RegistrySyncBaseline = { revision: number; targetOrigin: string };
 
 export const Route = createFileRoute('/sync-tool')({
   loader: () => loadSyncToolPageData(),
@@ -56,8 +64,16 @@ function SyncToolPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [stats, setStats] = useState({ newEntries: 0, updatedRows: 0, unchanged: 0 });
+  const [syncBaseline, setSyncBaseline] = useState<RegistrySyncBaseline | null>(null);
 
   const preparePreview = async (inputRows: CargoRow[]) => {
+    const statusResponse = await fetch(`/api/sync/import/${type}`);
+    if (!statusResponse.ok) throw new Error('Could not load the registry revision before previewing.');
+    const status = await statusResponse.json() as { revision?: number; target?: { origin?: string } };
+    if (!Number.isSafeInteger(status.revision) || status.revision! < 0 || !status.target?.origin) {
+      throw new Error('The registry revision response was invalid.');
+    }
+
     setMessage('Loading existing registry for diff analysis…');
     const existingRows = await fetchRegistryRows(type);
     setMessage('Resolving image freshness…');
@@ -74,6 +90,7 @@ function SyncToolPage() {
     const unchanged = Math.max(0, existingRows.length - updatedRows);
 
     setRows(resolved.rows);
+    setSyncBaseline({ revision: status.revision!, targetOrigin: status.target.origin });
     setStats({ newEntries, updatedRows, unchanged });
     setImageProgress(resolved.progress);
     setSyncState('preview');
@@ -83,6 +100,7 @@ function SyncToolPage() {
   const fetchRows = async () => {
     setSyncState('fetching');
     setRows([]);
+    setSyncBaseline(null);
     setProgress(null);
     setImageProgress(null);
     setImportProgress(null);
@@ -101,6 +119,7 @@ function SyncToolPage() {
 
   const loadManualJson = async () => {
     setSyncState('fetching');
+    setSyncBaseline(null);
     setMessage('Parsing manual JSON payload…');
     setError('');
     setImageProgress(null);
@@ -124,19 +143,45 @@ function SyncToolPage() {
       setError('Fetch or load rows before importing.');
       return;
     }
+    if (!syncBaseline) {
+      setError('Fetch or load rows again before importing.');
+      return;
+    }
     setSyncState('syncing');
     setError('');
     setImportProgress({ processed: 0, total: rows.length });
+    let revisionConflict = false;
     try {
       setMessage(`Submitting the complete ${type} snapshot (${rows.length} rows) atomically…`);
+      const records = canonicalizeRegistryRecords(type, normalizeRegistryRows(type, rows));
+      const contentChecksum = await computeRegistryContentChecksum(type, records);
+      const publication = {
+        id: await computeRegistryPublicationId({
+          registry: type,
+          schemaVersion: REGISTRY_SYNC_SCHEMA_VERSION,
+          contentChecksum,
+          targetOrigin: syncBaseline.targetOrigin,
+          expectedRevision: syncBaseline.revision
+        }),
+        registry: type,
+        schemaVersion: REGISTRY_SYNC_SCHEMA_VERSION,
+        contentChecksum,
+        recordCount: records.length,
+        expectedRevision: syncBaseline.revision,
+        targetOrigin: syncBaseline.targetOrigin
+      };
       const response = await fetch(`/api/sync/import/${type}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ rows })
+        body: JSON.stringify({ rows, publication })
       });
-      const body = await response.json() as { success?: boolean; processed?: number; chunks?: number; error?: string; issues?: unknown[] };
+      const body = await response.json() as { success?: boolean; status?: string; processed?: number; chunks?: number; error?: string; issues?: unknown[] };
       if (!response.ok || body.success !== true) {
+        if (response.status === 409 || body.status === 'CONFLICT') {
+          revisionConflict = true;
+          throw new Error('The registry changed after this preview. Fetch or load the data again before importing.');
+        }
         const issues = body.issues ? ` ${JSON.stringify(body.issues)}` : '';
         throw new Error(`${body.error ?? `Import failed with HTTP ${response.status}.`}${issues}`);
       }
@@ -147,10 +192,14 @@ function SyncToolPage() {
       const statementLabel = statementCount === 1 ? '1 SQL statement' : `${statementCount} SQL statements`;
       setMessage(`Sync successfully completed! Processed ${processed} ${type} in one atomic database batch (${statementLabel}). Existing ownership, notes, and copy state were preserved.`);
     } catch (caught) {
-      setSyncState('preview');
+      setSyncState(revisionConflict ? 'idle' : 'preview');
+      if (revisionConflict) {
+        setRows([]);
+        setSyncBaseline(null);
+      }
       setImportProgress({ processed: 0, total: rows.length });
       const detail = caught instanceof Error ? caught.message : 'Registry import failed.';
-      setError(`${detail} The server commits each complete registry snapshot atomically. If this was a network failure, the whole snapshot may already have committed; retrying the same snapshot is safe.`);
+      setError(revisionConflict ? detail : `${detail} The server commits each complete registry snapshot atomically. If this was a network failure, the whole snapshot may already have committed; retrying the same snapshot is safe.`);
     }
   };
 
@@ -217,7 +266,7 @@ function SyncToolPage() {
             <label htmlFor="sync-registry-type" className="label">
               <span className="label-text font-medium">Target Registry</span>
             </label>
-            <select id="sync-registry-type" className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setSyncState('idle'); setError(''); setMessage(''); }}>
+            <select id="sync-registry-type" className="select select-bordered w-full" value={type} disabled={busy} onChange={(e) => { setType(e.target.value as WikiRegistryType); setRows([]); setSyncBaseline(null); setSyncState('idle'); setError(''); setMessage(''); }}>
               <option value="characters">Characters (GBF Wiki Cargo)</option>
               <option value="weapons">Weapons (GBF Wiki Cargo)</option>
               <option value="summons">Summons (GBF Wiki Cargo)</option>
@@ -341,7 +390,7 @@ function SyncToolPage() {
             {/* Action Buttons */}
             {syncState === 'preview' && (
               <div className="flex flex-wrap justify-end gap-3 pt-2">
-                <button type="button" onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-ghost btn-sm">
+                <button type="button" onClick={() => { setSyncState('idle'); setRows([]); setSyncBaseline(null); }} className="btn btn-ghost btn-sm">
                   Discard
                 </button>
                 <button type="button" onClick={() => void importRows()} className="btn btn-success min-h-9 h-auto py-2 whitespace-normal text-white" disabled={busy}>
@@ -353,7 +402,7 @@ function SyncToolPage() {
             {syncState === 'complete' && (
               <div className="alert alert-success text-sm shadow-sm" role="status" aria-live="polite">
                 <CheckCircle2 aria-hidden="true" className="size-5" /><span>{message}</span>
-                <button type="button" onClick={() => { setSyncState('idle'); setRows([]); }} className="btn btn-xs btn-outline ml-auto">
+                <button type="button" onClick={() => { setSyncState('idle'); setRows([]); setSyncBaseline(null); }} className="btn btn-xs btn-outline ml-auto">
                   Done
                 </button>
               </div>

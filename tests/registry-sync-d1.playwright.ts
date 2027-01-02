@@ -100,3 +100,34 @@ test('verified registry publication is atomic through the isolated D1 binding', 
   const owned = rosterBody.data.find((row) => row.name === ownedName);
   expect(owned).toMatchObject({ element: 'Light', version: '4 Saints', isOwned: true, level: 87, notes: note });
 });
+
+test('browser sync rejects a preview superseded by a newer D1 publication', async ({ page }) => {
+  await loginAsAdmin(page);
+  const statusResponse = await page.request.get(absoluteE2EUrl('/api/sync/import/characters', page));
+  expect(statusResponse.status()).toBe(200);
+  const baseline = await statusResponse.json() as { revision: number; target: { origin: string } };
+  const name = `E2E D1 browser CAS ${crypto.randomUUID()}`;
+
+  await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Manual JSON Fallback' }).click();
+  await page.getByLabel('Paste Raw Cargo JSON Response').fill(JSON.stringify([
+    { title: { name, element: 'Fire', series: 'Standard' } }
+  ]));
+  await page.getByRole('button', { name: 'Parse & Stage JSON' }).click();
+  await expect(page.getByText('1 Records Staged')).toBeVisible();
+
+  const newerRows = [{ title: { name, element: 'Earth', series: 'Standard' } }];
+  const newerPublication = await publication(newerRows, baseline.target.origin, baseline.revision);
+  const committed = await page.request.post(absoluteE2EUrl('/api/sync/import/characters', page), { data: newerPublication });
+  expect(committed.status()).toBe(200);
+  expect((await committed.json() as { status: string }).status).toBe('COMMITTED');
+
+  await page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ }).click();
+  await expect(page.getByRole('alert')).toContainText('The registry changed after this preview');
+  await expect(page.getByRole('button', { name: /Confirm & Commit Sync/ })).toHaveCount(0);
+
+  const registry = await page.request.get(absoluteE2EUrl('/api/characters?full=true', page));
+  expect(registry.status()).toBe(200);
+  const body = await registry.json() as { data: Array<{ name: string; element: string }> };
+  expect(body.data.find((row) => row.name === name)?.element).toBe('Earth');
+});

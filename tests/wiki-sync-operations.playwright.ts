@@ -12,7 +12,7 @@ async function loginAsAdmin(page: Page) {
 }
 
 async function mockWikiPreview(page: Page, importResponse: { status: number; body: Record<string, unknown> }) {
-  const imports: Array<{ rows?: unknown[] }> = [];
+  const imports: Array<{ rows?: unknown[]; publication?: { expectedRevision?: number; recordCount?: number; targetOrigin?: string } }> = [];
   await page.route('**/api/characters?*', async (route) => {
     await route.fulfill({
       status: 200,
@@ -34,7 +34,11 @@ async function mockWikiPreview(page: Page, importResponse: { status: number; bod
     await route.fulfill({ status: 200, contentType: 'application/json', body: wikiImageResponse });
   });
   await page.route('**/api/sync/import/characters', async (route) => {
-    imports.push(route.request().postDataJSON() as { rows?: unknown[] });
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, revision: 7, target: { origin: 'https://app.example' } }) });
+      return;
+    }
+    imports.push(route.request().postDataJSON() as { rows?: unknown[]; publication?: { expectedRevision?: number; recordCount?: number; targetOrigin?: string } });
     await route.fulfill({ status: importResponse.status, contentType: 'application/json', body: JSON.stringify(importResponse.body) });
   });
   return imports;
@@ -53,19 +57,21 @@ async function stageManualPreview(page: Page) {
 }
 
 test.describe('Wiki sync operational feedback', () => {
-  test('manual sync fits a phone viewport', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
+  test('manual sync fits 320, 360, and 390 pixel phone viewports', async ({ page }) => {
     await loginAsAdmin(page);
     await mockWikiPreview(page, { status: 200, body: { success: true, processed: 1 } });
-    await stageManualPreview(page);
-    await expect(page.getByRole('heading', { name: 'How to sync manually' })).toBeVisible();
-    const widths = await page.evaluate(() => ({
-      content: document.documentElement.scrollWidth,
-      viewport: document.documentElement.clientWidth
-    }));
-    expect(widths.content).toBeLessThanOrEqual(widths.viewport);
-    await page.getByRole('button', { name: /Confirm & Commit Sync/ }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Sync successfully completed' })).toBeVisible();
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await stageManualPreview(page);
+      await expect(page.getByRole('heading', { name: 'How to sync manually' })).toBeVisible();
+      const widths = await page.evaluate(() => ({
+        content: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth
+      }));
+      expect(widths.content, `content width at ${width}px`).toBeLessThanOrEqual(widths.viewport);
+      await page.getByRole('button', { name: /Confirm & Commit Sync/ }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Sync successfully completed' })).toBeVisible();
+    }
   });
 
   test('failed atomic imports explain that the full snapshot may have committed', async ({ page }) => {
@@ -90,6 +96,16 @@ test.describe('Wiki sync operational feedback', () => {
     await expect(success).toContainText('Processed 1 characters in one atomic database batch');
   });
 
+  test('discards a preview when the registry revision changed before commit', async ({ page }) => {
+    await loginAsAdmin(page);
+    await mockWikiPreview(page, { status: 409, body: { success: false, status: 'CONFLICT', error: 'Registry revision conflict.' } });
+    await stageManualPreview(page);
+
+    await page.getByRole('button', { name: /Confirm & Commit Sync \(1 Changes\)/ }).click();
+    await expect(page.getByRole('alert')).toContainText('The registry changed after this preview');
+    await expect(page.getByRole('button', { name: /Confirm & Commit Sync/ })).toHaveCount(0);
+  });
+
   test('submits a registry larger than the old HTTP chunk size in one request', async ({ page }) => {
     await loginAsAdmin(page);
     const imports = await mockWikiPreview(page, { status: 200, body: { success: true, processed: 251, chunks: 26 } });
@@ -103,5 +119,6 @@ test.describe('Wiki sync operational feedback', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Sync successfully completed' })).toBeVisible();
     expect(imports).toHaveLength(1);
     expect(imports[0].rows).toHaveLength(251);
+    expect(imports[0].publication).toMatchObject({ expectedRevision: 7, recordCount: 251, targetOrigin: 'https://app.example' });
   });
 });

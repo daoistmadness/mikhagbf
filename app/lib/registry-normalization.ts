@@ -112,7 +112,7 @@ export function normalizeRegistryRows(
         name,
         element: mapElement(title?.element),
         version: mapCharacterVersion(title?.series),
-        wikiDetails: row.wiki_details ?? row.wikiDetails ?? null,
+        wikiDetails: row.wiki_details ?? row.wikiDetails ?? asRecord(title.wiki_details) ?? null,
         imageFile,
         imageUrl,
         imageSyncedAt
