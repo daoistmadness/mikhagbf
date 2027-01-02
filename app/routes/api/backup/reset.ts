@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { apiError, apiOk } from '../../../lib/api-response';
-import { authenticateRequest } from '../../../lib/route-auth';
+import { authenticateRequest, requireAdministrator } from '../../../lib/route-auth';
 import {
   CLEAR_COPY_STATE_CONFIRMATION,
   SEED_DUMMY_DATA_CONFIRMATION,
@@ -27,6 +27,15 @@ export const Route = createFileRoute('/api/backup/reset')({
           return apiError(400, 'VALIDATION_ERROR', 'Action must be either "clear" or "seed".');
         }
 
+        if (body.action === 'seed') {
+          const stage = auth.env.DEPLOYMENT_STAGE;
+          if (stage !== 'local' && stage !== 'e2e') {
+            return apiError(403, 'FORBIDDEN', 'Dummy data seeding is available only in local test environments.');
+          }
+          const denied = requireAdministrator(auth);
+          if (denied) return denied;
+        }
+
         const expected = body.action === 'clear' ? CLEAR_COPY_STATE_CONFIRMATION : SEED_DUMMY_DATA_CONFIRMATION;
         if (body.confirmation !== expected) {
           return apiError(400, 'VALIDATION_ERROR', `Type ${expected} to continue.`);
@@ -40,7 +49,7 @@ export const Route = createFileRoute('/api/backup/reset')({
           return apiOk(await seedDatabaseDummyData(auth.env, auth.user.id));
         } catch (error) {
           console.error('[backup/reset] operation failed', error);
-          return apiError(500, 'INTERNAL_ERROR', error instanceof Error ? error.message : 'Database reset operation failed.');
+          return apiError(500, 'INTERNAL_ERROR', 'Database reset operation failed.');
         }
       }
     }

@@ -252,6 +252,57 @@ describe('durable local snapshot store', () => {
     expect(budgeted[0].records[0].name).toBe('Second Summon');
   });
 
+  test('preserves a possibly pinned snapshot when its publication intent is unreadable', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mikhagbf-sync-test-'));
+    try {
+      const store = new SnapshotStore({ rootDir: dir, retention: 1 });
+      const pinnedSnapshot = await store.writeSnapshot('weapons', normalizedFixture('weapons', [
+        { title: { name: 'Pinned Snapshot', element: 'Fire', type: 'Sword', series: 'Omega' } }
+      ]));
+      const pinnedFile = pinnedSnapshot.file!;
+      const intent: PublicationIntent = {
+        schemaVersion: 1,
+        registry: 'weapons',
+        publicationId: 'pub_unresolved00000000000000000',
+        targetOrigin: 'https://staging.example',
+        snapshotFile: pinnedFile,
+        snapshotChecksum: pinnedSnapshot.contentChecksum,
+        recordCount: pinnedSnapshot.recordCount,
+        expectedRevision: 0,
+        status: 'UNKNOWN',
+        outcome: 'UNKNOWN',
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      store.writeIntent(intent);
+      const newerSnapshot = await store.writeSnapshot('weapons', normalizedFixture('weapons', [
+        { title: { name: 'Newer Snapshot', element: 'Water', type: 'Staff', series: 'Omega' } }
+      ]));
+      const newerFile = newerSnapshot.file!;
+      const snapshotDirectory = join(dir, 'snapshots', 'weapons');
+      expect(readdirSync(snapshotDirectory).sort()).toEqual([pinnedFile, newerFile].sort());
+
+      writeFileSync(join(dir, 'intents', 'weapons.json'), '{invalid json');
+
+      const beforeRejectedWrite = readdirSync(snapshotDirectory).sort();
+      await expect(store.writeSnapshot('weapons', normalizedFixture('weapons', [
+        { title: { name: 'Rejected While Intent Is Unreadable', element: 'Fire', type: 'Axe', series: 'Omega' } }
+      ]))).rejects.toThrow();
+      expect(readdirSync(snapshotDirectory).sort()).toEqual(beforeRejectedWrite);
+
+      let pruneError: unknown;
+      try {
+        await store.prune();
+      } catch (error) {
+        pruneError = error;
+      }
+      expect(readdirSync(snapshotDirectory)).toContain(pinnedFile);
+      expect(pruneError).toBeInstanceOf(Error);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('creates stable publication identities and enforces target environment authorization', async () => {
     const identity = { registry: 'characters' as const, schemaVersion: 1, contentChecksum: 'a'.repeat(64), targetOrigin: 'https://staging.example', expectedRevision: 0 };
     const first = createPublicationId(identity);
