@@ -1,4 +1,4 @@
-import { and, eq, lt, isNull } from 'drizzle-orm';
+import { and, eq, gt, lte, lt, isNull } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { sessions, users, type UserRole } from '../db/schema';
 import type { D1Database } from '@cloudflare/workers-types';
@@ -86,7 +86,14 @@ export async function setUserPin(db: AppDb, userId: string, pin: string) {
   const initialized = await db
     .update(users)
     .set({ pinHash, pinSet: true, updatedAt: timestamp })
-    .where(and(eq(users.id, userId), eq(users.pinSet, false)))
+    .where(
+      and(
+        eq(users.id, userId),
+        eq(users.pinSet, false),
+        gt(users.createdAt, timestamp - PENDING_TTL_SECONDS * 1000),
+        lte(users.createdAt, timestamp)
+      )
+    )
     .returning({ id: users.id })
     .get();
 
