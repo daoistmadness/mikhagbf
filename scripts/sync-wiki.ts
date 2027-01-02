@@ -5,6 +5,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   statSync,
   unlinkSync,
@@ -596,6 +597,14 @@ export interface TargetConfig {
   origin: string;
 }
 
+function configuredStagingOrigin(environment: NodeJS.ProcessEnv) {
+  return validateTargetUrl(
+    environment.MIKHAGBF_SYNC_STAGING_URL?.trim()
+      || environment.STAGING_TARGET_URL?.trim()
+      || STAGE_PUBLIC_SITE_URLS.staging
+  );
+}
+
 export function resolveSyncTarget(options: {
   env?: string;
   url?: string;
@@ -606,7 +615,7 @@ export function resolveSyncTarget(options: {
   const environment = options.environment ?? process.env;
   const requestedEnvironment = options.env?.trim().toLowerCase();
   const allowProduction = options.allowProduction ?? environment.MIKHAGBF_SYNC_ALLOW_PRODUCTION === '1';
-  if (requestedEnvironment && requestedEnvironment !== 'staging' && requestedEnvironment !== 'production') {
+  if (options.env !== undefined && requestedEnvironment !== 'staging' && requestedEnvironment !== 'production') {
     throw new SyncError('invalid_environment', 'Expected --env to be staging or production.');
   }
   const configuredUrl = options.url?.trim()
@@ -627,8 +636,8 @@ export function resolveSyncTarget(options: {
   const origin = validateTargetUrl(configuredUrl);
   const isProductionOrigin = origin === STAGE_PUBLIC_SITE_URLS.production;
   const isStagingOrigin = origin === STAGE_PUBLIC_SITE_URLS.staging;
-  if (requestedEnvironment === 'staging' && isProductionOrigin) {
-    throw new SyncError('target_environment_mismatch', 'Staging publishing cannot target the production origin.');
+  if (requestedEnvironment === 'staging' && (origin !== configuredStagingOrigin(environment) || isProductionOrigin)) {
+    throw new SyncError('target_environment_mismatch', 'Staging publishing must target the configured staging origin.');
   }
   if ((requestedEnvironment === 'production' || isProductionOrigin) && !allowProduction) {
     throw new SyncError('production_authorization_required', 'Production publishing requires MIKHAGBF_SYNC_ALLOW_PRODUCTION=1 and explicit production configuration.');
@@ -652,14 +661,10 @@ export function resolveSyncTargetFromIntent(intent: PublicationIntent, environme
   if (isProductionOrigin && environment.MIKHAGBF_SYNC_ALLOW_PRODUCTION !== '1') {
     throw new SyncError('production_authorization_required', 'Resuming production publishing requires MIKHAGBF_SYNC_ALLOW_PRODUCTION=1.');
   }
-  const targetEnvironment = intent.targetOrigin === STAGE_PUBLIC_SITE_URLS.production
-    ? 'production'
-    : intent.targetOrigin === STAGE_PUBLIC_SITE_URLS.staging
-      ? 'staging'
-      : origin === validateTargetUrl(STAGE_PUBLIC_SITE_URLS.local)
-        ? 'local'
-        : 'custom';
-  return { environment: targetEnvironment, origin };
+  if (isProductionOrigin) return { environment: 'production', origin };
+  if (origin === configuredStagingOrigin(environment)) return { environment: 'staging', origin };
+  if (origin === validateTargetUrl(STAGE_PUBLIC_SITE_URLS.local)) return { environment: 'local', origin };
+  throw new SyncError('target_environment_mismatch', 'Publication intent target must match the configured staging origin or an authorized production origin.');
 }
 
 export async function postImportPayload(targetUrl: string, type: SyncType, payload: { rows: unknown[] }, bearerToken: string) {
@@ -1502,7 +1507,7 @@ function selectedTypes(values: Record<string, unknown>): readonly SyncType[] | u
   return [values.type as SyncType];
 }
 
-async function runLegacyCli(values: Record<string, unknown>) {
+export async function runLegacyCli(values: Record<string, unknown>) {
   const typeValue = values.type ?? 'characters';
   if (typeof typeValue !== 'string' || !(REGISTRY_TYPES as readonly string[]).includes(typeValue)) throw new SyncError('invalid_type', 'Expected --type to be characters, weapons, or summons.');
   if (typeof values.url !== 'string' || !values.url) throw new SyncError('missing_target_url', 'Set TARGET_URL or pass --url with an explicit application URL.');
@@ -1512,7 +1517,10 @@ async function runLegacyCli(values: Record<string, unknown>) {
   const targetUrl = values.url;
   const delayMs = Number(values.delay);
   if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 60_000) throw new SyncError('invalid_delay', '--delay must be an integer from 0 to 60000 milliseconds.');
-  if (!dryRun) {
+  if (values.env !== undefined) {
+    if (typeof values.env !== 'string') throw new SyncError('invalid_environment', 'Expected --env to be staging or production.');
+    resolveSyncTarget({ env: values.env, url: targetUrl, requireUrl: true });
+  } else if (!dryRun) {
     resolveSyncTarget({ url: targetUrl, requireUrl: true });
   }
 
@@ -1569,7 +1577,7 @@ async function runCliCommand(command: string, values: Record<string, unknown>) {
   if (command === 'status') {
     const url = typeof values.url === 'string' ? values.url : undefined;
     const env = typeof values.env === 'string' ? values.env : undefined;
-    const target = url || env ? resolveSyncTarget({ env, url }) : undefined;
+    const target = url || env ? resolveSyncTarget({ env: env ?? (url ? 'staging' : undefined), url }) : undefined;
     const result = await getSyncStatus({
       store,
       targetOrigin: target?.origin,
@@ -1641,10 +1649,40 @@ async function runUnderLock() {
   }
 }
 
+function isLockedChild(lockPath: string) {
+  if (process.env.MIKHAGBF_WIKI_SYNC_LOCKED !== '1') return false;
+  try {
+    // The environment marker is public; only trust it across our exact flock/timeout child chain.
+    const parentPid = process.ppid;
+    const parentArgs = readFileSync(`/proc/${parentPid}/cmdline`, 'utf8').split('\0').filter(Boolean);
+    const parentExecutable = readlinkSync(`/proc/${parentPid}/exe`).split('/').pop();
+    const parentStat = readFileSync(`/proc/${parentPid}/stat`, 'utf8');
+    const flockPid = Number(parentStat.slice(parentStat.lastIndexOf(')') + 2).split(' ')[1]);
+    if (!Number.isInteger(flockPid) || flockPid < 2) return false;
+    const flockArgs = readFileSync(`/proc/${flockPid}/cmdline`, 'utf8').split('\0').filter(Boolean);
+    const flockExecutable = readlinkSync(`/proc/${flockPid}/exe`).split('/').pop();
+    return parentExecutable === 'timeout'
+      && parentArgs[0] === 'timeout'
+      && parentArgs[1] === '--kill-after=5s'
+      && parentArgs[2] === '10m'
+      && parentArgs[3] === process.execPath
+      && parentArgs[4] === process.argv[1]
+      && flockExecutable === 'flock'
+      && flockArgs[0] === 'flock'
+      && flockArgs[1] === '-n'
+      && flockArgs[2] === '-E'
+      && flockArgs[3] === '75'
+      && flockArgs[4] === lockPath
+      && flockArgs[5] === 'timeout';
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
-  if (process.env.MIKHAGBF_WIKI_SYNC_LOCKED === '1') return runUnderLock();
   const lockDirectory = process.env.XDG_RUNTIME_DIR ? join(process.env.XDG_RUNTIME_DIR, 'mikhagbf') : join(homedir(), '.cache', 'mikhagbf');
   const lockPath = join(lockDirectory, 'sync-wiki.lock');
+  if (isLockedChild(lockPath)) return runUnderLock();
   mkdirSync(lockDirectory, { recursive: true, mode: 0o700 });
   const child = Bun.spawn([
     'flock', '-n', '-E', '75', lockPath, 'timeout', '--kill-after=5s', '10m', process.execPath, process.argv[1], ...process.argv.slice(2)

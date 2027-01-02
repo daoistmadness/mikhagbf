@@ -134,10 +134,17 @@ revision baseline.
   `registry_sync_heads` so pruning never resets it. Legacy `{rows}` imports
   advance revisions without a publication ID, and direct admin registry
   mutations/restore/seed paths invalidate the accepted checksum.
-- Credentials are never forwarded to a different origin and cross-origin
-  redirects are rejected for both status GET and publication POST. `TARGET_URL`
-  / `MIKHAGBF_SYNC_STAGING_URL` / `MIKHAGBF_SYNC_PRODUCTION_URL` must be HTTPS
-  except for loopback development.
+- Cross-origin redirects are rejected for both status GET and publication POST.
+  `sync --env=staging`, `publish --env=staging`, and `status --url=...` only
+  accept the configured staging origin (`MIKHAGBF_SYNC_STAGING_URL` or
+  `STAGING_TARGET_URL`, defaulting to the canonical staging origin); `--url`
+  and `TARGET_URL` cannot override it. `resume` applies the same check to
+  unresolved staging intents before sending. Canonical production intents still
+  require `MIKHAGBF_SYNC_ALLOW_PRODUCTION=1`. The legacy single-registry
+  `--type` flow without `--env` still uses its explicit URL; adding
+  `--env=staging` applies the staging-origin check. Custom staging origins
+  require `MIKHAGBF_SYNC_STAGING_URL` or `STAGING_TARGET_URL`. Target URLs must
+  be HTTPS except for loopback development.
 
 ### Staging rollout and rollback requirements (not executed here)
 
@@ -153,14 +160,16 @@ does not deploy, migrate, or modify installed services.
    confirm user-owned data tables are untouched.
 2. Deploy the Worker artifact with `PUBLIC_SITE_URL` matching the staging
    origin and `WIKI_SYNC_IMPORT_TOKEN` set to the scoped import credential.
-3. Keep the installed `mikhagbf-sync@.service` template for legacy per-registry
-   runs. Install `deploy/systemd/mikhagbf-sync.service` for the verified
-   all-registry workflow. It keeps `ProtectHome=yes` and
-   `ProtectSystem=strict`, stores snapshots under the systemd-managed
+3. The source `mikhagbf-sync@.service` and `mikhagbf-sync.service` templates pass
+   `--env=staging`. This repository change updates source only; an installed
+   systemd service remains unchanged until the updated template is installed
+   through the normal rollout. The all-registry unit keeps `ProtectHome=yes`
+   and `ProtectSystem=strict`, stores snapshots under the systemd-managed
    `/var/lib/mikhagbf-sync/sync` directory, and shares the existing runtime lock.
-   Confirm `TARGET_URL` in `/etc/mikhagbf-sync.env` is the staging origin before
-   starting the unit. The CLI rejects a production origin when the unit passes
-   `--env=staging`.
+   `TARGET_URL` in `/etc/mikhagbf-sync.env` must match the canonical staging
+   origin unless `MIKHAGBF_SYNC_STAGING_URL` or `STAGING_TARGET_URL` explicitly
+   configures a custom staging origin. The CLI rejects any other target before
+   fetching Wiki data.
 4. The CLI stops work after ten minutes and allows five seconds for termination.
    The unit has an eleven-minute start limit to leave time for that grace period,
    and a five-second stop limit. Start the unit manually after the reviewed
