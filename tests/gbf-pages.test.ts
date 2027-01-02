@@ -12,6 +12,12 @@ describe('public Planning Library content', () => {
     expect(getGbfPage('missing-guide')).toBeNull();
   });
 
+  test('does not resolve inherited object properties as public pages', () => {
+    expect(getGbfPage('constructor')).toBeNull();
+    expect(getGbfPage('__proto__')).toBeNull();
+    expect(resolveGbfPages(['constructor', '__proto__'])).toEqual([]);
+  });
+
   test('grounds the specialist resources in current application contracts', () => {
     expect(getGbfPage('weapon-grid-planner')?.sections.map((section) => section.content).join('\n')).toMatch(/Basic \+ Extra/);
     expect(getGbfPage('weapon-grid-planner')?.sections.map((section) => section.content).join('\n')).toMatch(/excludes Mainhand/i);
