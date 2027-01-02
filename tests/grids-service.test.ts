@@ -1,11 +1,111 @@
 import { describe, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
+import type { AppDb } from '../app/lib/auth';
 import * as schema from '../app/db/schema';
 import { createGrid, deleteGrid, getGrid, listGrids, replaceGridSlots, upsertGridSlot } from '../app/lib/services/grids';
 import { createTeam } from '../app/lib/services/teams';
 import { createCountingTestDb, createD1BatchTestDb, createTestDb, seedUser } from './helpers/test-db';
 
+function withReadBarrier(db: ReturnType<typeof createTestDb>, table: object) {
+  let arrivals = 0;
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => { release = resolve; });
+  const waitForPeers = async () => {
+    if (arrivals >= 2) return;
+    arrivals += 1;
+    if (arrivals === 2) release();
+    await ready;
+  };
+  const wrapBuilder = (builder: object, wait = false): object => new Proxy(builder, {
+    get(target, property) {
+      const value = Reflect.get(target, property, target);
+      if (property === 'then' && wait && typeof value === 'function') {
+        return (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => (value as (onFulfilled: (value: unknown) => unknown, onRejected: (reason: unknown) => unknown) => unknown).call(target, async (rows: unknown) => {
+          await waitForPeers();
+          return resolve(rows);
+        }, reject);
+      }
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => wrapBuilder((value as (...args: unknown[]) => object).apply(target, args), wait || (property === 'from' && args[0] === table));
+    }
+  });
+  const gatedDb = new Proxy(db, {
+    get(target, property) {
+      if (property === 'select') return () => wrapBuilder(target.select());
+      return Reflect.get(target, property, target);
+    }
+  });
+  return { db: gatedDb as unknown as AppDb, getArrivals: () => arrivals };
+}
+
 describe('Grids Service', () => {
+  test('concurrent slot upserts preserve distinct weapon and summon writes, updates, and clears', async () => {
+    const { db } = createD1BatchTestDb();
+    const appDb = db as unknown as AppDb;
+    const userId = 'grid-slot-race-user';
+    await seedUser(db, userId);
+    const [weaponA, weaponB, weaponC, weaponD] = await db.insert(schema.weapons).values([
+      { name: 'Race Weapon A', element: 'Fire', type: 'Sword', series: 'Omega' },
+      { name: 'Race Weapon B', element: 'Fire', type: 'Sword', series: 'Omega' },
+      { name: 'Race Weapon C', element: 'Fire', type: 'Sword', series: 'Omega' },
+      { name: 'Race Weapon D', element: 'Fire', type: 'Sword', series: 'Omega' }
+    ]).returning();
+    const [summonA, summonB, summonC, summonD] = await db.insert(schema.summons).values([
+      { name: 'Race Summon A', element: 'Fire', series: 'Omega' },
+      { name: 'Race Summon B', element: 'Fire', series: 'Omega' },
+      { name: 'Race Summon C', element: 'Fire', series: 'Omega' },
+      { name: 'Race Summon D', element: 'Fire', series: 'Omega' }
+    ]).returning();
+    const grid = (await createGrid(appDb, userId, { element: 'Fire', name: 'Slot race grid' })).data;
+    await upsertGridSlot(appDb, userId, 'Fire', { gridId: grid.id, slotType: 'mainhand', slotIndex: 0, weaponId: weaponA.id });
+    await upsertGridSlot(appDb, userId, 'Fire', { gridId: grid.id, slotType: 'main', slotIndex: 0, summonId: summonA.id });
+
+    const weaponDb = withReadBarrier(db, schema.gridWeapons);
+    await Promise.all([
+      upsertGridSlot(weaponDb.db, userId, 'Fire', { gridId: grid.id, slotType: 'basic', slotIndex: 0, weaponId: weaponB.id }),
+      upsertGridSlot(weaponDb.db, userId, 'Fire', { gridId: grid.id, slotType: 'basic', slotIndex: 1, weaponId: weaponC.id })
+    ]);
+    expect(weaponDb.getArrivals()).toBe(2);
+    const weaponRows = await db.select().from(schema.gridWeapons).where(eq(schema.gridWeapons.gridId, grid.id));
+    expect(weaponRows).toHaveLength(3);
+    expect(weaponRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ slotType: 'mainhand', slotIndex: 0, weaponId: weaponA.id }),
+      expect.objectContaining({ slotType: 'basic', slotIndex: 0, weaponId: weaponB.id }),
+      expect.objectContaining({ slotType: 'basic', slotIndex: 1, weaponId: weaponC.id })
+    ]));
+
+    const summonDb = withReadBarrier(db, schema.gridSummons);
+    await Promise.all([
+      upsertGridSlot(summonDb.db, userId, 'Fire', { gridId: grid.id, slotType: 'sub', slotIndex: 0, summonId: summonB.id }),
+      upsertGridSlot(summonDb.db, userId, 'Fire', { gridId: grid.id, slotType: 'sub', slotIndex: 1, summonId: summonC.id })
+    ]);
+    expect(summonDb.getArrivals()).toBe(2);
+    const summonRows = await db.select().from(schema.gridSummons).where(eq(schema.gridSummons.gridId, grid.id));
+    expect(summonRows).toHaveLength(3);
+    expect(summonRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ slotType: 'main', slotIndex: 0, summonId: summonA.id }),
+      expect.objectContaining({ slotType: 'sub', slotIndex: 0, summonId: summonB.id }),
+      expect.objectContaining({ slotType: 'sub', slotIndex: 1, summonId: summonC.id })
+    ]));
+
+    await upsertGridSlot(appDb, userId, 'Fire', { gridId: grid.id, slotType: 'basic', slotIndex: 0, weaponId: weaponD.id });
+    await upsertGridSlot(appDb, userId, 'Fire', { gridId: grid.id, slotType: 'basic', slotIndex: 0, weaponId: null });
+    await upsertGridSlot(appDb, userId, 'Fire', { gridId: grid.id, slotType: 'sub', slotIndex: 0, summonId: summonD.id });
+    await upsertGridSlot(appDb, userId, 'Fire', { gridId: grid.id, slotType: 'sub', slotIndex: 0, summonId: null });
+    const remainingWeapons = await db.select({ slotType: schema.gridWeapons.slotType, slotIndex: schema.gridWeapons.slotIndex, weaponId: schema.gridWeapons.weaponId }).from(schema.gridWeapons).where(eq(schema.gridWeapons.gridId, grid.id));
+    expect(remainingWeapons).toHaveLength(2);
+    expect(remainingWeapons).toEqual(expect.arrayContaining([
+      { slotType: 'mainhand', slotIndex: 0, weaponId: weaponA.id },
+      { slotType: 'basic', slotIndex: 1, weaponId: weaponC.id }
+    ]));
+    const remainingSummons = await db.select({ slotType: schema.gridSummons.slotType, slotIndex: schema.gridSummons.slotIndex, summonId: schema.gridSummons.summonId }).from(schema.gridSummons).where(eq(schema.gridSummons.gridId, grid.id));
+    expect(remainingSummons).toHaveLength(2);
+    expect(remainingSummons).toEqual(expect.arrayContaining([
+      { slotType: 'main', slotIndex: 0, summonId: summonA.id },
+      { slotType: 'sub', slotIndex: 1, summonId: summonC.id }
+    ]));
+  });
+
   test('grid slots are parent-scoped and Highlander ignores mainhand but rejects basic/extra duplicates', async () => {
     const db = createTestDb();
     const userId = 'p1-grid-user';
