@@ -88,7 +88,7 @@ jobs:
         run: git diff --check
 
   preview-deploy:
-    name: Deploy PR Preview
+    name: Run PR Preview Deployment
     needs: [validate]
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.action != 'closed' && vars.ENABLE_PR_PREVIEW_DEPLOYMENTS == 'true'
     runs-on: ubuntu-24.04
@@ -130,6 +130,26 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           STAGE: pr-${{ github.event.pull_request.number }}
         run: bun alchemy deploy --stage pr-${{ github.event.pull_request.number }} --yes
+
+  preview-policy:
+    # Keep the name configured in main branch protection.
+    name: Deploy PR Preview
+    needs: [validate, preview-deploy]
+    if: always() && (github.event_name != 'pull_request' || github.event.action != 'closed')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify validation and preview policy
+        env:
+          VALIDATION_RESULT: ${{ needs.validate.result }}
+          PREVIEW_RESULT: ${{ needs.preview-deploy.result }}
+          PREVIEW_REQUIRED: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.ENABLE_PR_PREVIEW_DEPLOYMENTS == 'true' }}
+        run: |
+          test "$VALIDATION_RESULT" = success || exit 1
+          case "$PREVIEW_REQUIRED:$PREVIEW_RESULT" in
+            true:success|false:skipped) ;;
+            *) echo "Preview policy mismatch: required=$PREVIEW_REQUIRED result=$PREVIEW_RESULT"; exit 1 ;;
+          esac
 
   preview-cleanup:
     name: Cleanup PR Preview
