@@ -128,12 +128,16 @@ the browser gate fails.
 
 ### Plan and Review Requirement
 
-A push to `main` triggers validation followed by the single `production-release`
-job. The job is protected by GitHub's `production` environment and uses a
-non-cancelable production concurrency group. GitHub requires environment
-approval before the job's steps run; after approval, the job checks that its
-revision is still current before planning and again before deployment. The
-Alchemy plan must confirm:
+A push to `main` triggers validation. Production planning and deployment are
+separate manual `workflow_dispatch` actions: first run the plan-only path to
+review the normalized Alchemy plan and its source SHA and digest, then dispatch
+deployment with those reviewed values. The `production-release` job runs only
+when `deploy_production=true`; it is protected by GitHub's `production`
+environment and uses a non-cancelable production concurrency group. GitHub
+requires environment approval before deployment steps run. The workflow checks
+that its revision is still current before planning and again before deployment,
+and verifies the submitted source SHA and plan digest before opening the release
+job. The Alchemy plan must confirm:
    - `ProductionDatabase`: `NOOP` / unchanged.
    - `TanStackStart`: `UPDATED` (or unchanged).
    - Zero unexpected creates, replaces, or deletes.

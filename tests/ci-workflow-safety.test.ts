@@ -6,7 +6,12 @@ const { load } = createRequire(import.meta.url)('js-yaml') as { load: (source: s
 const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci.yml`).text()) as {
   on?: {
     workflow_dispatch?: {
-      inputs?: { deploy_production?: { default?: boolean; required?: boolean; type?: string } };
+      inputs?: {
+        deploy_production?: { default?: boolean; required?: boolean; type?: string };
+        plan_production_only?: { default?: boolean; required?: boolean; type?: string };
+        expected_plan_sha256?: { default?: string; required?: boolean; type?: string };
+        expected_plan_source_sha?: { default?: string; required?: boolean; type?: string };
+      };
     };
   };
   jobs?: Record<
@@ -15,7 +20,13 @@ const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci
       if?: string;
       env?: Record<string, unknown>;
       permissions?: Record<string, string>;
-      steps?: Array<{ id?: string; name?: string; if?: string; run?: string; env?: Record<string, unknown> }>;
+      steps?: Array<{
+        id?: string;
+        name?: string;
+        if?: string;
+        run?: string;
+        env?: Record<string, unknown>;
+      }>;
     }
   >;
 };
@@ -65,6 +76,52 @@ describe('CI deployment boundaries', () => {
       required: true,
       type: 'boolean',
     });
+    expect(workflow.jobs?.['production-release']?.if).toBe(
+      "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true",
+    );
+  });
+
+  test('production plan can run without opening the deploy gate', () => {
+    expect(workflow.on?.workflow_dispatch?.inputs?.plan_production_only).toMatchObject({
+      default: false,
+      required: true,
+      type: 'boolean',
+    });
+    expect(workflow.on?.workflow_dispatch?.inputs?.expected_plan_sha256).toMatchObject({
+      default: '',
+      required: false,
+      type: 'string',
+    });
+    expect(workflow.on?.workflow_dispatch?.inputs?.expected_plan_source_sha).toMatchObject({
+      default: '',
+      required: false,
+      type: 'string',
+    });
+    const plan = workflow.jobs?.['production-plan'];
+    expect(plan?.if).toBe(
+      "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.deploy_production == true || inputs.plan_production_only == true)",
+    );
+    const planStep = plan?.steps?.find((step) => step.name === 'Run Alchemy production plan');
+    expect(planStep?.run).toContain('cat "$RUNNER_TEMP/production-plan"');
+    expect(planStep?.run).toContain('>> "$GITHUB_STEP_SUMMARY"');
+    expect(planStep?.run).toContain('Plan SHA-256:');
+    expect(planStep?.run).not.toContain('bun alchemy deploy');
+    const digestGate = plan?.steps?.find(
+      (step) => step.name === 'Verify reviewed plan before deployment',
+    );
+    expect(digestGate).toMatchObject({ if: 'inputs.deploy_production == true' });
+    expect(digestGate?.run).toContain('test "$EXPECTED_PLAN_SOURCE_SHA" = "$GITHUB_SHA"');
+    expect(digestGate?.run).toContain('[[ "$EXPECTED_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]');
+    expect(digestGate?.run).toContain('test "$ACTUAL_PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"');
+    expect(digestGate?.env).toMatchObject({
+      ACTUAL_PLAN_SHA256: '${{ steps.plan.outputs.plan_sha256 }}',
+      EXPECTED_PLAN_SHA256: '${{ inputs.expected_plan_sha256 }}',
+      EXPECTED_PLAN_SOURCE_SHA: '${{ inputs.expected_plan_source_sha }}',
+    });
+    const deployStep = workflow.jobs?.['production-release']?.steps?.find(
+      (step) => step.name === 'Verify approved evidence and deploy',
+    );
+    expect(deployStep?.run).toContain('sha256sum --check');
     expect(workflow.jobs?.['production-release']?.if).toBe(
       "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true",
     );
