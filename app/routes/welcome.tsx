@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { loginHref, postAuthPath } from '../lib/route-security';
 import { buildSeoHead } from '../lib/seo';
 
+const PENDING_SETUP_TOKEN_TTL_MS = 30 * 60 * 1000;
+
 export const Route = createFileRoute('/welcome')({
   head: () => buildSeoHead({
     title: 'Create a Private Workspace | Mikhagbf',
@@ -24,6 +26,7 @@ function WelcomePage() {
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [registrationToken, setRegistrationToken] = useState<string | null>(null);
+  const [registrationTokenIssuedAt, setRegistrationTokenIssuedAt] = useState<number | null>(null);
   const [generatedToken, setGeneratedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -33,8 +36,39 @@ function WelcomePage() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem('pending_registration') ?? 'null') as { token?: unknown; issuedAt?: unknown } | null;
+      if (typeof saved?.token === 'string' && /^\d{20}$/.test(saved.token) && typeof saved.issuedAt === 'number' && saved.issuedAt <= Date.now() && Date.now() - saved.issuedAt < PENDING_SETUP_TOKEN_TTL_MS) {
+        setRegistrationToken(saved.token);
+        setRegistrationTokenIssuedAt(saved.issuedAt);
+      } else {
+        window.sessionStorage.removeItem('pending_registration');
+      }
+    } catch {
+      // Session storage is optional; the in-memory retry remains available in this tab.
+    }
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    if (registrationTokenIssuedAt === null) return;
+    const remaining = PENDING_SETUP_TOKEN_TTL_MS - (Date.now() - registrationTokenIssuedAt);
+    const expire = () => {
+      setRegistrationToken(null);
+      setRegistrationTokenIssuedAt(null);
+      try {
+        window.sessionStorage.removeItem('pending_registration');
+      } catch {
+        // Session storage is optional.
+      }
+    };
+    if (remaining <= 0) {
+      expire();
+      return;
+    }
+    const timeout = window.setTimeout(expire, remaining);
+    return () => window.clearTimeout(timeout);
+  }, [registrationTokenIssuedAt]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +87,16 @@ function WelcomePage() {
 
     try {
       let token = registrationToken;
+      if (token && (registrationTokenIssuedAt === null || Date.now() - registrationTokenIssuedAt >= PENDING_SETUP_TOKEN_TTL_MS)) {
+        token = null;
+        setRegistrationToken(null);
+        setRegistrationTokenIssuedAt(null);
+        try {
+          window.sessionStorage.removeItem('pending_registration');
+        } catch {
+          // Session storage is optional.
+        }
+      }
 
       if (!token) {
         const res = await fetch('/api/auth/register', {
@@ -68,12 +112,19 @@ function WelcomePage() {
         }
         token = data.token;
         setRegistrationToken(token);
+        const issuedAt = Date.now();
+        setRegistrationTokenIssuedAt(issuedAt);
+        try {
+          window.sessionStorage.setItem('pending_registration', JSON.stringify({ token, issuedAt }));
+        } catch {
+          // Session storage is optional; the in-memory retry remains available in this tab.
+        }
       }
 
       const pinResponse = await fetch('/api/auth/set-pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin })
+        body: JSON.stringify({ pin, token })
       });
       const pinData = await pinResponse.json().catch(() => null) as { error?: unknown } | null;
       if (!pinResponse.ok) {
@@ -81,6 +132,12 @@ function WelcomePage() {
         return;
       }
 
+      try {
+        window.sessionStorage.removeItem('pending_registration');
+      } catch {
+        // Session storage is optional.
+      }
+      setRegistrationTokenIssuedAt(null);
       setGeneratedToken(token);
     } catch {
       setError('Network error. Please try again.');
