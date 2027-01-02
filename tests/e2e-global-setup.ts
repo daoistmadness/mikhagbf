@@ -1,5 +1,9 @@
 import { request, type FullConfig } from '@playwright/test';
 import { E2E_BASE_URL } from './e2e-url';
+import {
+	E2E_MIN_REGISTRY_ROWS,
+	hasCompleteE2ERegistryFixture,
+} from './e2e-registry-fixture';
 
 const registryFixtures = [
 	{
@@ -39,13 +43,13 @@ export default async function globalSetup(_config: FullConfig) {
 			if (!response.ok()) throw new Error(`E2E registry readiness probe failed for ${fixture.api} with HTTP ${response.status()}.`);
 			return (await response.json() as { data?: unknown[] }).data?.length ?? 0;
 		}));
-		if (existing.every((count) => count > 100)) {
+		if (hasCompleteE2ERegistryFixture(existing)) {
 			console.log(`[e2e bootstrap] reused registry fixture (${existing.join('/')} rows).`);
 		} else {
 			for (const fixture of registryFixtures) {
 				const response = await context.post(fixture.importPath, {
 					headers: authHeaders,
-					data: { rows: Array.from({ length: 121 }, (_, index) => ({ title: fixture.payload(index) })) }
+					data: { rows: Array.from({ length: E2E_MIN_REGISTRY_ROWS }, (_, index) => ({ title: fixture.payload(index) })) }
 				});
 				if (!response.ok()) throw new Error(`E2E registry fixture import failed for ${fixture.importPath} with HTTP ${response.status()}.`);
 			}
@@ -55,7 +59,7 @@ export default async function globalSetup(_config: FullConfig) {
 				if (!response.ok()) throw new Error(`E2E registry post-seed probe failed for ${fixture.api} with HTTP ${response.status()}.`);
 				return (await response.json() as { data?: unknown[] }).data?.length ?? 0;
 			}));
-			if (!seeded.every((count) => count > 100)) throw new Error(`E2E registry fixture is incomplete: ${seeded.join('/')} rows.`);
+			if (!hasCompleteE2ERegistryFixture(seeded)) throw new Error(`E2E registry fixture is incomplete: ${seeded.join('/')} rows.`);
 			console.log(`[e2e bootstrap] seeded registry fixture (${seeded.join('/')} rows).`);
 		}
 

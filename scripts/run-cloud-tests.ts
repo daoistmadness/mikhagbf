@@ -1,10 +1,10 @@
-import { isEphemeralCloudTestStage } from '../app/lib/runtime-identity';
+import { isDedicatedCloudTestStage } from '../app/lib/runtime-identity';
 
 const suppliedStage = Bun.env.ALCHEMY_CLOUD_TEST_STAGE;
 const generatedStage = `alchemy-test-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 const stage = suppliedStage || generatedStage;
 
-if (!isEphemeralCloudTestStage(stage)) {
+if (!isDedicatedCloudTestStage(stage)) {
   console.error(`Invalid ALCHEMY_CLOUD_TEST_STAGE: ${stage || '<empty>'}`);
   process.exit(2);
 }

@@ -11,7 +11,7 @@ RuntimeDirectory=mikhagbf-sync
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
 Environment=XDG_RUNTIME_DIR=/run/mikhagbf-sync
-ExecStart=/opt/mikhagbf-sync/bin/bun scripts/sync-wiki.ts --type=%i
+ExecStart=/opt/mikhagbf-sync/bin/bun scripts/sync-wiki.ts --env=staging --type=%i
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

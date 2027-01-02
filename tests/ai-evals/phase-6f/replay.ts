@@ -75,6 +75,8 @@ export function replayEvaluatorV3OnHistoricalEvidence(): HistoricalReplayResult 
 export function buildReviewerPayloadV3(input: {
   caseId: string;
   question: string;
+  promptA: string;
+  promptB: string;
   responseA: string;
   responseB: string;
   taskSpecificQuestion: string;
@@ -105,6 +107,14 @@ ${input.question}
 
 Task-Specific Rubric Question:
 ${input.taskSpecificQuestion}
+
+--- BEGIN SOURCE PROMPT A ---
+${input.promptA}
+--- END SOURCE PROMPT A ---
+
+--- BEGIN SOURCE PROMPT B ---
+${input.promptB}
+--- END SOURCE PROMPT B ---
 
 --- BEGIN ANSWER A ---
 ${input.responseA}

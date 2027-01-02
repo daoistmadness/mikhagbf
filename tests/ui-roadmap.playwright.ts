@@ -1,5 +1,9 @@
 import { expect, test, type Page } from './fixtures';
 import { absoluteE2EUrl, E2E_BASE_URL } from './e2e-url';
+import {
+  E2E_MIN_REGISTRY_ROWS,
+  hasCompleteE2ERegistryFixture,
+} from './e2e-registry-fixture';
 
 const baseUrl = E2E_BASE_URL;
 const backupTableNames = [
@@ -41,13 +45,13 @@ async function seedLargeRosterFixture(page: Page) {
     expect(response.status()).toBe(200);
     return await response.json() as { data: Array<{ name: string }> };
   }));
-  if (existing.every((body) => body.data.length > 100)) return;
+  if (hasCompleteE2ERegistryFixture(existing.map((body) => body.data.length))) return;
 
   await page.context().clearCookies();
   await loginAsFixture(page, 'e2e-admin', 'e2e-admin-pass');
   for (const surface of surfaces) {
     const response = await page.request.post(absoluteE2EUrl(surface.importPath, page), {
-      data: { rows: Array.from({ length: 121 }, (_, index) => ({ title: surface.payload(index) })) }
+      data: { rows: Array.from({ length: E2E_MIN_REGISTRY_ROWS }, (_, index) => ({ title: surface.payload(index) })) }
     });
     expect(response.status(), `${surface.importPath} should seed the complete fixture`).toBe(200);
   }
@@ -224,7 +228,7 @@ test.describe('UI/UX testing roadmap', () => {
       const payload = await response.body();
       const body = JSON.parse(payload.toString()) as { data: Array<{ id: number; name: string; element: string }>; total: number };
       console.info(`[roster-full-registry] ${surface.itemLabel}: ${body.data.length} rows, ${payload.byteLength} bytes, ${Date.now() - startedAt}ms`);
-      expect(body.data.length).toBeGreaterThan(100);
+      expect(body.data.length).toBeGreaterThanOrEqual(E2E_MIN_REGISTRY_ROWS);
       expect(body.total).toBe(body.data.length);
 
       const target = body.data[120]!;
@@ -359,9 +363,13 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(subTwo).toHaveValue(summonValue);
 
     const replacementRequest = page.waitForRequest((request) => request.url().includes('/api/grids/Fire') && request.method() === 'POST');
+    const replacementResponse = page.waitForResponse((response) => response.url().includes('/api/grids/Fire') && response.request().method() === 'POST');
     await basicTwo.selectOption(replacementWeaponValue);
     const replacementPayload = JSON.parse((await replacementRequest).postData()!);
-    expect(replacementPayload.weaponSlots).toEqual(expect.arrayContaining([expect.objectContaining({ slotType: 'basic', slotIndex: 1, weaponId: replacementWeapon.id })]));
+    expect(replacementPayload).toMatchObject({ gridId: grid.id, slotType: 'basic', slotIndex: 1, weaponId: replacementWeapon.id, weaponCopyId: replacementCopy.id, stars: 4, transcendenceLevel: 0 });
+    expect(replacementPayload).not.toHaveProperty('weaponSlots');
+    expect(replacementPayload).not.toHaveProperty('summonSlots');
+    expect((await replacementResponse).status()).toBe(200);
     await expect(basicOne).toHaveValue('');
     await expect(basicTwo).toHaveValue(replacementWeaponValue);
 
@@ -378,11 +386,20 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(subTwo).toHaveValue(summonValue);
 
     const clearRequest = page.waitForRequest((request) => request.url().includes('/api/grids/Fire') && request.method() === 'POST');
+    const clearResponse = page.waitForResponse((response) => response.url().includes('/api/grids/Fire') && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Clear basic weapon slot 2' }).click();
     const clearPayload = JSON.parse((await clearRequest).postData()!);
-    expect(clearPayload.weaponSlots).not.toEqual(expect.arrayContaining([expect.objectContaining({ slotType: 'basic', slotIndex: 0 })]));
+    expect(clearPayload).toMatchObject({ gridId: grid.id, slotType: 'basic', slotIndex: 1, weaponId: null });
+    expect(clearPayload).not.toHaveProperty('weaponSlots');
+    expect(clearPayload).not.toHaveProperty('summonSlots');
+    expect((await clearResponse).status()).toBe(200);
     await expect(basicOne).toHaveValue('');
     await expect(basicTwo).toHaveValue('');
+    const cleared = await page.request.get(absoluteE2EUrl(`/api/grids/Fire?grid_id=${grid.id}`, page));
+    expect(cleared.status()).toBe(200);
+    const clearedBody = await cleared.json() as { data: { weapons: { basic: unknown[] }; summons: { sub: Array<{ slotIndex: number; summonCopyId: number; summon: { id: number } }> } } };
+    expect(clearedBody.data.weapons.basic).toEqual([]);
+    expect(clearedBody.data.summons.sub).toEqual([expect.objectContaining({ slotIndex: 1, summonCopyId: fixture.summonCopy.id, summon: expect.objectContaining({ id: fixture.summon.id }) })]);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(basicOne).toHaveValue('');
     await expect(basicTwo).toHaveValue('');
@@ -524,10 +541,108 @@ test.describe('UI/UX testing roadmap', () => {
     await expect(page.getByRole('button', { name: 'Copy Prompt' })).toBeVisible();
   });
 
-  test.fixme('Phase 6 — changing prompt options should visibly mark generated output stale', async () => {
-    // Current UI regenerates on demand but has no stale-output indicator.
+  test('Phase 6 — changing prompt options marks generated output stale until reverted or regenerated', async ({ page }) => {
+    await loginAsDemoUser(page);
+    await page.route('**/api/export/roster?*', (route) => route.fulfill({
+      json: { meta: { schema_version: '2.2.0' }, characters: [] }
+    }));
+    await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    const target = page.getByLabel('Target Content');
+    const generate = page.getByRole('button', { name: 'Generate AI Prompt' });
+    const notice = page.getByText('Prompt options changed. Generate again before copying or downloading.');
+    const copy = page.getByRole('button', { name: 'Copy Prompt' });
+    const download = page.getByRole('button', { name: 'Download', exact: true });
+
+    await generate.click();
+    await expect(copy).toBeEnabled();
+    const original = await target.inputValue();
+    await target.selectOption('full_auto');
+    await expect(notice).toBeVisible();
+    await expect(copy).toBeDisabled();
+    await expect(download).toBeDisabled();
+
+    await target.selectOption(original);
+    await expect(notice).toHaveCount(0);
+    await expect(copy).toBeEnabled();
+    await target.selectOption('full_auto');
+    await generate.click();
+    await expect(page.getByLabel('Generated prompt output')).toHaveValue(/Target Type: Full Auto/);
+    await expect(notice).toHaveCount(0);
+    await expect(copy).toBeEnabled();
   });
 
+
+  test('Phase 6 — pending generation and failed refresh preserve prompt provenance', async ({ page }) => {
+    await loginAsDemoUser(page);
+    let release!: () => void;
+    const heldResponse = new Promise<void>((resolve) => { release = resolve; });
+    let requests = 0;
+    await page.route('**/api/export/roster?*', async (route) => {
+      if (++requests === 1) {
+        await heldResponse;
+        await route.fulfill({ json: { meta: { schema_version: '2.2.0' }, characters: [] } });
+      } else {
+        await route.fulfill({ status: 503, json: { error: 'Synthetic refresh failure' } });
+      }
+    });
+    await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    const target = page.getByLabel('Target Content');
+    const original = await target.inputValue();
+    const generate = page.locator('button[aria-busy]');
+    const copy = page.getByRole('button', { name: 'Copy Prompt' });
+    const download = page.getByRole('button', { name: 'Download', exact: true });
+    const output = page.getByLabel('Generated prompt output');
+
+    try {
+      await generate.click();
+      await expect(generate).toBeDisabled();
+      await target.selectOption('full_auto');
+    } finally {
+      release();
+    }
+    await expect(copy).toBeDisabled();
+    await expect(download).toBeDisabled();
+    const previous = await output.inputValue();
+    expect(previous).not.toContain('Target Type: Full Auto');
+
+    await generate.click();
+    await expect(page.getByRole('alert')).toContainText('Synthetic refresh failure');
+    await expect(output).toHaveValue(previous);
+    await expect(copy).toBeDisabled();
+    await expect(download).toBeDisabled();
+    await target.selectOption(original);
+    await expect(copy).toBeEnabled();
+    await expect(download).toBeEnabled();
+    expect(requests).toBe(2);
+  });
+
+  test('Phase 6 — failed refresh with unchanged options marks the previous prompt stale', async ({ page }) => {
+    await loginAsDemoUser(page);
+    let requests = 0;
+    await page.route('**/api/export/roster?*', (route) => {
+      if (++requests === 1) {
+        return route.fulfill({ json: { meta: { schema_version: '2.2.0' }, characters: [] } });
+      }
+      return route.fulfill({ status: 503, json: { error: 'Synthetic refresh failure' } });
+    });
+    await expectPageHeading(page, '/export', /Export & AI Prompt Builder/i);
+    const generate = page.getByRole('button', { name: 'Generate AI Prompt' });
+    const copy = page.getByRole('button', { name: 'Copy Prompt' });
+    const download = page.getByRole('button', { name: 'Download', exact: true });
+    const output = page.getByLabel('Generated prompt output');
+
+    await generate.click();
+    await expect(copy).toBeEnabled();
+    const previous = await output.inputValue();
+    await generate.click();
+
+    await expect(page.getByRole('alert')).toContainText('Synthetic refresh failure');
+    await expect(output).toHaveValue(previous);
+    await expect(page.getByRole('status').filter({ hasText: 'last successful prompt' })).toBeVisible();
+    await expect(copy).toBeDisabled();
+    await expect(download).toBeDisabled();
+    expect(requests).toBe(2);
+  });
 
   test('Phase 7 — backup restore remains gated behind a valid file and exact confirmation', async ({ page }) => {
     await loginAsDemoUser(page);

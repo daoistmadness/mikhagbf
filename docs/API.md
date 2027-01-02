@@ -330,7 +330,7 @@ The `/backup` page performs convenience-only client preview validation when a JS
 ### `POST /api/backup/reset`
 - **Request:** `{"action": "clear" | "seed", "confirmation": "DELETE ALL ACCOUNT COPY STATE" | "SEED DUMMY TEST DATA"}`
 - **Response:** `200 OK`
-- **Notes:** Destructive. Single-tenant testing utility. Do not expose this route casually.
+- **Notes:** Destructive. Clear affects only the signed-in account. Dummy seeding also writes shared registry data and requires an administrator in the local or e2e stage.
 
 ## Setup Utilities
 
