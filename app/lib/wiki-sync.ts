@@ -167,6 +167,9 @@ function requestHeaders() {
 
 function failureMessage(failure: WikiFailure) {
   const status = failure.status === null ? '' : ` (HTTP ${failure.status})`;
+  if (failure.status === 403 || failure.contentType?.toLowerCase().includes('text/html') || /<\s*\/?(?:!doctype|html|head|body)\b/i.test(failure.bodyPreview)) {
+    return `${failure.message}${status}. Open the GBF Wiki Cargo query in a browser, then use Manual JSON Fallback.`;
+  }
   const body = failure.bodyPreview ? ` Response: ${failure.bodyPreview}` : '';
   return `${failure.message}${status}.${body}`;
 }
