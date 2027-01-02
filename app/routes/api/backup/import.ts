@@ -9,9 +9,9 @@ export const Route = createFileRoute('/api/backup/import')({
         const auth = await authenticateRequest(request);
         if (auth instanceof Response) return auth;
 
-        let body: RestoreRequest;
+        let body: unknown;
         try {
-          body = await request.json() as RestoreRequest;
+          body = await request.json();
         } catch {
           return Response.json({ success: false, error: 'Request body must be valid JSON.' }, {
             status: 400,
@@ -19,8 +19,15 @@ export const Route = createFileRoute('/api/backup/import')({
           });
         }
 
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return Response.json({ success: false, error: 'Request body must be a JSON object.' }, {
+            status: 400,
+            headers: { 'Cache-Control': 'private, no-store' }
+          });
+        }
+
         try {
-          const result = await restoreDatabaseBackup(auth.env, auth.user.id, body);
+          const result = await restoreDatabaseBackup(auth.env, auth.user.id, body as RestoreRequest);
           return Response.json(result.body, {
             status: result.status,
             headers: { 'Cache-Control': 'private, no-store' }

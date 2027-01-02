@@ -170,6 +170,168 @@ describe('migration 0009 read-only data-loss preflight', () => {
     db.close();
   });
 
+  test('fails safely when 0009 is ledgered with a weakened named check', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const weakenedSql = readMigrationSql(migrationsDir, entry.file).replace(
+      'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',
+      'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= -1)'
+    );
+    expect(weakenedSql).toContain('CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= -1)');
+    for (const statement of weakenedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+    db.run('INSERT INTO d1_migrations (name) VALUES (?)', [entry.directory]);
+
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('unknown-or-inconsistent');
+    db.close();
+  });
+
+  test('does not mistake an anonymous column check for the named migration check', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const weakenedSql = readMigrationSql(migrationsDir, entry.file)
+      .replace(
+        '`plus_marks` integer DEFAULT 0 NOT NULL,',
+        '`plus_marks` integer DEFAULT 0 NOT NULL,\n  `constraintweapon_copies_plus_marks_min` CHECK (`plus_marks` >= 0),'
+      )
+      .replace(
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= -1)'
+      );
+    for (const statement of weakenedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+    db.run('INSERT INTO d1_migrations (name) VALUES (?)', [entry.directory]);
+
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('unknown-or-inconsistent');
+    db.close();
+  });
+
+  test('does not treat column default text as a named migration check', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const weakenedSql = readMigrationSql(migrationsDir, entry.file)
+      .replace(
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= -1)'
+      )
+      .replace(
+        '  `plus_marks` integer DEFAULT 0 NOT NULL,',
+        `  \`preflight_marker\` text DEFAULT 'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',\n  \`plus_marks\` integer DEFAULT 0 NOT NULL,`
+      );
+    for (const statement of weakenedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+    db.run('INSERT INTO d1_migrations (name) VALUES (?)', [entry.directory]);
+
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('unknown-or-inconsistent');
+    db.close();
+  });
+
+  test('does not treat text inside a quoted column name as a named migration check', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const weakenedSql = readMigrationSql(migrationsDir, entry.file)
+      .replace(
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= -1)'
+      )
+      .replace(
+        '  `plus_marks` integer DEFAULT 0 NOT NULL,',
+        '  `marker, CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)` text,\n  `plus_marks` integer DEFAULT 0 NOT NULL,'
+      );
+    for (const statement of weakenedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+    db.run('INSERT INTO d1_migrations (name) VALUES (?)', [entry.directory]);
+
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('unknown-or-inconsistent');
+    db.close();
+  });
+
+  test('does not treat a quoted numeric identifier as the expected numeric literal', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const weakenedSql = readMigrationSql(migrationsDir, entry.file)
+      .replace(
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= "0")'
+      )
+      .replace(
+        '  `plus_marks` integer DEFAULT 0 NOT NULL,',
+        '  `0` integer,\n  `plus_marks` integer DEFAULT 0 NOT NULL,'
+      );
+    for (const statement of weakenedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+    db.run('INSERT INTO d1_migrations (name) VALUES (?)', [entry.directory]);
+    db.run("INSERT INTO users (id, token_hash, pin_hash) VALUES ('synthetic-user', 'synthetic-token', 'synthetic-pin')");
+    db.run("INSERT INTO weapons (name, element, type, series) VALUES ('Synthetic Weapon', 'Fire', 'Sword', 'Omega')");
+    db.run("INSERT INTO weapon_copies (user_id, weapon_id, stars, quantity, plus_marks) VALUES ('synthetic-user', 1, 0, 1, -1)");
+
+    expect((db.query('SELECT plus_marks FROM weapon_copies').get() as { plus_marks: number }).plus_marks).toBe(-1);
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('unknown-or-inconsistent');
+    db.close();
+  });
+
+  test('compares quoted expression tokens without ambiguous string serialization', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const weakenedSql = readMigrationSql(migrationsDir, entry.file)
+      .replace(
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',
+        'CONSTRAINT "weapon_copies_plus_marks_min" CHECK (`plus_marks|symbol:>=|number:0`)'
+      )
+      .replace(
+        '  `plus_marks` integer DEFAULT 0 NOT NULL,',
+        '  `plus_marks|symbol:>=|number:0` integer,\n  `plus_marks` integer DEFAULT 0 NOT NULL,'
+      );
+    for (const statement of weakenedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+    db.run('INSERT INTO d1_migrations (name) VALUES (?)', [entry.directory]);
+    db.run("INSERT INTO users (id, token_hash, pin_hash) VALUES ('synthetic-user', 'synthetic-token', 'synthetic-pin')");
+    db.run("INSERT INTO weapons (name, element, type, series) VALUES ('Synthetic Weapon', 'Fire', 'Sword', 'Omega')");
+    db.run("INSERT INTO weapon_copies (user_id, weapon_id, stars, quantity, plus_marks) VALUES ('synthetic-user', 1, 0, 1, -1)");
+
+    expect((db.query('SELECT plus_marks FROM weapon_copies').get() as { plus_marks: number }).plus_marks).toBe(-1);
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('unknown-or-inconsistent');
+    db.close();
+  });
+
+  test('recognizes a named migration check with comments between its tokens', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const commentedSql = readMigrationSql(migrationsDir, entry.file).replace(
+      'CONSTRAINT "weapon_copies_plus_marks_min" CHECK ("plus_marks" >= 0)',
+      'CONSTRAINT /* name */ "weapon_copies_plus_marks_min" CHECK ("plus_marks" /* expression */ >= 0)'
+    );
+    for (const statement of commentedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+    db.run('INSERT INTO d1_migrations (name) VALUES (?)', [entry.directory]);
+
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('already-applied');
+    db.close();
+  });
+
+  test('fails safely when a weakened named check exists before 0009 is ledgered', () => {
+    const db = createDatabase(8);
+    const entry = migrationEntries(migrationsDir)[9];
+    const weakenedSql = readMigrationSql(migrationsDir, entry.file)
+      .replaceAll('CHECK ("plus_marks" >= 0)', 'CHECK ("plus_marks" >= -1)')
+      .replace('CHECK ("skill_level" >= 1)', 'CHECK ("skill_level" >= 0)');
+    expect(weakenedSql).not.toContain('CHECK ("plus_marks" >= 0)');
+    expect(weakenedSql).not.toContain('CHECK ("skill_level" >= 1)');
+    for (const statement of weakenedSql.split('--> statement-breakpoint')) {
+      if (statement.trim()) db.run(statement);
+    }
+
+    expect(inspectMigration0009(db, migrationsDir).status).toBe('unknown-or-inconsistent');
+    db.close();
+  });
+
   test('does not create a missing database when the CLI path is inspected', () => {
     const missingPath = `${import.meta.dir}/missing-migration-0009-preflight.sqlite`;
     expect(inspectMigration0009Path(missingPath, migrationsDir).status).toBe('unknown-or-inconsistent');
