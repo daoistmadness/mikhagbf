@@ -6,7 +6,10 @@ const { load } = createRequire(import.meta.url)('js-yaml') as { load: (source: s
 const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci.yml`).text()) as {
   on?: {
     workflow_dispatch?: {
-      inputs?: { deploy_production?: { default?: boolean; required?: boolean; type?: string } };
+      inputs?: {
+        deploy_production?: { default?: boolean; required?: boolean; type?: string };
+        plan_production_only?: { default?: boolean; required?: boolean; type?: string };
+      };
     };
   };
   jobs?: Record<
@@ -15,7 +18,13 @@ const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci
       if?: string;
       env?: Record<string, unknown>;
       permissions?: Record<string, string>;
-      steps?: Array<{ id?: string; name?: string; if?: string; run?: string; env?: Record<string, unknown> }>;
+      steps?: Array<{
+        id?: string;
+        name?: string;
+        if?: string;
+        run?: string;
+        env?: Record<string, unknown>;
+      }>;
     }
   >;
 };
@@ -65,6 +74,25 @@ describe('CI deployment boundaries', () => {
       required: true,
       type: 'boolean',
     });
+    expect(workflow.jobs?.['production-release']?.if).toBe(
+      "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true",
+    );
+  });
+
+  test('production plan can run without opening the deploy gate', () => {
+    expect(workflow.on?.workflow_dispatch?.inputs?.plan_production_only).toMatchObject({
+      default: false,
+      required: true,
+      type: 'boolean',
+    });
+    const plan = workflow.jobs?.['production-plan'];
+    expect(plan?.if).toBe(
+      "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.deploy_production == true || inputs.plan_production_only == true)",
+    );
+    const planStep = plan?.steps?.find((step) => step.name === 'Run Alchemy production plan');
+    expect(planStep?.run).toContain('cat "$RUNNER_TEMP/production-plan"');
+    expect(planStep?.run).toContain('>> "$GITHUB_STEP_SUMMARY"');
+    expect(planStep?.run).not.toContain('bun alchemy deploy');
     expect(workflow.jobs?.['production-release']?.if).toBe(
       "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true",
     );
