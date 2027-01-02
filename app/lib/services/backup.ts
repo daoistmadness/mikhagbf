@@ -1,4 +1,5 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import type { AnySQLiteColumn, AnySQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { AppDb } from '../auth';
 import { executeAtomicBatch } from '../db-batch';
 import {
@@ -222,6 +223,32 @@ type BackupRow = Record<string, BackupScalar>;
 type BackupTables = Record<BackupTableName, BackupRow[]>;
 type BackupSchemaVersion = (typeof SUPPORTED_BACKUP_SCHEMA_VERSIONS)[number];
 
+const BACKUP_SCHEMA_TABLES: Record<BackupTableName, AnySQLiteTable> = {
+	weapon_copies: weaponCopies,
+	summon_copies: summonCopies,
+	grids,
+	grid_weapons: gridWeapons,
+	grid_summons: gridSummons,
+	teams,
+	team_characters: teamCharacters,
+	recurring_task_statuses: recurringTaskStatuses,
+	recurring_task_customizations: recurringTaskCustomizations,
+	account_profile: accountProfile,
+	unite_and_fight: uniteAndFight,
+	eternals,
+	evokers,
+	sandbox_zones: sandboxZones,
+	proud_quests: proudQuests,
+	character_ownership: characterOwnership
+};
+
+const BACKUP_COLUMN_DEFINITIONS = new Map<BackupTableName, Map<string, AnySQLiteColumn>>(
+	BACKUP_TABLES.map((table) => [
+		table.name,
+		new Map(Object.values(getTableColumns(BACKUP_SCHEMA_TABLES[table.name])).map((column) => [column.name, column]))
+	] as const)
+);
+
 export type ResetAction = 'clear' | 'seed';
 
 export type ResetRequest = {
@@ -279,6 +306,28 @@ function isBackupScalar(value: unknown): value is BackupScalar {
 	return value === null || ['string', 'number', 'boolean'].includes(typeof value);
 }
 
+function isBackupCell(tableName: BackupTableName, columnName: string, value: unknown): value is BackupScalar {
+	const column = BACKUP_COLUMN_DEFINITIONS.get(tableName)?.get(columnName);
+	if (!column) return false;
+	if (value === null) return !column.notNull;
+	if (column.dataType === 'boolean') return typeof value === 'boolean' || value === 0 || value === 1;
+	if (column.dataType === 'number int53') return typeof value === 'number' && Number.isSafeInteger(value);
+	if (column.dataType === 'string enum') {
+		if (tableName === 'weapon_copies' && columnName === 'awakening_type') return typeof value === 'string';
+		return typeof value === 'string' && column.enumValues?.includes(value) === true;
+	}
+	if (column.dataType === 'object json') {
+		if (typeof value !== 'string') return false;
+		try {
+			const parsed: unknown = JSON.parse(value);
+			return tableName !== 'teams' || columnName !== 'mc_skills' || (Array.isArray(parsed) && parsed.every((skill) => typeof skill === 'string'));
+		} catch {
+			return false;
+		}
+	}
+	return column.dataType === 'string' && typeof value === 'string';
+}
+
 const BACKUP_V7_COLUMN_ALIASES: Partial<Record<BackupTableName, Record<string, string>>> = {
 	eternals: {
 		domain_weapon: 'revenant_weapon',
@@ -290,15 +339,15 @@ const BACKUP_V7_COLUMN_ALIASES: Partial<Record<BackupTableName, Record<string, s
 	}
 };
 
-// Columns added in v9 that are absent in v8 backups — supply safe defaults on restore
-const BACKUP_V8_COLUMN_DEFAULTS: Partial<Record<BackupTableName, Record<string, BackupScalar>>> = {
+// Columns added in v9 that are absent in v7 and v8 backups — supply safe defaults on restore
+const PRE_V9_COLUMN_DEFAULTS: Partial<Record<BackupTableName, Record<string, BackupScalar>>> = {
 	weapon_copies: { plus_marks: 0, ax_skills: '', skill_level: 1, is_favorite: false },
 	summon_copies: { plus_marks: 0, sub_aura_relevance: false, is_favorite: false },
 	character_ownership: {} // not present in v8 at all — handled by empty rows
 };
 
-// v8 backup column sets for validation (before the v9 additions)
-const BACKUP_V8_COLUMN_OVERRIDES: Partial<Record<BackupTableName, readonly string[]>> = {
+// Copy columns emitted by the v7 and v8 exporters.
+const PRE_V9_COLUMN_OVERRIDES: Partial<Record<BackupTableName, readonly string[]>> = {
 	weapon_copies: [
 		'id', 'user_id', 'weapon_id', 'stars', 'awakening_type', 'awakening_level',
 		'transcendence_level', 'quantity', 'notes', 'created_at', 'updated_at'
@@ -308,8 +357,8 @@ const BACKUP_V8_COLUMN_OVERRIDES: Partial<Record<BackupTableName, readonly strin
 };
 
 function expectedColumnsForBackupVersion(table: TableDefinition, schemaVersion: BackupSchemaVersion) {
-	if (schemaVersion === 8) {
-		const override = BACKUP_V8_COLUMN_OVERRIDES[table.name as BackupTableName];
+	if (schemaVersion < 9 && !(schemaVersion === 7 && table.name === 'character_ownership')) {
+		const override = PRE_V9_COLUMN_OVERRIDES[table.name as BackupTableName];
 		if (override !== undefined) return override;
 	}
 	const aliases = schemaVersion === 7 ? BACKUP_V7_COLUMN_ALIASES[table.name as BackupTableName] : undefined;
@@ -426,18 +475,18 @@ function validateBackupPayload(value: unknown): ValidationResult {
 
 	const expectedNames = BACKUP_TABLES.map((table) => table.name);
 	const actualNames = Object.keys(tables).sort();
-	// v8 backups are missing character_ownership — accept if all v8 tables present
-	const v8TablesExpected = expectedNames.filter((n) => n !== 'character_ownership');
-	const isV8MissingOwnership = schemaVersion === 8 && actualNames.join('|') === [...v8TablesExpected].sort().join('|');
-	if (!isV8MissingOwnership && actualNames.join('|') !== [...expectedNames].sort().join('|')) {
+	// v7 and v8 backups are missing character_ownership — accept if all legacy tables present
+	const legacyTablesExpected = expectedNames.filter((n) => n !== 'character_ownership');
+	const isLegacyMissingOwnership = schemaVersion < 9 && actualNames.join('|') === [...legacyTablesExpected].sort().join('|');
+	if (!isLegacyMissingOwnership && actualNames.join('|') !== [...expectedNames].sort().join('|')) {
 		return { ok: false, status: 400, error: 'Backup tables do not match the current database schema.' };
 	}
 
 	const normalizedTables = emptyTables();
 
 	for (const table of BACKUP_TABLES) {
-		// v8: character_ownership is absent — treat as empty
-		if (schemaVersion === 8 && table.name === 'character_ownership') {
+		// Preserve ownership when supplied by a v7 backup that uses the extended table set.
+		if (table.name === 'character_ownership' && (schemaVersion === 8 || isLegacyMissingOwnership)) {
 			normalizedTables[table.name] = [];
 			continue;
 		}
@@ -465,19 +514,19 @@ function validateBackupPayload(value: unknown): ValidationResult {
 			}
 
 			const aliases = schemaVersion === 7 ? BACKUP_V7_COLUMN_ALIASES[table.name] ?? {} : {};
-			const v8Defaults = schemaVersion === 8 ? BACKUP_V8_COLUMN_DEFAULTS[table.name as BackupTableName] ?? {} : {};
+			const legacyDefaults = schemaVersion < 9 ? PRE_V9_COLUMN_DEFAULTS[table.name as BackupTableName] ?? {} : {};
 			const normalizedRow: BackupRow = {};
 			for (const column of table.columns) {
 				const aliasColumn = Object.entries(aliases).find(([, currentColumn]) => currentColumn === column)?.[0];
 				const hasColumn = Object.prototype.hasOwnProperty.call(row, column);
 				const hasAliasColumn = aliasColumn ? Object.prototype.hasOwnProperty.call(row, aliasColumn) : false;
-				const hasDefault = Object.prototype.hasOwnProperty.call(v8Defaults, column);
-				const cell = hasColumn ? row[column] : hasAliasColumn && aliasColumn ? row[aliasColumn] : hasDefault ? v8Defaults[column] : undefined;
-				if (!isBackupScalar(cell)) {
+				const hasDefault = Object.prototype.hasOwnProperty.call(legacyDefaults, column);
+				const cell = hasColumn ? row[column] : hasAliasColumn && aliasColumn ? row[aliasColumn] : hasDefault ? legacyDefaults[column] : undefined;
+				if (!isBackupCell(table.name, column, cell)) {
 					return {
 						ok: false,
 						status: 400,
-						error: `Backup table ${table.name} contains unsupported JSON values.`
+						error: `Backup table ${table.name} contains values that do not match the database schema.`
 					};
 				}
 				normalizedRow[column] = cell;
@@ -500,6 +549,8 @@ function validateBackupPayload(value: unknown): ValidationResult {
 	const teamIds = new Set(normalizedTables.teams.map((row) => row.id));
 	const weaponCopyIds = new Set(normalizedTables.weapon_copies.map((row) => row.id));
 	const summonCopyIds = new Set(normalizedTables.summon_copies.map((row) => row.id));
+	const weaponCopiesById = new Map(normalizedTables.weapon_copies.map((row) => [row.id, row]));
+	const summonCopiesById = new Map(normalizedTables.summon_copies.map((row) => [row.id, row]));
 	if (
 		normalizedTables.teams.some((row) => row.grid_id !== null && !gridIds.has(row.grid_id)) ||
 		normalizedTables.team_characters.some((row) => !teamIds.has(row.team_id)) ||
@@ -507,6 +558,20 @@ function validateBackupPayload(value: unknown): ValidationResult {
 		normalizedTables.grid_summons.some((row) => !gridIds.has(row.grid_id) || (row.summon_copy_id !== null && !summonCopyIds.has(row.summon_copy_id)))
 	) {
 		return { ok: false, status: 400, error: 'Backup contains relationships outside the backup user scope.' };
+	}
+	if (
+		normalizedTables.grid_weapons.some((row) => {
+			if (row.weapon_copy_id === null) return false;
+			const copy = weaponCopiesById.get(row.weapon_copy_id);
+			return !copy || row.weapon_id !== copy.weapon_id || row.stars !== copy.stars;
+		}) ||
+		normalizedTables.grid_summons.some((row) => {
+			if (row.summon_copy_id === null) return false;
+			const copy = summonCopiesById.get(row.summon_copy_id);
+			return !copy || row.summon_id !== copy.summon_id || row.stars !== copy.stars;
+		})
+	) {
+		return { ok: false, status: 400, error: 'Backup grid slots must match their selected copy.' };
 	}
 
 	const table_counts = emptyCounts();
