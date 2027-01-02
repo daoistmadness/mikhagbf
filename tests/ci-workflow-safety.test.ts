@@ -114,6 +114,7 @@ describe('CI deployment boundaries', () => {
     expect(digestGate?.run).toContain('[[ "$EXPECTED_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]');
     expect(digestGate?.run).toContain('test "$ACTUAL_PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"');
     expect(digestGate?.env).toMatchObject({
+      ACTUAL_PLAN_SHA256: '${{ steps.plan.outputs.plan_sha256 }}',
       EXPECTED_PLAN_SHA256: '${{ inputs.expected_plan_sha256 }}',
       EXPECTED_PLAN_SOURCE_SHA: '${{ inputs.expected_plan_source_sha }}',
     });
