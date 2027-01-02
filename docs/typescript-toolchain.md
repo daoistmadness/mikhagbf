@@ -55,8 +55,7 @@ unused cloud-test import, setup-route hook warning, twelve confirmed
 unused-assignment, constant-binding, and escape findings, and one preserved
 CLI parse-error cause were removed from the baseline.
 
-Legacy SvelteKit files and the generated TanStack route tree are excluded by
-`bunfig.toml`. New diagnostics must be fixed or deliberately reviewed; do not
+The generated TanStack route tree is excluded by `bunfig.toml`. New diagnostics must be fixed or deliberately reviewed; do not
 expand the baseline to hide an unreviewed warning.
 
 The optional type-aware pass still reports eight `only-throw-error` errors in

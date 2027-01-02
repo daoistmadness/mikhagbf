@@ -1,0 +1,58 @@
+{
+  "meta": {
+    "schema_version": "2.2.0",
+    "export_type": "element_package",
+    "generated_at": 1778779502776,
+    "notes": "Sparse omen seed with missing character and grid records"
+  },
+  "summary": {
+    "element": "Fire",
+    "character_count": 1,
+    "has_team": true,
+    "has_grid": false
+  },
+  "characters": [
+    {
+      "id": 199,
+      "name": "Character Alpha",
+      "element": "Fire",
+      "is_owned": true,
+      "role_tags": "Burst"
+    }
+  ],
+  "team": {
+    "id": 2,
+    "element": "Fire",
+    "name": "Sparse Fire Team",
+    "type": "FA",
+    "is_complete": false,
+    "missing_setup": ["Missing Grid"],
+    "linked_grid_id": null,
+    "mc": {
+      "class": "Yamato",
+      "skills": ["Twin Blade Burst"],
+      "notes": "Sparse setup",
+      "mainhand_note": ""
+    },
+    "characters": [
+      {
+        "slot_index": 0,
+        "position": "frontline",
+        "character_id": 199,
+        "character_name": "Character Alpha",
+        "element": "Fire",
+        "is_essential": true,
+        "slot_role": "Standard"
+      },
+      {
+        "slot_index": 1,
+        "position": "frontline",
+        "character_id": 9999,
+        "character_name": "Missing Character",
+        "element": "Fire",
+        "is_essential": false,
+        "slot_role": "Swap Target"
+      }
+    ]
+  }
+}

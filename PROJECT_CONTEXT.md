@@ -1,9 +1,8 @@
 # Mikhagbf Roster Manager — Project Context
 
 This is the cold-start context for agents working on the current repository. It
-describes the promoted TanStack Start application, its archived SvelteKit source,
-the shared production D1 boundary, and the verification/deployment practices that
-must be followed. Treat live and remote-state notes as dated evidence, not as
+describes the TanStack Start application, the shared production D1 boundary, and
+the verification/deployment practices that must be followed. Treat live and remote-state notes as dated evidence, not as
 deployment authority; recheck them before mutating infrastructure or claiming
 release acceptance.
 
@@ -18,9 +17,9 @@ It tracks characters, weapons, summons, owned-copy state, grids, teams, recurrin
 tasks, progression, backups, and structured JSON exports for external AI analysis.
 It is not an in-app AI chatbot and does not connect to the game account.
 
-The active application is TanStack Start with React 19, deployed as a Cloudflare
-Worker backed by D1. The former SvelteKit implementation is archived for reference
-and rollback; it is not the active development target.
+The application is TanStack Start with React 19, deployed as a Cloudflare Worker
+backed by D1. Svelte and SvelteKit have been decommissioned; reusable domain logic
+and behavior tests live under `app/lib/` and `tests/`.
 
 Latest recorded production release evidence is from 2026-08-14 (commit `a858047632022954c3738af626edd529625d2a78`):
 
@@ -61,15 +60,6 @@ authenticated SSR, and the primary dashboard must be checked separately. Dated l
   atomic registry snapshots; the browser sync tool remains available during
   Phase 1 qualification with a bounded same-origin proxy fallback.
 
-The SvelteKit application and its preserved tests are archived, not deleted:
-
-- `.legacy-sveltekit-src/` — archived SvelteKit application source.
-- `.legacy-sveltekit-tests/` — archived SvelteKit unit, integration, fixture, and
-  Playwright tests.
-
-Do not add new feature work to those archives. Consult them for parity, rollback,
-or historical behavior only.
-
 ## 3. Repository Layout
 
 The repository was promoted from the old `spike-tanstack-alchemy/` layout. That
@@ -89,8 +79,6 @@ subdirectory no longer exists; the active application is at the repository root.
 - `tests/` — active Bun tests and Playwright suites.
 - `scripts/sync-wiki.ts` — optional local CLI fallback for the browser-first Wiki
   sync flow; it is not a background scraper.
-- `.legacy-sveltekit-src/`, `.legacy-sveltekit-tests/` — preserved rollback/parity
-  material.
 - `dist/`, `wrangler-state/`, `playwright-report/`, and `test-results/` — generated
   or local state; do not commit them.
 
