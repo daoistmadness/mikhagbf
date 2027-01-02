@@ -97,9 +97,15 @@ The CLI emits JSON state logs, applies a 20-second request timeout, retries
 transient network errors and `429` or selected `5xx` statuses at most three
 times, and uses an OS lock so overlapping runs do not fetch concurrently. A
 Wiki challenge or access denial is reported and not retried or bypassed. The
-legacy single-registry flow remains for diagnostics and compatibility:
+single-registry no-subcommand flow remains for diagnostics and the existing
+service template:
 `bun run sync:wiki -- --type=characters --dry-run` (no application request) or
-`bun run sync:wiki -- --type=characters` (legacy row import).
+`bun run sync:wiki -- --type=characters`. A publishing run reads the current
+revision before fetching Cargo and submits a versioned publication, so a
+publication or legacy import accepted during the fetch makes it conflict.
+The API continues accepting bare `{ rows }` requests from older clients; those
+requests retain their legacy last-committer behavior because they carry no
+revision baseline.
 
 ### Snapshots, intents, and publication outcomes
 
@@ -174,9 +180,9 @@ sync-publish` against staging with the token. Verify `mise run sync-status --
 2. Restore the previously approved staging Worker artifact if the server change
    must be backed out. Because the migration is additive, the old Worker can
    continue running; it will not read the new heads/receipts.
-3. If only the client needs rollback, point the unit back to the legacy
-   `--type=%i` command (heads still advance on legacy imports) or leave the
-   service stopped until a reviewed fix is ready.
+3. If only the client needs rollback, use a previously reviewed CLI artifact
+   that submits bare `{ rows }` requests (heads still advance on legacy
+   imports), or leave the service stopped until a reviewed fix is ready.
 4. If a bad publication committed, do not hand-edit D1. Roll forward with a
    newly prepared snapshot and current `expectedRevision` through the normal
    publish path, or use the approved database backup/restore runbook for a

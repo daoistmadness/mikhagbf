@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import { CARGO_QUERY_PARAMS, fetchWikiCargo, postImportPayload, runSync, transformCargoToImportPayload } from '../scripts/sync-wiki';
-import { syncImportSchemas } from '../app/lib/validation/wiki-sync';
+import { syncImportSchemas, REGISTRY_SYNC_SCHEMA_VERSION, type RegistryPublication } from '../app/lib/validation/wiki-sync';
+import type { AppDb } from '../app/lib/auth';
+import * as schema from '../app/db/schema';
+import {
+  canonicalizeRegistryRecords,
+  computeRegistryContentChecksum,
+  computeRegistryPublicationId,
+  normalizeRegistryRows
+} from '../app/lib/registry-normalization';
+import { getRegistrySyncStatus, importRegistryRows, publishRegistrySnapshot } from '../app/lib/services/sync';
+import { createTestDb } from './helpers/test-db';
 
 async function fetchFallbackPayload(type: 'weapons' | 'summons', values: Record<string, string>) {
   const originalFetch = globalThis.fetch;
@@ -259,6 +269,175 @@ test('rejects a repeated full page before it can produce a snapshot', async () =
   globalThis.fetch = (async (_input: RequestInfo | URL) => Response.json({ cargoquery: page })) as typeof fetch;
   try {
     await expect(fetchWikiCargo('summons', 0)).rejects.toThrow('same full page twice');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('a single-registry CLI fetch cannot publish over a newer registry revision', async () => {
+  const originalFetch = globalThis.fetch;
+  const db = createTestDb() as unknown as AppDb;
+  const target = 'https://staging.example';
+  const newerRows = [{ title: { name: 'Race Weapon', element: 'Water', type: 'Staff', series: 'Omega' } }];
+  const staleCargoRows = [{ title: { name: 'Race Weapon', element: 'Fire', type: 'Sword', series: 'Primal' } }];
+  const normalized = canonicalizeRegistryRecords('weapons', normalizeRegistryRows('weapons', newerRows, { now: 1 }));
+  const checksum = await computeRegistryContentChecksum('weapons', normalized);
+  const newerPublication = {
+    id: await computeRegistryPublicationId({
+      registry: 'weapons',
+      schemaVersion: REGISTRY_SYNC_SCHEMA_VERSION,
+      contentChecksum: checksum,
+      targetOrigin: target,
+      expectedRevision: 0
+    }),
+    registry: 'weapons' as const,
+    schemaVersion: REGISTRY_SYNC_SCHEMA_VERSION,
+    contentChecksum: checksum,
+    recordCount: normalized.length,
+    expectedRevision: 0,
+    targetOrigin: target
+  } satisfies RegistryPublication;
+  let newerCommitted = false;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.origin === target && (init?.method ?? 'GET') === 'GET') {
+      const status = await getRegistrySyncStatus(db, 'weapons');
+      return Response.json({ success: true, target: { origin: target }, ...status });
+    }
+    if (url.origin === 'https://gbf.wiki') {
+      if (!newerCommitted) {
+        const result = await publishRegistrySnapshot(db, 'weapons', newerPublication, newerRows, target);
+        expect(result.status).toBe('COMMITTED');
+        newerCommitted = true;
+      }
+      return Response.json({ cargoquery: staleCargoRows.map((row) => ({ title: row.title })) });
+    }
+    if (url.origin === target && init?.method === 'POST') {
+      const payload = JSON.parse(String(init.body)) as { rows: typeof staleCargoRows; publication?: Parameters<typeof publishRegistrySnapshot>[2] };
+      if (!payload.publication) {
+        await importRegistryRows(db, 'weapons', payload.rows);
+        return Response.json({ success: true, processed: payload.rows.length });
+      }
+      const result = await publishRegistrySnapshot(db, 'weapons', payload.publication, payload.rows, target);
+      return Response.json(result, { status: result.status === 'CONFLICT' ? 409 : 200 });
+    }
+    throw new Error(`Unexpected test request: ${init?.method ?? 'GET'} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    let failure: unknown;
+    try {
+      await runSync({
+        type: 'weapons',
+        targetUrl: target,
+        bearerToken: 'synthetic-test-token',
+        delayMs: 0
+      });
+    } catch (error) {
+      failure = error;
+    }
+    expect(await db.select().from(schema.weapons)).toMatchObject([
+      { name: 'Race Weapon', element: 'Water', type: 'Staff', series: 'Omega' }
+    ]);
+    expect(failure).toMatchObject({ code: 'revision_conflict' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('a single-registry CLI fetch cannot publish over a concurrent legacy import', async () => {
+  const originalFetch = globalThis.fetch;
+  const db = createTestDb() as unknown as AppDb;
+  const target = 'https://staging.example';
+  const newerRows = [{ title: { name: 'Race Weapon', element: 'Water', type: 'Staff', series: 'Omega' } }];
+  const staleCargoRows = [{ title: { name: 'Race Weapon', element: 'Fire', type: 'Sword', series: 'Primal' } }];
+  let legacyImported = false;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.origin === target && (init?.method ?? 'GET') === 'GET') {
+      const status = await getRegistrySyncStatus(db, 'weapons');
+      return Response.json({ success: true, target: { origin: target }, ...status });
+    }
+    if (url.origin === 'https://gbf.wiki') {
+      if (!legacyImported) {
+        await importRegistryRows(db, 'weapons', newerRows);
+        legacyImported = true;
+      }
+      return Response.json({ cargoquery: staleCargoRows.map((row) => ({ title: row.title })) });
+    }
+    if (url.origin === target && init?.method === 'POST') {
+      const payload = JSON.parse(String(init.body)) as {
+        rows: typeof staleCargoRows;
+        publication?: Parameters<typeof publishRegistrySnapshot>[2];
+      };
+      expect(payload.publication).toBeDefined();
+      const result = await publishRegistrySnapshot(db, 'weapons', payload.publication!, payload.rows, target);
+      return Response.json(result, { status: result.status === 'CONFLICT' ? 409 : 200 });
+    }
+    throw new Error(`Unexpected test request: ${init?.method ?? 'GET'} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    let failure: unknown;
+    try {
+      await runSync({ type: 'weapons', targetUrl: target, bearerToken: 'synthetic-test-token', delayMs: 0 });
+    } catch (error) {
+      failure = error;
+    }
+    expect(await db.select().from(schema.weapons)).toMatchObject([
+      { name: 'Race Weapon', element: 'Water', type: 'Staff', series: 'Omega' }
+    ]);
+    expect(failure).toMatchObject({ code: 'revision_conflict' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('single-registry CLI publication retry replays one idempotent receipt', async () => {
+  const originalFetch = globalThis.fetch;
+  const db = createTestDb() as unknown as AppDb;
+  const target = 'https://staging.example';
+  const bodies: string[] = [];
+  let attempts = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.origin === target && (init?.method ?? 'GET') === 'GET') {
+      const status = await getRegistrySyncStatus(db, 'weapons');
+      return Response.json({ success: true, target: { origin: target }, ...status });
+    }
+    if (url.origin === 'https://gbf.wiki') {
+      return Response.json({ cargoquery: [{ title: { name: 'Retry Weapon', element: 'Fire', type: 'Sword', series: 'Omega' } }] });
+    }
+    if (url.origin === target && init?.method === 'POST') {
+      attempts++;
+      bodies.push(String(init.body));
+      const payload = JSON.parse(String(init.body)) as { rows: Array<{ title: { name: string } }>; publication?: Parameters<typeof publishRegistrySnapshot>[2] };
+      if (!payload.publication) {
+        await importRegistryRows(db, 'weapons', payload.rows);
+        return attempts === 1
+          ? new Response('', { status: 503, headers: { 'retry-after': '0' } })
+          : Response.json({ success: true, processed: payload.rows.length });
+      }
+      const result = await publishRegistrySnapshot(db, 'weapons', payload.publication, payload.rows, target);
+      return attempts === 1
+        ? new Response('', { status: 503, headers: { 'retry-after': '0' } })
+        : Response.json(result);
+    }
+    throw new Error(`Unexpected test request: ${init?.method ?? 'GET'} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await runSync({
+      type: 'weapons',
+      targetUrl: target,
+      bearerToken: 'synthetic-test-token',
+      delayMs: 0
+    });
+    expect((result as { status?: unknown }).status).toBe('ALREADY_COMMITTED');
+    expect(attempts).toBe(2);
+    expect(bodies[1]).toBe(bodies[0]);
+    expect(await db.select().from(schema.registrySyncReceipts)).toHaveLength(1);
+    expect(await db.select().from(schema.weapons)).toHaveLength(1);
   } finally {
     globalThis.fetch = originalFetch;
   }

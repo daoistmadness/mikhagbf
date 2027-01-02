@@ -701,6 +701,12 @@ export async function runSync(options: {
   const targetUrl = validateTargetUrl(options.targetUrl);
   if (!options.dryRun && !options.bearerToken) throw new SyncError('missing_token', 'Set WIKI_SYNC_IMPORT_TOKEN before submitting an import.');
   const startedAt = Date.now();
+  let remoteStatus: Awaited<ReturnType<typeof fetchRemoteRegistryStatus>> | undefined;
+  if (!options.dryRun) {
+    logEvent('wiki_sync.run', { type: options.type, phase: 'status', status: 'started' });
+    remoteStatus = await fetchRemoteRegistryStatus(targetUrl, options.type, options.bearerToken!);
+    logEvent('wiki_sync.run', { type: options.type, phase: 'status', status: 'complete', revision: remoteStatus.revision });
+  }
   logEvent('wiki_sync.run', { type: options.type, phase: 'wiki_fetch', status: 'started' });
   const cargoRows = await fetchWikiCargo(options.type, options.delayMs ?? 1000);
   logEvent('wiki_sync.run', { type: options.type, phase: 'wiki_fetch', status: 'complete', rows: cargoRows.length, durationMs: Date.now() - startedAt });
@@ -714,7 +720,35 @@ export async function runSync(options: {
   logEvent('wiki_sync.run', { type: options.type, phase: 'validation', status: 'complete', rows: payload.rows.length, durationMs: Date.now() - startedAt });
   if (options.dryRun) return { type: options.type, rows: payload.rows.length, dryRun: true, durationMs: Date.now() - startedAt };
   logEvent('wiki_sync.run', { type: options.type, phase: 'import', status: 'started', rows: payload.rows.length });
-  const result = await postImportPayload(targetUrl, options.type, payload, options.bearerToken!);
+  const records = canonicalizeRegistryRecords(options.type, normalizeRegistryRows(options.type, payload.rows as RegistryImportRow[], { now: startedAt }));
+  const contentChecksum = await computeRegistryContentChecksum(options.type, records);
+  const snapshot: RegistrySnapshot = {
+    schemaVersion: REGISTRY_SYNC_SCHEMA_VERSION,
+    registry: options.type,
+    createdAt: startedAt,
+    recordCount: records.length,
+    contentChecksum,
+    records
+  };
+  const expectedRevision = remoteStatus!.revision;
+  const intent = {
+    publicationId: createPublicationId({
+      registry: options.type,
+      schemaVersion: snapshot.schemaVersion,
+      contentChecksum,
+      targetOrigin: targetUrl,
+      expectedRevision
+    }),
+    expectedRevision
+  };
+  const outcome = await submitPublication(targetUrl, options.type, snapshot, intent, options.bearerToken!);
+  if (outcome.kind !== 'confirmed') {
+    const code = outcome.kind === 'conflict' ? 'revision_conflict'
+      : outcome.kind === 'invalid' ? outcome.reason ?? 'import_validation_failed'
+        : 'import_outcome_unknown';
+    throw new SyncError(code, outcome.error, outcome.kind === 'conflict' ? 409 : outcome.status);
+  }
+  const result = outcome.result;
   logEvent('wiki_sync.run', { type: options.type, phase: 'import', status: 'complete', rows: payload.rows.length, processed: typeof result.processed === 'number' ? result.processed : undefined, durationMs: Date.now() - startedAt });
   return { ...result, type: options.type, rows: payload.rows.length, dryRun: false, durationMs: Date.now() - startedAt };
 }
@@ -818,14 +852,14 @@ async function fetchRemoteRegistryStatus(targetOrigin: string, type: SyncType, b
 type RequestOutcome =
   | { kind: 'confirmed'; outcome: 'COMMITTED' | 'ALREADY_COMMITTED' | 'UNCHANGED'; result: Record<string, unknown> }
   | { kind: 'conflict'; outcome: 'CONFLICT'; error: string; reason?: string; currentRevision?: number; currentChecksum?: string | null }
-  | { kind: 'invalid'; outcome: 'INVALID'; error: string; reason?: string }
-  | { kind: 'unknown'; outcome: 'UNKNOWN'; error: string };
+  | { kind: 'invalid'; outcome: 'INVALID'; error: string; reason?: string; status?: number }
+  | { kind: 'unknown'; outcome: 'UNKNOWN'; error: string; status?: number };
 
 async function submitPublication(
   targetOrigin: string,
   type: SyncType,
   snapshot: RegistrySnapshot,
-  intent: PublicationIntent,
+  intent: Pick<PublicationIntent, 'publicationId' | 'expectedRevision'>,
   bearerToken: string
 ): Promise<RequestOutcome> {
   const endpoint = new URL(`/api/sync/import/${type}`, targetOrigin);
@@ -866,7 +900,7 @@ async function submitPublication(
     return { kind: 'unknown', outcome: 'UNKNOWN', error: failure.message };
   }
   if (response.status >= 300 && response.status < 400) {
-    return { kind: 'invalid', outcome: 'INVALID', error: `Registry import was redirected (HTTP ${response.status}); credentials were not forwarded.`, reason: 'redirect_rejected' };
+    return { kind: 'invalid', outcome: 'INVALID', error: `Registry import was redirected (HTTP ${response.status}); credentials were not forwarded.`, reason: 'redirect_rejected', status: response.status };
   }
   const responseBody: unknown = await response.json().catch(() => null);
   const json = asRecord(responseBody);
@@ -892,7 +926,8 @@ async function submitPublication(
       kind: 'invalid',
       outcome: 'INVALID',
       error: typeof json?.error === 'string' ? json.error : `Registry publication was rejected (HTTP ${response.status}).`,
-      reason: typeof json?.reason === 'string' ? json.reason : undefined
+      reason: typeof json?.reason === 'string' ? json.reason : undefined,
+      status: response.status
     };
   }
   if (response.status === 401 || response.status === 403) {
@@ -900,10 +935,11 @@ async function submitPublication(
       kind: 'invalid',
       outcome: 'INVALID',
       error: `Registry import authentication was rejected (HTTP ${response.status}).`,
-      reason: 'import_auth_rejected'
+      reason: 'import_auth_rejected',
+      status: response.status
     };
   }
-  return { kind: 'unknown', outcome: 'UNKNOWN', error: `Registry import outcome is unknown (HTTP ${response.status}).` };
+  return { kind: 'unknown', outcome: 'UNKNOWN', error: `Registry import outcome is unknown (HTTP ${response.status}).`, status: response.status };
 }
 
 function sanitizeReceipt(value: unknown): Record<string, unknown> | null {
