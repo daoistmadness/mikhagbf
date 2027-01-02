@@ -111,8 +111,10 @@ describe('CI deployment boundaries', () => {
     );
     expect(digestGate).toMatchObject({ if: 'inputs.deploy_production == true' });
     expect(digestGate?.run).toContain('test "$EXPECTED_PLAN_SOURCE_SHA" = "$GITHUB_SHA"');
+    expect(digestGate?.run).toContain('[[ "$EXPECTED_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]');
     expect(digestGate?.run).toContain('test "$ACTUAL_PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"');
     expect(digestGate?.env).toMatchObject({
+      EXPECTED_PLAN_SHA256: '${{ inputs.expected_plan_sha256 }}',
       EXPECTED_PLAN_SOURCE_SHA: '${{ inputs.expected_plan_source_sha }}',
     });
     const deployStep = workflow.jobs?.['production-release']?.steps?.find(
