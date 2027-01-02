@@ -103,7 +103,9 @@ test('populated backup round trips and a failed insert rolls back the D1 restore
 
   const duplicate = structuredClone(original);
   duplicate.tables.character_ownership.push(duplicate.tables.character_ownership[0]);
-  expect((await restore(duplicate)).status()).toBe(500);
+  const failure = await restore(duplicate);
+  expect(failure.status()).toBe(500);
+  expect(await failure.json()).toEqual({ success: false, error: 'Database restore failed.' });
   expect((await exportBackup()).tables).toEqual(original.tables);
 });
 
