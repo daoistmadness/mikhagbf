@@ -1,4 +1,4 @@
-import { isLocalTestRequest } from '../app/lib/http';
+import { isLocalTestRequest, pendingRegistrationCookie } from '../app/lib/http';
 import { describe, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { eq } from 'drizzle-orm';
@@ -7,7 +7,13 @@ import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 import { migrationEntries } from './helpers/migration-layout';
 import * as schema from '../app/db/schema';
-import { validateSession } from '../app/lib/auth';
+import {
+  PENDING_REGISTRATION_TTL_SECONDS,
+  SESSION_TTL_SECONDS,
+  setUserPin,
+  validateSession,
+  type AppDb
+} from '../app/lib/auth';
 import { resolveSession } from '../app/lib/auth-session-core';
 import { authEntryHref, isAuthenticationEntryPath, isPublicPagePath, safeReturnPath } from '../app/lib/route-security';
 import { isAdministrator, requireAdministrator } from '../app/lib/admin-auth';
@@ -69,6 +75,81 @@ describe('authentication route security helpers', () => {
     const denied = requireAdministrator(nonAdmin);
     expect(denied?.status).toBe(403);
     expect(await denied?.json()).toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  test('pending PIN grants expire at the cookie lifetime and reject future timestamps', async () => {
+    const db = createAuthDb();
+    const pendingDb = db as unknown as AppDb;
+    const originalNow = Date.now;
+    const now = 1_800_000_000_000;
+    Date.now = () => now;
+    try {
+      const expiredCreatedAt = now - PENDING_REGISTRATION_TTL_SECONDS * 1000;
+      await db.insert(schema.users).values([
+        {
+          id: 'expired-pending',
+          tokenHash: 'expired-token',
+          pinHash: '',
+          pinSet: false,
+          createdAt: expiredCreatedAt,
+          updatedAt: expiredCreatedAt
+        },
+        {
+          id: 'future-pending',
+          tokenHash: 'future-token',
+          pinHash: '',
+          pinSet: false,
+          createdAt: now + 1,
+          updatedAt: now + 1
+        },
+        {
+          id: 'active-pending',
+          tokenHash: 'active-token',
+          pinHash: '',
+          pinSet: false,
+          createdAt: now - PENDING_REGISTRATION_TTL_SECONDS * 1000 + 1,
+          updatedAt: now
+        }
+      ]);
+
+      expect(
+        pendingRegistrationCookie(
+          new Request('https://example.test/api/auth/register'),
+          'active-pending'
+        )
+      )
+        .toContain(`Max-Age=${PENDING_REGISTRATION_TTL_SECONDS}`);
+      expect(await setUserPin(pendingDb, 'expired-pending', '1234')).toBeNull();
+      expect(await setUserPin(pendingDb, 'future-pending', '1234')).toBeNull();
+      const rejectedUsers = await db
+        .select({ id: schema.users.id, pinSet: schema.users.pinSet, pinHash: schema.users.pinHash })
+        .from(schema.users);
+      expect(rejectedUsers.filter(({ id }) => id !== 'active-pending')).toEqual([
+        { id: 'expired-pending', pinSet: false, pinHash: '' },
+        { id: 'future-pending', pinSet: false, pinHash: '' }
+      ]);
+      expect(await db.select().from(schema.sessions)).toHaveLength(0);
+
+      const sessions = await Promise.all([
+        setUserPin(pendingDb, 'active-pending', '1234'),
+        setUserPin(pendingDb, 'active-pending', '5678')
+      ]);
+      expect(sessions.filter(Boolean)).toHaveLength(1);
+      expect(
+        await db
+          .select({ id: schema.users.id, pinSet: schema.users.pinSet })
+          .from(schema.users)
+          .where(eq(schema.users.id, 'active-pending'))
+      ).toEqual([{ id: 'active-pending', pinSet: true }]);
+      expect(await db.select().from(schema.sessions)).toHaveLength(1);
+      expect((await db.select().from(schema.sessions))[0]?.expiresAt).toBe(
+        now + SESSION_TTL_SECONDS * 1000
+      );
+      expect(await setUserPin(pendingDb, 'active-pending', '9876')).toBeNull();
+      expect(await db.select().from(schema.sessions)).toHaveLength(1);
+    } finally {
+      Date.now = originalNow;
+    }
   });
 
   test('loads the current role with the session and observes role changes without replacing the session', async () => {
