@@ -1,0 +1,196 @@
+{
+  "meta": {
+    "schema_version": "2.2.0",
+    "export_type": "element_package",
+    "generated_at": 1778779502776,
+    "notes": "Deterministic Fire Siete omen seed"
+  },
+  "summary": {
+    "element": "Fire",
+    "character_count": 5,
+    "has_team": true,
+    "has_grid": true
+  },
+  "characters": [
+    {
+      "id": 199,
+      "name": "Character Alpha",
+      "element": "Fire",
+      "is_owned": true,
+      "role_tags": "Burst, Fated Chain",
+      "wiki_details": {
+        "charge_attack": {
+          "name": "Alpha Drive",
+          "description": "Deals massive Fire damage and boosts chain burst output."
+        }
+      }
+    },
+    {
+      "id": 335,
+      "name": "Character Beta",
+      "element": "Fire",
+      "is_owned": true,
+      "role_tags": "Standard"
+    },
+    {
+      "id": 37,
+      "name": "Character Gamma",
+      "element": "Fire",
+      "is_owned": true,
+      "role_tags": "Swap Target"
+    },
+    {
+      "id": 163,
+      "name": "Character Delta",
+      "element": "Fire",
+      "is_owned": true,
+      "role_tags": "Defensive, Guts"
+    },
+    {
+      "id": 166,
+      "name": "Character Epsilon",
+      "element": "Fire",
+      "is_owned": true,
+      "role_tags": "Standard"
+    }
+  ],
+  "team": {
+    "id": 1,
+    "element": "Fire",
+    "name": "Fire FA Siete Team",
+    "type": "FA",
+    "is_complete": true,
+    "missing_setup": [],
+    "linked_grid_id": 1,
+    "mc": {
+      "class": "Yamato",
+      "skills": ["Twin Blade Burst", "Abyssal Blade", "Iaido"],
+      "notes": "Simulated Yamato setup",
+      "mainhand_note": "Joyeuse mainhand"
+    },
+    "characters": [
+      {
+        "slot_index": 0,
+        "position": "frontline",
+        "character_id": 199,
+        "character_name": "Character Alpha",
+        "element": "Fire",
+        "is_essential": true,
+        "slot_role": "Sacrifice"
+      },
+      {
+        "slot_index": 1,
+        "position": "frontline",
+        "character_id": 335,
+        "character_name": "Character Beta",
+        "element": "Fire",
+        "is_essential": true,
+        "slot_role": "Standard"
+      },
+      {
+        "slot_index": 2,
+        "position": "frontline",
+        "character_id": 37,
+        "character_name": "Character Gamma",
+        "element": "Fire",
+        "is_essential": true,
+        "slot_role": "Swap Target"
+      },
+      {
+        "slot_index": 3,
+        "position": "backline",
+        "character_id": 163,
+        "character_name": "Character Delta",
+        "element": "Fire",
+        "is_essential": false,
+        "slot_role": "Standard"
+      },
+      {
+        "slot_index": 4,
+        "position": "backline",
+        "character_id": 166,
+        "character_name": "Character Epsilon",
+        "element": "Fire",
+        "is_essential": false,
+        "slot_role": "Standard"
+      }
+    ]
+  },
+  "grid": {
+    "element": "Fire",
+    "weapons": {
+      "mainhand": [
+        {
+          "slotIndex": 0,
+          "stars": 3,
+          "transcendence_level": 0,
+          "weapon_copy_id": 2,
+          "weapon": {
+            "id": 7,
+            "name": "Joyeuse",
+            "element": "Fire",
+            "series": "Other"
+          }
+        }
+      ],
+      "basic": [
+        {
+          "slotIndex": 0,
+          "stars": 5,
+          "transcendence_level": 5,
+          "weapon_copy_id": 1,
+          "key_skill_2": "Alpha Pendulum",
+          "key_skill_3": "Stamina",
+          "weapon": {
+            "id": 844,
+            "name": "Scythe of Repudiation",
+            "element": "Fire",
+            "series": "Dark Opus"
+          }
+        },
+        {
+          "slotIndex": 1,
+          "stars": 3,
+          "transcendence_level": 0,
+          "weapon_copy_id": null,
+          "weapon": {
+            "id": 20,
+            "name": "Seven-Star Sword",
+            "element": "Fire",
+            "series": "Omega"
+          }
+        }
+      ],
+      "extra": []
+    },
+    "summons": {
+      "main": [
+        {
+          "slotIndex": 0,
+          "stars": 5,
+          "transcendence_level": 5,
+          "summon_copy_id": 1,
+          "summon": {
+            "id": 20,
+            "name": "Colossus Omega",
+            "element": "Fire",
+            "series": "Omega"
+          }
+        }
+      ],
+      "friend": [
+        {
+          "slotIndex": 0,
+          "stars": 5,
+          "transcendence_level": 0,
+          "summon": {
+            "id": 20,
+            "name": "Colossus Omega",
+            "element": "Fire",
+            "series": "Omega"
+          }
+        }
+      ]
+    }
+  }
+}

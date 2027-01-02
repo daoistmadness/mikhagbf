@@ -15,5 +15,5 @@
     "types": ["@cloudflare/workers-types", "node", "bun", "vite/client"]
   },
   "include": ["app/**/*", "tests/**/*", "scripts/**/*", "alchemy.run.ts"],
-  "exclude": ["node_modules", ".legacy-sveltekit-src", "wrangler-state"]
+  "exclude": ["node_modules", "wrangler-state"]
 }

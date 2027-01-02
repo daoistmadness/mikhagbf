@@ -3,11 +3,9 @@ minimumReleaseAge = 86400
 
 [test]
 root = "tests"
-exclude = [".legacy-sveltekit-src", ".legacy-sveltekit-tests", "node_modules", "wrangler-state"]
+exclude = ["node_modules", "wrangler-state"]
 
 [lint]
 ignorePatterns = [
-  ".legacy-sveltekit-src/",
-  ".legacy-sveltekit-tests/",
   "app/routeTree.gen.ts",
 ]

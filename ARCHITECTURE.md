@@ -258,8 +258,8 @@ semantic markup.
 
 The promoted repository root is the active TanStack Start application; the former
 `spike-tanstack-alchemy/` directory was moved to the root and no longer exists.
-TanStack server route handlers use the same Drizzle schema and D1 binding as the
-archived SvelteKit app. Authentication is resolved from the request session cookie
+TanStack server route handlers use the repository's canonical Drizzle schema and
+D1 binding. Authentication is resolved from the request session cookie
 before user-owned queries; public export resolves only an enabled `publicSlug`.
 The root route enforces this boundary before private loaders run: anonymous `/` and
 private deep links redirect to `/landing` with a validated same-origin `next` path.

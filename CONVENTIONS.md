@@ -11,7 +11,7 @@ Repository conventions observed in the current codebase.
 
 ## Imports and Module Boundaries
 
-- Active application source lives under `app/`. The archived `.legacy-sveltekit-src/` and `.legacy-sveltekit-tests/` directories are historical reference material only; do not target them for new development.
+- Active application source lives under `app/`; behavioral tests live under `tests/`. TanStack Start and React are the only supported application framework.
 - Keep API route handlers thin and move reusable server behavior into `app/lib/services/` or shared helpers.
 - Use server functions in `app/lib/ssr-loader.functions.ts` or direct service calls for server-rendered page data loaders instead of self-fetching application REST routes during SSR.
 - Keep shared UI component reuse in `app/lib/components/`.

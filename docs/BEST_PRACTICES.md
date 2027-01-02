@@ -2,8 +2,9 @@
 
 This document is the operating standard for Mikhagbf Roster Manager. It describes
 the safe path for changing the application and its Cloudflare infrastructure. The
-active application is the TanStack Start project at the repository root; the
-SvelteKit implementation is archived for reference only.
+active application is the TanStack Start project at the repository root. Svelte
+and SvelteKit are decommissioned; keep reusable domain logic framework-independent
+under `app/lib/` and its behavior coverage under `tests/`.
 
 ## Infrastructure ownership
 
