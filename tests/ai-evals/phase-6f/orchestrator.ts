@@ -113,14 +113,14 @@ export function formatPhase6fMarkdownReport(
 ): string {
   const lines: string[] = [];
 
-  lines.push('# Phase 6F — Prospective Behavioral Evaluation Report (Evaluator v3)');
+  lines.push(`# Phase 6F — Prospective Behavioral Evaluation Report (Evaluator ${manifest.version})`);
   lines.push('');
   lines.push('## Frozen Inputs');
   lines.push('');
   lines.push(`- Baseline bundle: \`${manifest.baselineBundleHash}\``);
   lines.push(`- Optimized-v1.1 bundle: \`${manifest.optimizedBundleHash}\``);
   lines.push(`- Candidate fingerprint: \`${manifest.candidateFingerprint}\``);
-  lines.push(`- Evaluator-v3 fingerprint: \`${manifest.evaluatorFingerprint}\``);
+  lines.push(`- ${manifest.version} fingerprint: \`${manifest.evaluatorFingerprint}\``);
   lines.push('');
   lines.push('## Methodology');
   lines.push('');

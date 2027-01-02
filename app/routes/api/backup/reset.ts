@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { apiError, apiOk } from '../../../lib/api-response';
-import { authenticateRequest } from '../../../lib/route-auth';
+import { authenticateRequest, requireAdministrator } from '../../../lib/route-auth';
 import {
   CLEAR_COPY_STATE_CONFIRMATION,
   SEED_DUMMY_DATA_CONFIRMATION,
@@ -30,6 +30,15 @@ export const Route = createFileRoute('/api/backup/reset')({
 
         if (resetRequest.action !== 'clear' && resetRequest.action !== 'seed') {
           return apiError(400, 'VALIDATION_ERROR', 'Action must be either "clear" or "seed".');
+        }
+
+        if (resetRequest.action === 'seed') {
+          const stage = auth.env.DEPLOYMENT_STAGE;
+          if (stage !== 'local' && stage !== 'e2e') {
+            return apiError(403, 'FORBIDDEN', 'Dummy data seeding is available only in local test environments.');
+          }
+          const denied = requireAdministrator(auth);
+          if (denied) return denied;
         }
 
         const expected = resetRequest.action === 'clear' ? CLEAR_COPY_STATE_CONFIRMATION : SEED_DUMMY_DATA_CONFIRMATION;

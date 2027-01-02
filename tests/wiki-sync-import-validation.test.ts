@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readBoundedJsonBody } from '../app/lib/http';
+import { normalizeRegistryRows } from '../app/lib/registry-normalization';
 import { MAX_SYNC_IMPORT_ROWS, syncImportSchemas } from '../app/lib/validation/wiki-sync';
 
 describe('Wiki registry import validation', () => {
@@ -7,6 +8,16 @@ describe('Wiki registry import validation', () => {
     expect(syncImportSchemas.characters.safeParse({ rows: [{ title: { name: 'Alexiel', element: 'earth', series: 'grand,summer', rarity: 'SSR' } }] }).success).toBe(true);
     expect(syncImportSchemas.weapons.safeParse({ rows: [{ title: { id: '1', name: 'Weapon', element: 'any', type: 'sabre', series: 'omega', rarity: 'SSR' } }] }).success).toBe(true);
     expect(syncImportSchemas.summons.safeParse({ rows: [{ title: { name: 'Summon', element: 'Dark', series: 'Six Dragons', rarity: 'SSR' } }] }).success).toBe(true);
+  });
+
+  test('preserves validated nested character details without overriding row details', () => {
+    const { rows } = syncImportSchemas.characters.parse({ rows: [
+      { title: { name: 'Nested', wiki_details: { source: 'nested' } } },
+      { title: { name: 'Top level', wiki_details: { source: 'nested' } }, wiki_details: { source: 'row' } }
+    ] });
+    expect(normalizeRegistryRows('characters', rows).map((row) => row.wikiDetails)).toEqual([
+      { source: 'nested' }, { source: 'row' }
+    ]);
   });
 
   test('rejects unsupported row fields, weapon types, unsafe images, and oversized row lists', () => {
