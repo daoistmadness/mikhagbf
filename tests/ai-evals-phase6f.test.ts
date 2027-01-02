@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
   aggregateCaseRunsV3,
+  isPhase6fArtifactCompatible,
+  assertPhase6fManifestCompatible,
   buildPhase6fEvaluatorManifest,
   DIAGNOSTIC_DEFINITIONS,
   evaluateGateDecisionV3,
@@ -15,10 +17,8 @@ import {
   type CaseRunEvidence,
   type FrozenHardFailureV3
 } from './ai-evals/phase-6f/evaluator-v3';
-import { replayEvaluatorV3OnHistoricalEvidence } from './ai-evals/phase-6f/replay';
-import { PHASE_6D_HISTORICAL_HASHES } from './ai-evals/phase-6d/behavioral';
-import { BEHAVIORAL_BASELINE_ID } from './ai-evals/behavioral/harness';
-import { PHASE_6D_CANDIDATE_ID } from './ai-evals/phase-6d/contract';
+import { buildReviewerPayloadV3, replayEvaluatorV3OnHistoricalEvidence } from './ai-evals/phase-6f/replay';
+import { runPhase6fAutoCommand } from '../scripts/ai-evals-phase6f';
 
 function makeRun(
   runId: string,
@@ -280,5 +280,56 @@ describe('Phase 6F evaluator freeze & immutability', () => {
     expect(manifest.optimizedBundleHash).toBe('0537dde6f8403920b181cdb17b56bf170e4e2afd3f134a477e314890d882b2a6');
     expect(manifest.selectedCaseIds).toHaveLength(10);
     expect(manifest.evaluatorFingerprint).toHaveLength(64);
+  });
+
+  test('resume requires a matching frozen evaluator manifest', () => {
+    const manifest = buildPhase6fEvaluatorManifest();
+    expect(() => assertPhase6fManifestCompatible(manifest, manifest)).not.toThrow();
+    expect(() => assertPhase6fManifestCompatible(null, manifest)).toThrow(/resume requires a matching frozen manifest/);
+    expect(() => assertPhase6fManifestCompatible({ evaluatorFingerprint: 'changed' }, manifest)).toThrow(/resume requires a matching frozen manifest/);
+  });
+
+  test('resume artifacts must be bound to the current evaluator fingerprint', () => {
+    expect(isPhase6fArtifactCompatible({ evaluatorFingerprint: 'current' }, 'current')).toBe(true);
+    expect(isPhase6fArtifactCompatible({ evaluatorFingerprint: 'previous' }, 'current')).toBe(false);
+    expect(isPhase6fArtifactCompatible({ response: 'old result' }, 'current')).toBe(false);
+  });
+
+  test('dry-run never starts the evaluator or checks external model availability', async () => {
+    let evaluationStarted = false;
+    let isolationChecked = false;
+    await runPhase6fAutoCommand(['--dry-run'], async () => {
+      evaluationStarted = true;
+    }, () => {
+      isolationChecked = true;
+    });
+    expect(evaluationStarted).toBe(false);
+    expect(isolationChecked).toBe(false);
+  });
+
+  test('resume is opt-in instead of the default auto mode', async () => {
+    let resume: boolean | undefined;
+    await runPhase6fAutoCommand([], async (options) => {
+      resume = options.resume;
+    });
+    expect(resume).toBe(false);
+    await runPhase6fAutoCommand(['--resume'], async (options) => {
+      resume = options.resume;
+    });
+    expect(resume).toBe(true);
+  });
+
+  test('Phase 6F reviewer payload includes both blinded source prompts', () => {
+    const payload = buildReviewerPayloadV3({
+      caseId: 'case-1',
+      question: 'Evaluate the output.',
+      promptA: 'Synthetic source prompt A: owned item A.',
+      promptB: 'Synthetic source prompt B: owned item B.',
+      responseA: 'Answer A',
+      responseB: 'Answer B',
+      taskSpecificQuestion: 'Which answer is grounded?'
+    });
+    expect(payload).toContain('Synthetic source prompt A: owned item A.');
+    expect(payload).toContain('Synthetic source prompt B: owned item B.');
   });
 });
