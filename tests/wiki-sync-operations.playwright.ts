@@ -48,7 +48,7 @@ async function stageManualPreview(page: Page) {
   await page.goto('/sync-tool', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Manual JSON Fallback' }).click();
   await page.getByLabel('Paste Raw Cargo JSON Response').fill(JSON.stringify([
-    { title: { name: 'Phase 5 Wiki Fixture', image: 'Phase 5 Wiki Fixture.png' }, element: 'Fire', rarity: 'SSR', series: 'Standard' }
+    { title: { name: 'Phase 5 Wiki Fixture', image: 'Phase 5 Wiki Fixture.png', element: 'Fire', rarity: 'SSR', series: 'Standard' } }
   ]));
   await page.getByRole('button', { name: 'Parse & Stage JSON' }).click();
   await expect(page.getByText('1 Records Staged')).toBeVisible();
