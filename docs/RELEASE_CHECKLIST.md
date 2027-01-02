@@ -238,38 +238,37 @@ git push origin main
 
 ### Automated CI/CD Pipeline & GitHub Environment Gate
 
-When pushing to `main`, GitHub Actions runs the [`ci.yml`](../.github/workflows/ci.yml) workflow:
-1. `validate` job runs checks, linting, tests, build, and local E2E.
-2. `production-plan` runs `bun alchemy plan --stage production`.
-3. `production-deploy` is protected by the GitHub `production` environment, requiring explicit maintainer review and approval before execution.
+Pushing to `main` runs validation and the preview policy gate. Production planning and deployment require a manual workflow dispatch.
 
-For manual CLI runs:
-Run and review the plan first:
+First dispatch a plan-only run:
 
 ```bash
-bun alchemy plan --stage production --env-file .env
+gh workflow run ci.yml --ref main -f deploy_production=false -f plan_production_only=true
 ```
 
-Plan Verification Rules:
+Review the workflow summary. Confirm its source SHA is the current reviewed `main` SHA. Record its normalized plan and SHA-256.
+
+Plan verification rules:
+
 - `ProductionDatabase` must report `NOOP` / unchanged (0 creates, 0 replaces, 0 deletes) unless an approved migration/infrastructure change explicitly dictates otherwise.
 - `TanStackStart` should report `UPDATED` (or unchanged if only verifying state).
 - Any unexpected create, replace, or delete of resources is a blocking failure.
 
-Only after explicit human authorization may the approved deployment command run:
+After approval, dispatch deployment with the digest from the plan-only summary:
 
 ```bash
-bun alchemy deploy --stage production --env-file .env --yes
+gh workflow run ci.yml --ref main -f deploy_production=true -f plan_production_only=false -f expected_plan_sha256=<reviewed-plan-sha256>
 ```
 
-Never substitute a Wrangler Pages deploy, never change DNS in this runbook, and
-never apply a plan containing unexplained creates, replacements, or deletes.
+The workflow rejects a changed main SHA or a plan digest that differs from the reviewed plan before deployment. It then recomputes and verifies the plan again in the deploy job. Do not use a local Alchemy deploy or a Wrangler Pages deploy for this release. Never change DNS in this runbook or apply a plan with unexplained creates, replacements, or deletes.
 See [`docs/CI_CD.md`](CI_CD.md) for full CI/CD lifecycle details.
 
 Checklist:
 
 - [ ] Confirm `main` contains the exact reviewed release commit.
 - [ ] Push only after required local checks and, for schema releases, the production D1 gate succeeds.
-- [ ] Verify the GitHub `production` environment policy, then manually dispatch CI/CD from `main` with `deploy_production` enabled. Inspect the Alchemy plan and confirm the deploy job compared it successfully before applying changes.
+- [ ] Run a plan-only workflow dispatch and inspect the normalized production plan and SHA-256.
+- [ ] Confirm `main` still has the plan's source SHA, then dispatch deployment with that expected SHA-256.
 - [ ] Confirm `bun alchemy deploy` output (`ProductionDatabase: NOOP`, `TanStackStart: UPDATED`).
 - [ ] Record the deployment identifier, Worker URL, and commit.
 - [ ] Stop if deployment fails.

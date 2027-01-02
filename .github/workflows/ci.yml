@@ -22,6 +22,11 @@ on:
         default: false
         required: true
         type: boolean
+      expected_plan_sha256:
+        description: SHA-256 from the reviewed plan-only run when deploying
+        default: ''
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -242,17 +247,29 @@ jobs:
           NO_COLOR=1 bun alchemy plan --stage production > "$RUNNER_TEMP/production-plan.raw"
           sed -E 's/^\[[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}\] //; s/^(INFO: Plan ready) \([0-9]+(\.[0-9]+)?(ms|s)\)$/\1/; /^INFO: Resolving stack services$/d; /^INFO: Cloudflare: using environment variables \(CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN\)\.$/d' "$RUNNER_TEMP/production-plan.raw" > "$RUNNER_TEMP/production-plan"
           test -s "$RUNNER_TEMP/production-plan"
+          PLAN_SHA256=$(sha256sum "$RUNNER_TEMP/production-plan" | cut -d ' ' -f 1)
           {
             echo "### Normalized production plan"
             echo
             echo "Source SHA: \`$GITHUB_SHA\`"
+            echo
+            echo "Plan SHA-256: \`$PLAN_SHA256\`"
             echo
             echo '```text'
             cat "$RUNNER_TEMP/production-plan"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "source_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          echo "plan_sha256=$(sha256sum "$RUNNER_TEMP/production-plan" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "plan_sha256=$PLAN_SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Verify reviewed plan before deployment
+        if: inputs.deploy_production == true
+        env:
+          ACTUAL_PLAN_SHA256: ${{ steps.plan.outputs.plan_sha256 }}
+          EXPECTED_PLAN_SHA256: ${{ inputs.expected_plan_sha256 }}
+        run: |
+          [[ "$EXPECTED_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test "$ACTUAL_PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"
 
   production-release:
     name: Deploy to Production

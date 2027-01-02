@@ -9,6 +9,7 @@ const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci
       inputs?: {
         deploy_production?: { default?: boolean; required?: boolean; type?: string };
         plan_production_only?: { default?: boolean; required?: boolean; type?: string };
+        expected_plan_sha256?: { default?: string; required?: boolean; type?: string };
       };
     };
   };
@@ -85,6 +86,11 @@ describe('CI deployment boundaries', () => {
       required: true,
       type: 'boolean',
     });
+    expect(workflow.on?.workflow_dispatch?.inputs?.expected_plan_sha256).toMatchObject({
+      default: '',
+      required: false,
+      type: 'string',
+    });
     const plan = workflow.jobs?.['production-plan'];
     expect(plan?.if).toBe(
       "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.deploy_production == true || inputs.plan_production_only == true)",
@@ -92,7 +98,17 @@ describe('CI deployment boundaries', () => {
     const planStep = plan?.steps?.find((step) => step.name === 'Run Alchemy production plan');
     expect(planStep?.run).toContain('cat "$RUNNER_TEMP/production-plan"');
     expect(planStep?.run).toContain('>> "$GITHUB_STEP_SUMMARY"');
+    expect(planStep?.run).toContain('Plan SHA-256:');
     expect(planStep?.run).not.toContain('bun alchemy deploy');
+    const digestGate = plan?.steps?.find(
+      (step) => step.name === 'Verify reviewed plan before deployment',
+    );
+    expect(digestGate).toMatchObject({ if: 'inputs.deploy_production == true' });
+    expect(digestGate?.run).toContain('test "$ACTUAL_PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"');
+    const deployStep = workflow.jobs?.['production-release']?.steps?.find(
+      (step) => step.name === 'Verify approved evidence and deploy',
+    );
+    expect(deployStep?.run).toContain('sha256sum --check');
     expect(workflow.jobs?.['production-release']?.if).toBe(
       "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_production == true",
     );
