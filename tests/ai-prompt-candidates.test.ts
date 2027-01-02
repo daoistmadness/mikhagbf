@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { assertFullPromptParity } from '../scripts/ai-prompt-candidates';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
@@ -216,6 +217,13 @@ describe('Phase 7B Frozen Parity Gate (10 Behavioral Cases)', () => {
 });
 
 describe('Phase 7B Full Evaluation-Suite Parity (18/18 Cases)', () => {
+  test('parity gate rejects missing cases and either side drifting', () => {
+    expect(() => assertFullPromptParity(18, 18, 18)).not.toThrow();
+    expect(() => assertFullPromptParity(17, 18, 18)).toThrow(/18\/18/);
+    expect(() => assertFullPromptParity(18, 17, 18)).toThrow(/18\/18/);
+    expect(() => assertFullPromptParity(18, 18, 17)).toThrow(/18\/18/);
+  });
+
   test('all 18 evaluation cases: default path generates optimized byte-identical prompts', () => {
     for (const evalCase of evaluationCases) {
       const account = evaluationFixtures[evalCase.fixture];
