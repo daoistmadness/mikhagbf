@@ -81,8 +81,19 @@ describe('backup restore safety', () => {
     async (tableName) => {
       const { env, batches } = fakeD1();
       const backup = emptyBackup();
-      const definition = BACKUP_TABLES.find((table) => table.name === tableName)!;
-      backup.tables[tableName].push(Object.fromEntries(definition.columns.map((column) => [column, column === 'grid_id' || column === 'team_id' ? 1 : null])));
+      const invalidRelationshipRows = {
+        grid_weapons: {
+          id: 1, grid_id: 1, slot_type: 'basic', slot_index: 0, weapon_id: 1, weapon_copy_id: null,
+          stars: 0, transcendence_level: 0, augmentation: null, key_skill_2: null, key_skill_3: null
+        },
+        grid_summons: {
+          id: 1, grid_id: 1, slot_type: 'main', slot_index: 0, summon_id: 1, summon_copy_id: null, stars: 0, transcendence_level: 0
+        },
+        team_characters: { team_id: 1, character_id: 1, slot_index: 0, is_essential: 0, slot_role: 'Standard' }
+      } as const;
+      if (tableName === 'grid_weapons') backup.tables.grid_weapons.push(invalidRelationshipRows.grid_weapons);
+      else if (tableName === 'grid_summons') backup.tables.grid_summons.push(invalidRelationshipRows.grid_summons);
+      else backup.tables.team_characters.push(invalidRelationshipRows.team_characters);
       const result = await restoreDatabaseBackup(env, USER_ID, {
         confirmation: RESTORE_CONFIRMATION,
         allow_destructive_restore: true,

@@ -21,13 +21,13 @@ const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci
 };
 
 describe('CI deployment boundaries', () => {
-  test('PR previews require opt-in and cleanup verifies the current closed PR', () => {
+  test('PR preview deployment and cleanup require opt-in, and cleanup verifies the current closed PR', () => {
     expect(workflow.jobs?.['preview-deploy']?.if).toContain(
       "vars.ENABLE_PR_PREVIEW_DEPLOYMENTS == 'true'",
     );
     const cleanup = workflow.jobs?.['preview-cleanup'];
     expect(cleanup?.if).toBe(
-      "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'closed'",
+      "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'closed' && vars.ENABLE_PR_PREVIEW_DEPLOYMENTS == 'true'",
     );
     const steps = cleanup?.steps ?? [];
     const safetyIndex = steps.findIndex(

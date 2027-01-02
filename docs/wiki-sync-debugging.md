@@ -97,9 +97,15 @@ The CLI emits JSON state logs, applies a 20-second request timeout, retries
 transient network errors and `429` or selected `5xx` statuses at most three
 times, and uses an OS lock so overlapping runs do not fetch concurrently. A
 Wiki challenge or access denial is reported and not retried or bypassed. The
-legacy single-registry flow remains for diagnostics and compatibility:
+single-registry no-subcommand flow remains for diagnostics and the existing
+service template:
 `bun run sync:wiki -- --type=characters --dry-run` (no application request) or
-`bun run sync:wiki -- --type=characters` (legacy row import).
+`bun run sync:wiki -- --type=characters`. A publishing run reads the current
+revision before fetching Cargo and submits a versioned publication, so a
+publication or legacy import accepted during the fetch makes it conflict.
+The API continues accepting bare `{ rows }` requests from older clients; those
+requests retain their legacy last-committer behavior because they carry no
+revision baseline.
 
 ### Snapshots, intents, and publication outcomes
 
@@ -128,10 +134,17 @@ legacy single-registry flow remains for diagnostics and compatibility:
   `registry_sync_heads` so pruning never resets it. Legacy `{rows}` imports
   advance revisions without a publication ID, and direct admin registry
   mutations/restore/seed paths invalidate the accepted checksum.
-- Credentials are never forwarded to a different origin and cross-origin
-  redirects are rejected for both status GET and publication POST. `TARGET_URL`
-  / `MIKHAGBF_SYNC_STAGING_URL` / `MIKHAGBF_SYNC_PRODUCTION_URL` must be HTTPS
-  except for loopback development.
+- Cross-origin redirects are rejected for both status GET and publication POST.
+  `sync --env=staging`, `publish --env=staging`, and `status --url=...` only
+  accept the configured staging origin (`MIKHAGBF_SYNC_STAGING_URL` or
+  `STAGING_TARGET_URL`, defaulting to the canonical staging origin); `--url`
+  and `TARGET_URL` cannot override it. `resume` applies the same check to
+  unresolved staging intents before sending. Canonical production intents still
+  require `MIKHAGBF_SYNC_ALLOW_PRODUCTION=1`. The legacy single-registry
+  `--type` flow without `--env` still uses its explicit URL; adding
+  `--env=staging` applies the staging-origin check. Custom staging origins
+  require `MIKHAGBF_SYNC_STAGING_URL` or `STAGING_TARGET_URL`. Target URLs must
+  be HTTPS except for loopback development.
 
 ### Staging rollout and rollback requirements (not executed here)
 
@@ -147,14 +160,16 @@ does not deploy, migrate, or modify installed services.
    confirm user-owned data tables are untouched.
 2. Deploy the Worker artifact with `PUBLIC_SITE_URL` matching the staging
    origin and `WIKI_SYNC_IMPORT_TOKEN` set to the scoped import credential.
-3. Keep the installed `mikhagbf-sync@.service` template for legacy per-registry
-   runs. Install `deploy/systemd/mikhagbf-sync.service` for the verified
-   all-registry workflow. It keeps `ProtectHome=yes` and
-   `ProtectSystem=strict`, stores snapshots under the systemd-managed
+3. The source `mikhagbf-sync@.service` and `mikhagbf-sync.service` templates pass
+   `--env=staging`. This repository change updates source only; an installed
+   systemd service remains unchanged until the updated template is installed
+   through the normal rollout. The all-registry unit keeps `ProtectHome=yes`
+   and `ProtectSystem=strict`, stores snapshots under the systemd-managed
    `/var/lib/mikhagbf-sync/sync` directory, and shares the existing runtime lock.
-   Confirm `TARGET_URL` in `/etc/mikhagbf-sync.env` is the staging origin before
-   starting the unit. The CLI rejects a production origin when the unit passes
-   `--env=staging`.
+   `TARGET_URL` in `/etc/mikhagbf-sync.env` must match the canonical staging
+   origin unless `MIKHAGBF_SYNC_STAGING_URL` or `STAGING_TARGET_URL` explicitly
+   configures a custom staging origin. The CLI rejects any other target before
+   fetching Wiki data.
 4. The CLI stops work after ten minutes and allows five seconds for termination.
    The unit has an eleven-minute start limit to leave time for that grace period,
    and a five-second stop limit. Start the unit manually after the reviewed
@@ -174,9 +189,9 @@ sync-publish` against staging with the token. Verify `mise run sync-status --
 2. Restore the previously approved staging Worker artifact if the server change
    must be backed out. Because the migration is additive, the old Worker can
    continue running; it will not read the new heads/receipts.
-3. If only the client needs rollback, point the unit back to the legacy
-   `--type=%i` command (heads still advance on legacy imports) or leave the
-   service stopped until a reviewed fix is ready.
+3. If only the client needs rollback, use a previously reviewed CLI artifact
+   that submits bare `{ rows }` requests (heads still advance on legacy
+   imports), or leave the service stopped until a reviewed fix is ready.
 4. If a bad publication committed, do not hand-edit D1. Roll forward with a
    newly prepared snapshot and current `expectedRevision` through the normal
    publish path, or use the approved database backup/restore runbook for a
