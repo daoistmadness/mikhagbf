@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { classifyRuntimeStage, isEphemeralCloudTestStage, isRuntimeIdentityValid, resolveDeploymentStage, shouldUseLocalAlchemyState, STAGE_PUBLIC_SITE_URLS } from '../app/lib/runtime-identity';
+import { classifyRuntimeStage, isDedicatedCloudTestStage, isEphemeralCloudTestStage, isRuntimeIdentityValid, resolveDeploymentStage, shouldUseLocalAlchemyState, STAGE_PUBLIC_SITE_URLS } from '../app/lib/runtime-identity';
 import type { RuntimeEnv } from '../app/lib/runtime';
 import type { WebsiteEnv } from '../alchemy.run';
 
@@ -17,6 +17,16 @@ describe('runtime deployment identity', () => {
 
     const invalid = ['', 'test', 'shared', 'prod', 'production', 'staging', 'local', 'e2e', 'alchemy-test-short', 'alchemy-test-path/escape', 'alchemy-test-UPPERCASE1'];
     for (const stage of invalid) expect(isEphemeralCloudTestStage(stage)).toBe(false);
+  });
+
+  test('limits real cloud-test stages to dedicated test namespaces', () => {
+    for (const stage of ['alchemy-test-abc12345', 'ci-run123456']) {
+      expect(isDedicatedCloudTestStage(stage)).toBe(true);
+    }
+
+    for (const stage of ['pr-12', 'pr-143', 'pr-12-run123456', 'pr-1-anything123']) {
+      expect(isDedicatedCloudTestStage(stage)).toBe(false);
+    }
   });
 
   test('classifies ephemeral stages without weakening fixed production identity', () => {
