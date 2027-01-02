@@ -212,3 +212,18 @@ test('populated v8 restore preserves distinct copies and grid relationships acro
     expect(await registry()).toEqual(before);
   }
 });
+
+test('dummy seeding requires an administrator and leaves the account untouched on denial', async ({ page }) => {
+  await loginFixtureUser(page);
+  const origin = new URL(page.url()).origin;
+  const before = await page.request.get(`${origin}/api/backup/export`);
+  expect(before.ok()).toBe(true);
+  const baseline = (await before.json()).tables;
+  const response = await page.request.post(`${origin}/api/backup/reset`, {
+    data: { action: 'seed', confirmation: 'SEED DUMMY TEST DATA' }
+  });
+  expect(response.status()).toBe(403);
+  const after = await page.request.get(`${origin}/api/backup/export`);
+  expect(after.ok()).toBe(true);
+  expect((await after.json()).tables).toEqual(baseline);
+});

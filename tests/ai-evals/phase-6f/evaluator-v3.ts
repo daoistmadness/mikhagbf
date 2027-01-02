@@ -4,7 +4,7 @@ import { BEHAVIORAL_CHECK_DIMENSIONS, type BehavioralAnswer, type BlindVariant, 
 import { buildPhase6dPromptPairs, PHASE_6D_HISTORICAL_HASHES, type Phase6dMapping, type Phase6dPromptPair } from '../phase-6d/behavioral';
 import { PHASE_6D_CANDIDATE_ID, PHASE_6D_CANDIDATE_METADATA } from '../phase-6d/contract';
 
-export const PHASE_6F_EVALUATOR_VERSION = 'behavioral-evaluator-v3' as const;
+export const PHASE_6F_EVALUATOR_VERSION = 'behavioral-evaluator-v4' as const;
 export const PHASE_6F_RUN_COUNT = 3 as const;
 export const PHASE_6F_PREFERENCE_CASE_THRESHOLD = 8 as const; // >= 8 of 10 cases
 export const PHASE_6F_PREFERENCE_RUN_THRESHOLD = 24 as const;  // >= 24 of 30 evaluable runs
@@ -333,6 +333,24 @@ export interface Phase6fEvaluatorManifest {
   hardTaxonomy: readonly string[];
   capabilities: readonly RequiredCapabilityManifest[];
   systematicRegressionRule: string;
+}
+
+export function assertPhase6fManifestCompatible(
+  previous: unknown,
+  current: Phase6fEvaluatorManifest
+) {
+  const fingerprint = typeof previous === 'object' && previous !== null && 'evaluatorFingerprint' in previous
+    ? (previous as { evaluatorFingerprint?: unknown }).evaluatorFingerprint
+    : undefined;
+  if (fingerprint !== current.evaluatorFingerprint) {
+    throw new Error('Phase 6F resume requires a matching frozen manifest.');
+  }
+}
+
+export function isPhase6fArtifactCompatible(value: unknown, fingerprint: string) {
+  return typeof value === 'object' && value !== null &&
+    'evaluatorFingerprint' in value &&
+    (value as { evaluatorFingerprint?: unknown }).evaluatorFingerprint === fingerprint;
 }
 
 export const OPTIMIZED_V1_1_CANDIDATE_FINGERPRINT = '418bb5bc43c40774ca45d3e144b7266fdddf36bba6993d3441470c2fcb8d00be' as const;
