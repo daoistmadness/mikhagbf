@@ -10,6 +10,7 @@ const workflow = load(await Bun.file(`${import.meta.dir}/../.github/workflows/ci
         deploy_production?: { default?: boolean; required?: boolean; type?: string };
         plan_production_only?: { default?: boolean; required?: boolean; type?: string };
         expected_plan_sha256?: { default?: string; required?: boolean; type?: string };
+        expected_plan_source_sha?: { default?: string; required?: boolean; type?: string };
       };
     };
   };
@@ -91,6 +92,11 @@ describe('CI deployment boundaries', () => {
       required: false,
       type: 'string',
     });
+    expect(workflow.on?.workflow_dispatch?.inputs?.expected_plan_source_sha).toMatchObject({
+      default: '',
+      required: false,
+      type: 'string',
+    });
     const plan = workflow.jobs?.['production-plan'];
     expect(plan?.if).toBe(
       "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.deploy_production == true || inputs.plan_production_only == true)",
@@ -104,7 +110,11 @@ describe('CI deployment boundaries', () => {
       (step) => step.name === 'Verify reviewed plan before deployment',
     );
     expect(digestGate).toMatchObject({ if: 'inputs.deploy_production == true' });
+    expect(digestGate?.run).toContain('test "$EXPECTED_PLAN_SOURCE_SHA" = "$GITHUB_SHA"');
     expect(digestGate?.run).toContain('test "$ACTUAL_PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"');
+    expect(digestGate?.env).toMatchObject({
+      EXPECTED_PLAN_SOURCE_SHA: '${{ inputs.expected_plan_source_sha }}',
+    });
     const deployStep = workflow.jobs?.['production-release']?.steps?.find(
       (step) => step.name === 'Verify approved evidence and deploy',
     );

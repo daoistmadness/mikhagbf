@@ -257,7 +257,7 @@ Plan verification rules:
 After approval, dispatch deployment with the digest from the plan-only summary:
 
 ```bash
-gh workflow run ci.yml --ref main -f deploy_production=true -f plan_production_only=false -f expected_plan_sha256=<reviewed-plan-sha256>
+gh workflow run ci.yml --ref main -f deploy_production=true -f plan_production_only=false -f expected_plan_sha256=<reviewed-plan-sha256> -f expected_plan_source_sha=<reviewed-source-sha>
 ```
 
 The workflow rejects a changed main SHA or a plan digest that differs from the reviewed plan before deployment. It then recomputes and verifies the plan again in the deploy job. Do not use a local Alchemy deploy or a Wrangler Pages deploy for this release. Never change DNS in this runbook or apply a plan with unexplained creates, replacements, or deletes.
@@ -268,7 +268,7 @@ Checklist:
 - [ ] Confirm `main` contains the exact reviewed release commit.
 - [ ] Push only after required local checks and, for schema releases, the production D1 gate succeeds.
 - [ ] Run a plan-only workflow dispatch and inspect the normalized production plan and SHA-256.
-- [ ] Confirm `main` still has the plan's source SHA, then dispatch deployment with that expected SHA-256.
+- [ ] Confirm `main` still has the plan's source SHA, then dispatch deployment with the expected plan SHA-256 and source SHA.
 - [ ] Confirm `bun alchemy deploy` output (`ProductionDatabase: NOOP`, `TanStackStart: UPDATED`).
 - [ ] Record the deployment identifier, Worker URL, and commit.
 - [ ] Stop if deployment fails.

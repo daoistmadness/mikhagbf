@@ -27,6 +27,11 @@ on:
         default: ''
         required: false
         type: string
+      expected_plan_source_sha:
+        description: Source SHA from the reviewed plan-only run when deploying
+        default: ''
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -267,7 +272,9 @@ jobs:
         env:
           ACTUAL_PLAN_SHA256: ${{ steps.plan.outputs.plan_sha256 }}
           EXPECTED_PLAN_SHA256: ${{ inputs.expected_plan_sha256 }}
+          EXPECTED_PLAN_SOURCE_SHA: ${{ inputs.expected_plan_source_sha }}
         run: |
+          test "$EXPECTED_PLAN_SOURCE_SHA" = "$GITHUB_SHA"
           [[ "$EXPECTED_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
           test "$ACTUAL_PLAN_SHA256" = "$EXPECTED_PLAN_SHA256"
 
